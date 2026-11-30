@@ -79,7 +79,7 @@
 
 name: Integration
 
-# SPEC-10.12: pull_request into main only, never push; three jobs (build, test, summary)
+# SPEC-10.12, SPEC-10.49.8: pull_request + push against develop and main; three jobs (build, test, summary)
 on:
   # PMS-1652: integration tests read no Markdown and no `docs/` file, so a
   # pull request touching only those paths (or only comments/whitespace in a
@@ -89,9 +89,18 @@ on:
   # drop the whole workflow and a required check never posts. `check.yml` is
   # NOT treated the same way because several of its guards exist to run on
   # doc changes.
-  # SPEC-10.327
+  # SPEC-10.327, SPEC-10.49.8
   pull_request:
     branches:
+      - develop
+      - main
+  # SPEC-10.49.8: a push to develop is what publishes mokosh-server:latest
+  # (via build-oci-image.yml), so the Postgres suite must re-run against
+  # the merged tree before the image moves. A push to main runs the same
+  # gate for parity; the image publisher dry-runs on main.
+  push:
+    branches:
+      - develop
       - main
 
 # PMS-1633: supersede obsolete PR runs. See check.yml for the ref-shape note.
