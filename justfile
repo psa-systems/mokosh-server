@@ -31,27 +31,11 @@ app := "mokosh-server"
 # SPEC-10.107
 compose_service := "server"
 
-# `--workspace`, and deliberately NOT common's default `--all-features`: the
-# crate is feature-gated (`multi-tenant`, `server`) and check.yml compiles the
-# default set, so `--all-features` would have the hook and CI disagree.
-# SPEC-10.108
-clippy_args := "--workspace --all-targets -- -D warnings"
-
-# The forked recipe ran `cargo check`, not `cargo build`: this crate's binaries
-# are expensive to link and check.yml's compile step is a check too.
-# SPEC-10.109
-compile_step := "check"
-compile_args := "--workspace --all-targets"
-
-# `--workspace --lib` is what the forked recipe ran for unit tests. Its SECOND
-# test step, `cargo test --workspace --doc`, has no expression here: common's
-# full suite (`just pre-push` under the default `hook_layout`) runs exactly one
-# `cargo test {{ test_args }}`, and cargo refuses `--lib --doc` in one
-# invocation. Doc tests therefore run in CI (check.yml's `Doc tests` step) and
-# no longer in the hook; PC-70 asks common for the second invocation, and this
-# line goes back to carrying both when it lands.
-# SPEC-10.110
-test_args := "--workspace --lib"
+# common's hook rework retired the compiling steps from pre-push, so the
+# variables that drove them (clippy_args, compile_step, compile_args,
+# test_args) are no longer read; CI's check.yml invokes its own cargo steps.
+# SPEC-10.108, SPEC-10.109, SPEC-10.110 are retired alongside those variables
+# (see docs/specification.md).
 
 # `dev_extra_volumes` is deliberately unset: it configures common's `dev-clean`,
 # and this repo keeps its own (it removes four named volumes and prints a

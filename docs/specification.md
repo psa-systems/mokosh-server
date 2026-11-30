@@ -6058,9 +6058,9 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 
 - **SPEC-10.106** `app` must be the literal `"mokosh-server"`, used by `common`'s `release_crate` default for a release's `cargo update --package` step.
 - **SPEC-10.107** `compose_service` must be `"server"`, not `common`'s default `"app"` (no compose service in this repo is named `app`).
-- **SPEC-10.108** `clippy_args` must be exactly `"--workspace --all-targets -- -D warnings"`, deliberately never `--all-features`, since `check.yml` compiles only the default feature set.
-- **SPEC-10.109** `compile_step` must be `"check"` (not `"build"`), and `compile_args` must be `"--workspace --all-targets"`.
-- **SPEC-10.110** `test_args` must be exactly `"--workspace --lib"` for the common-driven hook path; the doc-test invocation runs only in CI, never via this variable.
+- **SPEC-10.108** _Retired._ `clippy_args` is no longer read by common's hook flow; CI's `check.yml` invokes clippy directly, so the variable is deleted from the justfile.
+- **SPEC-10.109** _Retired._ `compile_step` and `compile_args` are no longer read by common's hook flow; CI's `check.yml` invokes `cargo check` directly, so the variables are deleted.
+- **SPEC-10.110** _Retired._ `test_args` is no longer read by common's hook flow; CI's `check.yml` invokes `cargo test` directly, so the variable is deleted.
 - **SPEC-10.111** `compose_file` must be the literal `"compose.dev.yml"`, used by every recipe invoking `docker compose --file {{compose_file}}`.
 
 ### 10.15 Dev image (`Dockerfile`)
