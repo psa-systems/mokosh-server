@@ -34,10 +34,11 @@
 
 name: Cache warm
 
-# SPEC-10.47: push: main only, no assertion-bearing test runs in either job
+# SPEC-10.47, SPEC-10.49.9: push to develop + main, no assertion-bearing test runs in either job
 on:
   push:
     branches:
+      - develop
       - main
 
 # PMS-1633: back-to-back merges only need the newest warm; drop in-flight runs
@@ -59,7 +60,7 @@ jobs:
     name: warm check.yml cache
     # Same label as check.yml itself (the dev image carries cc / gcc / ld
     # plus the OpenSSL headers), so the restore matches the write.
-    runs-on: ${{ vars.RUNS_ON_OPENSUSE_DEV_LATEST }}
+    runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
     timeout-minutes: 20
 
     steps:
@@ -108,7 +109,7 @@ jobs:
     name: warm integration.yml cache
     # Same label as integration.yml itself (compiles natively on the
     # runner, needs the dev image's cc / gcc / ld + OpenSSL headers).
-    runs-on: ${{ vars.RUNS_ON_OPENSUSE_DEV_LATEST }}
+    runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
     timeout-minutes: 30
 
     # SQLX_OFFLINE lets `cargo nextest archive` compile the test

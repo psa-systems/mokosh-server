@@ -5912,7 +5912,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 
 ### 10.1 Compile and lint gate (`.forgejo/workflows/check.yml`)
 
-- **SPEC-10.1** On every `pull_request` targeting `main`, `check.yml` must run four jobs (layout in 10.300-10.309): `classify` and `guards` and `secrets` on `${{ vars.RUNS_ON_OPENSUSE_BASE_MEDIUM }}`, and `cargo` on `${{ vars.RUNS_ON_OPENSUSE_BASE_HEAVY }}`; the `cargo` job must fail if it exceeds its 45-minute timeout, and the `guards` and `secrets` jobs if they exceed 15 minutes each.
+- **SPEC-10.1** On every `pull_request` targeting `main`, `check.yml` must run four jobs (layout in 10.300-10.309): `classify` and `guards` and `secrets` on `${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}`, and `cargo` on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}`; the `cargo` job must fail if it exceeds its 45-minute timeout, and the `guards` and `secrets` jobs if they exceed 15 minutes each.
 - **SPEC-10.2** `check.yml` must not declare a `push` trigger for `main`: re-running compile and lint after a merge gates nothing, since the pull request already covered the merge commit.
 - **SPEC-10.3** The `guards` job's checkout step must set `fetch-depth: 0` (so migration-immutability can diff against `origin/main`) and `submodules: true` (so `common/common.just` resolves and `just --list` parses); the `cargo` job checks out at the default depth without submodules (10.304), and `classify` and `secrets` use `fetch-depth: 0` without submodules.
 - **SPEC-10.4** The `guards` job must shallow-clone (`fetch-depth: 1`) `<org>/mokosh-apps` to path `mokosh-apps` using `secrets.FORGEJO_PAT`, for the route-consumers check, only when the `routes` step reports a routing-relevant diff (10.308).
@@ -5921,29 +5921,29 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 - **SPEC-10.7** The `guards` job must run, in order, and fail the workflow if any exits non-zero: `just check-migration-versions`, `just check-migration-immutability`, `just check-migration-versions-against-base`, then `nu scripts/check-guarded-content-migrations.nu`, `check-no-duplicate-mail-copy.nu`, `check-pool-safety.nu`, `check-create-update-validate-parity.nu`, `check-rate-limit-helper.nu`, `check-runner-labels.nu`, `check-oci-build-cache.nu`, `check-oci-publish-tags.nu`, `check-workspace-deps.nu`, `check-env-example.nu`, `check-doc-recipes.nu`, `check-config-doc-paths.nu`, `config-docs.nu self-test` then `config-docs.nu check`, `check-doc-links.nu`, `check-claude-md.nu --self-test` then `check-claude-md.nu`, then `check-route-consumers.nu` with env `MOKOSH_APPS_DIR=mokosh-apps` (only when the routing diff step reports `run=true`, 10.308). `check-build-target-storage.nu` and `cargo machete` run in the `cargo` job instead (10.305).
 - **SPEC-10.8** The `cargo` job must install `cargo-machete` by downloading `cargo-machete-v0.9.2-x86_64-unknown-linux-musl.tar.gz` from its GitHub release (only when `/tmp/machete.tar.gz` is absent or empty, 10.306), verifying it against SHA-256 `48200087f54c55aabcd4db4af1e25742b49846c02a1b1bfa134711945b35b2e9` with `sha256sum --check --strict`, and installing to `${CARGO_HOME:-$HOME/.cargo}/bin/cargo-machete`; a checksum mismatch must fail the step (`set -euo pipefail`).
 - **SPEC-10.9** The `cargo` job must run, in order, and fail on non-zero exit: `nu scripts/check-build-target-storage.nu`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --lib`, `cargo test --workspace --doc`, then `cargo machete` (10.8). It runs no separate `cargo check`: clippy over `--workspace --all-targets` is the compile gate.
-- **SPEC-10.10** The `secrets` job must run on `${{ vars.RUNS_ON_OPENSUSE_BASE_MEDIUM }}` with a 15-minute timeout, rename an existing `~/.gitconfig` to `~/.gitconfig-disabled` before checkout, check out with `fetch-depth: 0` and `persist-credentials: false`, then invoke the `check-secrets` composite action from `<org>/common` with a fixed `kingfisher_excludes` path list, a `kingfisher_skip_regex`, and `noseyparker_ignore_file: .noseyparker-ignore.txt`.
+- **SPEC-10.10** The `secrets` job must run on `${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}` with a 15-minute timeout, rename an existing `~/.gitconfig` to `~/.gitconfig-disabled` before checkout, check out with `fetch-depth: 0` and `persist-credentials: false`, then invoke the `check-secrets` composite action from `<org>/common` with a fixed `kingfisher_excludes` path list, a `kingfisher_skip_regex`, and `noseyparker_ignore_file: .noseyparker-ignore.txt`.
 
 ### 10.2 Migration guard on merge (`.forgejo/workflows/post-merge-guards.yml`)
 
-- **SPEC-10.11** On every `push` to `main`, the `guards` job must run on `${{ vars.RUNS_ON_OPENSUSE_BASE_MEDIUM }}` with a 5-minute timeout, check out with `fetch-depth: 0` and `submodules: true`, then run `just check-migration-versions` and `just check-migration-immutability` against the merge result, failing the workflow if either exits non-zero.
+- **SPEC-10.11** On every `push` to `main`, the `guards` job must run on `${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}` with a 5-minute timeout, check out with `fetch-depth: 0` and `submodules: true`, then run `just check-migration-versions` and `just check-migration-immutability` against the merge result, failing the workflow if either exits non-zero.
 
 ### 10.3 Integration test gate (`.forgejo/workflows/integration.yml`)
 
 - **SPEC-10.12** On every `pull_request` into `main` (never `push`), the workflow must run three jobs: `build` (compiles once), `test` (a matrix of 3 shards, `fail-fast: false`), and `summary` (`needs: test`, `if: always()`); a pull request whose changed paths all match the `paths-ignore` list (10.327) does not trigger it.
-- **SPEC-10.13** The `build` job must run on `${{ vars.RUNS_ON_OPENSUSE_DEV_LATEST }}` with a 45-minute timeout and env `SQLX_OFFLINE=true`, `RUST_BACKTRACE=1`.
+- **SPEC-10.13** The `build` job must run on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}` with a 45-minute timeout and env `SQLX_OFFLINE=true`, `RUST_BACKTRACE=1`.
 - **SPEC-10.14** Before building, the job must fail with exit 1 and an `::error::` annotation if free disk space on the workspace filesystem is under 25 GB.
 - **SPEC-10.15** The Rust build cache must use `shared-key: integration`, matching `cache-warm.yml`'s `warm-integration` job.
 - **SPEC-10.16** `cargo-nextest` must be installed by downloading `https://get.nexte.st/0.9.145/linux`, verifying SHA-256 `32aa82416099eb12fffae9cf1a279ad201fecbd3f74826c613e32e9006b29867` via `sha256sum --check --strict`, then extracting to `${CARGO_HOME:-$HOME/.cargo}/bin`.
 - **SPEC-10.17** The build step must run `cargo nextest archive --archive-file nextest-archive.tar.zst`, sampling free disk space every 5 seconds to `/tmp/disk-samples-build.txt` for the duration, and must propagate the archive command's own exit status, never the sampler's.
 - **SPEC-10.18** The archive must be uploaded as artifact `nextest-archive` with `retention-days: 1` and `if-no-files-found: error`.
-- **SPEC-10.19** The `test` job must run a 3-way matrix (`shard: [1, 2, 3]`) on `${{ vars.RUNS_ON_OPENSUSE_DEV_LATEST }}` with `fail-fast: false` and a 30-minute per-shard timeout, each with its own `postgres:18.2-alpine3.23` service (`POSTGRES_PASSWORD=postgres`, `POSTGRES_USER=postgres`, `POSTGRES_DB=postgres`, health-checked through the `CI_POSTGRES_HEALTH_*` variables with fallbacks 5s interval, 5s timeout, 24 retries and 30s start period, data on a `/var/lib/postgresql` tmpfs).
+- **SPEC-10.19** The `test` job must run a 3-way matrix (`shard: [1, 2, 3]`) on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}` with `fail-fast: false` and a 30-minute per-shard timeout, each with its own `postgres:18.2-alpine3.23` service (`POSTGRES_PASSWORD=postgres`, `POSTGRES_USER=postgres`, `POSTGRES_DB=postgres`, health-checked through the `CI_POSTGRES_HEALTH_*` variables with fallbacks 5s interval, 5s timeout, 24 retries and 30s start period, data on a `/var/lib/postgresql` tmpfs).
 - **SPEC-10.20** Each shard must download the `nextest-archive` artifact, install the same pinned nextest (0.9.145, SHA-256 `32aa...867`), disable Postgres durability (`fsync`, `synchronous_commit`, `full_page_writes` and `autovacuum` all off via `ALTER SYSTEM SET` plus `pg_reload_conf()`, read back from `pg_settings` for up to 30 seconds), create the DB roles the migrations grant to by running `scripts/test-db-roles.sql` with `ON_ERROR_STOP=1`, set `TMPDIR=$HOME/.nextest-tmp`, build the template database by running `cargo nextest run --archive-file nextest-archive.tar.zst --profile ci --no-capture -E 'test(/^suites::template_database::/)'`, then run `cargo nextest run --archive-file nextest-archive.tar.zst --profile ci --partition hash:${shard}/3`.
-- **SPEC-10.21** The `summary` job must run on `${{ vars.RUNS_ON_OPENSUSE_DEV_LATEST }}` with a 5-minute timeout, and must fail (`exit 1` with an `::error::` annotation) unless `needs.test.result == 'success'`.
+- **SPEC-10.21** The `summary` job must run on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}` with a 5-minute timeout, and must fail (`exit 1` with an `::error::` annotation) unless `needs.test.result == 'success'`.
 
 ### 10.4 Unsupported/scheduled integration suite (`.forgejo/workflows/integration-unsupported.yml`)
 
 - **SPEC-10.22** The workflow must trigger only on `schedule: "0 6 * * 1"` (Monday 06:00 UTC) and `workflow_dispatch`, never on `push` or `pull_request`.
-- **SPEC-10.23** The job must run on `${{ vars.RUNS_ON_OPENSUSE_BASE_HEAVY }}` with a 30-minute timeout, with its own `postgres:18.2-alpine3.23` service identical to `integration.yml`'s.
+- **SPEC-10.23** The job must run on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}` with a 30-minute timeout, with its own `postgres:18.2-alpine3.23` service identical to `integration.yml`'s.
 - **SPEC-10.24** The job must install the same pinned nextest (0.9.145 / SHA-256 `32aa...867`), then start MinIO for the S3 suite by pulling image digest `docker.io/bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c`, extracting `/opt/bitnami/minio/bin/minio` via `docker create` plus `docker cp`, verifying it against SHA-256 `0586fed6e33767430230d2f5bafd0d2f4ea2b844ce17025593dd7ab07f5f33c2`, and running it with `MINIO_ROOT_USER=mokosh MINIO_ROOT_PASSWORD=mokosh-ci-password` bound to `127.0.0.1:9000`, polling `/minio/health/live` for up to 30 seconds before failing loud.
 - **SPEC-10.25** The step must fail immediately with an `::error::` if `uname -m` is not `x86_64` (the MinIO pin is amd64-only).
 - **SPEC-10.26** The job must export `STORAGE_S3_ENDPOINT=http://127.0.0.1:9000`, `STORAGE_S3_BUCKET=mokosh-ci`, `STORAGE_S3_REGION=us-east-1`, `STORAGE_S3_PATH_STYLE=true`, `STORAGE_S3_ACCESS_KEY_ID=mokosh`, `STORAGE_S3_SECRET_ACCESS_KEY=mokosh-ci-password` to `GITHUB_ENV`.
@@ -5953,7 +5953,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 
 - **SPEC-10.28** The workflow must trigger on `push: main`, `pull_request: main`, and `workflow_dispatch` with a required `environment` choice input (`staging` default, or `production`).
 - **SPEC-10.29** All triggers must serialize under `concurrency: group: e2e-staging, cancel-in-progress: false`, so no run is ever cancelled mid-flight.
-- **SPEC-10.30** The job must run on `${{ vars.RUNS_ON_OPENSUSE_BASE_HEAVY }}` with a 20-minute timeout and `defaults.run.working-directory: e2e`.
+- **SPEC-10.30** The job must run on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}` with a 20-minute timeout and `defaults.run.working-directory: e2e`.
 - **SPEC-10.31** Every environment-switched `E2E_*` env var must resolve to its production secret only when `inputs.environment == 'production'`, else to its staging secret (exact secret names in 10.317); `E2E_OIDC_CLIENT_ID` must be the single `secrets.MOKOSH_OIDC_CLIENT_ID`, shared across environments; `E2E_ENVIRONMENT` must be `production` only on an explicit production dispatch, else `staging`.
 - **SPEC-10.32** Checkout must use `fetch-depth: 0` only for a `push` or a staging `workflow_dispatch` (the paths running `wait-for-deploy.mjs`'s `git log` walk), else `fetch-depth: 1` (10.316).
 - **SPEC-10.33** The job must install dependencies with `bun install --frozen-lockfile` and browsers with `bun x playwright install chromium firefox webkit`, with no separate Node setup step (the runner image ships `nodejs24`/`bun` pre-baked).
@@ -5966,13 +5966,13 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 ### 10.6 Release and image publishing (`.forgejo/workflows/build-oci-image.yml`, `create-release.yml`)
 
 - **SPEC-10.39** `build-oci-image.yml` must trigger on `push` to `main` or tag `v*` with a path filter limited to `src/**`, `crates/**`, `migrations/**`, `.cargo/**`, `Cargo.toml`, `Cargo.lock`, `oci-build/**`, `.forgejo/workflows/build-oci-image.yml`, plus `workflow_dispatch` with `dry_run` (boolean, default `true`) and `simulate_tag` (string) inputs.
-- **SPEC-10.40** The `build-and-push` job must run only `if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')`, on `${{ vars.RUNS_ON_OPENSUSE_BASE_MEDIUM }}`, with a 45-minute timeout and `permissions: contents: read, packages: write`.
+- **SPEC-10.40** The `build-and-push` job must run only `if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')`, on `${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}`, with a 45-minute timeout and `permissions: contents: read, packages: write`.
 - **SPEC-10.41** The publish mode must be derived from the trigger only, never `git describe`: `workflow_dispatch` resolves `dry-run`; a tag ref resolves `release`; `ref_name == main` resolves `latest`; any other ref resolves `branch` (rejected downstream unless allow-listed in `oci-build/get-tags.nu`). `dry_run` must be true unless the event is `workflow_dispatch` and `inputs.dry_run == "false"`; push events always publish for real.
 - **SPEC-10.42** Resolved tags and mode must come from `nu oci-build/get-tags.nu --mode $mode --ref-name $ref_name --simulate-tag $simulate_tag --json`, writing `mode`, `train`, `tag`, `describe`, `dry_run` to `GITHUB_OUTPUT`.
 - **SPEC-10.43** Build metadata env vars `MOKOSH_GIT_HASH` (`git rev-parse --short=12 HEAD`), `MOKOSH_GIT_DESCRIBE` (`git describe --tags --always --dirty`), `MOKOSH_BUILD_DATE` (ISO-8601 UTC), `SOURCE_DATE_EPOCH` (`git log -1 --pretty=%ct HEAD`) must be exported and passed as `--build-arg` to the Docker build.
 - **SPEC-10.44** The buildx builder must use the `docker-container` driver, required for cache export; `build-oci-image.yml` obtains it through the shared `<org>/common` `setup-buildx` composite action (builder name `build-oci-image`), which `check-oci-build-cache.nu` accepts in place of an inline `--driver docker-container`.
 - **SPEC-10.45** The image build must use `--cache-from type=gha` and, when not a dry run, `--cache-to type=gha,mode=max,ignore-error=true`; a dry run must use `--load` and skip `--push`/`--cache-to` entirely, so a simulated run never mutates the shared cache.
-- **SPEC-10.46** `create-release.yml` must trigger on `pull_request_target: closed` into `main`, and its `create-release` job must run only `if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release/v')`, calling the reusable workflow `https://<forge-host>/<org>/common/.forgejo/workflows/create-release.yml@main` with `runs-on: ${{ vars.RUNS_ON_OPENSUSE_BASE_MEDIUM }}` and `secrets: inherit`.
+- **SPEC-10.46** `create-release.yml` must trigger on `pull_request_target: closed` into `main`, and its `create-release` job must run only `if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release/v')`, calling the reusable workflow `https://<forge-host>/<org>/common/.forgejo/workflows/create-release.yml@main` with `runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}` and `secrets: inherit`.
 
 ### 10.7 Cache warmup (`.forgejo/workflows/cache-warm.yml`)
 
@@ -6058,9 +6058,9 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 
 - **SPEC-10.106** `app` must be the literal `"mokosh-server"`, used by `common`'s `release_crate` default for a release's `cargo update --package` step.
 - **SPEC-10.107** `compose_service` must be `"server"`, not `common`'s default `"app"` (no compose service in this repo is named `app`).
-- **SPEC-10.108** `clippy_args` must be exactly `"--workspace --all-targets -- -D warnings"`, deliberately never `--all-features`, since `check.yml` compiles only the default feature set.
-- **SPEC-10.109** `compile_step` must be `"check"` (not `"build"`), and `compile_args` must be `"--workspace --all-targets"`.
-- **SPEC-10.110** `test_args` must be exactly `"--workspace --lib"` for the common-driven hook path; the doc-test invocation runs only in CI, never via this variable.
+- **SPEC-10.108** _Retired._ `clippy_args` is no longer read by common's hook flow; CI's `check.yml` invokes clippy directly, so the variable is deleted from the justfile.
+- **SPEC-10.109** _Retired._ `compile_step` and `compile_args` are no longer read by common's hook flow; CI's `check.yml` invokes `cargo check` directly, so the variables are deleted.
+- **SPEC-10.110** _Retired._ `test_args` is no longer read by common's hook flow; CI's `check.yml` invokes `cargo test` directly, so the variable is deleted.
 - **SPEC-10.111** `compose_file` must be the literal `"compose.dev.yml"`, used by every recipe invoking `docker compose --file {{compose_file}}`.
 
 ### 10.15 Dev image (`Dockerfile`)
@@ -6158,7 +6158,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 
 - **SPEC-10.174** `check-rate-limit-helper.nu` must scan every `src/**/*.rs` file and fail if, outside `src/utils/error.rs`, a non-comment line contains `TOO_MANY_REQUESTS` or `AppError::RateLimited`, and must fail (even inside `src/utils/error.rs`) on any line containing the literal `let _ = retry_after`.
 - **SPEC-10.175** `check-route-consumers.nu` must scan `src/modules/*/*.rs` for `.route("<path>", ...)` literals (with any `#[cfg(test)]` module stripped first); a route is exempt if its first static path segment appears as `/<segment>` and every later static segment appears delimiter-bounded (a route with no static segment is exempt) in `$MOKOSH_APPS_DIR/src/**/*.rs` (default `../mokosh-apps`), or if its own file carries a `//`-comment containing both `parity record` and a `YYYY-MM-DD` date and a separate comment naming that exact route literal; under CI (`$CI` set) a missing client checkout is a hard failure, else the check is skipped.
-- **SPEC-10.176** For every job in every `.forgejo/workflows/*.yml` file, `check-runner-labels.nu` must fail a step that installs a toolchain package (`gcc`, `binutils`, `glibc-devel`, `libopenssl-devel`, `build-essential`) via a package manager at run time instead of requesting the dev image; must fail a job that runs `cargo ` natively without `RUNS_ON_OPENSUSE_BASE_HEAVY` in its `runs-on:`; and must fail any `runs-on:` line with no immediately preceding comment justifying its label.
+- **SPEC-10.176** For every job in every `.forgejo/workflows/*.yml` file, `check-runner-labels.nu` must fail a step that installs a toolchain package (`gcc`, `binutils`, `glibc-devel`, `libopenssl-devel`, `build-essential`) via a package manager at run time instead of requesting the dev image; must fail a job that runs `cargo ` natively without `RUNS_ON_OPENSUSE_HEAVY` in its `runs-on:`; and must fail any `runs-on:` line with no immediately preceding comment justifying its label.
 
 ### 10.28 CI gate scripts: OCI cache and publish-tag parity, workspace dependencies
 
@@ -6262,7 +6262,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
   pull request, including one whose only change is comments, because its scanners read git history that such a pull
   request still extends. When `run_gate` is not `true`, `cargo` and `guards` are skipped and none of their compile,
   lint, test or guard steps run for that pull request.
-- **SPEC-10.302**: The `classify` job must run on `${{ vars.RUNS_ON_OPENSUSE_BASE_MEDIUM }}`, check out with
+- **SPEC-10.302**: The `classify` job must run on `${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}`, check out with
   `fetch-depth: 0`, and expose step `classify`'s `run_gate` as a job output. For a `pull_request` event it must run `git
   fetch origin <base_ref>` and classify `FETCH_HEAD` against `HEAD`; when that fetch exits non-zero it must print the
   fetch's stderr and exit 1, failing the job instead of skipping the gate.
@@ -6271,7 +6271,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
   any other output to `true`. For a `push` event whose `github.event.before` is empty or forty zeros it must not
   classify and must set `run_gate=true`; for any other non-pull-request event it must classify `github.event.before`
   against `HEAD`. It must append `run_gate=<true|false>` to `$GITHUB_OUTPUT` and print the same line.
-- **SPEC-10.304**: The `cargo` job must run on `${{ vars.RUNS_ON_OPENSUSE_BASE_HEAVY }}` with `timeout-minutes: 45`, and
+- **SPEC-10.304**: The `cargo` job must run on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}` with `timeout-minutes: 45`, and
   must check out with the default depth and no submodules, because it runs only cargo and one Nushell script that need
   neither `origin/main` history nor `common/common.just`. A run that exceeds 45 minutes fails the job.
 - **SPEC-10.305**: The `cargo` job must run these steps in order, each failing the job on a non-zero exit: set
@@ -6285,7 +6285,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
   is missing or empty, and verify its SHA-256 with `sha256sum --check --strict` on every run, cache hit included, so a
   wrong-version file restored from cache fails the step. The cache key's version literal must be changed together with
   `MACHETE_VERSION`.
-- **SPEC-10.307**: The `guards` job must run on `${{ vars.RUNS_ON_OPENSUSE_BASE_MEDIUM }}` with `timeout-minutes: 15`,
+- **SPEC-10.307**: The `guards` job must run on `${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}` with `timeout-minutes: 15`,
   check out with `fetch-depth: 0` and `submodules: true`, and run no `cargo` command. A run that exceeds 15 minutes
   fails the job.
 - **SPEC-10.308**: The `guards` step `routes` must set output `run=true` only when `git diff --name-only
@@ -6410,11 +6410,11 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
   step and the shard test step run in identical environments.
 - **SPEC-10.334**: `cache-warm.yml` must declare `concurrency` group `${{ github.workflow }}-${{ github.ref }}` with
   `cancel-in-progress: true`, so back-to-back merges leave only the newest `main` commit warming the cache.
-- **SPEC-10.335**: The `warm-check` job must run on `${{ vars.RUNS_ON_OPENSUSE_DEV_LATEST }}` with `timeout-minutes:
+- **SPEC-10.335**: The `warm-check` job must run on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}` with `timeout-minutes:
   20`, check out with `submodules: true`, set `CARGO_BUILD_JOBS` to `nproc/2`, and run `cargo clippy --workspace
   --all-targets -- -D warnings`, `cargo test --no-run --workspace --lib` and `cargo test --workspace --doc`. The doc
   tests execute, because cargo rejects `--no-run` for them; it runs no lib test and no `cargo check`.
-- **SPEC-10.336**: The `warm-integration` job must run on `${{ vars.RUNS_ON_OPENSUSE_DEV_LATEST }}` with
+- **SPEC-10.336**: The `warm-integration` job must run on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}` with
   `timeout-minutes: 30` and env `SQLX_OFFLINE=true`, `RUST_BACKTRACE=1`, start no Postgres service, install the same
   pinned nextest as `integration.yml`, and run `cargo nextest archive --archive-file /tmp/nextest-archive.tar.zst
   --workspace --tests`, discarding the archive: the job exists only to fill the build cache.
@@ -6677,6 +6677,59 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
   newline.
 - **SPEC-10.391**: `check-docker` and `build-docker` must pass `MOKOSH_BUILD_DATE` formatted `%Y-%m-%dT%H:%M:%SZ` and
   expressed in UTC, because the trailing `Z` asserts UTC, matching the CI build's `date --utc` value.
+
+### 10.49 Develop branch model
+
+Mokosh-server adopts the develop branch model (mirror storefront SF-1046 and bunyip SPEC-3.40): every change merges
+into `develop` by pull request, a person merges `develop` into `main` on their own cadence, and CI splits the work by
+trigger so a pull request runs only a fast minimal gate while a push to either long-lived branch runs the full gate. A
+push to `develop` publishes `mokosh-server:latest` via `build-oci-image.yml`; a push to `main` runs the same full build
+gate but the image publisher dry-runs, so `:latest` has one owner (`develop`) and cannot flip on `main`. Tag pushes
+`v*` publish `:vX.Y.Z` unchanged.
+
+SPEC-10.49 supersedes the earlier PMS-825 / DEV-612 position that `check.yml` must not carry a `push:` trigger. That
+position was defensible when `main` was the only long-lived branch and no publishing branch was allow-listed; `develop`
+is now allow-listed in `oci-build/get-tags.nu` and must therefore run the full gate on push.
+
+- **SPEC-10.49.1** The Check workflow must declare a `check` job that runs only on `pull_request`. It must call the
+  shared `check-rust` composite action with `fmt_and_clippy_only: "true"`, so only fmt and clippy run; the Compile and
+  Unit tests steps the composite action otherwise runs are skipped.
+- **SPEC-10.49.2** The Check workflow must declare a `check-full` job that runs only on `push`. It must call the same
+  `check-rust` composite action without that input, so the full suite (Compile, Unit tests, and every guard the
+  composite action runs) executes.
+- **SPEC-10.49.3** The Check workflow's `push:` trigger must list exactly the branches `develop` and `main`.
+- **SPEC-10.49.4** The Check workflow's `pull_request:` trigger must list exactly the branches `develop` and `main`.
+- **SPEC-10.49.5** The Check workflow's `concurrency` must cancel only on `pull_request`. A push to `develop` or
+  `main` must never be cancelled by another concurrent push, so the merge commit that produces `:latest` always runs to
+  completion.
+- **SPEC-10.49.6** The Check workflow must declare a `dependency-scan` job that runs only on `push`, on
+  `vars.RUNS_ON_OPENSUSE_MEDIUM`, and runs `cargo audit --file Cargo.lock`. It is distinct from any scheduled or
+  release-time scan a separate workflow performs: this one catches an advisory landing between merges.
+- **SPEC-10.49.7** The image build workflow `build-oci-image.yml` (SPEC-10.6) must trigger on `push` to `develop` and
+  `main`, on `tags: v*`, and on `workflow_dispatch`. It must resolve the publish mode from the trigger as:
+  `workflow_dispatch` is `dry-run`, a `tag` push is `release`, a push to `develop` is `latest`, a push to `main` is
+  `dry-run`. Any other trigger must fail the resolver.
+- **SPEC-10.49.7a** `oci-build/get-tags.nu` must recognise `develop` and `main` as the long-lived publishing branches
+  via the mode resolver (`latest` for `develop`, `dry-run` for `main`), not via `BRANCH_ALLOW_LIST`.
+  `BRANCH_ALLOW_LIST` governs only the secondary `branch`-mode staging branches; `develop` and `main` are the two
+  branches handled directly by mode. `scripts/check-oci-publish-tags.nu` must therefore accept `develop` and `main` as
+  publishing branches and must not require either to appear in `BRANCH_ALLOW_LIST`.
+- **SPEC-10.49.8** The integration test workflow `integration.yml` (SPEC-10.3) must trigger on `push` to `develop` and
+  `main`, and on `pull_request` against both, so the Postgres-backed suite runs on the same trigger set as the Check
+  workflow.
+- **SPEC-10.49.9** The cache-warm workflow `cache-warm.yml` (SPEC-10.7) must trigger on `push` to both `develop` and
+  `main`, so the shared build cache primes after a merge into either long-lived branch.
+- **SPEC-10.49.10** The end-to-end gate `e2e.yml` (SPEC-10.5) must trigger on `develop` and `main`. Routing `develop`
+  runs to a separate staging environment distinct from `main`'s staging route is deliberately deferred: both branches
+  route to the same staging target in this section's intended state, and `main`'s route to production stays unchanged.
+- **SPEC-10.49.11** The documentation publishing workflow `publish-docs.yml` must trigger on `push` to `develop` and
+  `main`. Both branches publish to the same `docs.a8n.systems` target in this section's intended state; splitting to a
+  separate staging docs target is deferred.
+- **SPEC-10.49.12** The post-merge guards workflow `post-merge-guards.yml` (SPEC-10.2) must trigger on `push` to
+  `develop` and `main`, so the migration-immutability guard runs for both branches.
+- **SPEC-10.49.13** `scripts/check-develop-model.nu` must read the workflow files above and fail when the trigger set,
+  the PR vs push split, the concurrency rule, or the image-publisher mode table drifts from SPEC-10.49.3 through
+  SPEC-10.49.12. It must run from the Check workflow's `guards` job and must be a dependency of `just check`.
 
 ## 11. Non-functional behavior
 
