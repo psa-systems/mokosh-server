@@ -30,9 +30,13 @@
 
 name: Post-merge guards
 
+# SPEC-10.49.12: run after a merge into develop or main. The cross-branch
+# invariants the per-PR check cannot prove land on BOTH long-lived branches,
+# so both need the post-merge pass.
 on:
   push:
     branches:
+      - develop
       - main
 
 jobs:

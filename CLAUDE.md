@@ -9,9 +9,12 @@ Mokosh Server: PSA (Professional Services Automation) REST API for MSPs. Rust + 
 - `mokosh-server`: long-running HTTP API (`src/main.rs`).
 - `mokosh-bootstrap`: one-shot CLI for first-run Infisical setup and OIDC client registration (`src/bin/mokosh-bootstrap.rs`).
 
-### Post-bump setup
+### Branch model
 
-After the latest common bump: re-run `just install-hooks` and export `INTERNAL_NAMES_PROJECT_KEYS` (plus `_HOSTS`, `_IPS`, `_REPOS`) in the dev shell (PSTD-1.2.8). CI stays green; the local `pre-push` will fail on the ~11,000 pre-existing `KEY-<digits>` refs until a follow-up cleans them.
+Changes merge into `develop` by PR. Push to `develop` publishes
+`mokosh-server:latest`; push to `main` dry-runs the image. PRs run
+fmt + clippy only. See SPEC-10.49. Post-bump: `just install-hooks`
+and set `INTERNAL_NAMES_PROJECT_KEYS` in the dev shell (PSTD-1.2.8).
 
 ## Common commands
 

@@ -6678,6 +6678,59 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 - **SPEC-10.391**: `check-docker` and `build-docker` must pass `MOKOSH_BUILD_DATE` formatted `%Y-%m-%dT%H:%M:%SZ` and
   expressed in UTC, because the trailing `Z` asserts UTC, matching the CI build's `date --utc` value.
 
+### 10.49 Develop branch model
+
+Mokosh-server adopts the develop branch model (mirror storefront SF-1046 and bunyip SPEC-3.40): every change merges
+into `develop` by pull request, a person merges `develop` into `main` on their own cadence, and CI splits the work by
+trigger so a pull request runs only a fast minimal gate while a push to either long-lived branch runs the full gate. A
+push to `develop` publishes `mokosh-server:latest` via `build-oci-image.yml`; a push to `main` runs the same full build
+gate but the image publisher dry-runs, so `:latest` has one owner (`develop`) and cannot flip on `main`. Tag pushes
+`v*` publish `:vX.Y.Z` unchanged.
+
+SPEC-10.49 supersedes the earlier PMS-825 / DEV-612 position that `check.yml` must not carry a `push:` trigger. That
+position was defensible when `main` was the only long-lived branch and no publishing branch was allow-listed; `develop`
+is now allow-listed in `oci-build/get-tags.nu` and must therefore run the full gate on push.
+
+- **SPEC-10.49.1** The Check workflow must declare a `check` job that runs only on `pull_request`. It must call the
+  shared `check-rust` composite action with `fmt_and_clippy_only: "true"`, so only fmt and clippy run; the Compile and
+  Unit tests steps the composite action otherwise runs are skipped.
+- **SPEC-10.49.2** The Check workflow must declare a `check-full` job that runs only on `push`. It must call the same
+  `check-rust` composite action without that input, so the full suite (Compile, Unit tests, and every guard the
+  composite action runs) executes.
+- **SPEC-10.49.3** The Check workflow's `push:` trigger must list exactly the branches `develop` and `main`.
+- **SPEC-10.49.4** The Check workflow's `pull_request:` trigger must list exactly the branches `develop` and `main`.
+- **SPEC-10.49.5** The Check workflow's `concurrency` must cancel only on `pull_request`. A push to `develop` or
+  `main` must never be cancelled by another concurrent push, so the merge commit that produces `:latest` always runs to
+  completion.
+- **SPEC-10.49.6** The Check workflow must declare a `dependency-scan` job that runs only on `push`, on
+  `vars.RUNS_ON_OPENSUSE_MEDIUM`, and runs `cargo audit --file Cargo.lock`. It is distinct from any scheduled or
+  release-time scan a separate workflow performs: this one catches an advisory landing between merges.
+- **SPEC-10.49.7** The image build workflow `build-oci-image.yml` (SPEC-10.6) must trigger on `push` to `develop` and
+  `main`, on `tags: v*`, and on `workflow_dispatch`. It must resolve the publish mode from the trigger as:
+  `workflow_dispatch` is `dry-run`, a `tag` push is `release`, a push to `develop` is `latest`, a push to `main` is
+  `dry-run`. Any other trigger must fail the resolver.
+- **SPEC-10.49.7a** `oci-build/get-tags.nu` must recognise `develop` and `main` as the long-lived publishing branches
+  via the mode resolver (`latest` for `develop`, `dry-run` for `main`), not via `BRANCH_ALLOW_LIST`.
+  `BRANCH_ALLOW_LIST` governs only the secondary `branch`-mode staging branches; `develop` and `main` are the two
+  branches handled directly by mode. `scripts/check-oci-publish-tags.nu` must therefore accept `develop` and `main` as
+  publishing branches and must not require either to appear in `BRANCH_ALLOW_LIST`.
+- **SPEC-10.49.8** The integration test workflow `integration.yml` (SPEC-10.3) must trigger on `push` to `develop` and
+  `main`, and on `pull_request` against both, so the Postgres-backed suite runs on the same trigger set as the Check
+  workflow.
+- **SPEC-10.49.9** The cache-warm workflow `cache-warm.yml` (SPEC-10.7) must trigger on `push` to both `develop` and
+  `main`, so the shared build cache primes after a merge into either long-lived branch.
+- **SPEC-10.49.10** The end-to-end gate `e2e.yml` (SPEC-10.5) must trigger on `develop` and `main`. Routing `develop`
+  runs to a separate staging environment distinct from `main`'s staging route is deliberately deferred: both branches
+  route to the same staging target in this section's intended state, and `main`'s route to production stays unchanged.
+- **SPEC-10.49.11** The documentation publishing workflow `publish-docs.yml` must trigger on `push` to `develop` and
+  `main`. Both branches publish to the same `docs.a8n.systems` target in this section's intended state; splitting to a
+  separate staging docs target is deferred.
+- **SPEC-10.49.12** The post-merge guards workflow `post-merge-guards.yml` (SPEC-10.2) must trigger on `push` to
+  `develop` and `main`, so the migration-immutability guard runs for both branches.
+- **SPEC-10.49.13** `scripts/check-develop-model.nu` must read the workflow files above and fail when the trigger set,
+  the PR vs push split, the concurrency rule, or the image-publisher mode table drifts from SPEC-10.49.3 through
+  SPEC-10.49.12. It must run from the Check workflow's `guards` job and must be a dependency of `just check`.
+
 ## 11. Non-functional behavior
 
 ### 11.1 Logging and diagnostics
