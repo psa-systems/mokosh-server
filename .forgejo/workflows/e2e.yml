@@ -34,13 +34,18 @@
 # (10 consecutive green post-merge runs) before flipping that switch.
 name: E2E
 
-# SPEC-10.28: push main, pull_request main, manual dispatch with environment choice
+# SPEC-10.28, SPEC-10.49.10: push + pull_request against develop and main, manual dispatch with environment choice
+# Deferral: develop and main both resolve to the staging target today. Routing
+# develop to a separate "pre-staging" environment, distinct from main's staging
+# route, is a follow-up not in scope here.
 on:
   push:
     branches:
+      - develop
       - main
   pull_request:
     branches:
+      - develop
       - main
   workflow_dispatch:
     inputs:

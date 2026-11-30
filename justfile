@@ -73,7 +73,7 @@ default:
 # SPEC-10.55
 [doc("Run every check.yml gate except its cargo test steps: the repo guards plus compile, clippy and fmt.")]
 [group: 'check']
-check: check-compile check-clippy check-fmt check-migrations check-migration-immutability check-migration-versions-against-base check-guarded-content-migrations check-pool-safety check-validate-parity check-route-consumers check-mail-copy check-rate-limit-helper check-runner-labels check-oci-cache check-oci-publish-tags check-workspace-deps check-unused-deps check-env-example check-build-target-storage check-doc-recipes check-config-doc-paths check-config-docs check-doc-links check-claude-md
+check: check-compile check-clippy check-fmt check-migrations check-migration-immutability check-migration-versions-against-base check-guarded-content-migrations check-pool-safety check-validate-parity check-route-consumers check-mail-copy check-rate-limit-helper check-runner-labels check-oci-cache check-oci-publish-tags check-develop-model check-workspace-deps check-unused-deps check-env-example check-build-target-storage check-doc-recipes check-config-doc-paths check-config-docs check-doc-links check-claude-md
 
 # Keep docs/configuration.md's Required / Added in facts and changelog true to
 # the registry and src/config/variables.toml (PMS-1442).
@@ -307,6 +307,16 @@ check-oci-cache:
 [group: 'check']
 check-oci-publish-tags:
     nu scripts/check-oci-publish-tags.nu
+
+# Guard the develop branch model shape across check.yml, build-oci-image.yml,
+# integration.yml, cache-warm.yml, e2e.yml, publish-docs.yml,
+# post-merge-guards.yml and oci-build/get-tags.nu (SPEC-10.49.13).
+# SPEC-10.49.13
+[doc("Fail if any workflow drifts from the develop branch model shape (SPEC-10.49).")]
+[group: 'check']
+check-develop-model:
+    nu scripts/check-develop-model.nu --self-test
+    nu scripts/check-develop-model.nu
 
 # Keep [workspace.dependencies] describing what the workspace shares (PMS-785).
 # Fails if an entry is inherited by no member, or if a member re-pins a crate
