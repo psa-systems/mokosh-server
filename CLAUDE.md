@@ -9,6 +9,10 @@ Mokosh Server: PSA (Professional Services Automation) REST API for MSPs. Rust + 
 - `mokosh-server`: long-running HTTP API (`src/main.rs`).
 - `mokosh-bootstrap`: one-shot CLI for first-run Infisical setup and OIDC client registration (`src/bin/mokosh-bootstrap.rs`).
 
+### Post-bump setup
+
+After the latest common bump: re-run `just install-hooks` and export `INTERNAL_NAMES_PROJECT_KEYS` (plus `_HOSTS`, `_IPS`, `_REPOS`) in the dev shell (PSTD-1.2.8). CI stays green; the local `pre-push` will fail on the ~11,000 pre-existing `KEY-<digits>` refs until a follow-up cleans them.
+
 ## Common commands
 
 All driven through `just` (see `justfile`). Needs `just`, Nushell `0.112.2`, Docker + Compose v2, Rust `1.98.1` (the patch `rust-toolchain.toml` pins, so rustfmt and clippy match CI), `sqlx-cli`, and `cargo-machete` for the unused-dependency gate.
