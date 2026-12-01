@@ -30,6 +30,11 @@
 
 name: Post-merge guards
 
+# SPEC-10.49.12 (PMS-1730): run after a merge into main only. The guards
+# here (migration prefix uniqueness and immutability) matter on the branch
+# that releases publish from. A develop push would see the same migrations
+# the next main merge will carry, and this guard is cheap to run once per
+# promotion rather than twice.
 on:
   push:
     branches:
