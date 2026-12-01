@@ -43,12 +43,9 @@ fn mint_legacy_access_token(
         sid: session_id,
         mid: None,
     };
-    encode(
-        &Header::default(),
-        &claims,
-        &EncodingKey::from_secret(TEST_JWT_SECRET.as_bytes()),
-    )
-    .expect("mint legacy JWT")
+    let encoding_key = EncodingKey::from_secret(TEST_JWT_SECRET.as_bytes())
+        .expect("TEST_JWT_SECRET must be non-empty");
+    encode(&Header::default(), &claims, &encoding_key).expect("mint legacy JWT")
 }
 
 async fn insert_tenant(pool: &PgPool, name: &str, slug: &str) -> Uuid {
