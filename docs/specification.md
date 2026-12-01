@@ -6723,8 +6723,13 @@ is now allow-listed in `oci-build/get-tags.nu` and must therefore run the full g
   runs to a separate staging environment distinct from `main`'s staging route is deliberately deferred: both branches
   route to the same staging target in this section's intended state, and `main`'s route to production stays unchanged.
 - **SPEC-10.49.11** The documentation publishing workflow `publish-docs.yml` must trigger on `push` to `develop` and
-  `main`. Both branches publish to the same `docs.a8n.systems` target in this section's intended state; splitting to a
-  separate staging docs target is deferred.
+  `main`. Both branches publish to the same staging docs target, read from the org variable `DOCS_STAGING_URL`, with
+  the staging docs secret; splitting develop to its own staging docs target is deferred. A `workflow_dispatch` with
+  input `target: staging` from `develop` or `main` publishes the same way.
+- **SPEC-10.49.11a** `publish-docs.yml` must publish to production only from a `v*` tag push or a `workflow_dispatch`
+  with input `target: production` from `main`, reading the URL from the org variable `DOCS_PRODUCTION_URL` and the
+  token from the org secret `DOCS_PSA_SYSTEMS_MOKOSH_SERVER`. Any other ref must fail the job before it pushes. Each
+  job must fail before pushing when its URL variable is empty, and `docs/public/sarracenia.toml` must not name a URL.
 - **SPEC-10.49.12** The post-merge guards workflow `post-merge-guards.yml` (SPEC-10.2) must trigger on `push` to
   `develop` and `main`, so the migration-immutability guard runs for both branches.
 - **SPEC-10.49.13** `scripts/check-develop-model.nu` must read the workflow files above and fail when the trigger set,

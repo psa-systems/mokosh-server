@@ -1,6 +1,7 @@
-# Publishes mokosh-server's user-facing docs to docs.a8n.systems/docs/mokosh-server.
+# Publishes mokosh-server's user-facing docs under /docs/mokosh-server. The
+# Storefront URL comes from SARRACENIA_STOREFRONT_URL, set by publish-docs.yml.
 # The publish-docs workflow cd's into this directory before running sarracenia
-# push, so docs/public/ is the walk root. The sidebar on docs.a8n.systems shows
+# push, so docs/public/ is the walk root. The docs site sidebar shows
 # content directly under "Mokosh server" with no "Docs" or "Public" intermediate
 # layers. docs/ outside public/ (invariants/, dev-docs/, specification.md,
 # ROADMAP.md, architecture.md, providers.md, etc.) is internal engineering
@@ -12,5 +13,4 @@ include = ["**/*.md"]
 exclude = []
 
 [storefront]
-url = "https://docs.a8n.systems"
 site = "docs"
