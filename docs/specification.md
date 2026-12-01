@@ -6682,15 +6682,16 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 
 Mokosh-server adopts the develop branch model (mirror storefront SF-1046 and bunyip SPEC-3.40): every change merges
 into `develop` by pull request, a person merges `develop` into `main` on their own cadence, and CI splits the work by
-trigger so a pull request runs only a fast minimal gate while a push to `develop` runs the full gate. A push to
-`develop` publishes `mokosh-server:latest` via `build-oci-image.yml`. Tag pushes `v*` publish `:vX.Y.Z` unchanged.
+trigger so a pull request runs only a fast minimal gate while a push to `develop` runs the full test gate. A push to
+`main` publishes `mokosh-server:latest` via `build-oci-image.yml`. Tag pushes `v*` publish `:vX.Y.Z` unchanged.
 
-Under the trimmed model (PMS-1730) a push to `main` runs only the lightweight set: `classify`, `guards`, `secrets`,
-`post-merge-guards` and `publish-docs` (plus `cache-warm`). The heavy jobs (`check-full`, `dependency-scan`, every
-Integration job, `E2E / Playwright against staging`, OCI image build) run only on push to `develop`, because a
-develop -> main merge promotes commits that already passed the full gate on develop's push. Re-running the full gate
-on main would be a 30-60 minute duplication per promotion, which defeats the purpose of the split. The lightweight
-jobs still run on main to catch post-merge drift (a broken merge resolution or a migration ordering problem that only
+Under the inverted trimmed model (PMS-1730) `develop` owns the test gate and `main` owns the image. A push to
+`develop` runs the heavy jobs (`check-full`, `dependency-scan`, every Integration job, `E2E / Playwright against
+staging`) so a develop -> main merge is a promotion of already-gated commits; it does NOT re-run those heavy jobs on
+main. A push to `main` runs only the lightweight set (`classify`, `guards`, `secrets`, `post-merge-guards`,
+`publish-docs`, `cache-warm`) plus the OCI image build that publishes `:latest`. Re-running the full test gate on main
+would be a 30-60 minute duplication per promotion, which defeats the purpose of the split. The lightweight jobs still
+run on main to catch post-merge drift (a broken merge resolution or a migration ordering problem that only
 materialises when main sees the combined history).
 
 SPEC-10.49 supersedes the earlier PMS-825 / DEV-612 position that `check.yml` must not carry a `push:` trigger. That
@@ -6714,15 +6715,15 @@ run the full gate on push. The `main`-side push remains, but the heavy jobs gate
 - **SPEC-10.49.6** The Check workflow must declare a `dependency-scan` job that runs only on a push to `develop`
   (`if: github.event_name == 'push' && github.ref == 'refs/heads/develop'`), on `vars.RUNS_ON_OPENSUSE_MEDIUM`, and
   runs `cargo audit --file Cargo.lock`. It catches an advisory landing between weekly scans.
-- **SPEC-10.49.7** The image build workflow `build-oci-image.yml` (SPEC-10.6) must trigger on `push` to `develop`,
+- **SPEC-10.49.7** The image build workflow `build-oci-image.yml` (SPEC-10.6) must trigger on `push` to `main`,
   on `tags: v*`, and on `workflow_dispatch`. It must resolve the publish mode from the trigger as:
-  `workflow_dispatch` is `dry-run`, a `tag` push is `release`, a push to `develop` is `latest`. Any other trigger
-  must fail the resolver. A push to `main` is not a publishing trigger: the develop -> main merge promotes commits
-  that already built as `:latest` on develop's push.
-- **SPEC-10.49.7a** `oci-build/get-tags.nu` must recognise `develop` as the only long-lived publishing branch via
-  the mode resolver (`latest` for `develop`). `BRANCH_ALLOW_LIST` governs only the secondary `branch`-mode staging
-  branches. `scripts/check-oci-publish-tags.nu` must accept `develop` and the `refs/tags/v*` set as publishing refs,
-  and must not require `main` to appear anywhere in the build workflow.
+  `workflow_dispatch` is `dry-run`, a `tag` push is `release`, a push to `main` is `latest`. Any other trigger must
+  fail the resolver. A push to `develop` is not a publishing trigger: develop runs the heavy test gate but the
+  promotion to the production image happens on the develop -> main merge.
+- **SPEC-10.49.7a** `oci-build/get-tags.nu` must recognise `main` as the only long-lived publishing branch via the
+  mode resolver (`latest` for `main`). `BRANCH_ALLOW_LIST` governs only the secondary `branch`-mode staging
+  branches. `scripts/check-oci-publish-tags.nu` must accept `main` and the `refs/tags/v*` set as publishing refs,
+  and must not require `develop` to appear anywhere in the build workflow.
 - **SPEC-10.49.8** The integration test workflow `integration.yml` (SPEC-10.3) must trigger on `push` to `develop`
   only, and on `pull_request` against `develop` and `main`. The Postgres-backed suite still gates every PR, but it
   runs only once per promotion (on develop's push, before `:latest` moves).

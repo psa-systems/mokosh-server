@@ -3,24 +3,23 @@
 # Build OCI image and push to Forgejo Container Registry.
 #
 # Triggers (SPEC-10.49.7):
-# - A push to `develop` publishes only `:latest` (that is what staging runs).
+# - A push to `main` publishes only `:latest` (that is what production pulls).
 # - A published Forgejo release `vX.Y.Z` (tag push `v*`) publishes only
 #   `:vX.Y.Z`.
 # - A manual `workflow_dispatch` dry-runs unless `dry_run: false`.
 #
-# PMS-1730 removed `main` from the push list. The develop -> main merge
-# promotes commits that already built as `:latest` from develop's push, so a
-# second 20-30 minute buildx on main would be pure duplication. `main` is now
-# a pointer-only branch for this workflow; the next release tag is what cuts
-# the next versioned image.
+# PMS-1730 moved the publisher off `develop`: develop runs the heavy test
+# gate but owns no registry tag, and `main` owns `:latest`. A develop -> main
+# merge is what promotes the staging build into production; running the
+# publisher on both would double the buildx time.
 name: Build OCI container
 
 
-# SPEC-10.49.7: develop pushes, v* tags, and manual dispatch
+# SPEC-10.49.7: main pushes, v* tags, and manual dispatch
 on:
   push:
     branches:
-      - "develop"
+      - "main"
     tags:
       - "v*"
     paths:
@@ -48,7 +47,7 @@ on:
         type: string
         default: ""
 
-# PMS-1633: collapse back-to-back develop pushes (only the newest `:latest`
+# PMS-1633: collapse back-to-back main pushes (only the newest `:latest`
 # matters) but NEVER cancel a tag build. Each v* tag maps to one commit whose
 # published image is required, and a cancelled tag run leaves the registry
 # missing that version. Group includes the ref so tag runs are already
@@ -63,11 +62,11 @@ concurrency:
 jobs:
   build-and-push:
     name: Build and push mokosh-server image
-    # develop and version tags are the publishing refs. develop writes
-    # :latest; tag runs publish :vX.Y.Z. A workflow_dispatch from any other
-    # ref still reaches the resolver, which rejects an unknown ref.
-    # SPEC-10.49.7, SPEC-10.40: develop and v* tags are the publishing refs (PMS-1730).
-    if: github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/v')
+    # main and version tags are the publishing refs. main writes :latest;
+    # tag runs publish :vX.Y.Z. A workflow_dispatch from any other ref
+    # still reaches the resolver, which rejects an unknown ref.
+    # SPEC-10.49.7, SPEC-10.40: main and v* tags are the publishing refs (PMS-1730).
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     # Base label: the musl compile happens inside `docker buildx`, so the runner
     # only needs docker, nu and git. Nothing compiles natively here.
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
@@ -113,13 +112,15 @@ jobs:
         run: |
           # Derive the publish mode from the trigger, never from git describe:
           # - a tag ref      -> release (publishes :vX.Y.Z only)
-          # - push develop   -> latest  (publishes :latest; develop owns it)
+          # - push main      -> latest  (publishes :latest; main owns it)
           # - dispatch       -> dry-run (operator opts in with dry_run: false)
           # - anything else  -> error
-          # PMS-1730 removed the push-to-main branch from this resolver: main
-          # is no longer a publishing ref here, so a push to main cannot reach
-          # this job at all (see the `if:` guard above). The dispatch branch
-          # stays, covering the rare operator case of a forced :latest rebuild.
+          # PMS-1730 flipped the publisher off `develop` and onto `main`: the
+          # develop -> main merge promotes a staging-tested commit into the
+          # production image. A push to develop cannot reach this job at all
+          # (see the `if:` guard above); develop still runs the heavy test
+          # gate in check.yml / integration.yml. The dispatch branch stays,
+          # covering the rare operator case of a forced :latest rebuild.
           let event = "${{ github.event_name }}"
           let ref_type = "${{ github.ref_type }}"
           let ref_name = "${{ github.ref_name }}"
@@ -128,14 +129,14 @@ jobs:
             "dry-run"
           } else if $ref_type == "tag" {
             "release"
-          } else if $event == "push" and $ref_name == "develop" {
+          } else if $event == "push" and $ref_name == "main" {
             "latest"
           } else {
             error make { msg: $"[build-oci-image] unexpected trigger: event=($event) ref_type=($ref_type) ref_name=($ref_name)" }
           }
           # dry_run is true only for a workflow_dispatch whose input is not
-          # explicitly "false". Push to develop and tag releases publish for
-          # real; a push to main cannot reach this step (see `if:` above).
+          # explicitly "false". Push to main and tag releases publish for
+          # real; a push to develop cannot reach this step (see `if:` above).
           let dry_run = (
             $event == "workflow_dispatch" and "${{ inputs.dry_run }}" != "false"
           )

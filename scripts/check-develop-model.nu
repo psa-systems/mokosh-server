@@ -89,15 +89,15 @@ def run-check-yml [body: string]: nothing -> list<string> {
 def run-image-build-yml [body: string]: nothing -> list<string> {
     mut failures = []
 
-    # PMS-1730: develop must be in push.branches; main must NOT be.
-    if not (line-is-branch-entry $body "develop") {
-        $failures = ($failures | append $"build-oci-image.yml: push.branches must include develop \(SPEC-10.49.7\)")
+    # PMS-1730 (inverted): main must be in push.branches; develop must NOT be.
+    if not (line-is-branch-entry $body "main") {
+        $failures = ($failures | append $"build-oci-image.yml: push.branches must include main \(SPEC-10.49.7\)")
     }
-    if (line-is-branch-entry $body "main") {
-        $failures = ($failures | append $"build-oci-image.yml: push.branches must NOT include main; main is not a publishing ref \(SPEC-10.49.7, PMS-1730\)")
+    if (line-is-branch-entry $body "develop") {
+        $failures = ($failures | append $"build-oci-image.yml: push.branches must NOT include develop; develop is not a publishing ref \(SPEC-10.49.7, PMS-1730\)")
     }
     for marker in [
-        '$ref_name == "develop"'
+        '$ref_name == "main"'
         '"latest"'
     ] {
         if not ($body | str contains $marker) {
