@@ -34,13 +34,20 @@
 # (10 consecutive green post-merge runs) before flipping that switch.
 name: E2E
 
-# SPEC-10.28: push main, pull_request main, manual dispatch with environment choice
+# SPEC-10.28, SPEC-10.49.10: push + pull_request against develop and main, manual dispatch with environment choice
+# Deferral: develop and main both resolve to the staging target today. Routing
+# develop to a separate "pre-staging" environment, distinct from main's staging
+# route, is a follow-up not in scope here.
 on:
+  # PMS-1730: push to develop only. The develop -> main merge promotes commits
+  # that already passed this e2e on develop's push, so re-running on main is
+  # duplication. A manual dispatch is still available for a main-side re-run.
   push:
     branches:
-      - main
+      - develop
   pull_request:
     branches:
+      - develop
       - main
   workflow_dispatch:
     inputs:
@@ -71,7 +78,7 @@ jobs:
     # the Playwright browser binaries plus their system libraries. Nothing here
     # compiles, but base carries none of that toolchain.
     # SPEC-10.30: heavy label, 20 minute bound, e2e working directory
-    runs-on: ${{ vars.RUNS_ON_OPENSUSE_BASE_HEAVY }}
+    runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
 
     # Backstop, not a target (PMS-829): 42 green runs over the same window took
     # 1.2-4.2 minutes, median 2.0. The bound is generous against that because
@@ -162,7 +169,7 @@ jobs:
       - name: Report the runner's shared memory and fonts
         # PMS-1408: the two runner facts the chromium quarantine turned on, in
         # the log, because neither is knowable from any repository. The image and
-        # the container options come from `vars.RUNS_ON_OPENSUSE_BASE_HEAVY` and
+        # the container options come from `vars.RUNS_ON_OPENSUSE_HEAVY` and
         # the forgejo-runner config on the host, so a job log is the only place
         # that records what a given run actually got.
         #
