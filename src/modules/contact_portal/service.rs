@@ -1866,12 +1866,10 @@ impl ContactAuthService {
         // so a mis-typ'd token gets a 401 with a clearer error path.
         validation.required_spec_claims.clear();
         validation.required_spec_claims.insert("exp".to_string());
-        let data = decode::<ContactJwtClaims>(
-            token,
-            &DecodingKey::from_secret(self.jwt_secret.as_bytes()),
-            &validation,
-        )
-        .map_err(|_| AppError::Unauthorized)?;
+        let decoding_key = DecodingKey::from_secret(self.jwt_secret.as_bytes())
+            .map_err(|_| AppError::internal("jwt decoding key: empty secret"))?;
+        let data = decode::<ContactJwtClaims>(token, &decoding_key, &validation)
+            .map_err(|_| AppError::Unauthorized)?;
         if data.claims.token_type != CONTACT_TOKEN_TYP {
             return Err(AppError::Unauthorized);
         }
@@ -2134,12 +2132,10 @@ impl ContactAuthService {
             iat: now.timestamp(),
             exp: exp.timestamp(),
         };
-        let token = encode(
-            &Header::default(),
-            &claims,
-            &EncodingKey::from_secret(self.jwt_secret.as_bytes()),
-        )
-        .map_err(|e| AppError::Internal(format!("jwt encode: {e}")))?;
+        let encoding_key = EncodingKey::from_secret(self.jwt_secret.as_bytes())
+            .map_err(|e| AppError::Internal(format!("jwt encoding key: {e}")))?;
+        let token = encode(&Header::default(), &claims, &encoding_key)
+            .map_err(|e| AppError::Internal(format!("jwt encode: {e}")))?;
         Ok((token, exp))
     }
 
