@@ -31,31 +31,24 @@ app := "mokosh-server"
 # SPEC-10.107
 compose_service := "server"
 
-# `--workspace`, and deliberately NOT common's default `--all-features`: the
-# crate is feature-gated (`multi-tenant`, `server`) and check.yml compiles the
-# default set, so `--all-features` would have the hook and CI disagree.
-# SPEC-10.108
-clippy_args := "--workspace --all-targets -- -D warnings"
-
-# The forked recipe ran `cargo check`, not `cargo build`: this crate's binaries
-# are expensive to link and check.yml's compile step is a check too.
-# SPEC-10.109
-compile_step := "check"
-compile_args := "--workspace --all-targets"
-
-# `--workspace --lib` is what the forked recipe ran for unit tests. Its SECOND
-# test step, `cargo test --workspace --doc`, has no expression here: common's
-# full suite (`just pre-push` under the default `hook_layout`) runs exactly one
-# `cargo test {{ test_args }}`, and cargo refuses `--lib --doc` in one
-# invocation. Doc tests therefore run in CI (check.yml's `Doc tests` step) and
-# no longer in the hook; PC-70 asks common for the second invocation, and this
-# line goes back to carrying both when it lands.
-# SPEC-10.110
-test_args := "--workspace --lib"
+# common's hook rework retired the compiling steps from pre-push, so the
+# variables that drove them (clippy_args, compile_step, compile_args,
+# test_args) are no longer read; CI's check.yml invokes its own cargo steps.
+# SPEC-10.108, SPEC-10.109, SPEC-10.110 are retired alongside those variables
+# (see docs/specification.md).
 
 # `dev_extra_volumes` is deliberately unset: it configures common's `dev-clean`,
 # and this repo keeps its own (it removes four named volumes and prints a
 # per-volume line). A value here would be read by nothing.
+
+# Kingfisher has no ignore-file mechanism of its own, so it does not read
+# `.noseyparker-ignore.txt`; these mirror that file's own `.forgejo/workflows/`
+# entry (the CI service postgres default superuser login against a
+# container-scoped database that lives only for the duration of the job) and
+# `justfile` entry (the DB-URL strings are Nushell variable templates that
+# resolve to generated values at run time, never shipped as literals) so
+# kingfisher does not flag the same already-reviewed false positives.
+secrets_kingfisher_excludes := ".forgejo/workflows/ justfile"
 
 # The local `build`, `build-docker`, `check`, `check-clippy`, `check-docker`,
 # `check-fmt`, `default`, `dev-clean`, `dev-clean-all`, `ensure-env`, `fmt`
@@ -89,7 +82,7 @@ default:
 # SPEC-10.55
 [doc("Run every check.yml gate except its cargo test steps: the repo guards plus compile, clippy and fmt.")]
 [group: 'check']
-check: check-compile check-clippy check-fmt check-migrations check-migration-immutability check-migration-versions-against-base check-guarded-content-migrations check-pool-safety check-validate-parity check-route-consumers check-mail-copy check-rate-limit-helper check-runner-labels check-oci-cache check-oci-publish-tags check-workspace-deps check-unused-deps check-env-example check-build-target-storage check-doc-recipes check-config-doc-paths check-config-docs check-doc-links check-claude-md
+check: check-compile check-clippy check-fmt check-migrations check-migration-immutability check-migration-versions-against-base check-guarded-content-migrations check-pool-safety check-validate-parity check-route-consumers check-mail-copy check-rate-limit-helper check-runner-labels check-oci-cache check-oci-publish-tags check-develop-model check-workspace-deps check-unused-deps check-env-example check-build-target-storage check-doc-recipes check-config-doc-paths check-config-docs check-doc-links check-claude-md
 
 # Keep docs/configuration.md's Required / Added in facts and changelog true to
 # the registry and src/config/variables.toml (PMS-1442).
@@ -323,6 +316,16 @@ check-oci-cache:
 [group: 'check']
 check-oci-publish-tags:
     nu scripts/check-oci-publish-tags.nu
+
+# Guard the develop branch model shape across check.yml, build-oci-image.yml,
+# integration.yml, cache-warm.yml, e2e.yml, publish-docs.yml,
+# post-merge-guards.yml and oci-build/get-tags.nu (SPEC-10.49.13).
+# SPEC-10.49.13
+[doc("Fail if any workflow drifts from the develop branch model shape (SPEC-10.49).")]
+[group: 'check']
+check-develop-model:
+    nu scripts/check-develop-model.nu --self-test
+    nu scripts/check-develop-model.nu
 
 # Keep [workspace.dependencies] describing what the workspace shares (PMS-785).
 # Fails if an entry is inherited by no member, or if a member re-pins a crate
