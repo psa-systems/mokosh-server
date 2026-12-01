@@ -3750,7 +3750,8 @@ impl AuthService {
     /// every live token.
     // SPEC-5.66: explicit HS256; validate_exp=true; validate_aud=false (deferred); 30s leeway.
     pub fn decode_token(&self, token: &str) -> AppResult<JwtClaims> {
-        let decoding_key = DecodingKey::from_secret(self.jwt_secret.as_bytes());
+        let decoding_key = DecodingKey::from_secret(self.jwt_secret.as_bytes())
+            .map_err(|_| AppError::internal("jwt decoding key: empty secret"))?;
         let mut validation = Validation::new(Algorithm::HS256);
         validation.validate_exp = true;
         // MAPPS-334: iss / aud pinning is deferred to the follow-up
@@ -3967,7 +3968,8 @@ impl AuthService {
             mid,
         };
 
-        let encoding_key = EncodingKey::from_secret(self.jwt_secret.as_bytes());
+        let encoding_key = EncodingKey::from_secret(self.jwt_secret.as_bytes())
+            .map_err(|e| AppError::internal(format!("jwt encoding key: {e}")))?;
 
         let access_token = encode(&Header::default(), &access_claims, &encoding_key)?;
         let refresh_token = encode(&Header::default(), &refresh_claims, &encoding_key)?;
@@ -4002,7 +4004,8 @@ impl AuthService {
             sid: Uuid::nil(),
             mid: None,
         };
-        let encoding_key = EncodingKey::from_secret(self.jwt_secret.as_bytes());
+        let encoding_key = EncodingKey::from_secret(self.jwt_secret.as_bytes())
+            .map_err(|e| AppError::internal(format!("jwt encoding key: {e}")))?;
         Ok(encode(&Header::default(), &claims, &encoding_key)?)
     }
 
@@ -4013,7 +4016,8 @@ impl AuthService {
     /// (MAPPS-334 follow-up), 30s leeway matches the bunyip RS verifier.
     // SPEC-5.97: any decode error or typ != "identity" returns Unauthorized.
     pub fn decode_identity_token(&self, token: &str) -> AppResult<(Uuid, String)> {
-        let decoding_key = DecodingKey::from_secret(self.jwt_secret.as_bytes());
+        let decoding_key = DecodingKey::from_secret(self.jwt_secret.as_bytes())
+            .map_err(|_| AppError::internal("jwt decoding key: empty secret"))?;
         let mut validation = Validation::new(Algorithm::HS256);
         validation.validate_exp = true;
         validation.validate_aud = false;
