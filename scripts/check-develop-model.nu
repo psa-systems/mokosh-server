@@ -57,25 +57,26 @@ def run-check-yml [body: string]: nothing -> list<string> {
     if not ($body | str contains "github.event_name == 'pull_request'") {
         $failures = ($failures | append "check.yml: no `github.event_name == 'pull_request'` guard found \(SPEC-10.49.1\)")
     }
-    if not ($body | str contains "github.event_name == 'push'") {
-        $failures = ($failures | append "check.yml: no `github.event_name == 'push'` guard found \(SPEC-10.49.2\)")
-    }
     if not (line-starts-with-head $body "check") {
         $failures = ($failures | append "check.yml: PR-minimal job `check:` is missing \(SPEC-10.49.1\)")
     }
     if not (line-starts-with-head $body "check-full") {
-        $failures = ($failures | append "check.yml: push-only job `check-full:` is missing \(SPEC-10.49.2\)")
+        $failures = ($failures | append "check.yml: PR-into-main job `check-full:` is missing \(SPEC-10.49.2\)")
     }
     if not (line-starts-with-head $body "dependency-scan") {
-        $failures = ($failures | append "check.yml: push-only job `dependency-scan:` is missing \(SPEC-10.49.6\)")
+        $failures = ($failures | append "check.yml: PR-only job `dependency-scan:` is missing \(SPEC-10.49.6\)")
     }
 
-    # PMS-1730: the heavy jobs must gate on the develop ref so a push to main
-    # exercises only the lightweight jobs. The exact byte sequence is the
-    # contract; a rewording fails here and the author must update the guard.
-    let develop_guard = "github.ref == 'refs/heads/develop'"
-    if not ($body | str contains $develop_guard) {
-        $failures = ($failures | append "check.yml: `check-full` and `dependency-scan` must gate on `github.ref == 'refs/heads/develop'` \(SPEC-10.49.2 / SPEC-10.49.6\)")
+    # PMS-1730 final shape: check-full runs on a pull_request that targets main;
+    # dependency-scan runs on every pull_request event. The exact byte sequences
+    # are the contract; a rewording fails here and the author must update the
+    # guard.
+    let main_base_guard = "github.base_ref == 'main'"
+    if not ($body | str contains $main_base_guard) {
+        $failures = ($failures | append "check.yml: `check-full` must gate on `github.base_ref == 'main'` so a PR into develop skips it \(SPEC-10.49.2\)")
+    }
+    if ($body | str contains "github.event_name == 'push' && github.ref == 'refs/heads/develop'") {
+        $failures = ($failures | append "check.yml: stale `github.event_name == 'push' && github.ref == 'refs/heads/develop'` guard present; the heavy jobs are now PR-gated \(SPEC-10.49.2 / SPEC-10.49.6\)")
     }
 
     if not ($body | str contains "cancel-in-progress: ${{ github.event_name == 'pull_request' }}") {
@@ -163,7 +164,7 @@ def extract-trigger-branches [body: string]: nothing -> record {
     { push_branches: $push_branches, pr_branches: $pr_branches }
 }
 
-# develop-only push, develop + main pr (integration.yml, e2e.yml under PMS-1730).
+# develop-only push, develop + main pr (e2e.yml under PMS-1730).
 def run-develop-push-both-pr-yml [name: string, body: string, spec_id: string]: nothing -> list<string> {
     mut failures = []
     let t = (extract-trigger-branches $body)
@@ -177,6 +178,29 @@ def run-develop-push-both-pr-yml [name: string, body: string, spec_id: string]: 
         if $branch not-in $t.pr_branches {
             $failures = ($failures | append $"($name): pull_request.branches must include `($branch)` \(($spec_id)\)")
         }
+    }
+    $failures
+}
+
+# integration.yml under the final shape: no push trigger at all, pull_request
+# on develop + main, heavy jobs gated per-job with `github.base_ref == 'main'`.
+def run-integration-yml [name: string, body: string]: nothing -> list<string> {
+    mut failures = []
+    let t = (extract-trigger-branches $body)
+    if ($t.push_branches | is-not-empty) {
+        $failures = ($failures | append $"($name): push trigger must be absent; the heavy legs gate on PR into main instead \(SPEC-10.49.8\)")
+    }
+    for branch in [develop main] {
+        if $branch not-in $t.pr_branches {
+            $failures = ($failures | append $"($name): pull_request.branches must include `($branch)` \(SPEC-10.49.8\)")
+        }
+    }
+    # The heavy legs (build, test, summary) must gate on `github.base_ref ==
+    # 'main'`. Three jobs, three gates; count occurrences so a dropped gate
+    # on one job surfaces here.
+    let base_ref_count = ($body | split row "github.base_ref == 'main'" | length) - 1
+    if $base_ref_count < 3 {
+        $failures = ($failures | append $"($name): expected at least 3 `github.base_ref == 'main'` guards (build, test, summary), found ($base_ref_count) \(SPEC-10.49.8\)")
     }
     $failures
 }
@@ -244,7 +268,7 @@ def run []: nothing -> int {
         } else if $t.kind == "image" {
             run-image-build-yml $body
         } else if $t.kind == "integration" {
-            run-develop-push-both-pr-yml $t.name $body "SPEC-10.49.8"
+            run-integration-yml $t.name $body
         } else if $t.kind == "cache-warm" {
             run-both-push-yml $t.name $body "SPEC-10.49.9"
         } else if $t.kind == "e2e" {

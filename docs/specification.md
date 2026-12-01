@@ -6685,48 +6685,54 @@ into `develop` by pull request, a person merges `develop` into `main` on their o
 trigger so a pull request runs only a fast minimal gate while a push to `develop` runs the full test gate. A push to
 `main` publishes `mokosh-server:latest` via `build-oci-image.yml`. Tag pushes `v*` publish `:vX.Y.Z` unchanged.
 
-Under the inverted trimmed model (PMS-1730) `develop` owns the test gate and `main` owns the image. A push to
-`develop` runs the heavy jobs (`check-full`, `dependency-scan`, every Integration job, `E2E / Playwright against
-staging`) so a develop -> main merge is a promotion of already-gated commits; it does NOT re-run those heavy jobs on
-main. A push to `main` runs only the lightweight set (`classify`, `guards`, `secrets`, `post-merge-guards`,
-`publish-docs`, `cache-warm`) plus the OCI image build that publishes `:latest`. Re-running the full test gate on main
-would be a 30-60 minute duplication per promotion, which defeats the purpose of the split. The lightweight jobs still
-run on main to catch post-merge drift (a broken merge resolution or a migration ordering problem that only
-materialises when main sees the combined history).
+Under the final shape of the model (PMS-1730, trim + flip + PR-into-main gating) `develop` is the fast-landing branch
+and `main` is where promotions pay the heavy test suite. A pull request INTO `develop` runs only the lightweight PR
+gate (`check` for fmt + clippy, `classify`, `guards`, `secrets`, `dependency-scan`). A pull request INTO `main` runs
+the same PR gate plus the heavy suite (`check-full`, `integration` tests across Postgres shards, `e2e`), so the
+develop -> main promotion is what actually gates the heavy work. A push to `develop` runs no heavy job: the commits
+have already passed the PR gate they came in on. A push to `main` runs only the OCI image build (publishes `:latest`),
+`post-merge-guards`, `publish-docs`, and the usual `guards` + `secrets`; it does not re-run the test suite the
+promotion PR already proved. Re-running the full test gate on both the promotion PR and the main push would be a
+30-60 minute duplication; running it once, as a required check on the promotion PR, is enough.
 
-SPEC-10.49 supersedes the earlier PMS-825 / DEV-612 position that `check.yml` must not carry a `push:` trigger. That
-position was defensible when `main` was the only long-lived branch; `develop` is now the publishing branch and must
-run the full gate on push. The `main`-side push remains, but the heavy jobs gate themselves on
-`github.ref == 'refs/heads/develop'`.
+`dependency-scan` is the exception: it runs on every `pull_request` event, regardless of target branch, so a
+vulnerability shows up on the develop PR that introduces it instead of on the eventual develop -> main PR.
+
+SPEC-10.49 supersedes the earlier PMS-825 / DEV-612 position that `check.yml` must not carry a `push:` trigger. The
+`main`-side push remains at the workflow level so the lightweight jobs still run; the heavy jobs guard themselves on
+`github.base_ref == 'main'` and run only when the PR targets main.
 
 - **SPEC-10.49.1** The Check workflow must declare a `check` job that runs only on `pull_request`. It must call the
   shared `check-rust` composite action with `fmt_and_clippy_only: "true"`, so only fmt and clippy run; the Compile and
   Unit tests steps the composite action otherwise runs are skipped.
-- **SPEC-10.49.2** The Check workflow must declare a `check-full` job that runs only on a push to `develop`
-  (`if: github.event_name == 'push' && github.ref == 'refs/heads/develop'`). It must call the same `check-rust`
-  composite action without `fmt_and_clippy_only`, so the full suite (Compile, Unit tests, and every guard the
-  composite action runs) executes.
+- **SPEC-10.49.2** The Check workflow must declare a `check-full` job that runs only on a `pull_request` whose
+  target is `main` (`if: github.event_name == 'pull_request' && github.base_ref == 'main'`). It must call the same
+  `check-rust` composite action without `fmt_and_clippy_only`, so the full suite (Compile, Unit tests, and every guard
+  the composite action runs) executes. A PR into develop does NOT run this job.
 - **SPEC-10.49.3** The Check workflow's `push:` trigger must list `develop` and `main` at the workflow level, so
-  `classify`, `guards` and `secrets` run on a push to either branch. `check-full` and `dependency-scan` then gate
-  themselves on `develop` via the ref guard in their own `if:`.
+  `classify`, `guards` and `secrets` run on a push to either branch (catching post-merge drift). The heavy jobs
+  (`check-full`, `dependency-scan`) do not fire on push at all under the current model.
 - **SPEC-10.49.4** The Check workflow's `pull_request:` trigger must list exactly the branches `develop` and `main`.
 - **SPEC-10.49.5** The Check workflow's `concurrency` must cancel only on `pull_request`. A push to `develop` or
   `main` must never be cancelled by another concurrent push.
-- **SPEC-10.49.6** The Check workflow must declare a `dependency-scan` job that runs only on a push to `develop`
-  (`if: github.event_name == 'push' && github.ref == 'refs/heads/develop'`), on `vars.RUNS_ON_OPENSUSE_MEDIUM`, and
-  runs `cargo audit --file Cargo.lock`. It catches an advisory landing between weekly scans.
+- **SPEC-10.49.6** The Check workflow must declare a `dependency-scan` job that runs on every `pull_request` event
+  (`if: github.event_name == 'pull_request'`), on `vars.RUNS_ON_OPENSUSE_MEDIUM`, and runs `cargo audit --file
+  Cargo.lock`. Running on every PR surfaces a new RUSTSEC advisory the moment the vulnerable dependency enters develop,
+  not on the eventual promotion.
 - **SPEC-10.49.7** The image build workflow `build-oci-image.yml` (SPEC-10.6) must trigger on `push` to `main`,
   on `tags: v*`, and on `workflow_dispatch`. It must resolve the publish mode from the trigger as:
   `workflow_dispatch` is `dry-run`, a `tag` push is `release`, a push to `main` is `latest`. Any other trigger must
-  fail the resolver. A push to `develop` is not a publishing trigger: develop runs the heavy test gate but the
-  promotion to the production image happens on the develop -> main merge.
+  fail the resolver. A push to `develop` is not a publishing trigger: the promotion PR gates everything required, and
+  the image build fires only when main receives the merge.
 - **SPEC-10.49.7a** `oci-build/get-tags.nu` must recognise `main` as the only long-lived publishing branch via the
   mode resolver (`latest` for `main`). `BRANCH_ALLOW_LIST` governs only the secondary `branch`-mode staging
   branches. `scripts/check-oci-publish-tags.nu` must accept `main` and the `refs/tags/v*` set as publishing refs,
   and must not require `develop` to appear anywhere in the build workflow.
-- **SPEC-10.49.8** The integration test workflow `integration.yml` (SPEC-10.3) must trigger on `push` to `develop`
-  only, and on `pull_request` against `develop` and `main`. The Postgres-backed suite still gates every PR, but it
-  runs only once per promotion (on develop's push, before `:latest` moves).
+- **SPEC-10.49.8** The integration test workflow `integration.yml` (SPEC-10.3) must trigger on `pull_request` against
+  `develop` and `main`. The workflow has no `push` trigger. The heavy legs (`build`, every `test` shard, `summary`)
+  must guard themselves on `github.base_ref == 'main'` so they fire only on a PR into main; the `classify` job runs
+  on every PR so Forgejo always posts its status. A PR into develop sees all four jobs skipped (status "success" for
+  skipped jobs), keeping develop merges fast; the develop -> main PR pays the Postgres-backed suite once.
 - **SPEC-10.49.9** The cache-warm workflow `cache-warm.yml` (SPEC-10.7) must trigger on `push` to both `develop` and
   `main`, so the shared build cache primes after a merge into either long-lived branch. The warm job compiles
   dependencies only and runs no tests, so running it on both branches is cheap.
