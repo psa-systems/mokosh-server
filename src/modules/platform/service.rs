@@ -510,13 +510,11 @@ impl PlatformAdminService {
         validation.validate_exp = true;
         validation.validate_aud = false;
         validation.leeway = 30;
-        let claims = decode::<PlatformJwtClaims>(
-            token,
-            &DecodingKey::from_secret(self.jwt_secret.as_bytes()),
-            &validation,
-        )
-        .map_err(|_| AppError::Unauthorized)?
-        .claims;
+        let decoding_key = DecodingKey::from_secret(self.jwt_secret.as_bytes())
+            .map_err(|_| AppError::internal("jwt decoding key: empty secret"))?;
+        let claims = decode::<PlatformJwtClaims>(token, &decoding_key, &validation)
+            .map_err(|_| AppError::Unauthorized)?
+            .claims;
         if claims.typ != PLATFORM_JWT_TYP {
             return Err(AppError::Unauthorized);
         }
@@ -537,11 +535,9 @@ impl PlatformAdminService {
             exp: exp.timestamp(),
             typ: PLATFORM_JWT_TYP.to_string(),
         };
-        let token = encode(
-            &Header::default(),
-            &claims,
-            &EncodingKey::from_secret(self.jwt_secret.as_bytes()),
-        )?;
+        let encoding_key = EncodingKey::from_secret(self.jwt_secret.as_bytes())
+            .map_err(|e| AppError::internal(format!("jwt encoding key: {e}")))?;
+        let token = encode(&Header::default(), &claims, &encoding_key)?;
         Ok((token, exp))
     }
 }
