@@ -99,6 +99,17 @@ pub fn finish(db: TestDatabase, passed: bool) {
 /// the application takes (`pg_advisory_lock` shares one space per cluster).
 const BUILD_LOCK_KEY: i64 = 0x6d6f6b6f_73685f31;
 
+/// Serialises CREATE DATABASE FROM TEMPLATE across the cluster. Postgres
+/// rejects a second clone with SQLSTATE 55006 ("source database is being
+/// accessed by other users") while the first one is still running. The
+/// retry-backoff loop alone is not enough: under nextest the second clone has
+/// already issued its CREATE DATABASE before the first finishes, and the
+/// exponential backoff exhausts its budget inside one slow clone. A
+/// session-level advisory lock makes the clones happen one at a time within
+/// the cluster, which is what Postgres enforces anyway; the retry loop stays
+/// as defense in depth for processes that have not yet taken the lock.
+const CLONE_LOCK_KEY: i64 = 0x6d6f6b6f_73685f32;
+
 /// How long a test database may take to appear before we give up. A clone is
 /// ~100ms; a template build is a second or two plus however long the caller
 /// waited for the lock.
@@ -239,19 +250,33 @@ pub async fn acquire(test_path: &str) -> TestDatabase {
     let mut admin = PgConnection::connect(&admin_url)
         .await
         .expect("connect to the maintenance database");
+    // Serialise the clone across the cluster so peer processes queue on the
+    // lock instead of racing Postgres' own source-database guard.
+    sqlx::query("SELECT pg_advisory_lock($1)")
+        .bind(CLONE_LOCK_KEY)
+        .execute(&mut admin)
+        .await
+        .expect("take the template clone lock");
     let stmt = format!(r#"CREATE DATABASE "{name}" TEMPLATE "{template}""#);
     let mut attempt: u32 = 0;
-    loop {
+    let clone_result = loop {
         match admin.execute(stmt.as_str()).await {
-            Ok(_) => break,
+            Ok(_) => break Ok(()),
             Err(sqlx::Error::Database(e))
                 if e.code().as_deref() == Some("55006") && attempt + 1 < CLONE_RETRY_ATTEMPTS =>
             {
                 tokio::time::sleep(CLONE_RETRY_DELAY * (1u32 << attempt)).await;
                 attempt += 1;
             }
-            Err(e) => panic!("clone {name} from template {template}: {e}"),
+            Err(e) => break Err(e),
         }
+    };
+    let _ = sqlx::query("SELECT pg_advisory_unlock($1)")
+        .bind(CLONE_LOCK_KEY)
+        .execute(&mut admin)
+        .await;
+    if let Err(e) = clone_result {
+        panic!("clone {name} from template {template}: {e}");
     }
     // Close the admin connection synchronously before opening the test pool.
     // `drop(admin)` only schedules a background close task; under nextest with
