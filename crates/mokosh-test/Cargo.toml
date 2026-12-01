@@ -15,7 +15,7 @@ path = "src/lib.rs"
 # SPEC-2.5
 mokosh-test-macros = { path = "../mokosh-test-macros" }
 # `migrate` is what builds the template; the rest is what a test pool needs.
-sqlx = { version = "0.8", features = ["runtime-tokio", "postgres", "migrate"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "migrate"] }
 # The attribute builds the same current-thread runtime `#[sqlx::test]` does,
 # and bounds the pool close with `tokio::time::timeout`.
 tokio = { version = "1", features = ["rt", "time"] }
