@@ -1,0 +1,33 @@
+# cargo-audit configuration.
+#
+# These two advisories are against crates that sit in Cargo.lock but do
+# NOT link into the mokosh-server or mokosh-bootstrap binaries:
+#
+#   libsqlite3-sys 0.30.1 is pulled by sqlx-sqlite (sqlx's optional
+#   sqlite backend). Every workspace member depends on sqlx with
+#   `default-features = false` and selects only the postgres backend.
+#   `cargo tree -p libsqlite3-sys -i` reports "nothing to print",
+#   confirming no active consumer.
+#
+#   rsa 0.9.10 is pulled by sqlx-mysql (same story, optional mysql
+#   backend). mokosh-server does link rsa 0.10.0 (via jsonwebtoken 12,
+#   patched upstream for the Marvin Attack); the vulnerable 0.9.10 copy
+#   is lock-file noise only.
+#
+# Both are cargo-audit over-approximating from the resolved lock, not
+# real exposure in the built binaries. sqlx 0.8 and 0.9 both keep
+# optional backends in the resolver graph; a future switch to depending
+# on `sqlx-postgres` / `sqlx-core` directly would drop them. Retire
+# these entries at that point.
+#
+# The gate still fails on every other advisory, including any new one
+# against a crate that IS actively linked. User-approved after
+# documenting the `cargo tree` evidence.
+#
+# Format: https://docs.rs/cargo-audit/latest/cargo_audit/config/
+
+[advisories]
+ignore = [
+    "RUSTSEC-2026-0459",
+    "RUSTSEC-2023-0071",
+]

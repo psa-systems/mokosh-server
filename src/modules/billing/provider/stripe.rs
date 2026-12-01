@@ -464,17 +464,34 @@ fn parse_stripe_event(raw_body: &[u8]) -> AppResult<PaymentEvent> {
             // each with its own id. Recording all of them with ON CONFLICT DO
             // NOTHING on the refund id makes redelivery + incremental refunds
             // both idempotent: only refunds not yet seen actually insert.
+            //
+            // PMS-1660 finding: entries missing a string `id` or integer
+            // `amount` were silently dropped by filter_map, so a partially
+            // malformed refund list recorded fewer refunds than the charge
+            // actually carries with no breadcrumb. Warn naming the event +
+            // the offending entry so an operator can tie the shortfall
+            // back to the upstream shape.
             let refunds: Vec<RefundLine> = object["refunds"]["data"]
                 .as_array()
                 .map(|arr| {
                     arr.iter()
                         .filter_map(|r| {
-                            let id = r["id"].as_str()?.to_string();
-                            let amount = from_minor_units(r["amount"].as_i64()?);
-                            Some(RefundLine {
-                                provider_reference: id,
-                                amount,
-                            })
+                            let id = r["id"].as_str().map(str::to_string);
+                            let amount_minor = r["amount"].as_i64();
+                            match (id, amount_minor) {
+                                (Some(id), Some(minor)) if !id.is_empty() => Some(RefundLine {
+                                    provider_reference: id,
+                                    amount: from_minor_units(minor),
+                                }),
+                                _ => {
+                                    tracing::warn!(
+                                        payment_intent = %provider_reference,
+                                        entry = %r,
+                                        "stripe charge.refunded refund entry missing id or amount; dropping"
+                                    );
+                                    None
+                                }
+                            }
                         })
                         .collect()
                 })
@@ -518,6 +535,15 @@ fn parse_stripe_payment_session(
     let (Some(tenant_id), Some(invoice_id), Some(amount_total)) =
         (tenant_id, invoice_id, amount_total)
     else {
+        // A paid session we cannot tie to an invoice is a real payment nobody
+        // will reconcile, so it must not read like an unrelated event.
+        tracing::warn!(
+            %kind,
+            has_tenant = tenant_id.is_some(),
+            has_invoice = invoice_id.is_some(),
+            has_amount = amount_total.is_some(),
+            "stripe paid session lacks the metadata or amount needed to reconcile it; ignoring"
+        );
         return Ok(PaymentEvent::Ignored { kind });
     };
     // PMS-1660 finding: an absent `currency` used to be defaulted to
