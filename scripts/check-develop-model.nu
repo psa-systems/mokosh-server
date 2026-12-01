@@ -70,6 +70,14 @@ def run-check-yml [body: string]: nothing -> list<string> {
         $failures = ($failures | append "check.yml: push-only job `dependency-scan:` is missing \(SPEC-10.49.6\)")
     }
 
+    # PMS-1730: the heavy jobs must gate on the develop ref so a push to main
+    # exercises only the lightweight jobs. The exact byte sequence is the
+    # contract; a rewording fails here and the author must update the guard.
+    let develop_guard = "github.ref == 'refs/heads/develop'"
+    if not ($body | str contains $develop_guard) {
+        $failures = ($failures | append "check.yml: `check-full` and `dependency-scan` must gate on `github.ref == 'refs/heads/develop'` \(SPEC-10.49.2 / SPEC-10.49.6\)")
+    }
+
     if not ($body | str contains "cancel-in-progress: ${{ github.event_name == 'pull_request' }}") {
         $failures = ($failures | append "check.yml: concurrency must cancel-in-progress only on pull_request \(SPEC-10.49.5\)")
     }
@@ -81,16 +89,16 @@ def run-check-yml [body: string]: nothing -> list<string> {
 def run-image-build-yml [body: string]: nothing -> list<string> {
     mut failures = []
 
-    for branch in [develop main] {
-        if not (line-is-branch-entry $body $branch) {
-            $failures = ($failures | append $"build-oci-image.yml: push.branches must include ($branch) \(SPEC-10.49.7\)")
-        }
+    # PMS-1730: develop must be in push.branches; main must NOT be.
+    if not (line-is-branch-entry $body "develop") {
+        $failures = ($failures | append $"build-oci-image.yml: push.branches must include develop \(SPEC-10.49.7\)")
+    }
+    if (line-is-branch-entry $body "main") {
+        $failures = ($failures | append $"build-oci-image.yml: push.branches must NOT include main; main is not a publishing ref \(SPEC-10.49.7, PMS-1730\)")
     }
     for marker in [
         '$ref_name == "develop"'
         '"latest"'
-        '$ref_name == "main"'
-        '"dry-run"'
     ] {
         if not ($body | str contains $marker) {
             $failures = ($failures | append $"build-oci-image.yml: mode resolver must carry marker `($marker)` \(SPEC-10.49.7\)")
@@ -100,31 +108,113 @@ def run-image-build-yml [body: string]: nothing -> list<string> {
     $failures
 }
 
-# Check a trigger-list workflow (just verify develop + main are in triggers).
-def run-trigger-yml [name: string, body: string, spec_id: string, kinds: list<string>]: nothing -> list<string> {
-    mut failures = []
-    for branch in [develop main] {
-        if not (line-is-branch-entry $body $branch) {
-            $failures = ($failures | append $"($name): `($branch)` missing from a trigger branches list \(($spec_id)\)")
+# Parse the `on:` map into { push_branches: [...], pr_branches: [...] }. A
+# branch sits under `on.push.branches` or `on.pull_request.branches`; the
+# function walks lines rather than the YAML tree because the file carries
+# embedded nu code and comments the YAML parser may discard.
+def extract-trigger-branches [body: string]: nothing -> record {
+    mut push_branches = []
+    mut pr_branches = []
+    mut section = ""  # "", "push", "pull_request"
+    mut under_branches = false
+    for l in ($body | lines) {
+        let raw = $l
+        let trimmed = ($l | str trim)
+        let indent = (($raw | str length) - ($raw | str trim --left | str length))
+        if $indent == 2 {
+            if $trimmed == "push:" {
+                $section = "push"
+                $under_branches = false
+                continue
+            } else if $trimmed == "pull_request:" {
+                $section = "pull_request"
+                $under_branches = false
+                continue
+            } else if ($trimmed | str ends-with ":") {
+                $section = ""
+                $under_branches = false
+                continue
+            }
+        }
+        if $indent == 0 and ($trimmed | str ends-with ":") {
+            # Left the `on:` map entirely.
+            $section = ""
+            $under_branches = false
+            continue
+        }
+        if $section == "" { continue }
+        if $indent == 4 and $trimmed == "branches:" {
+            $under_branches = true
+            continue
+        }
+        if $indent == 4 and ($trimmed | str ends-with ":") {
+            $under_branches = false
+            continue
+        }
+        if $under_branches and ($indent >= 6) and ($trimmed | str starts-with "- ") {
+            let val = ($trimmed | str substring 2.. | str trim | str trim --char '"')
+            if $section == "push" {
+                $push_branches = ($push_branches | append $val)
+            } else {
+                $pr_branches = ($pr_branches | append $val)
+            }
         }
     }
-    for kind in $kinds {
-        if not (line-starts-with-head $body $kind) {
-            $failures = ($failures | append $"($name): `on.($kind)` is missing \(($spec_id)\)")
+    { push_branches: $push_branches, pr_branches: $pr_branches }
+}
+
+# develop-only push, develop + main pr (integration.yml, e2e.yml under PMS-1730).
+def run-develop-push-both-pr-yml [name: string, body: string, spec_id: string]: nothing -> list<string> {
+    mut failures = []
+    let t = (extract-trigger-branches $body)
+    if "develop" not-in $t.push_branches {
+        $failures = ($failures | append $"($name): push.branches must include develop \(($spec_id)\)")
+    }
+    if "main" in $t.push_branches {
+        $failures = ($failures | append $"($name): push.branches must NOT include main under the trimmed model \(($spec_id), PMS-1730\)")
+    }
+    for branch in [develop main] {
+        if $branch not-in $t.pr_branches {
+            $failures = ($failures | append $"($name): pull_request.branches must include `($branch)` \(($spec_id)\)")
         }
     }
     $failures
 }
 
-# Check oci-build/get-tags.nu recognises develop and main by name in the mode
-# resolver. BRANCH_ALLOW_LIST governs only secondary staging branches, so this
-# guard looks for a direct mention of the two long-lived branch names.
-def run-get-tags [body: string]: nothing -> list<string> {
+# develop + main push (lightweight workflows: cache-warm.yml, publish-docs.yml).
+def run-both-push-yml [name: string, body: string, spec_id: string]: nothing -> list<string> {
     mut failures = []
     for branch in [develop main] {
-        if not ($body | str contains $branch) {
-            $failures = ($failures | append $"oci-build/get-tags.nu: the long-lived branch name `($branch)` must appear in the mode resolver or its documentation \(SPEC-10.49.7a\)")
+        if not (line-is-branch-entry $body $branch) {
+            $failures = ($failures | append $"($name): push.branches must include `($branch)` \(($spec_id)\)")
         }
+    }
+    if not (line-starts-with-head $body "push") {
+        $failures = ($failures | append $"($name): `on.push` is missing \(($spec_id)\)")
+    }
+    $failures
+}
+
+# main-only push (post-merge-guards.yml under PMS-1730).
+def run-main-only-push-yml [name: string, body: string, spec_id: string]: nothing -> list<string> {
+    mut failures = []
+    let t = (extract-trigger-branches $body)
+    if "main" not-in $t.push_branches {
+        $failures = ($failures | append $"($name): push.branches must include main \(($spec_id)\)")
+    }
+    if "develop" in $t.push_branches {
+        $failures = ($failures | append $"($name): push.branches must NOT include develop; post-merge guards run on main only \(($spec_id), PMS-1730\)")
+    }
+    $failures
+}
+
+# Check oci-build/get-tags.nu recognises develop by name in the mode resolver
+# (PMS-1730 trimmed main off the publishing surface; BRANCH_ALLOW_LIST governs
+# secondary staging branches only).
+def run-get-tags [body: string]: nothing -> list<string> {
+    mut failures = []
+    if not ($body | str contains "develop") {
+        $failures = ($failures | append "oci-build/get-tags.nu: the long-lived branch name `develop` must appear in the mode resolver or its documentation \(SPEC-10.49.7a\)")
     }
     $failures
 }
@@ -154,15 +244,15 @@ def run []: nothing -> int {
         } else if $t.kind == "image" {
             run-image-build-yml $body
         } else if $t.kind == "integration" {
-            run-trigger-yml $t.name $body "SPEC-10.49.8" ["push" "pull_request"]
+            run-develop-push-both-pr-yml $t.name $body "SPEC-10.49.8"
         } else if $t.kind == "cache-warm" {
-            run-trigger-yml $t.name $body "SPEC-10.49.9" ["push"]
+            run-both-push-yml $t.name $body "SPEC-10.49.9"
         } else if $t.kind == "e2e" {
-            run-trigger-yml $t.name $body "SPEC-10.49.10" ["push" "pull_request"]
+            run-develop-push-both-pr-yml $t.name $body "SPEC-10.49.10"
         } else if $t.kind == "publish-docs" {
-            run-trigger-yml $t.name $body "SPEC-10.49.11" ["push"]
+            run-both-push-yml $t.name $body "SPEC-10.49.11"
         } else if $t.kind == "post-merge" {
-            run-trigger-yml $t.name $body "SPEC-10.49.12" ["push"]
+            run-main-only-push-yml $t.name $body "SPEC-10.49.12"
         } else {
             run-get-tags $body
         }

@@ -82,13 +82,17 @@ export def main [
     } else if $mode == "branch" {
         { train: "branch", version: $ref_name }
     } else if $mode == "dry-run" {
-        # SPEC-10.49.7a: develop and main are the long-lived publishing
-        # branches handled via the mode table; a dry-run off either of them
-        # exercises the latest train. A dry-run with a different ref_name
-        # exercises the branch train (which still requires BRANCH_ALLOW_LIST).
+        # SPEC-10.49.7a (PMS-1730): develop is the only long-lived publishing
+        # branch now. A dry-run off develop exercises the latest train; main
+        # is no longer a publishing ref here (build-oci-image.yml no longer
+        # triggers on main) and a dry-run off main would fall through to the
+        # branch train and fail on BRANCH_ALLOW_LIST, which is the correct
+        # signal that main is not a target for a manual :latest rebuild. Any
+        # other non-develop ref_name exercises the branch train (still gated
+        # on BRANCH_ALLOW_LIST).
         if ($simulate_tag | is-not-empty) {
             { train: "release", version: $simulate_tag }
-        } else if ($ref_name | is-not-empty) and $ref_name not-in ["develop" "main"] {
+        } else if ($ref_name | is-not-empty) and $ref_name not-in ["develop"] {
             { train: "branch", version: $ref_name }
         } else {
             { train: "latest", version: "" }

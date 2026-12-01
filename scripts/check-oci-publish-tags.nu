@@ -2,23 +2,27 @@
 
 # Publish-tag guard for the OCI image build.
 #
-# Invariant under the develop branch model (SPEC-10.49): the two long-lived
-# publishing branches are `develop` (resolves `:latest`) and `main` (dry-run,
-# runs the full build but moves no registry tag). `BRANCH_ALLOW_LIST` in
+# Invariant under the trimmed develop branch model (SPEC-10.49, PMS-1730):
+# `develop` is the only long-lived publishing branch (resolves `:latest`).
+# `main` is no longer a publishing ref for this workflow: the develop -> main
+# merge carries commits that already built as `:latest` on develop's push, so
+# a second buildx on main is pure duplication. `BRANCH_ALLOW_LIST` in
 # `oci-build/get-tags.nu` governs only the secondary `branch`-mode staging
-# branches, NOT the long-lived two: those are matched by name in the
-# workflow's mode resolver (SPEC-10.49.7a).
+# branches, not `develop` (which is matched by name in the workflow's mode
+# resolver, SPEC-10.49.7a).
 #
 # Three places must agree on the publishing surface:
-#  1. `build-oci-image.yml`'s push `branches:` filter must include both
-#     `develop` and `main` plus every entry in `BRANCH_ALLOW_LIST`.
+#  1. `build-oci-image.yml`'s push `branches:` filter must include `develop`
+#     plus every entry in `BRANCH_ALLOW_LIST` (no `main`).
 #  2. The `build-and-push` job `if:` ref guard must admit the same branches
-#     plus the `refs/tags/v*` release path.
+#     plus the `refs/tags/v*` release path (no `main`).
 #  3. The resolver in `oci-build/get-tags.nu` must match the mode table
-#     (develop -> latest, main -> dry-run, allow-listed branch -> branch).
+#     (develop -> latest, allow-listed branch -> branch).
 #
-# `check.yml`'s push gate must also include `develop` and `main` so no
-# publishing commit ships without the check suite (SPEC-10.49.3).
+# `check.yml`'s push gate must still include `develop` (and `main` for the
+# lightweight jobs; the heavy `check-full` and `dependency-scan` jobs are
+# themselves gated on `github.ref == 'refs/heads/develop'`, SPEC-10.49.3).
+# `pull_request` must include both branches, since PRs still target either.
 
 use ../oci-build/get-tags.nu
 use ../oci-build/get-tags.nu BRANCH_ALLOW_LIST
@@ -30,7 +34,7 @@ const CHECK_WORKFLOW = ".forgejo/workflows/check.yml"
 # The guard expression that admits every publishing ref. The exact byte
 # sequence is part of the contract, so an edit that drops or reorders a
 # clause fails this check.
-const PUBLISH_GUARD = "github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')"
+const PUBLISH_GUARD = "github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/v')"
 
 def check-workflow [] {
     let workflow = (open $WORKFLOW)
@@ -38,7 +42,7 @@ def check-workflow [] {
     mut errors = []
 
     let trigger_branches = ($workflow | get on.push.branches)
-    let expected_branches = (["develop" "main"] ++ $allowed)
+    let expected_branches = (["develop"] ++ $allowed)
     if ($trigger_branches | sort) != ($expected_branches | sort) {
         $errors = ($errors | append $"($WORKFLOW): push trigger builds ($trigger_branches | str join ', '); expected ($expected_branches | str join ', ')")
     }
@@ -51,7 +55,7 @@ def check-workflow [] {
         $guard
         | parse --regex "refs/heads/(?<branch>[^']+)"
         | get branch
-        | where {|b| $b not-in ["develop" "main"] }
+        | where {|b| $b != "develop" }
         | sort
     )
     if $guard_branches != $allowed {
@@ -64,18 +68,20 @@ def check-workflow [] {
 # Every commit that can publish an image has had the check suite run against
 # it. Containment, not equality: check.yml running on an extra branch costs
 # a CI minute; a publishing branch missing from it ships unchecked.
-# SPEC-10.49.3 and SPEC-10.49.4: develop and main are both on the push and
-# pull_request triggers.
+# PMS-1730: push gate on check.yml requires only `develop`; PRs target
+# develop or main. SPEC-10.49.3 keeps the workflow-level push trigger on both
+# (so `guards` and `secrets` still fire on a main push), but the only
+# publishing branch is develop, so that is what this guard enforces.
 def check-gate [] {
     let on = (open $CHECK_WORKFLOW | get on)
     let push_branches = (($on | get --optional push.branches) | default [])
     let pr_branches = (($on | get --optional pull_request.branches) | default [])
     mut errors = []
 
+    if "develop" not-in $push_branches {
+        $errors = ($errors | append $"($CHECK_WORKFLOW): push trigger must include `develop`, found ($push_branches | str join ', ')")
+    }
     for branch in ["develop" "main"] {
-        if $branch not-in $push_branches {
-            $errors = ($errors | append $"($CHECK_WORKFLOW): push trigger must include `($branch)`, found ($push_branches | str join ', ')")
-        }
         if $branch not-in $pr_branches {
             $errors = ($errors | append $"($CHECK_WORKFLOW): pull_request trigger must include `($branch)`, found ($pr_branches | str join ', ')")
         }
@@ -94,10 +100,8 @@ def check-resolver [] {
         [what, args, tag];
         ["a version tag push publishes the version only" { mode: "release", ref_name: "v1.2.3" } "v1.2.3"]
         ["a push to develop publishes latest only" { mode: "latest", ref_name: "develop" } "latest"]
-        ["a push to main dry-runs the latest train and moves nothing" { mode: "dry-run", ref_name: "main" } "latest"]
         ["a manual run off develop resolves the latest train" { mode: "dry-run", ref_name: "develop" } "latest"]
-        ["a manual run off main resolves the latest train" { mode: "dry-run", ref_name: "main" } "latest"]
-        ["a manual run with simulate_tag resolves the release train" { mode: "dry-run", ref_name: "main", simulate_tag: "v9.9.9" } "v9.9.9"]
+        ["a manual run with simulate_tag resolves the release train" { mode: "dry-run", ref_name: "develop", simulate_tag: "v9.9.9" } "v9.9.9"]
     ]
     let cases = if ($BRANCH_ALLOW_LIST | is-empty) {
         $base_cases
@@ -123,8 +127,8 @@ def check-resolver [] {
         }
     }
 
-    # A branch outside the allow-list and not one of the long-lived pair must
-    # fail loud under `mode: branch`, not fall back to latest.
+    # A branch outside the allow-list and not develop must fail loud under
+    # `mode: branch`, not fall back to latest.
     let stray = (try {
         (get-tags --mode "branch" --ref-name "feat/not-allow-listed").tag
     } catch {
@@ -132,6 +136,18 @@ def check-resolver [] {
     })
     if $stray != null {
         $errors = ($errors | append $"get-tags: a branch outside the allow-list resolved tag `($stray)` instead of failing")
+    }
+
+    # main is no longer a publishing ref; a `dry-run` off main must fall
+    # through to the branch train and fail on BRANCH_ALLOW_LIST, which is the
+    # correct signal that main is not a target for a manual :latest rebuild.
+    let main_stray = (try {
+        (get-tags --mode "dry-run" --ref-name "main").tag
+    } catch {
+        null
+    })
+    if $main_stray != null {
+        $errors = ($errors | append $"get-tags: a dry-run off main resolved tag `($main_stray)` instead of failing; main is not a publishing ref under PMS-1730")
     }
 
     # `/` is illegal in an OCI tag, so a namespaced branch flattens to `-`.
@@ -152,10 +168,10 @@ def main [] {
         } else {
             $"branch tags for ($BRANCH_ALLOW_LIST | str join ', ')"
         }
-        print $"OCI publish tags OK: :latest from develop, :dry-run from main, ($allowed)"
+        print $"OCI publish tags OK: :latest from develop only, ($allowed)"
     } else {
         print --stderr "ERROR: OCI publish-tag rule violated (SPEC-10.49)."
-        print --stderr "`:latest` publishes from develop only, `main` dry-runs, and a secondary branch publishes only if oci-build/get-tags.nu allow-lists it."
+        print --stderr "`:latest` publishes from develop only, and a secondary branch publishes only if oci-build/get-tags.nu allow-lists it."
         print --stderr "Every publishing branch must also run the check gate (SPEC-10.49.3), or it publishes an unchecked image."
         for e in $errors { print --stderr $"  ($e)" }
         exit 1

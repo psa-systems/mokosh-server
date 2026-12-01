@@ -79,7 +79,7 @@
 
 name: Integration
 
-# SPEC-10.12, SPEC-10.49.8: pull_request + push against develop and main; three jobs (build, test, summary)
+# SPEC-10.12, SPEC-10.49.8: PRs against develop and main; push to develop only. Three jobs (build, test, summary).
 on:
   # PMS-1652: integration tests read no Markdown and no `docs/` file, so a
   # pull request touching only those paths (or only comments/whitespace in a
@@ -95,13 +95,13 @@ on:
       - develop
       - main
   # SPEC-10.49.8: a push to develop is what publishes mokosh-server:latest
-  # (via build-oci-image.yml), so the Postgres suite must re-run against
-  # the merged tree before the image moves. A push to main runs the same
-  # gate for parity; the image publisher dry-runs on main.
+  # (via build-oci-image.yml), so the Postgres suite must re-run against the
+  # merged tree before the image moves. PMS-1730 trimmed main from the push
+  # list: a develop -> main merge carries commits that already passed this
+  # suite on develop's push, so re-running it on main is duplication.
   push:
     branches:
       - develop
-      - main
 
 # PMS-1633: supersede obsolete PR runs. See check.yml for the ref-shape note.
 # SPEC-10.328
