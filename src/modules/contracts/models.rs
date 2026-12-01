@@ -33,6 +33,7 @@ pub struct ContractResponse {
     pub updated_at: DateTime<Utc>,
 }
 
+// SPEC-13.1303
 /// PMS-1061: what a contact receives for a contract, on the dual-plane
 /// reads. The MSP's `notes` are agent scratch and never reach the customer;
 /// `sla_id`, `signed_by_contact_id`, `auto_renew` and the timestamps are
@@ -74,6 +75,7 @@ impl From<ContractResponse> for ContactContractResponse {
     }
 }
 
+// SPEC-13.1304
 #[derive(Debug, Clone, Deserialize, Default, validator::Validate)]
 pub struct ContractFilter {
     pub company_id: Option<Uuid>,
@@ -83,6 +85,7 @@ pub struct ContractFilter {
     pub status: Option<String>,
 }
 
+// SPEC-13.1307
 #[derive(Debug, Clone, Deserialize, Validate)]
 #[validate(schema(function = validate_contract_date_range))]
 pub struct CreateContractRequest {
@@ -116,6 +119,47 @@ fn default_monthly() -> String {
     "monthly".into()
 }
 
+/// PMS-1661 F8: the contract_items CHECK accepts five item_type values
+/// (migration 009); reject anything outside the set at the API boundary
+/// so a mistake surfaces as 422 with the allowed set, not a 500 from
+/// the database.
+fn validate_contract_item_type(v: &str) -> Result<(), validator::ValidationError> {
+    const ALLOWED: &[&str] = &[
+        "recurring_service",
+        "block_hours",
+        "retainer",
+        "product",
+        "one_time",
+    ];
+    if ALLOWED.contains(&v) {
+        Ok(())
+    } else {
+        Err(validator::ValidationError::new("contract_item_type"))
+    }
+}
+
+/// PMS-1661 F8: contract_items `billing_frequency` is the recurring
+/// generator's period set (see src/modules/billing/recurring.rs).
+fn validate_billing_frequency(v: &str) -> Result<(), validator::ValidationError> {
+    const ALLOWED: &[&str] = &["monthly", "quarterly", "semi_annual", "annual", "weekly"];
+    if ALLOWED.contains(&v) {
+        Ok(())
+    } else {
+        Err(validator::ValidationError::new("billing_frequency"))
+    }
+}
+
+/// PMS-1661 F8: a non-negative Decimal, for `quantity` and
+/// `unit_price` on a contract item.
+fn validate_non_negative_decimal(v: &Decimal) -> Result<(), validator::ValidationError> {
+    if v.is_sign_negative() {
+        Err(validator::ValidationError::new("non_negative_decimal"))
+    } else {
+        Ok(())
+    }
+}
+
+// SPEC-13.1308
 /// Cross-field check: a contract may not end before it starts (PMS-306). An
 /// inverted range (`end_date < start_date`) was previously accepted and
 /// persisted; reject it with a 422 at the request layer. A `None` `end_date`
@@ -137,6 +181,7 @@ fn validate_contract_date_range(
     Ok(())
 }
 
+// SPEC-13.1310
 #[derive(Debug, Clone, Deserialize, Validate)]
 pub struct UpdateContractRequest {
     pub contract_number: Option<String>,
@@ -188,15 +233,25 @@ pub struct ContractItemResponse {
     pub billed_at: Option<DateTime<Utc>>,
 }
 
+// SPEC-13.1313, SPEC-13.1314
 #[derive(Debug, Clone, Deserialize, Validate)]
 pub struct UpsertContractItemRequest {
     #[validate(length(min = 1, max = 255))]
     pub name: String,
     pub description: Option<String>,
+    /// PMS-1661 F8: reject at 422 before the DB CHECK fires. The
+    /// CHECK is in migration 009 (item_type IN 'recurring_service',
+    /// 'block_hours', 'retainer', 'product', 'one_time').
+    #[validate(custom(function = "validate_contract_item_type"))]
     pub item_type: String,
+    #[validate(custom(function = "validate_non_negative_decimal"))]
     pub quantity: Decimal,
+    #[validate(custom(function = "validate_non_negative_decimal"))]
     pub unit_price: Decimal,
+    /// PMS-1661 F8: reject at 422 before the DB CHECK fires. Accepted
+    /// values mirror the recurring generator's period set.
     #[serde(default = "default_monthly")]
+    #[validate(custom(function = "validate_billing_frequency"))]
     pub billing_frequency: String,
     pub work_type_id: Option<Uuid>,
     pub included_hours: Option<Decimal>,
@@ -254,6 +309,7 @@ impl BillingRule {
         }
     }
 
+    // SPEC-13.1314
     /// What an item bills when the caller does not say.
     ///
     /// One function rather than a rule spread across call sites, and it
@@ -299,6 +355,7 @@ pub struct RateCardResponse {
     pub default_per_mile_rate: Option<Decimal>,
 }
 
+// SPEC-13.1323
 #[derive(Debug, Clone, Deserialize, Validate)]
 pub struct UpsertRateCardRequest {
     #[validate(length(min = 1, max = 100))]
@@ -459,6 +516,7 @@ mod tests {
     }
 }
 
+// SPEC-13.1336
 /// Outcome of [`ContractsService::consume_hours`].
 ///
 /// `hours_applied` is the portion of the requested hours drawn from the

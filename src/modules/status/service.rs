@@ -39,6 +39,7 @@ impl StatusService {
     /// Refuse an unknown check kind or outcome up front so the CHECK
     /// constraint is a backstop rather than a first defence. The 422 the
     /// SPA renders inline is friendlier than the raw constraint error.
+    // SPEC-15.2110
     fn validate_vocab(request: &IngestStatusRequest) -> AppResult<()> {
         if !CHECK_KINDS.contains(&request.check_kind.as_str()) {
             return Err(AppError::validation_field(
@@ -71,6 +72,7 @@ impl StatusService {
     /// device is refused with 422 so an operator can see it: silently
     /// writing observations for a system nobody has claimed yet is how a
     /// tenant ends up billing a company that does not own the box.
+    // SPEC-15.2111, SPEC-15.2112, SPEC-15.2113
     pub async fn ingest(
         &self,
         tenant_id: TenantId,
@@ -158,6 +160,7 @@ impl StatusService {
     /// observation. Missing kinds do not appear in the list; a caller
     /// that expects one and finds none knows nothing has ever been seen
     /// for that kind on this system.
+    // SPEC-15.2114
     pub async fn latest_for_system(
         &self,
         tenant_id: TenantId,
@@ -217,6 +220,7 @@ impl StatusService {
     /// "nothing to grade" rather than "everything failed"; the numerator
     /// and denominator are returned alongside the rate so the caller can
     /// distinguish the two.
+    // SPEC-15.2116
     pub async fn backup_success_rate(
         &self,
         tenant_id: TenantId,
@@ -261,12 +265,14 @@ impl StatusService {
     /// kind for every system the company owns.
     ///
     /// A first-cut definition: the fraction of observations in the window
-    /// whose outcome was NOT `failure` (that is, `success` or `warning`).
+    /// whose outcome is `success` or `warning`. `failure` and `unknown` both
+    /// count as not up: an unknown observation is not evidence of uptime.
     /// True time-in-state uptime needs interval math over paired up/down
     /// transitions and is out of scope for the first pass; the reports
     /// surface documents which of the two this is. `1.0` on no
     /// observations so a company with no monitored systems does not read
     /// as "totally down".
+    // SPEC-15.2117
     pub async fn uptime(
         &self,
         tenant_id: TenantId,
@@ -312,6 +318,7 @@ impl StatusService {
     /// so the delete runs on the migrator pool. Bounded by `observed_at`,
     /// which the primary index covers, and returns the count so the
     /// worker can log a size per tick.
+    // SPEC-15.2118
     pub async fn purge_older_than(&self, cutoff: DateTime<Utc>) -> AppResult<u64> {
         // SAFETY (PMS-285): cross-tenant maintenance. The delete is
         // bounded by `observed_at` and the caller is a background job,
@@ -327,6 +334,7 @@ impl StatusService {
     /// owned by that company. A system that has never carried a backup
     /// observation still appears, with `latest = None`, so the caller
     /// can render "unseen" separately from "failing".
+    // SPEC-15.2115
     pub async fn backup_for_company(
         &self,
         tenant_id: TenantId,
@@ -356,24 +364,36 @@ impl StatusService {
         let systems = rows
             .into_iter()
             .map(|r| {
-                let outcome: Option<String> = r.try_get("outcome").ok();
-                let latest = outcome.map(|out| CurrentObservation {
-                    check_kind: "backup".to_string(),
-                    outcome: out,
-                    observed_at: r
-                        .get::<Option<DateTime<Utc>>, _>("observed_at")
-                        .unwrap_or_else(Utc::now),
-                    payload: r
-                        .get::<Option<serde_json::Value>, _>("payload")
-                        .unwrap_or_else(|| serde_json::json!({})),
-                });
-                CompanySystemBackup {
-                    monitored_system_id: r.get("system_id"),
-                    system_name: r.get("system_name"),
+                // A decode error or NULL surfaces as an error; never read as "no observation".
+                let system_id: Uuid = r.try_get("system_id")?;
+                let outcome: Option<String> = r.try_get("outcome")?;
+                let latest = match outcome {
+                    None => None,
+                    Some(out) => {
+                        let observed_at: Option<DateTime<Utc>> = r.try_get("observed_at")?;
+                        let payload: Option<serde_json::Value> = r.try_get("payload")?;
+                        // The schema forbids NULL here for a backup row, so a NULL
+                        // is corruption to surface, not a value to invent.
+                        let (Some(observed_at), Some(payload)) = (observed_at, payload) else {
+                            return Err(AppError::Internal(format!(
+                                "backup observation for system {system_id} has NULL observed_at or payload"
+                            )));
+                        };
+                        Some(CurrentObservation {
+                            check_kind: "backup".to_string(),
+                            outcome: out,
+                            observed_at,
+                            payload,
+                        })
+                    }
+                };
+                Ok(CompanySystemBackup {
+                    monitored_system_id: system_id,
+                    system_name: r.try_get("system_name")?,
                     latest,
-                }
+                })
             })
-            .collect();
+            .collect::<AppResult<Vec<_>>>()?;
 
         Ok(CompanyBackupStatusResponse {
             company_id,

@@ -5,30 +5,31 @@
 # The publish MODE is derived from the workflow TRIGGER (not from `git
 # describe`) and passed in via --mode:
 # - release: an exact `v*` tag push. Publishes ONLY the immutable <version> artifact.
-# - latest:  a push to main. Publishes ONLY the rolling `latest` artifact.
-# - branch:  a push to an allow-listed feature branch. Publishes ONLY that
-#            branch's own tag, never `latest` (PMS-733).
-# - dry-run: a workflow_dispatch. The caller builds and prints but mutates nothing.
+# - latest:  a push to `main`. Publishes ONLY the rolling `latest` artifact.
+#            Under the develop branch model (SPEC-10.49, PMS-1730), `main` is
+#            the single owner of `:latest`; `develop` runs the heavy test
+#            gate but owns no registry tag.
+# - branch:  a push to an allow-listed secondary staging branch. Publishes
+#            ONLY that branch's own tag, never `latest` (PMS-733).
+# - dry-run: a workflow_dispatch. The caller builds and prints but mutates
+#            nothing. The dry-run resolves to the SAME train the equivalent
+#            push would, so an operator can rehearse any publish path.
 #
 # Deriving the mode from the trigger is what removes the twin-publish race
-# (governance GOV-13 / claude-run CLAUDE-122). The release commit is
-# simultaneously a push to `main` AND the `v*` tag push, so both workflow
-# events fire. With `git describe` as the source of truth, both runs resolved
-# the identical `[vX.Y.Z, latest]` set and raced to write the same destination
-# (a 409 on immutable generic-package files, an overwrite race on the OCI
-# `latest` tag). Trigger-derived modes return DISJOINT tag sets: the tag-push
-# run publishes only `vX.Y.Z`, the branch-push run publishes only `latest`, so
-# the two runs never write the same destination.
+# (governance GOV-13 / claude-run CLAUDE-122). A release commit fires BOTH
+# the main-push and the tag-push events; the main push publishes `:latest`
+# and the tag push publishes `:vX.Y.Z`, so the two resolve to disjoint tags
+# and never race on the same name.
 #
 # A dry-run still resolves to a real publish train so the caller can exercise
-# any path, and it resolves the SAME train the equivalent push would:
+# any path:
 # - --simulate-tag v9.9.9  -> resolve the `release` train (prints the exact
 #                             <version> URLs a tag build would write).
 # - --ref-name <allow-listed branch> -> resolve the `branch` train. A manual run
-#                             from a feature branch must never resolve `latest`,
-#                             or `--dry-run false` would publish branch code to
-#                             the tag production tracks (PMS-733).
-# - otherwise -> resolve the `latest` train.
+#                             from a secondary staging branch must never resolve
+#                             `latest`, or `--dry-run false` would publish that
+#                             branch to the latest tag (PMS-733).
+# - otherwise -> resolve the `latest` train (what a push to `main` would write).
 #
 # Returns a record { mode, train, tag, describe }:
 # - train: release | latest | branch (the effective publish train)
@@ -41,10 +42,13 @@
 # script for a workflow step, pass --json to serialize the record for capture
 # (e.g. `^nu oci-build/get-tags.nu --mode latest --json | from json`).
 
-# Branches other than `main` that may publish an image. An explicit allow-list,
-# not "any branch": a stray push must not fill the registry. This is the single
-# source of truth - scripts/check-oci-publish-tags.nu fails the build when the
-# workflow's push filter or its ref guard disagrees with it.
+# Secondary staging branches other than `main` that may publish an image
+# under their own branch tag. An explicit allow-list, not "any branch": a
+# stray push must not fill the registry. This list is for the `branch` mode
+# only; `main` is the long-lived publishing branch handled by the `latest`
+# mode and does NOT belong here. scripts/check-oci-publish-tags.nu reads
+# this const alongside the workflow's trigger list to enforce the
+# invariant.
 # SPEC-10.131
 export const BRANCH_ALLOW_LIST = []
 
@@ -75,9 +79,16 @@ export def main [
     } else if $mode == "branch" {
         { train: "branch", version: $ref_name }
     } else if $mode == "dry-run" {
+        # SPEC-10.49.7a (PMS-1730): main is the only long-lived publishing
+        # branch. A dry-run off main exercises the latest train; a dry-run
+        # off develop falls through to the branch train and fails on
+        # BRANCH_ALLOW_LIST, which is the correct signal that develop is
+        # not a target for a manual :latest rebuild. Any other non-main
+        # ref_name exercises the branch train (still gated on
+        # BRANCH_ALLOW_LIST).
         if ($simulate_tag | is-not-empty) {
             { train: "release", version: $simulate_tag }
-        } else if ($ref_name | is-not-empty) and $ref_name != "main" {
+        } else if ($ref_name | is-not-empty) and $ref_name not-in ["main"] {
             { train: "branch", version: $ref_name }
         } else {
             { train: "latest", version: "" }

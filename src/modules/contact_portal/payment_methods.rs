@@ -73,6 +73,7 @@ impl PaymentMethodsService {
     /// own (PMS-1235, the same refusal `pay_invoice` gets with no provider
     /// named), so a tenant with both Stripe and PayPal connected could not
     /// add a card at all until a caller could say which one.
+    // SPEC-5.493
     pub async fn start_add(
         &self,
         tenant_id: TenantId,
@@ -102,6 +103,7 @@ impl PaymentMethodsService {
     }
 
     /// Every card the caller has saved, default first, newest next.
+    // SPEC-5.494
     pub async fn list(
         &self,
         tenant_id: TenantId,
@@ -139,6 +141,7 @@ impl PaymentMethodsService {
     /// Remove the caller's card. Detaches on the provider side FIRST, then
     /// deletes the row. A missing row is `NotFound` before we touch the
     /// provider so a foreign-card guess costs nothing on the wire.
+    // SPEC-5.495
     pub async fn remove(&self, tenant_id: TenantId, contact_id: Uuid, id: Uuid) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let row: Option<(String, String, bool)> = sqlx::query_as(
@@ -225,6 +228,7 @@ impl PaymentMethodsService {
     /// held-lock time is bounded by the slowest single outbound call instead
     /// of their sum. `try_join_all` still returns the first error, leaving
     /// the caller's transaction (and thus the lock) for it to roll back.
+    // SPEC-5.498
     pub async fn detach_all_for_contact(
         &self,
         tx: &mut crate::db::TenantTransaction<'_>,
@@ -261,6 +265,7 @@ impl PaymentMethodsService {
     /// Flip the picked row to `is_default = TRUE` and clear every other row
     /// of the same contact in ONE transaction. The partial UNIQUE index on
     /// the table enforces at most one default even under concurrent writes.
+    // SPEC-5.496
     pub async fn set_default(
         &self,
         tenant_id: TenantId,
@@ -309,6 +314,7 @@ impl PaymentMethodsService {
     /// the operator decision on MAPPS-674: nobody wants an extra click on a
     /// page holding one card. Every subsequent card lands as
     /// `is_default = FALSE`.
+    // SPEC-5.497
     #[allow(clippy::too_many_arguments)]
     pub async fn record_from_webhook(
         &self,
@@ -332,7 +338,7 @@ impl PaymentMethodsService {
         .fetch_one(&mut *tx)
         .await?;
         let is_default = existing_count == 0;
-        sqlx::query(
+        let inserted = sqlx::query(
             "INSERT INTO contact_payment_methods \
              (tenant_id, contact_id, provider, provider_pm_id, brand, last4, exp_month, exp_year, is_default) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) \
@@ -349,6 +355,34 @@ impl PaymentMethodsService {
         .bind(is_default)
         .execute(&mut *tx)
         .await?;
+        // DO NOTHING also swallows a card id already owned by another
+        // contact; tell that apart from a same-contact redelivery.
+        if inserted.rows_affected() == 0 {
+            let owner: Option<Uuid> = sqlx::query_scalar(
+                "SELECT contact_id FROM contact_payment_methods \
+                  WHERE tenant_id = $1 AND provider = $2 AND provider_pm_id = $3",
+            )
+            .bind(tenant_id)
+            .bind(provider_id)
+            .bind(provider_pm_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+            match owner {
+                Some(owner) if owner != contact_id => tracing::warn!(
+                    tenant_id = %tenant_id,
+                    contact_id = %contact_id,
+                    owner_contact_id = %owner,
+                    provider = provider_id,
+                    "payment method webhook dropped: provider card id already belongs to another contact"
+                ),
+                _ => tracing::debug!(
+                    tenant_id = %tenant_id,
+                    contact_id = %contact_id,
+                    provider = provider_id,
+                    "payment method webhook redelivery for an already recorded card"
+                ),
+            }
+        }
         tx.commit().await?;
         Ok(())
     }

@@ -61,8 +61,10 @@ const HOST_CONFIG_PREFIX: &str = "/v1/host/config/";
 /// per build and an instant 429 against its per-app cap. A key bunyip starts
 /// serving joins this list, and its `--config-key` goes on the deployment's
 /// registration over there.
-// SPEC-1 and 2.139: the Bunyip provider serves only this declared allowlist, to
+// the Bunyip provider serves only this declared allowlist, to
 // respect bunyip's per-app rate cap, not the whole registry.
+// SPEC-6.25
+// SPEC-2.211
 const SERVED_KEYS: &[(&str, &str)] = &[("ABUSE_CONTACT_EMAIL", "mokosh/abuse_contact_email")];
 /// Bunyip's per-request budget. Sized like the PayPal token call and long
 /// enough that a slow probe does not silently swallow a real timeout.
@@ -87,8 +89,10 @@ impl BunyipConfig {
     /// Direct env reads (not through [`crate::config::get`]) because the
     /// three variables are construction inputs for THIS provider; see
     /// `src/config/guard.rs` for the exemption.
-    // SPEC-1 and 2.140: reads BUNYIP_CONFIG_URL/_CLIENT_ID/_CLIENT_SECRET directly
+    // reads BUNYIP_CONFIG_URL/_CLIENT_ID/_CLIENT_SECRET directly
     // as this provider's own construction input, per the guard.rs exemption.
+    // SPEC-6.24
+    // SPEC-2.212
     pub fn from_env() -> AppResult<Option<Self>> {
         let base = std::env::var("BUNYIP_CONFIG_URL")
             .ok()
@@ -107,6 +111,7 @@ impl BunyipConfig {
     }
 }
 
+// SPEC-6.24: the {NAME}_FILE form wins over the plain variable.
 /// A credential half, read file-first: `{NAME}_FILE` is the compose-secret
 /// form, because a plain value in a compose `environment:` block is visible to
 /// `docker inspect` and to every child process (PMS-1537 reads the host-secret
@@ -135,6 +140,7 @@ fn required(name: &'static str) -> AppResult<String> {
     match std::env::var(name).ok().map(|s| s.trim().to_string()) {
         Some(v) if !v.is_empty() => Ok(v),
         _ => Err(AppError::Configuration(format!(
+            // SPEC-2.213
             "BUNYIP_CONFIG_URL is set, so {name} must be set too; the Bunyip \
              configuration provider needs both halves of its machine \
              credential"
@@ -185,10 +191,20 @@ impl BunyipProvider {
         let mut values = BTreeMap::new();
         for (local, remote) in SERVED_KEYS {
             match fetch_value(&http, config, remote).await {
-                Ok(Some(value)) => {
+                Ok(Fetched::Value(value)) => {
                     values.insert((*local).to_string(), value);
                 }
-                Ok(None) => {
+                Ok(Fetched::Unreachable(err)) => {
+                    // The provider itself is fine; one key could not be asked
+                    // for, so it stays unheld and the next key is still tried.
+                    tracing::error!(
+                        key = *local,
+                        bunyip_key = *remote,
+                        error = %err,
+                        "bunyip transport failure; {local} stays unheld"
+                    );
+                }
+                Ok(Fetched::Unheld) => {
                     // 404: bunyip serves this key but holds no value for it,
                     // which is a fact about bunyip's own configuration and
                     // leaves the key unheld here.
@@ -230,48 +246,65 @@ impl ConfigProvider for BunyipProvider {
     /// Bunyip's `PUT /v1/config/{KEY}` is a follow-up ticket; today the
     /// Bunyip provider stays read-only, so an operator asking to migrate
     /// TO it gets a named refusal rather than a silent success.
-    // SPEC-1 and 2.142: set is a stub that always refuses; the provider is
+    // set is a stub that always refuses; the provider is
     // read-only until bunyip's write endpoint exists.
+    // SPEC-6.26
     async fn set(&self, _key: &str, _value: &str) -> AppResult<()> {
         Err(AppError::Configuration(
+            // SPEC-2.216
             "bunyip provider write is not implemented".to_string(),
         ))
     }
 }
 
+/// What one key's read came to, short of a hard provider error.
+enum Fetched {
+    Value(String),
+    /// 404: bunyip serves the key but holds no value for it.
+    Unheld,
+    /// The request never got an answer (DNS, connect, timeout).
+    Unreachable(AppError),
+}
+
 /// One key, read with the machine credential as HTTP Basic.
 ///
-/// `Ok(None)` only for a 404, which is bunyip saying it holds no value for a
+/// `Fetched::Unheld` only for a 404, which is bunyip saying it holds no value for a
 /// key it does serve. A refused credential and a refused key are errors
 /// naming their own remedy, because they are fixed in bunyip and in two
 /// different places.
-// SPEC-1 and 2.141: a 404 is an unheld key (Ok(None)); 401/403 are hard provider
+// a 404 is an unheld key (Ok(None)); 401/403 are hard provider
 // errors naming their own remedy, since they are fixed in two different places.
+// SPEC-6.25: each status maps to its own error text.
 async fn fetch_value(
     http: &reqwest::Client,
     config: &BunyipConfig,
     key: &str,
-) -> AppResult<Option<String>> {
+) -> AppResult<Fetched> {
     let url = format!("{}{HOST_CONFIG_PREFIX}{key}", config.base_url);
-    let resp = http
+    let resp = match http
         .get(&url)
         .basic_auth(&config.client_id, Some(&config.client_secret))
         .header("Accept", "application/json")
         .send()
         .await
-        .map_err(|e| {
-            AppError::external_service(
+    {
+        Ok(resp) => resp,
+        Err(e) => {
+            return Ok(Fetched::Unreachable(AppError::external_service(
                 "bunyip-config",
                 format!(
                     "could not reach bunyip at {url}: {e}. Check BUNYIP_CONFIG_URL and that \
                      bunyip is reachable from this host."
                 ),
-            )
-        })?;
+            )))
+        }
+    };
     let status = resp.status();
+    // SPEC-2.214
     if status == reqwest::StatusCode::NOT_FOUND {
-        return Ok(None);
+        return Ok(Fetched::Unheld);
     }
+    // SPEC-2.215
     if status == reqwest::StatusCode::UNAUTHORIZED {
         return Err(AppError::external_service(
             "bunyip-config",
@@ -314,7 +347,7 @@ async fn fetch_value(
         .as_str()
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .map(str::to_string))
+        .map_or(Fetched::Unheld, |value| Fetched::Value(value.to_string())))
 }
 
 #[cfg(test)]
@@ -330,6 +363,21 @@ mod tests {
             values: BTreeMap::new(),
         };
         assert_eq!(provider.name(), "bunyip");
+    }
+
+    /// A transport failure on every key leaves the keys unheld rather than
+    /// failing the build.
+    #[tokio::test]
+    async fn a_transport_failure_leaves_keys_unheld_and_builds() {
+        let config = BunyipConfig {
+            base_url: "http://127.0.0.1:1".to_string(),
+            client_id: "id".to_string(),
+            client_secret: "secret".to_string(),
+        };
+        let provider = BunyipProvider::load(&config)
+            .await
+            .expect("transport failure must not fail the build");
+        assert!(provider.values.is_empty());
     }
 
     /// A blank / unset URL builds no config: `from_env` returns `Ok(None)`

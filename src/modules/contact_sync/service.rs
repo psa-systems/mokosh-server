@@ -125,8 +125,24 @@ struct ConnectionRow {
 
 impl From<ConnectionRow> for ConnectionStatus {
     fn from(row: ConnectionRow) -> Self {
+        // PMS-1663 F: a corrupt stored selection used to render as an
+        // empty list with no trace, which looks like "nothing selected"
+        // and sends plan() down the "no groups" path. A From impl
+        // cannot propagate; WARN with the connection id so the drift
+        // is findable.
+        let selected_groups = match serde_json::from_value(row.selected_groups.clone()) {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::warn!(
+                    connection_id = %row.id,
+                    error = %e,
+                    "contact_sync_connections.selected_groups failed to decode; reading as empty"
+                );
+                Vec::new()
+            }
+        };
         Self {
-            selected_groups: serde_json::from_value(row.selected_groups).unwrap_or_default(),
+            selected_groups,
             sync_interval_minutes: row.sync_interval_minutes,
             consecutive_failures: row.consecutive_failures,
             open_reviews: row.open_reviews,
@@ -362,7 +378,16 @@ impl ContactSyncService {
     ) -> Self {
         Self {
             db,
-            http: reqwest::Client::new(),
+            // PMS-1656 F3: SPEC-11.4 bounds every outbound client; a
+            // bare `Client::new()` here let a stalled Google / Microsoft
+            // / iCloud call hang the surrounding sync run indefinitely.
+            // 30s matches the general-purpose bound used by every other
+            // outbound client in the tree (RMM, bunyip_directory,
+            // tickets::automation).
+            http: reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(30))
+                .build()
+                .expect("build reqwest client"),
             secrets,
             public_api_base,
             spa_base_url,
@@ -448,6 +473,7 @@ impl ContactSyncService {
     /// has to be byte-identical in the authorization request and the token
     /// exchange, and it is also what gets registered in the Google Cloud
     /// console (PMS-794).
+    // SPEC-15.519
     pub fn redirect_uri(&self) -> AppResult<String> {
         let base = self
             .public_api_base
@@ -470,6 +496,7 @@ impl ContactSyncService {
     /// [`Self::redirect_uri`]: byte-identical in the authorization URL and
     /// the token exchange, and also what the Entra app registration lists
     /// as a permitted redirect URI.
+    // SPEC-15.519
     pub fn microsoft_redirect_uri(&self) -> AppResult<String> {
         let base = self
             .public_api_base
@@ -493,6 +520,7 @@ impl ContactSyncService {
     /// Refuses when the integration is unconfigured rather than producing a
     /// URL Google will reject: an operator who has not set the client sees
     /// that, not a Google error page.
+    // SPEC-15.518
     pub async fn begin_connect(&self, tenant_id: TenantId, user_id: Uuid) -> AppResult<String> {
         self.assert_enabled(tenant_id, GOOGLE).await?;
         let client = self.require_oauth_client()?;
@@ -534,6 +562,7 @@ impl ContactSyncService {
     /// SAFETY (PMS-285): this runs with no session, so the tenant comes from
     /// the state row, which the caller proved possession of. Every write below
     /// is scoped to that tenant.
+    // SPEC-15.521 to 15.525
     pub async fn complete_connect(&self, state: &str, code: &str) -> AppResult<String> {
         // PMS-1340: the client is loaded AFTER the state row, because which
         // client to exchange with is now a property of the tenant and the state
@@ -671,11 +700,61 @@ impl ContactSyncService {
         ))
     }
 
+    /// MAPPS-1101: refuse a Microsoft 365 sync when the tenant has not
+    /// delegated the `Contacts` capability on the integrations row.
+    ///
+    /// This is the capability-gate half of the MAPPS-1101 wiring: the
+    /// connection and the delegation are two different facts (one on
+    /// `contact_sync_connections`, one on `integrations.enabled_capabilities`),
+    /// and sync should only fire when BOTH are present. A tenant that
+    /// connected Microsoft but then unticked Contacts under
+    /// `Settings > Integrations` wants the connection kept (the credential,
+    /// the folder selection, the review state) but the sync off until they
+    /// tick it again. Refusing here produces a `Conflict` that renders on
+    /// the connection's `last_error`, naming where to toggle the capability
+    /// back on.
+    ///
+    /// Google's symmetric gate stays implicit for now: contact_sync has one
+    /// Google provider that is always on when a connection exists, and
+    /// retrofitting the gate symmetrically would stop every existing Google
+    /// deployment's sync overnight. The gate is Microsoft-specific until
+    /// `integrations.enabled_capabilities` is populated for Google rows
+    /// across every deployment (follow-up).
+    pub async fn assert_microsoft_contacts_capability_delegated(
+        &self,
+        tenant_id: TenantId,
+    ) -> AppResult<()> {
+        let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        let has_delegation: Option<bool> = sqlx::query_scalar(
+            "SELECT 'contacts' = ANY(enabled_capabilities) \
+             FROM integrations WHERE tenant_id = $1 AND provider = 'microsoft'",
+        )
+        .bind(tenant_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        match has_delegation {
+            Some(true) => Ok(()),
+            Some(false) => Err(AppError::Conflict(
+                "Microsoft 365 Contacts is connected but the Contacts capability is not \
+                 delegated to it. Tick Contacts for Microsoft 365 under Settings, \
+                 Integrations to let the sync run."
+                    .to_string(),
+            )),
+            None => Err(AppError::Conflict(
+                "Microsoft 365 has no integration row for this tenant yet. Delegate the \
+                 Contacts capability under Settings, Integrations and reconnect."
+                    .to_string(),
+            )),
+        }
+    }
+
     /// MAPPS-1101: Microsoft 365 counterpart to [`Self::begin_connect`].
     ///
     /// Writes a `contact_sync_oauth_states` row with provider = microsoft
     /// and returns the Entra authorization URL. A tenant without the
     /// `contact_sync` module enabled is refused, same as the Google path.
+    // SPEC-15.518, SPEC-15.526
     pub async fn begin_microsoft_connect(
         &self,
         tenant_id: TenantId,
@@ -720,6 +799,7 @@ impl ContactSyncService {
     /// state row the caller proved possession of. Every write is scoped to
     /// that tenant. Mirrors Google's shape: load state, verify, consume,
     /// exchange code, verify scope grant, record connection, redirect.
+    // SPEC-15.521 to 15.523, SPEC-15.526
     pub async fn complete_microsoft_connect(&self, state: &str, code: &str) -> AppResult<String> {
         let (state_id, secret) = state
             .split_once('.')
@@ -797,7 +877,7 @@ impl ContactSyncService {
             &code_verifier,
         )
         .await
-        .map_err(AppError::from)?;
+        .map_err(|e| e.into_app_error(MICROSOFT))?;
         let Some(refresh_token) = tokens.refresh_token.clone() else {
             // Microsoft returns a refresh token when `offline_access` is in
             // the granted scope; the SCOPES constant always includes it, so
@@ -863,6 +943,7 @@ impl ContactSyncService {
     /// which words a refusal uses. A second copy of this for iCloud would have
     /// been a second place for the reconnect-keeps-the-connection rule to be
     /// got wrong.
+    // SPEC-15.527 to 15.529
     pub async fn record_connection(
         &self,
         tenant_id: TenantId,
@@ -992,6 +1073,7 @@ impl ContactSyncService {
     /// to fix and says so in Apple's terms, a throttle is Apple asking us to wait
     /// and is not a wrong password, and anything else is this codebase's own
     /// words rather than the server's.
+    // SPEC-15.530
     pub async fn connect_icloud(
         &self,
         tenant_id: TenantId,
@@ -1037,16 +1119,23 @@ impl ContactSyncService {
     /// Where to send a browser whose callback failed. The reason is a shape,
     /// never the provider's text: this lands in a URL bar and a browser
     /// history.
-    pub fn failure_redirect(&self) -> String {
+    // SPEC-15.531
+    pub fn failure_redirect(&self, provider: &str) -> String {
         format!(
-            "{}/settings/integrations/google-contacts?contact_sync=failed",
-            self.spa_base_url.trim_end_matches('/')
+            "{}/settings/integrations/{}-contacts?contact_sync=failed",
+            self.spa_base_url.trim_end_matches('/'),
+            if provider == MICROSOFT {
+                "microsoft"
+            } else {
+                "google"
+            }
         )
     }
 
     /// Everything the Settings card needs before it can decide what to draw
     /// (PMS-1241): whether the tenant allows the integration, whether this
     /// deployment can connect at all, and the connection if there is one.
+    // SPEC-15.532
     pub async fn overview(&self, tenant_id: TenantId) -> AppResult<ContactSyncOverview> {
         Ok(ContactSyncOverview {
             enabled: crate::modules::settings::read_google_contacts_enabled(&self.db, tenant_id)
@@ -1081,6 +1170,7 @@ impl ContactSyncService {
         self.host_client.current()
     }
 
+    // SPEC-15.520
     fn require_oauth_client(&self) -> AppResult<OauthClient> {
         self.oauth_client().ok_or_else(|| {
             // Addressed to a tenant admin, who cannot fix this and should not be
@@ -1101,6 +1191,7 @@ impl ContactSyncService {
         self.microsoft_client.current()
     }
 
+    // SPEC-15.520
     fn require_microsoft_oauth_client(&self) -> AppResult<super::microsoft_oauth::OauthClient> {
         self.microsoft_oauth_client().ok_or_else(|| {
             AppError::Configuration(
@@ -1117,6 +1208,7 @@ impl ContactSyncService {
     /// endpoints differ. `GrantRevoked` is handled identically: the
     /// connection is marked `reconnect_required` and the error is propagated
     /// unchanged.
+    // SPEC-15.557
     pub async fn microsoft_access_token(
         &self,
         tenant_id: TenantId,
@@ -1142,15 +1234,16 @@ impl ContactSyncService {
             Ok(tokens) => Ok(tokens.access_token),
             Err(TokenError::GrantRevoked) => {
                 self.mark_reconnect_required(tenant_id, connection_id).await;
-                Err(AppError::from(TokenError::GrantRevoked))
+                Err(TokenError::GrantRevoked.into_app_error(MICROSOFT))
             }
-            Err(other) => Err(AppError::from(other)),
+            Err(other) => Err(other.into_app_error(MICROSOFT)),
         }
     }
 
     /// Refuse while `integrations/google_contacts_enabled` is off (PSA-70 K).
     /// A 409 naming the setting, because the request is fine and the tenant's
     /// state is what stands in the way.
+    // SPEC-15.533
     pub async fn assert_enabled(&self, tenant_id: TenantId, provider: &str) -> AppResult<()> {
         // PMS-1409: each integration has its own switch (PMS-1341), so this asks
         // the one the caller is actually using. Reading Google's flag for an
@@ -1179,6 +1272,7 @@ impl ContactSyncService {
     /// The schema has allowed that since migration 220 - `idx_contact_sync_
     /// connections_live` is unique on `(tenant_id, provider)` - and this method
     /// filtering on `google` was the only reason a tenant could not.
+    // SPEC-15.534
     pub async fn connection(
         &self,
         tenant_id: TenantId,
@@ -1226,6 +1320,7 @@ impl ContactSyncService {
     /// contacts local records: nothing syncs into them again, nothing about
     /// them is deleted, and the link row still names the provider and account
     /// they came from.
+    // SPEC-15.535, SPEC-15.536
     pub async fn disconnect(
         &self,
         tenant_id: TenantId,
@@ -1331,6 +1426,7 @@ impl ContactSyncService {
     /// Boxed since PMS-1409, because there are two. The alternative, a second
     /// `icloud_source`, would mean every caller choosing which to call, and the
     /// caller is a route that was handed a provider name.
+    // SPEC-15.537
     async fn source(
         &self,
         tenant_id: TenantId,
@@ -1383,6 +1479,7 @@ impl ContactSyncService {
     /// What importing would do, without importing (PMS-1242). `group_ids`
     /// narrows the simulation to that selection so its totals are exact;
     /// `None` simulates every labelled record for per-label figures.
+    // SPEC-15.538
     pub async fn preview(
         &self,
         tenant_id: TenantId,
@@ -1409,6 +1506,7 @@ impl ContactSyncService {
     /// The shape is the PROVIDER's, which is what PMS-1409 had to fix: Google's
     /// ids are `contactGroups/...` and an iCloud group is a vCard `UID`, so the
     /// prefix check refused every id the iCloud picker could ever offer.
+    // SPEC-15.539
     pub async fn set_selection(
         &self,
         tenant_id: TenantId,
@@ -1475,6 +1573,7 @@ impl ContactSyncService {
     /// to happen. The ceiling is a day, because an interval longer than that
     /// is a way of saying "stop syncing" and the switch (PMS-1358) says it
     /// properly, leaving the cadence to mean what it says.
+    // SPEC-15.540
     pub async fn set_schedule(
         &self,
         tenant_id: TenantId,
@@ -1525,6 +1624,7 @@ impl ContactSyncService {
     }
 
     /// Queue an import now. The first one after connecting is `initial`.
+    // SPEC-15.541, SPEC-15.542
     pub async fn queue_run(
         &self,
         tenant_id: TenantId,
@@ -1593,6 +1693,7 @@ impl ContactSyncService {
     }
 
     /// Recent runs, newest first.
+    // SPEC-15.543
     pub async fn runs(&self, tenant_id: TenantId, limit: i64) -> AppResult<Vec<RunStatus>> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         Ok(sqlx::query_as(&format!(
@@ -1605,6 +1706,7 @@ impl ContactSyncService {
         .await?)
     }
 
+    // SPEC-15.544
     pub async fn run(&self, tenant_id: TenantId, run_id: Uuid) -> AppResult<RunStatus> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         sqlx::query_as(&format!(
@@ -1619,6 +1721,7 @@ impl ContactSyncService {
 
     /// Stop an import. A queued run is cancelled at once; a running one stops
     /// at its next checkpoint with what landed kept and the cursor unmoved.
+    // SPEC-15.545
     pub async fn cancel_run(
         &self,
         tenant_id: TenantId,
@@ -1666,6 +1769,7 @@ impl ContactSyncService {
     }
 
     /// Everything waiting on a reviewer, oldest first.
+    // SPEC-15.546
     pub async fn review_queue(&self, tenant_id: TenantId) -> AppResult<Vec<ReviewItem>> {
         #[derive(sqlx::FromRow)]
         struct Row {
@@ -1728,6 +1832,7 @@ impl ContactSyncService {
     /// Answer one queued record. Every open question about it closes in the
     /// same transaction, so the next sync sees a human answered and does not
     /// ask again.
+    // SPEC-15.547, SPEC-15.548
     pub async fn resolve(
         &self,
         tenant_id: TenantId,
@@ -1757,11 +1862,12 @@ impl ContactSyncService {
             .await
         {
             Err(AppError::NotFound(what)) => {
-                // PMS-1409: the queue spans every live source, and a reviewer
-                // answering an item does not name a provider, so the switch that
-                // could explain an item having vanished is Google's - the only
-                // one an answer can be refused by here.
-                self.assert_enabled(tenant_id, GOOGLE).await?;
+                // No live source holds the item and the answer does not always
+                // name one, so any provider's switch being off could explain the
+                // item having gone: refuse with 409 for that rather than 404.
+                for provider in [GOOGLE, ICLOUD, MICROSOFT] {
+                    self.assert_enabled(tenant_id, provider).await?;
+                }
                 return Err(AppError::NotFound(what));
             }
             other => other?,
@@ -1868,6 +1974,7 @@ impl ContactSyncService {
 
     /// The live source a queued record waits in. An external id waiting in two
     /// sources at once needs the answer to name one.
+    // SPEC-15.548
     async fn review_source(
         &self,
         tenant_id: TenantId,
@@ -1921,6 +2028,7 @@ impl ContactSyncService {
 
     /// Where a contact came from, whether the source still has it, and which
     /// of its fields a person has locked (PMS-1214).
+    // SPEC-15.550
     pub async fn provenance(
         &self,
         tenant_id: TenantId,
@@ -1986,6 +2094,7 @@ impl ContactSyncService {
     }
 
     /// Let the source write a locked field again.
+    // SPEC-15.551
     pub async fn release_lock(
         &self,
         tenant_id: TenantId,
@@ -2036,6 +2145,7 @@ impl ContactSyncService {
     ///
     /// The link row stays, marked `unlinked`, and the sync skips that source
     /// record from then on instead of linking it straight back by its email.
+    // SPEC-15.552
     pub async fn unlink(
         &self,
         tenant_id: TenantId,
@@ -2096,6 +2206,7 @@ impl ContactSyncService {
     /// The audit row records that a removal happened, who asked and why, and
     /// deliberately not the removed values. Rows the audit log already holds
     /// from earlier writes are not rewritten: the log is append-only.
+    // SPEC-15.553 to 15.556
     pub async fn remove_imported_data(
         &self,
         tenant_id: TenantId,
@@ -2239,6 +2350,7 @@ impl ContactSyncService {
     /// a second place a credential can leak from. A revoked grant sets
     /// `reconnect_required` here, which is the state the Settings card renders
     /// and the only one an admin can act on (PSA-70 J).
+    // SPEC-15.557
     pub async fn access_token(
         &self,
         tenant_id: TenantId,
@@ -2289,6 +2401,7 @@ impl ContactSyncService {
     ///
     /// [`SecretProvider`]: crate::secrets::SecretProvider
     /// [`SourceError::Unauthorized`]: super::provider::SourceError::Unauthorized
+    // SPEC-15.558
     pub async fn icloud_credential(
         &self,
         tenant_id: TenantId,
@@ -2326,17 +2439,39 @@ impl ContactSyncService {
 
     /// Best effort: a failure to record the state must not mask the token
     /// failure the caller is already handling.
+    ///
+    /// PMS-1663 F: the hard-coded "Google has revoked this connection"
+    /// message was written for every provider, including the Microsoft
+    /// refresh path. Derive the message from the connection's stored
+    /// `provider` so a reconnect prompt is correctly attributed in the
+    /// UI.
+    // SPEC-15.559
     async fn mark_reconnect_required(&self, tenant_id: TenantId, connection_id: Uuid) {
         let written = async {
             let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-            sqlx::query(
-                "UPDATE contact_sync_connections \
-                 SET sync_status = 'reconnect_required', \
-                     last_error = 'Google has revoked this connection.', updated_at = NOW() \
+            let provider: Option<String> = sqlx::query_scalar(
+                "SELECT provider FROM contact_sync_connections \
                  WHERE tenant_id = $1 AND id = $2",
             )
             .bind(tenant_id)
             .bind(connection_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+            let human = match provider.as_deref() {
+                Some("google") => "Google has revoked this connection.",
+                Some("microsoft") => "Microsoft has revoked this connection.",
+                Some("icloud") => "iCloud rejected the app password for this connection.",
+                _ => "The source has revoked this connection.",
+            };
+            sqlx::query(
+                "UPDATE contact_sync_connections \
+                 SET sync_status = 'reconnect_required', \
+                     last_error = $3, updated_at = NOW() \
+                 WHERE tenant_id = $1 AND id = $2",
+            )
+            .bind(tenant_id)
+            .bind(connection_id)
+            .bind(human)
             .execute(&mut *tx)
             .await?;
             tx.commit().await?;
@@ -2365,6 +2500,7 @@ impl ContactSyncService {
 /// `contactGroups/`. `UNGROUPED_ID` is accepted there because the iCloud source
 /// offers it (an Apple address book routinely holds contacts in no group), and
 /// deliberately NOT for Google, whose picker never has.
+// SPEC-15.539
 fn group_id_is_shaped(provider: &str, id: &str) -> bool {
     if id.is_empty() || id.len() > 255 {
         return false;
@@ -2378,6 +2514,7 @@ fn group_id_is_shaped(provider: &str, id: &str) -> bool {
 /// The live-link index refusing a second link for one record: a sync got
 /// there between the reviewer loading the queue and answering it. The unique
 /// violation arrives as the generic 409, which would tell the reviewer nothing.
+// SPEC-15.549
 fn already_linked(e: AppError) -> AppError {
     match e {
         AppError::Conflict(_) => AppError::Conflict(

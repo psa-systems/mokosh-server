@@ -53,6 +53,7 @@ use super::oauth::{Pkce, TokenError};
 const AUTH_ENDPOINT: &str = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
 const TOKEN_ENDPOINT: &str = "https://login.microsoftonline.com/common/oauth2/v2.0/token";
 const USERINFO_ENDPOINT: &str = "https://graph.microsoft.com/oidc/userinfo";
+const ME_ENDPOINT: &str = "https://graph.microsoft.com/v1.0/me";
 
 /// Every scope the consent screen asks for.
 ///
@@ -81,6 +82,7 @@ pub const CONTACTS_READ: &str = "Contacts.Read";
 /// is that no code path writes (the trait at
 /// [`super::provider::ContactSyncProvider`] has no write method), not that
 /// the grant is narrow.
+// SPEC-15.652
 pub fn grants_contacts_read(granted: &str) -> bool {
     granted
         .split_whitespace()
@@ -104,6 +106,7 @@ impl OauthClient {
     /// would connect as half an application, so it is an error naming the
     /// key that is missing, raised at boot where an operator is present
     /// to read it.
+    // SPEC-15.657
     pub fn from_app_secrets(secrets: &AppSecrets) -> AppResult<Option<Self>> {
         let read = |secret: GovernedSecret| {
             secrets
@@ -132,6 +135,7 @@ impl OauthClient {
 /// Mirrors [`super::oauth::SharedGoogleClient`]: the operator surface
 /// (follow-up PR) writes the pair through the same `swap` mechanism so
 /// the setting takes effect without a restart.
+// SPEC-15.658
 pub struct SharedMicrosoftClient {
     inner: std::sync::RwLock<Option<OauthClient>>,
     write_lock: tokio::sync::Mutex<()>,
@@ -181,6 +185,7 @@ impl Default for SharedMicrosoftClient {
     }
 }
 
+// SPEC-15.657
 fn half_configured(missing: GovernedSecret) -> AppError {
     AppError::Configuration(format!(
         "Microsoft 365 Contacts is half configured: {} is set and {} is not. A client id and its \
@@ -204,6 +209,7 @@ fn half_configured(missing: GovernedSecret) -> AppError {
 /// would get an access token that expires in an hour and the integration
 /// would die overnight; the failure mode is identical to Google's and the
 /// mitigation is the same shape.
+// SPEC-15.650
 pub fn authorization_url(
     client: &OauthClient,
     redirect_uri: &str,
@@ -253,6 +259,7 @@ pub struct TokenResponse {
 /// (`invalid_grant`, `invalid_request`, `interaction_required`) plus the
 /// `AADSTS<N>` numeric codes in the `error_description`; the standard code
 /// alone decides the TokenError variant.
+// SPEC-15.654
 pub fn classify_token_error(status: u16, body: &str) -> TokenError {
     let error_code = serde_json::from_str::<serde_json::Value>(body)
         .ok()
@@ -270,6 +277,7 @@ pub fn classify_token_error(status: u16, body: &str) -> TokenError {
 }
 
 /// Exchange an authorization code for tokens.
+// SPEC-15.653
 pub async fn exchange_code(
     http: &reqwest::Client,
     client: &OauthClient,
@@ -292,6 +300,7 @@ pub async fn exchange_code(
 /// Trade a refresh token for a fresh access token. Microsoft requires the
 /// same scope set to be re-sent on refresh, else the issued access token
 /// comes back narrower than the stored grant claims.
+// SPEC-15.653
 pub async fn refresh_access_token(
     http: &reqwest::Client,
     client: &OauthClient,
@@ -307,6 +316,7 @@ pub async fn refresh_access_token(
     post_token(http, &form).await
 }
 
+// SPEC-15.654
 async fn post_token(
     http: &reqwest::Client,
     form: &[(&str, &str)],
@@ -318,7 +328,12 @@ async fn post_token(
         .await
         .map_err(|e| TokenError::Transport(e.to_string()))?;
     let status = response.status();
-    let body = response.text().await.unwrap_or_default();
+    // An unreadable body hides the error code that decides GrantRevoked, so
+    // say so rather than classify an empty string silently.
+    let body = response.text().await.unwrap_or_else(|e| {
+        tracing::warn!(status = status.as_u16(), error = %e, "Microsoft token endpoint body unreadable");
+        String::new()
+    });
     if !status.is_success() {
         return Err(classify_token_error(status.as_u16(), &body));
     }
@@ -336,11 +351,19 @@ async fn post_token(
 /// Microsoft Graph's OIDC userinfo endpoint returns `email`; if a tenant
 /// has disabled it, we fall back to `/v1.0/me`'s `mail` or
 /// `userPrincipalName`. One call per Connect.
+// SPEC-15.656
 pub async fn account_email(http: &reqwest::Client, access_token: &str) -> AppResult<String> {
     #[derive(Deserialize)]
     struct UserInfo {
         #[serde(default)]
         email: Option<String>,
+    }
+    #[derive(Deserialize)]
+    struct Profile {
+        #[serde(default)]
+        mail: Option<String>,
+        #[serde(default, rename = "userPrincipalName")]
+        user_principal_name: Option<String>,
     }
     let response = http
         .get(USERINFO_ENDPOINT)
@@ -358,9 +381,32 @@ pub async fn account_email(http: &reqwest::Client, access_token: &str) -> AppRes
         .json()
         .await
         .map_err(|e| AppError::external_service("microsoft", format!("userinfo not JSON: {e}")))?;
-    info.email
-        .filter(|e| !e.trim().is_empty())
-        .ok_or_else(|| AppError::external_service("microsoft", "userinfo carried no email address"))
+    if let Some(email) = info.email.filter(|e| !e.trim().is_empty()) {
+        return Ok(email);
+    }
+    // Userinfo carried no email (a tenant can withhold the claim): fall back
+    // to the profile's mail, then its sign-in name.
+    let response = http
+        .get(ME_ENDPOINT)
+        .bearer_auth(access_token)
+        .send()
+        .await
+        .map_err(|e| AppError::external_service("microsoft", format!("profile failed: {e}")))?;
+    if !response.status().is_success() {
+        return Err(AppError::external_service(
+            "microsoft",
+            format!("profile refused ({})", response.status()),
+        ));
+    }
+    let me: Profile = response
+        .json()
+        .await
+        .map_err(|e| AppError::external_service("microsoft", format!("profile not JSON: {e}")))?;
+    me.mail
+        .into_iter()
+        .chain(me.user_principal_name)
+        .find(|v| !v.trim().is_empty())
+        .ok_or_else(|| AppError::external_service("microsoft", "profile carried no email address"))
 }
 
 #[cfg(test)]

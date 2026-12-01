@@ -30,12 +30,14 @@ impl KbService {
         }
     }
 
+    // SPEC-15.1146: the dispatcher used for mention notices
     /// PMS-1129: thread the dispatcher in, the `TicketService` shape.
     pub fn with_notifications(mut self, notifications: NotificationsService) -> Self {
         self.notifications = Some(notifications);
         self
     }
 
+    // SPEC-15.1122
     /// Refuse a parent id that names another tenant's article or the
     /// article itself. A `None` parent is always accepted (that is the
     /// "top-level article" state).
@@ -100,6 +102,7 @@ impl KbService {
         Ok(())
     }
 
+    // SPEC-15.1123
     /// Reject a declared template-variables set with duplicate names or
     /// with a `default` that is not one of its own `allowed_values`
     /// (when `allowed_values` is non-empty). A variable with no
@@ -134,6 +137,7 @@ impl KbService {
         Ok(())
     }
 
+    // SPEC-15.1121
     /// Reject any `company_ids` entry that is not a company owned by this
     /// tenant, so a `client_specific` article cannot be scoped to another
     /// tenant's company (PMS-341). No-op for an empty set.
@@ -159,6 +163,7 @@ impl KbService {
     }
 
     // PMS-81 categories -------------------------------------------------------
+    // SPEC-15.1115, SPEC-15.1148
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_categories(
         &self,
@@ -186,6 +191,7 @@ impl KbService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
+    // SPEC-15.1115
     /// PMS-1082: the contact arm of `GET /kb/categories`. A category
     /// carries no Company scope, so the rule is only that an
     /// `internal` category stays with the staff; the articles under a
@@ -220,6 +226,7 @@ impl KbService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
+    // SPEC-15.1116
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_category(
         &self,
@@ -244,6 +251,7 @@ impl KbService {
             )));
         }
         let id = Uuid::new_v4();
+        validate_category_parent(&mut tx, tenant_id, id, request.parent_id).await?;
         sqlx::query(
             r#"INSERT INTO kb_categories
                (id, tenant_id, name, description, parent_id, slug, visibility, sort_order)
@@ -289,6 +297,7 @@ impl KbService {
         })
     }
 
+    // SPEC-15.1117
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn update_category(
         &self,
@@ -297,6 +306,27 @@ impl KbService {
         request: &UpsertKbCategoryRequest,
     ) -> AppResult<KbCategoryResponse> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        // PMS-1664 finding: create rejects a duplicate slug with a
+        // named 409, but update used to let the DB unique index
+        // decide and the caller saw a generic 500. Probe here with
+        // the same shape, excluding the row being updated so a PUT
+        // that keeps its own slug still passes.
+        let clash: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM kb_categories \
+             WHERE tenant_id = $1 AND slug = $2 AND id <> $3)",
+        )
+        .bind(tenant_id)
+        .bind(&request.slug)
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if clash {
+            return Err(AppError::Conflict(format!(
+                "KbCategory slug '{}' already exists",
+                request.slug
+            )));
+        }
+        validate_category_parent(&mut tx, tenant_id, id, request.parent_id).await?;
         let n = sqlx::query(
             r#"UPDATE kb_categories SET
                   name = $3, description = $4, parent_id = $5, slug = $6,
@@ -329,6 +359,7 @@ impl KbService {
         })
     }
 
+    // SPEC-15.1117
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn delete_category(&self, tenant_id: TenantId, id: Uuid) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -346,6 +377,7 @@ impl KbService {
     }
 
     // PMS-82 / PMS-83 articles + versions -------------------------------------
+    // SPEC-15.1118
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_articles(
         &self,
@@ -357,6 +389,7 @@ impl KbService {
             .await
     }
 
+    // SPEC-15.1119
     /// PMS-1082: the contact arm of `GET /kb/articles`. The same
     /// builder as the staff list (so `category_id` and `q` behave the
     /// same for a customer), with the portal visibility rule appended
@@ -397,6 +430,7 @@ impl KbService {
         .await
     }
 
+    // SPEC-15.1118, SPEC-15.1119
     async fn list_articles_in_scope(
         &self,
         tenant_id: TenantId,
@@ -520,6 +554,7 @@ impl KbService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
+    // SPEC-15.1120, SPEC-15.1121, SPEC-15.1123, SPEC-15.1124
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_article(
         &self,
@@ -534,8 +569,13 @@ impl KbService {
         let template_variables: Vec<KbTemplateVariable> =
             request.template_variables.clone().unwrap_or_default();
         Self::validate_template_variables(&template_variables)?;
-        let template_variables_json =
-            serde_json::to_value(&template_variables).unwrap_or_else(|_| serde_json::json!([]));
+        // PMS-1664 finding: a serialize failure here used to swap in
+        // an empty `[]` silently, dropping the author's declared
+        // variables. `KbTemplateVariable` serializes losslessly, so a
+        // failure is a type-system violation; propagate it as
+        // Internal rather than render a partial article.
+        let template_variables_json = serde_json::to_value(&template_variables)
+            .map_err(|e| AppError::Internal(format!("kb template_variables serialize: {e}")))?;
 
         // Resolve the company scope before any write. A
         // `client_specific` article requires a non-empty, tenant-owned
@@ -633,12 +673,14 @@ impl KbService {
         self.get_article_inner(tenant_id, id, false).await
     }
 
+    // SPEC-15.1125
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn get_article(&self, tenant_id: TenantId, id: Uuid) -> AppResult<KbArticleResponse> {
         // Public reads count as a view.
         self.get_article_inner(tenant_id, id, true).await
     }
 
+    // SPEC-15.1125, SPEC-15.1126
     /// Fetch an article, bumping `view_count` only when `bump_view` is
     /// true. Internal refetches after create/update pass `false` so the
     /// write path does not inflate the counter (PMS-195: a single
@@ -674,6 +716,7 @@ impl KbService {
         Ok(row.into())
     }
 
+    // SPEC-15.1125
     /// Increment `view_count` for a tenant-scoped article as its own
     /// transaction, independent of the read that triggered it. Kept
     /// separate so a failure here never aborts or hides behind the read's
@@ -688,6 +731,7 @@ impl KbService {
         Ok(())
     }
 
+    // SPEC-15.1127, SPEC-15.1128, SPEC-15.1129
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn update_article(
         &self,
@@ -705,10 +749,13 @@ impl KbService {
         let (template_vars_touch, template_vars_json) = match &request.template_variables {
             Some(vars) => {
                 Self::validate_template_variables(vars)?;
-                (
-                    true,
-                    serde_json::to_value(vars).unwrap_or_else(|_| serde_json::json!([])),
-                )
+                // PMS-1664 finding: same serialize-failure fallback as
+                // the create path; propagate instead of silently
+                // dropping the caller's set.
+                let json = serde_json::to_value(vars).map_err(|e| {
+                    AppError::Internal(format!("kb template_variables serialize: {e}"))
+                })?;
+                (true, json)
             }
             None => (false, serde_json::json!([])),
         };
@@ -757,6 +804,27 @@ impl KbService {
             }
         };
         let before = Self::article_snapshot(&mut tx, tenant_id, id).await?;
+        // PMS-1664 finding: create rejects a duplicate slug with a
+        // named 409 (line 600 above); update deferred to the DB
+        // unique index and surfaced 500. Probe when the caller is
+        // actually changing the slug (request.slug = Some), excluding
+        // this row so an unchanged PUT still passes.
+        if let Some(new_slug) = request.slug.as_deref() {
+            let clash: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM kb_articles \
+                 WHERE tenant_id = $1 AND slug = $2 AND id <> $3)",
+            )
+            .bind(tenant_id)
+            .bind(new_slug)
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await?;
+            if clash {
+                return Err(AppError::Conflict(format!(
+                    "KbArticle slug '{new_slug}' already exists",
+                )));
+            }
+        }
         let n = sqlx::query(
             r#"UPDATE kb_articles SET
                 title = COALESCE($3, title),
@@ -873,6 +941,7 @@ impl KbService {
         .await?)
     }
 
+    // SPEC-15.1130
     /// PMS-922: upsert the caller's draft for `article_id`.
     ///
     /// Writes NO `kb_article_versions` row, which is the entire point: autosave
@@ -921,6 +990,7 @@ impl KbService {
         })
     }
 
+    // SPEC-15.1130
     /// The caller's draft for `article_id`, if they have one.
     pub async fn get_draft(
         &self,
@@ -947,6 +1017,7 @@ impl KbService {
         }))
     }
 
+    // SPEC-15.1130
     /// Discard the caller's draft. Idempotent: discarding one that is already
     /// gone is a success, because the caller's intent is satisfied either way.
     pub async fn delete_draft(
@@ -969,6 +1040,7 @@ impl KbService {
         Ok(())
     }
 
+    // SPEC-15.1129
     /// Append a new monotonic version row for `article_id` inside an open
     /// transaction. Shared by `update_article` (snapshot-on-edit) and
     /// `restore_article_version` (snapshot-on-restore) so the
@@ -1023,6 +1095,7 @@ impl KbService {
         Ok(row.into())
     }
 
+    // SPEC-15.1132
     /// Restore a prior version's `title`/`content` onto the live article
     /// and record the restore as a NEW monotonic version (so the history
     /// is append-only and the restore itself is auditable). Tenant-scoped:
@@ -1098,6 +1171,7 @@ impl KbService {
         Ok(written)
     }
 
+    // SPEC-15.1133
     /// Record a `helpful` vote for `user_id` on a tenant-scoped article.
     ///
     /// Thin wrapper over [`record_vote`](Self::record_vote) so existing
@@ -1113,6 +1187,7 @@ impl KbService {
         self.record_vote(tenant_id, id, user_id, "helpful").await
     }
 
+    // SPEC-15.1133
     /// Record a `not_helpful` vote for `user_id` on a tenant-scoped
     /// article. Thin wrapper over [`record_vote`](Self::record_vote).
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -1126,6 +1201,7 @@ impl KbService {
             .await
     }
 
+    // SPEC-15.1133
     /// Record (or toggle) one user's vote on a tenant-scoped article and
     /// return the recomputed tallies plus the caller's resulting vote.
     ///
@@ -1241,6 +1317,7 @@ impl KbService {
         })
     }
 
+    // SPEC-15.1134
     /// Read the current tallies for a tenant-scoped article plus the
     /// caller's own vote, without mutating anything. Backs
     /// `GET /kb/articles/{id}/vote` so the client can render the active
@@ -1282,6 +1359,7 @@ impl KbService {
         })
     }
 
+    // SPEC-15.1135
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn delete_article(
         &self,
@@ -1328,6 +1406,7 @@ impl KbService {
         Ok(())
     }
 
+    // SPEC-15.1131
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_article_versions(
         &self,
@@ -1379,6 +1458,7 @@ impl KbService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
+    // SPEC-15.1136
     /// PMS-1127: the tickets that reference `article_id` through either FK,
     /// open first and then most recently touched first, paginated. An
     /// article outside the caller's tenant answers 404 before any ticket is
@@ -1440,6 +1520,7 @@ impl KbService {
     // PMS-1128: comments
     // ------------------------------------------------------------------
 
+    // SPEC-15.1140
     /// Every comment on the article as a two-level tree: roots oldest first,
     /// each with its replies oldest first. Deleted rows stay in place with an
     /// empty body. 404 for an article outside the tenant, before any comment
@@ -1490,6 +1571,7 @@ impl KbService {
         Ok(roots)
     }
 
+    // SPEC-15.1141
     /// A new root, or a reply to a root. A reply must answer a live root on
     /// the same article and carries no anchor; an anchored root records the
     /// article's current version as `anchor_version`, the version the quote
@@ -1588,6 +1670,7 @@ impl KbService {
         Ok(written)
     }
 
+    // SPEC-15.1142
     /// The author, or an admin, rewrites the text; `edited_at` says so. A
     /// deleted comment cannot be edited back into existence.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -1635,6 +1718,7 @@ impl KbService {
         Ok(written)
     }
 
+    // SPEC-15.1145
     /// PMS-1129: write one `kb_comment_mentions` row per person the body
     /// names and answer the people whose row THIS write inserted, minus the
     /// actor. The primary key is the once-only guard: an edit that adds a
@@ -1689,6 +1773,7 @@ impl KbService {
         Ok(inserted)
     }
 
+    // SPEC-15.1146
     /// PMS-1129: one `kb.comment.mention` dispatch per newly mentioned
     /// person, after the comment has committed so a rolled-back comment
     /// queues nothing. A dispatch that fails is logged and does not fail
@@ -1766,6 +1851,7 @@ impl KbService {
         }
     }
 
+    // SPEC-15.1146
     async fn stamp_notified(
         db: &Database,
         tenant_id: TenantId,
@@ -1786,6 +1872,7 @@ impl KbService {
         Ok(())
     }
 
+    // SPEC-15.1143
     /// Soft: the row keeps its place so the thread keeps its shape, and the
     /// text is what goes. The author, or an admin.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -1825,6 +1912,7 @@ impl KbService {
         Ok(())
     }
 
+    // SPEC-15.1144
     /// Resolve or reopen a root. Any staff role: an article accumulates
     /// fixed issues and folding one away is not editing anyone's words.
     /// A reply cannot be resolved on its own and a deleted root cannot be.
@@ -1888,6 +1976,7 @@ impl KbService {
         Ok(written)
     }
 
+    // SPEC-15.1142, SPEC-15.1143
     /// The ticket-note rule: the author, or an admin; a manager is
     /// deliberately not enough, because changing another person's words is
     /// granted on purpose. A deleted comment is not changed again.
@@ -1944,6 +2033,7 @@ impl KbService {
         .await?)
     }
 
+    // SPEC-15.1125, SPEC-15.1119
     /// Portal single-article read for a specific customer contact. Enforces
     /// the same publish + visibility rules as
     /// [`Self::list_portal_articles_for_company`]: `status = 'published'` AND
@@ -1988,6 +2078,7 @@ impl KbService {
         Ok(row.into())
     }
 
+    // SPEC-15.1139
     /// Render a staff-visible article against the caller's values map,
     /// then run the output through the invisible-character sanitizer
     /// the un-templated write path already applies. The engine's
@@ -2005,6 +2096,7 @@ impl KbService {
         self.render_article_body(article, values)
     }
 
+    // SPEC-15.1139
     /// Portal counterpart of [`Self::render_article`]: the same visibility
     /// gate as [`Self::get_portal_article`] (published + public OR
     /// `client_specific` with the caller's `company_id`), rendered the
@@ -2023,6 +2115,7 @@ impl KbService {
         self.render_article_body(article, values)
     }
 
+    // SPEC-15.1139
     fn render_article_body(
         &self,
         article: KbArticleResponse,
@@ -2077,6 +2170,7 @@ impl KbService {
         })
     }
 
+    // SPEC-15.1119
     /// Portal feed for a specific customer contact (PMS-84 / PMS-32).
     ///
     /// The contact-facing visibility rule with no other filter: a
@@ -2102,6 +2196,7 @@ impl KbService {
         .await
     }
 
+    // SPEC-15.1137
     /// PMS-485: list KB articles ordered by how many tickets cite them
     /// as `source_kb_article_id`, restricted to the tenant + a recency
     /// window (`since`). The partial index added in PMS-452 migration
@@ -2181,6 +2276,7 @@ impl From<CatRow> for KbCategoryResponse {
 /// is blank, which the Rust side prints as "Unknown".
 const USER_NAME_SQL: &str = "NULLIF(TRIM(u.first_name || ' ' || u.last_name), '')";
 
+// SPEC-15.1126: author/editor/version provenance resolved in one select
 /// PMS-1126: the one column list every `ArticleRow` read shares, with the
 /// provenance the page prints resolved beside the row: the author's name,
 /// the last editor (the row's `updated_by_id`, else the latest version's
@@ -2259,6 +2355,7 @@ fn unresolved_article_person_ids(rows: &[ArticleRow]) -> Vec<Uuid> {
         .collect()
 }
 
+// SPEC-15.1126
 impl From<ArticleRow> for KbArticleResponse {
     fn from(r: ArticleRow) -> Self {
         Self {
@@ -2288,9 +2385,27 @@ impl From<ArticleRow> for KbArticleResponse {
             // A row written before migration 292 reads NULL here; the
             // service always writes a non-null array, so a NULL means
             // "none declared".
+            //
+            // PMS-1664 finding: a non-null-but-corrupt stored value used
+            // to read as the empty vec silently, dropping the author's
+            // declared variables from the response. Keep the fallback
+            // (From impl cannot propagate) and WARN with article id +
+            // decode error.
             template_variables: r
                 .template_variables
-                .map(|v| serde_json::from_value::<Vec<KbTemplateVariable>>(v).unwrap_or_default())
+                .map(
+                    |v| match serde_json::from_value::<Vec<KbTemplateVariable>>(v) {
+                        Ok(vars) => vars,
+                        Err(e) => {
+                            tracing::warn!(
+                                article_id = %r.id,
+                                error = %e,
+                                "kb_articles.template_variables failed to decode; reading as empty"
+                            );
+                            Vec::new()
+                        }
+                    },
+                )
                 .unwrap_or_default(),
             created_at: r.created_at,
             updated_at: r.updated_at,
@@ -2462,6 +2577,7 @@ struct VersionRow {
     created_at: chrono::DateTime<chrono::Utc>,
 }
 
+// SPEC-15.1126
 /// PMS-1126: what the page prints for a user whose row is gone. Never an
 /// id: the reader cannot do anything with one.
 fn unknown_user() -> String {
@@ -2521,6 +2637,7 @@ pub struct ArticleMeasuredDuration {
 const ARTICLE_DURATION_WINDOW_DAYS: i64 = 90;
 
 impl KbService {
+    // SPEC-15.1138
     /// Measured duration for the request types documented by `article_id`.
     ///
     /// Walks time_entries -> tickets -> form_submissions -> form_definitions,
@@ -2540,6 +2657,16 @@ impl KbService {
             from.unwrap_or_else(|| today - chrono::Duration::days(ARTICLE_DURATION_WINDOW_DAYS)),
             to.unwrap_or(today),
         );
+        // PMS-1664 finding: an inverted range used to be accepted and
+        // return null figures silently. A caller typing "2026-10-01"
+        // for `from` and "2026-09-01" for `to` learns the mistake only
+        // by reading an empty response. Refuse with 422 at the entry.
+        if from > to {
+            return Err(AppError::validation_field(
+                "to",
+                "to must be on or after from",
+            ));
+        }
 
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let exists: bool = sqlx::query_scalar(
@@ -2585,4 +2712,62 @@ impl KbService {
                 .then(|| total_minutes.unwrap_or(0) as f64 / ticket_count as f64),
         })
     }
+}
+
+/// SPEC-15.1116, SPEC-15.1117: a category parent must belong to the caller's
+/// tenant, must not be the category itself, and must not be one of its own
+/// descendants (which would close a cycle). The FK only proves the parent row
+/// exists somewhere.
+async fn validate_category_parent(
+    tx: &mut sqlx::PgConnection,
+    tenant_id: TenantId,
+    category_id: Uuid,
+    parent_id: Option<Uuid>,
+) -> AppResult<()> {
+    let Some(parent_id) = parent_id else {
+        return Ok(());
+    };
+    if parent_id == category_id {
+        return Err(AppError::validation_field(
+            "parent_id",
+            "a category cannot be its own parent",
+        ));
+    }
+    let found: Option<Uuid> =
+        sqlx::query_scalar("SELECT id FROM kb_categories WHERE tenant_id = $1 AND id = $2")
+            .bind(tenant_id)
+            .bind(parent_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    if found.is_none() {
+        return Err(AppError::validation_field(
+            "parent_id",
+            "parent category does not exist in this tenant",
+        ));
+    }
+    // Walk the proposed parent's ancestors; reaching `category_id` means the
+    // new edge would make the category its own ancestor.
+    let cycle: bool = sqlx::query_scalar(
+        r#"WITH RECURSIVE ancestors(id, parent_id) AS (
+               SELECT id, parent_id FROM kb_categories
+                WHERE tenant_id = $1 AND id = $2
+               UNION
+               SELECT c.id, c.parent_id FROM kb_categories c
+                 JOIN ancestors a ON c.id = a.parent_id
+                WHERE c.tenant_id = $1
+           )
+           SELECT EXISTS(SELECT 1 FROM ancestors WHERE id = $3)"#,
+    )
+    .bind(tenant_id)
+    .bind(parent_id)
+    .bind(category_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    if cycle {
+        return Err(AppError::validation_field(
+            "parent_id",
+            "parent category would create a cycle",
+        ));
+    }
+    Ok(())
 }

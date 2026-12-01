@@ -6,8 +6,9 @@
 //! with a fixed column + filter whitelist; the data shape on the
 //! `saved_reports` row is opaque-on-write so the SPA can iterate
 //! without a server redeploy, and validation happens here at execute
-//! time. Anything the compiler does not recognise surfaces as 422
-//! naming the offender.
+//! time. Anything the compiler does not recognise surfaces as a 422
+//! validation error naming the offender: the request is well formed,
+//! the stored definition is what cannot be run.
 //!
 //! Why a hand-rolled compiler instead of the existing list endpoint:
 //! the list endpoint shape is fixed (it returns `TicketResponse` rows
@@ -21,6 +22,11 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::utils::error::{AppError, AppResult};
+
+/// Every compiler rejection: a 422 naming the offending part of the definition.
+fn invalid(message: impl Into<String>) -> AppError {
+    AppError::validation_field("definition", message)
+}
 
 /// A compiled report query: ready-to-bind SQL + the ordered list of
 /// bind values + the alias-list the executor uses to shape the
@@ -65,8 +71,10 @@ pub enum BindValue {
     TextList(Vec<String>),
     Int(i64),
     Bool(bool),
+    Timestamp(chrono::DateTime<chrono::Utc>),
 }
 
+// SPEC-15.1615
 /// Public entry point. Validates the saved-report inputs, picks the
 /// per-entity compiler, returns the compiled query.
 pub fn compile(
@@ -87,7 +95,7 @@ pub fn compile(
             pagination_limit,
             pagination_offset,
         ),
-        other => Err(AppError::BadRequest(format!(
+        other => Err(invalid(format!(
             "Unsupported entity_type='{other}'. Phase 2 only supports 'tickets'.",
         ))),
     }
@@ -127,6 +135,7 @@ enum ColumnType {
     Timestamp,
 }
 
+// SPEC-15.1622: inner joins limit the result to complete tickets
 /// JOIN tree the tickets compiler always emits. Same shape as
 /// `TICKET_RESPONSE_SELECT` in `src/modules/tickets/service.rs` so
 /// every whitelisted column resolves without an extra LEFT JOIN
@@ -146,6 +155,7 @@ const TICKETS_JOIN_TREE: &str = "
     LEFT  JOIN users              cu ON t.created_by_id = cu.id
 ";
 
+// SPEC-15.1618
 /// Column whitelist for the tickets entity. Anything outside this
 /// map is 422'd. Adding a column = one line here; the `requires_join`
 /// flag is informational since `TICKETS_JOIN_TREE` already covers
@@ -283,7 +293,9 @@ fn ticket_column(key: &str) -> Option<TicketColumn> {
             requires_join: true,
         },
         "created_by_name" => TicketColumn {
-            sql: "COALESCE(TRIM(cu.first_name || ' ' || cu.last_name), '')",
+            // NULL, not '', for an unresolved creator: the unresolved-name
+            // logger only reports a null.
+            sql: "NULLIF(TRIM(cu.first_name || ' ' || cu.last_name), '')",
             ty: Text,
             requires_join: true,
         },
@@ -291,6 +303,7 @@ fn ticket_column(key: &str) -> Option<TicketColumn> {
     })
 }
 
+// SPEC-15.1614, SPEC-15.1616, SPEC-15.1619, SPEC-15.1620
 fn compile_tickets(
     tenant_id: Uuid,
     filters: &Value,
@@ -310,7 +323,7 @@ fn compile_tickets(
     let mut aliases: Vec<String> = Vec::with_capacity(column_specs.len());
     for (field, header) in &column_specs {
         let Some(col) = ticket_column(field) else {
-            return Err(AppError::BadRequest(format!(
+            return Err(invalid(format!(
                 "Unsupported column '{field}' for entity 'tickets'. \
                  See the saved-report column whitelist."
             )));
@@ -332,10 +345,16 @@ fn compile_tickets(
     let mut binds: Vec<BindValue> = vec![BindValue::Uuid(tenant_id)];
     let mut where_clauses: Vec<String> = vec!["t.tenant_id = $1".into()];
 
+    // A non-object `filters` must fail, not run the report unfiltered.
+    if !filters.is_null() && !filters.is_object() {
+        return Err(invalid(
+            "`filters` must be a JSON object keyed by field name".to_string(),
+        ));
+    }
     if let Some(filter_obj) = filters.as_object() {
         for (field, value) in filter_obj {
             let Some(col) = ticket_column(field) else {
-                return Err(AppError::BadRequest(format!(
+                return Err(invalid(format!(
                     "Unsupported filter field '{field}' for entity 'tickets'."
                 )));
             };
@@ -376,6 +395,7 @@ fn compile_tickets(
     })
 }
 
+// SPEC-15.1619
 /// Pick a unique SQL output name for a whitelisted field key. The same
 /// field selected twice would otherwise collapse to one `row_to_json`
 /// key, so repeats get a `_2`, `_3`, ... suffix. Input is always a
@@ -394,6 +414,7 @@ fn unique_output_key(taken: &[String], field: &str) -> String {
 /// label, not free text; anything longer is a malformed payload.
 const MAX_HEADER_LEN: usize = 100;
 
+// SPEC-15.1616
 /// Parse the saved-report `columns` JSON into `(field, header)` pairs.
 /// Accepts `[{"field": "ticket_number"}, {"field": "title", "header": "Subject"}]`
 /// or a plain string array `["ticket_number", "title"]`. When the
@@ -408,9 +429,7 @@ fn parse_columns(columns: &Value) -> AppResult<Vec<(String, String)>> {
     let Some(arr) = columns.as_array() else {
         // A non-array `columns` blob is a SPA bug; better to 422
         // than silently fall back to defaults.
-        return Err(AppError::BadRequest(
-            "saved_reports.columns must be a JSON array".into(),
-        ));
+        return Err(invalid("saved_reports.columns must be a JSON array"));
     };
     if arr.is_empty() {
         return Ok(default_ticket_columns());
@@ -427,9 +446,7 @@ fn parse_columns(columns: &Value) -> AppResult<Vec<(String, String)>> {
                     .get("field")
                     .and_then(|v| v.as_str())
                     .ok_or_else(|| {
-                        AppError::BadRequest(format!(
-                            "columns[{idx}].field is required (got {entry})"
-                        ))
+                        invalid(format!("columns[{idx}].field is required (got {entry})"))
                     })?
                     .to_string();
                 let header = o
@@ -440,18 +457,18 @@ fn parse_columns(columns: &Value) -> AppResult<Vec<(String, String)>> {
                 (field, header)
             }
             _ => {
-                return Err(AppError::BadRequest(format!(
+                return Err(invalid(format!(
                     "columns[{idx}] must be a string or an object (got {entry})"
                 )));
             }
         };
         if header.contains('"') {
-            return Err(AppError::BadRequest(format!(
+            return Err(invalid(format!(
                 "columns[{idx}].header must not contain a double quote"
             )));
         }
         if header.chars().count() > MAX_HEADER_LEN {
-            return Err(AppError::BadRequest(format!(
+            return Err(invalid(format!(
                 "columns[{idx}].header must be at most {MAX_HEADER_LEN} characters"
             )));
         }
@@ -460,6 +477,7 @@ fn parse_columns(columns: &Value) -> AppResult<Vec<(String, String)>> {
     Ok(out)
 }
 
+// SPEC-15.1617
 /// Default column set when the saved report's `columns` array is
 /// empty. Mirrors the most-used fields on the agent ticket list so
 /// a freshly-saved blank report produces a useful default render.
@@ -479,6 +497,7 @@ fn default_ticket_columns() -> Vec<(String, String)> {
     .collect()
 }
 
+// SPEC-15.1620
 /// Compile a single `{field: value}` filter entry into a `WHERE`
 /// clause + bind value list. Value semantics:
 ///   - scalar (string/bool/number) => equality
@@ -495,7 +514,7 @@ fn compile_filter(
 ) -> AppResult<(String, Vec<BindValue>)> {
     if let Some(arr) = value.as_array() {
         if arr.is_empty() {
-            return Err(AppError::BadRequest(format!(
+            return Err(invalid(format!(
                 "Filter '{field}' is an empty array; remove the key or supply at least one value"
             )));
         }
@@ -525,11 +544,12 @@ fn compile_filter(
     }
 }
 
+// SPEC-15.1620
 fn coerce_bind_scalar(field: &str, ty: ColumnType, value: &Value) -> AppResult<BindValue> {
     match (ty, value) {
         (ColumnType::Uuid, Value::String(s)) => {
             Uuid::parse_str(s).map(BindValue::Uuid).map_err(|e| {
-                AppError::BadRequest(format!(
+                invalid(format!(
                     "Filter '{field}' expects a UUID; '{s}' is not one ({e})"
                 ))
             })
@@ -538,25 +558,32 @@ fn coerce_bind_scalar(field: &str, ty: ColumnType, value: &Value) -> AppResult<B
         (ColumnType::Int, Value::Number(n)) => n
             .as_i64()
             .map(BindValue::Int)
-            .ok_or_else(|| AppError::BadRequest(format!("Filter '{field}' must fit in i64"))),
+            .ok_or_else(|| invalid(format!("Filter '{field}' must fit in i64"))),
         (ColumnType::Bool, Value::Bool(b)) => Ok(BindValue::Bool(*b)),
-        (ColumnType::Timestamp, Value::String(s)) => Ok(BindValue::Text(s.clone())),
-        _ => Err(AppError::BadRequest(format!(
+        (ColumnType::Timestamp, Value::String(s)) => chrono::DateTime::parse_from_rfc3339(s)
+            .map(|d| BindValue::Timestamp(d.with_timezone(&chrono::Utc)))
+            .map_err(|e| {
+                invalid(format!(
+                    "Filter '{field}' expects an RFC 3339 timestamp; '{s}' is not one ({e})"
+                ))
+            }),
+        _ => Err(invalid(format!(
             "Filter '{field}' has an unexpected value type for its column"
         ))),
     }
 }
 
+// SPEC-15.1620
 fn coerce_bind_array(field: &str, ty: ColumnType, arr: &[Value]) -> AppResult<BindValue> {
     match ty {
         ColumnType::Uuid => {
             let mut out = Vec::with_capacity(arr.len());
             for v in arr {
                 let s = v.as_str().ok_or_else(|| {
-                    AppError::BadRequest(format!("Filter '{field}' UUID values must be strings"))
+                    invalid(format!("Filter '{field}' UUID values must be strings"))
                 })?;
                 out.push(Uuid::parse_str(s).map_err(|e| {
-                    AppError::BadRequest(format!("Filter '{field}': '{s}' is not a UUID ({e})"))
+                    invalid(format!("Filter '{field}': '{s}' is not a UUID ({e})"))
                 })?);
             }
             Ok(BindValue::UuidList(out))
@@ -564,14 +591,14 @@ fn coerce_bind_array(field: &str, ty: ColumnType, arr: &[Value]) -> AppResult<Bi
         ColumnType::Text | ColumnType::Timestamp => {
             let mut out = Vec::with_capacity(arr.len());
             for v in arr {
-                let s = v.as_str().ok_or_else(|| {
-                    AppError::BadRequest(format!("Filter '{field}' values must be strings"))
-                })?;
+                let s = v
+                    .as_str()
+                    .ok_or_else(|| invalid(format!("Filter '{field}' values must be strings")))?;
                 out.push(s.to_string());
             }
             Ok(BindValue::TextList(out))
         }
-        ColumnType::Int | ColumnType::Bool => Err(AppError::BadRequest(format!(
+        ColumnType::Int | ColumnType::Bool => Err(invalid(format!(
             "Filter '{field}' does not support array values for its column type"
         ))),
     }
@@ -588,6 +615,7 @@ const TICKET_PERSON_COLUMNS: &[(&str, &str)] = &[
     ("created_by_id", "created_by_name"),
 ];
 
+// SPEC-15.1623
 /// PMS-1491: once per call (never per row), logs the person ids a
 /// compiled report's `row_to_json` rows carried whose paired name
 /// column came back null, via the shared
@@ -628,10 +656,18 @@ pub fn log_unresolved_person_names(surface: &str, output_columns: &[String], row
     crate::utils::unresolved_person::log_unresolved_person_names(surface, &unresolved);
 }
 
+// SPEC-15.1621
 /// Parse `sort` JSON into an ORDER BY clause. Accepts an array of
 /// `{field, dir}` objects. Empty / missing -> default to
 /// `ORDER BY t.updated_at DESC` to give pagination a stable order.
 fn parse_sort(sort: &Value) -> AppResult<String> {
+    // A non-array `sort` must fail, not fall back to the default order.
+    // `null` and an empty array stay the "no sort specified" signal.
+    if !sort.is_null() && !sort.is_array() {
+        return Err(invalid(
+            "`sort` must be a JSON array of {field, dir} objects".to_string(),
+        ));
+    }
     let Some(arr) = sort.as_array() else {
         return Ok("ORDER BY t.updated_at DESC".into());
     };
@@ -640,16 +676,15 @@ fn parse_sort(sort: &Value) -> AppResult<String> {
     }
     let mut parts: Vec<String> = Vec::with_capacity(arr.len());
     for (idx, entry) in arr.iter().enumerate() {
-        let obj = entry.as_object().ok_or_else(|| {
-            AppError::BadRequest(format!("sort[{idx}] must be an object {{field, dir}}"))
-        })?;
+        let obj = entry
+            .as_object()
+            .ok_or_else(|| invalid(format!("sort[{idx}] must be an object {{field, dir}}")))?;
         let field = obj
             .get("field")
             .and_then(|v| v.as_str())
-            .ok_or_else(|| AppError::BadRequest(format!("sort[{idx}].field is required")))?;
-        let col = ticket_column(field).ok_or_else(|| {
-            AppError::BadRequest(format!("sort[{idx}] unsupported field '{field}'"))
-        })?;
+            .ok_or_else(|| invalid(format!("sort[{idx}].field is required")))?;
+        let col = ticket_column(field)
+            .ok_or_else(|| invalid(format!("sort[{idx}] unsupported field '{field}'")))?;
         let dir = obj
             .get("dir")
             .and_then(|v| v.as_str())
@@ -659,7 +694,7 @@ fn parse_sort(sort: &Value) -> AppResult<String> {
             "asc" => "ASC",
             "desc" => "DESC",
             other => {
-                return Err(AppError::BadRequest(format!(
+                return Err(invalid(format!(
                     "sort[{idx}].dir must be 'asc' or 'desc' (got '{other}')"
                 )));
             }
@@ -673,6 +708,18 @@ fn parse_sort(sort: &Value) -> AppResult<String> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// A compiler rejection is a 422 whose detail sits in the field errors,
+    /// which `Display` omits, so flatten both for substring assertions.
+    fn rendered(err: &AppError) -> String {
+        match err {
+            AppError::Validation { message, errors } => {
+                let fields: Vec<&str> = errors.iter().map(|e| e.message.as_str()).collect();
+                format!("{message} {}", fields.join(" "))
+            }
+            other => other.to_string(),
+        }
+    }
 
     fn tenant() -> Uuid {
         Uuid::from_u128(0xfeed)
@@ -690,7 +737,7 @@ mod tests {
             0,
         )
         .unwrap_err();
-        assert!(err.to_string().contains("Phase 2 only supports 'tickets'"));
+        assert!(rendered(&err).contains("Phase 2 only supports 'tickets'"));
     }
 
     #[test]
@@ -705,7 +752,7 @@ mod tests {
             0,
         )
         .unwrap_err();
-        assert!(err.to_string().contains("totally_made_up"));
+        assert!(rendered(&err).contains("totally_made_up"));
     }
 
     #[test]
@@ -741,6 +788,33 @@ mod tests {
     }
 
     #[test]
+    fn timestamp_filter_binds_a_timestamp_and_rejects_garbage() {
+        let q = compile(
+            tenant(),
+            "tickets",
+            &json!({ "created_at": "2026-01-02T03:04:05Z" }),
+            &json!([{"field": "ticket_number"}]),
+            &json!([]),
+            50,
+            0,
+        )
+        .expect("ok");
+        assert!(matches!(q.binds[1], BindValue::Timestamp(_)));
+
+        let err = compile(
+            tenant(),
+            "tickets",
+            &json!({ "created_at": "yesterday" }),
+            &json!([{"field": "ticket_number"}]),
+            &json!([]),
+            50,
+            0,
+        )
+        .expect_err("not a timestamp");
+        assert!(matches!(err, AppError::Validation { .. }), "{err:?}");
+    }
+
+    #[test]
     fn scalar_filter_compiles_to_equality() {
         let q = compile(
             tenant(),
@@ -767,7 +841,7 @@ mod tests {
             0,
         )
         .unwrap_err();
-        assert!(err.to_string().contains("garbage"));
+        assert!(rendered(&err).contains("garbage"));
     }
 
     #[test]
@@ -782,7 +856,7 @@ mod tests {
             0,
         )
         .unwrap_err();
-        assert!(err.to_string().contains("empty array"));
+        assert!(rendered(&err).contains("empty array"));
     }
 
     #[test]
@@ -797,7 +871,7 @@ mod tests {
             0,
         )
         .unwrap_err();
-        assert!(err.to_string().contains("not-a-uuid"));
+        assert!(rendered(&err).contains("not-a-uuid"));
     }
 
     #[test]
@@ -828,7 +902,11 @@ mod tests {
             0,
         )
         .unwrap_err();
-        assert!(err.to_string().contains("double quote"), "got {err}");
+        assert!(
+            rendered(&err).contains("double quote"),
+            "got {}",
+            rendered(&err)
+        );
     }
 
     #[test]
@@ -843,7 +921,7 @@ mod tests {
             0,
         )
         .unwrap_err();
-        assert!(err.to_string().contains("at most"), "got {err}");
+        assert!(rendered(&err).contains("at most"), "got {}", rendered(&err));
     }
 
     #[test]

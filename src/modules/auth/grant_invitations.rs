@@ -31,6 +31,7 @@ use crate::utils::error::{AppError, AppResult};
 /// space nobody-else has to guess is exactly that.
 const SECRET_LEN: usize = 32;
 
+// SPEC-5.228
 /// Default TTL for a fresh invite. Callers may override for tests;
 /// the parent ticket names 7 days to match Cloudflare's window.
 pub const DEFAULT_TTL: Duration = Duration::days(7);
@@ -88,6 +89,7 @@ pub enum AcceptRefusal {
 pub struct GrantInvitationsService;
 
 impl GrantInvitationsService {
+    // SPEC-5.228, SPEC-5.229
     /// Create a pending invitation and return the row + the
     /// plaintext accept token. The plaintext is only ever handed
     /// back here; the row stores only its Argon2 hash.
@@ -150,6 +152,7 @@ impl GrantInvitationsService {
         })
     }
 
+    // SPEC-5.230
     /// Resolve a plaintext token from the invitation email link
     /// to a row. `Ok(None)` covers a malformed token, an unknown
     /// id, and a mismatched secret; only a real match returns the
@@ -203,6 +206,7 @@ impl GrantInvitationsService {
         Ok(Some(invitation))
     }
 
+    // SPEC-5.231
     /// Every PENDING invite the tenant admin sent. Ordered
     /// newest-first because that is how the owner outbox reads:
     /// "what did I do most recently."
@@ -226,10 +230,13 @@ impl GrantInvitationsService {
         Ok(rows)
     }
 
+    // SPEC-5.232
     /// Every PENDING invite for one bunyip user across all
     /// tenants. This is the grantee inbox; runs cross-tenant so
     /// the caller passes their own `sub` and reads back invites
-    /// from every mokosh account that has invited them.
+    /// from every mokosh account that has invited them. Email-only
+    /// invites (NULL invitee id, standalone mode) match on the caller
+    /// row's email, the same rule `find_by_id_for_grantee` applies.
     pub async fn find_pending_for_invitee(
         pool: &PgPool,
         invitee_bunyip_user_id: Uuid,
@@ -240,7 +247,16 @@ impl GrantInvitationsService {
                    invitee_email, role, status, invited_at, expires_at,
                    accepted_at, declined_at, canceled_at, updated_at
             FROM mokosh_grant_invitations
-            WHERE invitee_bunyip_user_id = $1 AND status = 'pending'
+            WHERE (
+                    invitee_bunyip_user_id = $1
+                    OR (
+                        invitee_bunyip_user_id IS NULL
+                        AND lower(invitee_email) = (
+                            SELECT lower(email) FROM users WHERE bunyip_user_id = $1 LIMIT 1
+                        )
+                    )
+                  )
+              AND status = 'pending'
               AND expires_at > NOW()
             ORDER BY invited_at DESC
             "#,
@@ -251,6 +267,7 @@ impl GrantInvitationsService {
         Ok(rows)
     }
 
+    // SPEC-5.233, SPEC-5.234
     /// Owner cancels a pending invite. Returns `Ok(true)` when a
     /// row was moved to `canceled`; `Ok(false)` when the id names
     /// a row in a terminal state already (idempotent), and does
@@ -308,6 +325,7 @@ impl GrantInvitationsService {
         Ok(true)
     }
 
+    // SPEC-5.241: by-token accept
     /// Grantee accepts. Runs one transaction: verifies the token
     /// AGAIN against the row (belt-and-braces on `find_by_token`
     /// racing another accept), gates on status + expiry + caller,
@@ -343,6 +361,7 @@ impl GrantInvitationsService {
         .await
     }
 
+    // SPEC-5.241
     /// PMS-1500: id-scoped accept for a grantee acting on an inbox row.
     /// Looks the invitation up by (id, invitee_bunyip_user_id = caller) so a
     /// caller cannot act on someone else's invitation; a mismatch returns
@@ -371,6 +390,7 @@ impl GrantInvitationsService {
         .await
     }
 
+    // SPEC-5.241
     /// PMS-1500: id-scoped decline, shaped like `accept_by_id`.
     pub async fn decline_by_id(
         pool: &PgPool,
@@ -385,6 +405,7 @@ impl GrantInvitationsService {
         Self::decline_resolved(pool, invitation, caller_bunyip_user_id).await
     }
 
+    // SPEC-5.242
     /// PMS-1500: look up an invitation by id, scoped to a grantee. Returns
     /// `Some` only when the invitation is bound to the caller directly
     /// (`invitee_bunyip_user_id = caller`) OR when the row is email-only
@@ -422,6 +443,7 @@ impl GrantInvitationsService {
         Ok(row)
     }
 
+    // SPEC-5.235, SPEC-5.236, SPEC-5.237, SPEC-5.238, SPEC-5.239, SPEC-5.240
     async fn accept_resolved(
         pool: &PgPool,
         invitation: GrantInvitation,
@@ -436,6 +458,24 @@ impl GrantInvitationsService {
             return Ok(Err(AcceptRefusal::Canceled));
         }
         if invitation.status == "accepted" {
+            // The accepted UPDATE and the mirror upsert are separate statements, so a crash or
+            // upsert failure between them leaves an accepted row with no mirror. A retry by the
+            // same caller re-runs the (idempotent) upsert instead of being refused.
+            if invitation.invitee_bunyip_user_id == Some(caller_bunyip_user_id) {
+                if let Some(accepted_at) = invitation.accepted_at {
+                    if Self::heal_missing_mirror(
+                        pool,
+                        &invitation,
+                        accepted_at,
+                        caller_bunyip_user_id,
+                        owner_bunyip_user_id_fallback,
+                    )
+                    .await?
+                    {
+                        return Ok(Ok(invitation));
+                    }
+                }
+            }
             return Ok(Err(AcceptRefusal::AlreadyAccepted));
         }
         if invitation.status == "declined" {
@@ -599,6 +639,49 @@ impl GrantInvitationsService {
         Ok(Ok(accepted))
     }
 
+    /// Re-run the mirror upsert for an already-accepted invitation whose mirror row is missing.
+    /// Returns `true` when a row was written (the accept is healed), `false` when a mirror row
+    /// already exists for this grantee and account (a genuine duplicate accept).
+    async fn heal_missing_mirror(
+        pool: &PgPool,
+        invitation: &GrantInvitation,
+        accepted_at: DateTime<Utc>,
+        caller_bunyip_user_id: Uuid,
+        owner_bunyip_user_id_fallback: Uuid,
+    ) -> AppResult<bool> {
+        let slug: Option<(String,)> = sqlx::query_as("SELECT slug FROM tenants WHERE id = $1")
+            .bind(invitation.tenant_id)
+            .fetch_optional(pool)
+            .await?;
+        let slug = slug
+            .ok_or_else(|| AppError::internal("Owner tenant vanished during accept"))?
+            .0;
+        let mirrored: Option<(Uuid,)> = sqlx::query_as(
+            "SELECT bunyip_grant_id FROM mokosh_bunyip_grants \
+             WHERE grantee_bunyip_user_id = $1 AND mokosh_account_id = $2",
+        )
+        .bind(caller_bunyip_user_id)
+        .bind(&slug)
+        .fetch_optional(pool)
+        .await?;
+        if mirrored.is_some() {
+            return Ok(false);
+        }
+        super::mokosh_bunyip_grants::MokoshBunyipGrantService::upsert_with_email(
+            pool,
+            invitation.id,
+            owner_bunyip_user_id_fallback,
+            caller_bunyip_user_id,
+            &slug,
+            Some(&invitation.role),
+            accepted_at,
+            None,
+            Some(&invitation.invitee_email),
+        )
+        .await?;
+        Ok(true)
+    }
+
     /// Grantee declines. Same shape as accept minus the mirror
     /// write.
     pub async fn decline(
@@ -613,6 +696,7 @@ impl GrantInvitationsService {
         Self::decline_resolved(pool, invitation, caller_bunyip_user_id).await
     }
 
+    // SPEC-5.235, SPEC-5.243
     async fn decline_resolved(
         pool: &PgPool,
         invitation: GrantInvitation,
@@ -653,12 +737,26 @@ impl GrantInvitationsService {
         .bind(caller_bunyip_user_id)
         .fetch_optional(pool)
         .await?;
-        Ok(match updated {
-            Some(inv) => Ok(inv),
-            None => Err(AcceptRefusal::Expired),
-        })
+        let Some(declined) = updated else {
+            // Lost the race: re-read so the refusal names what actually won, as accept does.
+            let status: Option<(String,)> =
+                sqlx::query_as("SELECT status FROM mokosh_grant_invitations WHERE id = $1")
+                    .bind(invitation.id)
+                    .fetch_optional(pool)
+                    .await?;
+            let (status,) =
+                status.ok_or(AppError::internal("Invitation vanished during decline"))?;
+            return Ok(Err(match status.as_str() {
+                "canceled" => AcceptRefusal::Canceled,
+                "accepted" => AcceptRefusal::AlreadyAccepted,
+                "declined" => AcceptRefusal::Declined,
+                _ => AcceptRefusal::Expired,
+            }));
+        };
+        Ok(Ok(declined))
     }
 
+    // SPEC-5.244
     /// Scheduler entry point: mark every pending row past its
     /// expiry as `expired`. Returns the number of rows moved so
     /// the scheduler can log volume. Idempotent by construction:

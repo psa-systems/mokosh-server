@@ -49,6 +49,12 @@ def is-version [v: any] {
 }
 
 def release-tags [] {
+    # Best-effort: an offline clone or one with no `origin` keeps whatever
+    # tags it already has rather than failing the whole run (PMS-1675).
+    # check.yml's "nu guards + migrations + routes" job, which runs this,
+    # already clones with fetch-depth: 0 and no fetch-tags override, so it
+    # already has every tag; this fetch is for a developer's local clone.
+    do -i { ^git fetch --tags --quiet }
     ^git tag --list "v*" | lines | where {|t| is-version $t }
 }
 
@@ -61,6 +67,8 @@ def release-anchor [v: string] {
 }
 
 # -- Inputs ---------------------------------------------------------------------
+
+# SPEC-10.376: registry shape check
 
 # Every `declare_keys!` declaration as {name, since, required, required_since}.
 def parse-registry [text: string] {
@@ -84,6 +92,8 @@ def parse-registry [text: string] {
         }
     }
 }
+
+# SPEC-10.377: catalog sources and validation
 
 # Registry keys plus variables.toml's variables and tombstones, one row each.
 def build-catalog [registry: list, meta: record] {
@@ -139,6 +149,8 @@ def default-action [e: record] {
     if $e.group != "Added" { return "" }
     if $e.required { "Required: set it before the server starts." } else { "Optional. Leave it unset to keep the default." }
 }
+
+# SPEC-10.378 SPEC-10.379: derived and explicit changelog entries
 
 # Every changelog entry the facts imply, with authored wording attached.
 def build-entries [catalog: list, meta: record] {
@@ -243,6 +255,8 @@ def render-entry [e: record] {
     let issue = if ($e.issue | is-empty) { "" } else { $" \(($e.issue))" }
     $"- ($mark)[`($e.var)`]\(#(slug $e.var)) \(Required: ($req)) - ($feature)($e.action)($issue)"
 }
+
+# SPEC-10.380: release window and ordering
 
 def render-recent [entries: list, tags: list] {
     let w = (window $entries $tags)
@@ -349,11 +363,15 @@ def check-recent [lines: list, entries: list, tags: list] {
     let anchors = ($lines | str join "\n" | parse --regex '<a id="(?<id>[^"]+)"></a>' | get id)
     mut errors = []
     mut found = []
+    mut headings = []
     mut release: any = null
     mut group: any = null
     for line in ($lines | skip ($bounds.start + 1) | first ($bounds.stop - $bounds.start - 1)) {
         if ($line starts-with "### ") {
             $release = ($line | parse --regex '(?<v>v\d+\.\d+\.\d+)' | get 0?.v)
+            if $release != null {
+                $headings = ($headings | append { v: $release, unreleased: ($line | str contains "Unreleased") })
+            }
             $group = null
             continue
         }
@@ -394,6 +412,14 @@ def check-recent [lines: list, entries: list, tags: list] {
         }
     }
     let w = (window $entries $tags)
+    for h in $headings {
+        let want = ($h.v in $w.unreleased)
+        if $h.unreleased != $want {
+            let got = if $h.unreleased { "Unreleased" } else { "released" }
+            let expect = if $want { "Unreleased" } else { "released" }
+            $errors = ($errors | append $"($DOC_FILE): ($h.v) heading is labeled '($got)', a fresh `window` call says it is '($expect)'; run `just config-docs`")
+        }
+    }
     let covered = ($w.unreleased | append $w.released)
     for e in ($entries | where {|e| $e.release in $covered }) {
         if not ($"($e.release)|($e.group)|($e.var)" in $found) {
@@ -434,6 +460,8 @@ def discover [files: list] {
     }
     $names | uniq | sort
 }
+
+# SPEC-10.383: source guard
 
 def guard-errors [discovered: list, catalog: list] {
     let registry = ($catalog | where source == "registry" | get name)
@@ -516,12 +544,16 @@ def fail-on [errors: list, what: string] {
     exit 1
 }
 
+# SPEC-10.375: usage and error exit
+
 def main [] {
     print "usage: nu scripts/config-docs.nu <generate|check|since <version>|release-notes <version>|self-test>"
 }
 
 # SPEC-10.186: rewrites only the Recently-added block and the All-variables
 # table rows; a second run is idempotent.
+
+# SPEC-10.381: what generate rewrites
 
 def "main generate" [] {
     let repo = (load-repo)
@@ -535,6 +567,8 @@ def "main generate" [] {
 
 # SPEC-10.185: fails on a catalog defect (duplicate name, malformed field, or a
 # code-read var missing from the registry) or a docs/configuration.md mismatch.
+
+# SPEC-10.382: what check verifies
 
 def "main check" [] {
     let repo = (load-repo)
@@ -551,6 +585,8 @@ def "main check" [] {
 
 # SPEC-10.187: one row per catalog change after `version`, sorted by release,
 # breaking-level, required-first, name.
+
+# SPEC-10.384: since output and sort
 
 def "main since" [
     version: string   # the release you run now, e.g. v0.13.0
@@ -580,6 +616,8 @@ def "main since" [
     let off = ($after | where level == "feature-off" | length)
     print $"($rows | length) changes after ($version): ($wont) WON'T START \(apply before restarting), ($off) FEATURE OFF \(review and acknowledge before restarting)."
 }
+
+# SPEC-10.385: release-notes output
 
 def "main release-notes" [
     version: string    # the release being cut, e.g. v0.17.0
@@ -662,6 +700,8 @@ def generated [f: record] {
     generate-doc (fixture-doc) $catalog $built.entries $f.tags
 }
 
+# SPEC-10.386: self-test contract
+
 def "main self-test" [] {
     let f = (fixture)
     let good = (generated $f)
@@ -694,6 +734,7 @@ def "main self-test" [] {
         ["a Breaking change without an issue and action fails", (build-entries (build-catalog (parse-registry $new_req) $f.meta) $f.meta | get errors), 1]
         ["a wrong Required flag in the changelog fails", (all-errors $f.registry_text $f.meta $f.tags ($good | str replace '[`OPT_KEY`](#var-opt-key) (Required: no)' '[`OPT_KEY`](#var-opt-key) (Required: yes)')), 1]
         ["an entry linking to a missing anchor fails", (all-errors $f.registry_text $f.meta $f.tags ($good | str replace '[`OPT_KEY`](#var-opt-key)' '[`OPT_KEY`](#var-nope)')), 1]
+        ["a stale 'Unreleased' heading on an already-tagged release fails", (all-errors $f.registry_text $f.meta $f.tags ($good | str replace '### v9.1.0' '### Unreleased (v9.1.0)')), 1]
         ["a read outside the registry that is not listed fails", (guard-errors ["BOOT_KEY" "SURPRISE_KEY"] (build-catalog (parse-registry $f.registry_text) $f.meta)), 1]
         ["a listed variable nothing reads fails", (guard-errors [] (build-catalog (parse-registry $f.registry_text) $f.meta)), 1]
         ["discover finds env::var, helpers, consts and EnvFilter", (do {

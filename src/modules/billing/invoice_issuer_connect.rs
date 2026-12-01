@@ -48,6 +48,7 @@ use std::sync::Arc;
 /// The same number contact sync uses, for the same reason.
 const STATE_TTL_MINUTES: i64 = 10;
 
+// SPEC-13.1022
 /// The two consent endpoints.
 ///
 /// Assembled from parts until MAPPS-1153, for the reason the clients'
@@ -65,6 +66,7 @@ fn quickbooks_auth_endpoint() -> String {
     "https://appcenter.intuit.com/connect/oauth2".to_string()
 }
 
+// SPEC-13.1023
 /// What Mokosh asks each provider for.
 ///
 /// `offline_access` is what makes a refresh token come back, and without
@@ -122,6 +124,7 @@ impl InvoiceIssuerConnectService {
         }
     }
 
+    // SPEC-13.1020
     /// The address the provider returns the browser to.
     pub fn redirect_uri(&self, provider: InvoiceProviderKind) -> AppResult<String> {
         let base = self
@@ -142,6 +145,7 @@ impl InvoiceIssuerConnectService {
         ))
     }
 
+    // SPEC-13.1021
     /// Start a connection: mint the state, answer the consent URL.
     pub async fn begin(
         &self,
@@ -186,6 +190,7 @@ impl InvoiceIssuerConnectService {
         ))
     }
 
+    // SPEC-13.1027, SPEC-13.1030
     /// Finish a connection.
     ///
     /// SAFETY (PMS-285): runs with no session, so the tenant comes from the
@@ -204,6 +209,7 @@ impl InvoiceIssuerConnectService {
         let tenant_id = TenantId::from_trusted(tenant_uuid);
         let app = self.apps.require(provider)?;
 
+        // SPEC-13.1028, SPEC-13.1029: Xero asks for the organisation; Intuit sends the realm
         let (blob, organisation_id) = match provider {
             InvoiceProviderKind::Xero => {
                 let tokens = self
@@ -280,14 +286,32 @@ impl InvoiceIssuerConnectService {
             }
         };
 
-        self.secrets
-            .put(
-                &SecretKey::integration(*tenant_id, provider.as_str()),
-                &serialize_blob(&blob)?,
-            )
-            .await?;
-        self.record_connection(tenant_id, provider, &organisation_id)
-            .await?;
+        let key = SecretKey::integration(*tenant_id, provider.as_str());
+        // Keep what was there: when the upsert is refused (including the
+        // cross-tenant organisation conflict) a tenant with a working
+        // connection to another organisation must keep its blob, not end up
+        // with the refused organisation's credentials beside a row that still
+        // names the old one.
+        let prior = self.secrets.get(&key).await?;
+        self.secrets.put(&key, &serialize_blob(&blob)?).await?;
+        if let Err(e) = self
+            .record_connection(tenant_id, provider, &organisation_id)
+            .await
+        {
+            let restored = match prior {
+                Some(old) => self.secrets.put(&key, &old).await,
+                None => self.secrets.delete(&key).await,
+            };
+            if let Err(restore_err) = restored {
+                tracing::error!(
+                    tenant_id = %tenant_id,
+                    provider = provider.as_str(),
+                    error = ?restore_err,
+                    "connect: the connection was refused and the previous credentials could not be restored; the tenant must reconnect"
+                );
+            }
+            return Err(e);
+        }
 
         Ok(format!(
             "{}/settings/integrations",
@@ -295,6 +319,7 @@ impl InvoiceIssuerConnectService {
         ))
     }
 
+    // SPEC-13.1033: credential goes first; capabilities stay
     /// Stop delegating to a provider, and forget how to reach it
     /// (MAPPS-1145).
     ///
@@ -333,6 +358,7 @@ impl InvoiceIssuerConnectService {
         Ok(())
     }
 
+    // SPEC-13.1034
     /// Delegate, or stop delegating, this tenant's bills to the provider
     /// (MAPPS-1155).
     ///
@@ -392,6 +418,7 @@ impl InvoiceIssuerConnectService {
         Ok(())
     }
 
+    // SPEC-13.1035
     /// Set the provider account a reimbursement is paid from (PMS-1541).
     ///
     /// One value per tenant per provider, so it sits on the integration
@@ -443,6 +470,7 @@ impl InvoiceIssuerConnectService {
         Ok(())
     }
 
+    // SPEC-13.1036
     /// What a settings page for one provider reads (MAPPS-1143).
     ///
     /// Four facts, and three of them the integrations catalog cannot
@@ -478,6 +506,7 @@ impl InvoiceIssuerConnectService {
             .features
             .is_enabled(crate::modules::features::Feature::DelegatedBills);
         let Some(row) = row else {
+            // SPEC-13.1037
             // Never connected is an offer, not an error.
             return Ok(InvoiceIssuerOverview {
                 provider: provider.as_str().to_string(),
@@ -492,14 +521,25 @@ impl InvoiceIssuerConnectService {
                 last_error: None,
             });
         };
+        // SPEC-13.1038
+        // A status the enum does not know means the CHECK constraint and
+        // the enum have drifted, which is a deployment running a schema
+        // this build does not understand. Reading it as `error` is the
+        // honest answer, the same call `integrations::compose` makes.
+        // Log a warn so an operator can find the drifted value.
+        let status = IntegrationStatus::from_str(&row.status).unwrap_or_else(|| {
+            tracing::warn!(
+                tenant_id = %tenant_id,
+                provider = provider.as_str(),
+                stored = %row.status,
+                "integrations.status is not one of the known values; reading as 'error'"
+            );
+            IntegrationStatus::Error
+        });
         Ok(InvoiceIssuerOverview {
             provider: provider.as_str().to_string(),
             configured,
-            // A status the enum does not know means the CHECK constraint and
-            // the enum have drifted, which is a deployment running a schema
-            // this build does not understand. Reading it as `error` is the
-            // honest answer, the same call `integrations::compose` makes.
-            status: IntegrationStatus::from_str(&row.status).unwrap_or(IntegrationStatus::Error),
+            status,
             organisation_id: row.external_organisation_id,
             delegated: row
                 .enabled_capabilities
@@ -516,6 +556,7 @@ impl InvoiceIssuerConnectService {
         })
     }
 
+    // SPEC-13.1024
     /// Verify the state, consume it, and answer what the exchange needs.
     ///
     /// Consumed BEFORE the exchange, so a slow or failing exchange cannot
@@ -553,6 +594,7 @@ impl InvoiceIssuerConnectService {
             return Err(invalid());
         };
         let not_consumed_and_fresh = row.consumed_at.is_none() && row.expires_at > Utc::now();
+        // SPEC-13.1025
         // PMS-1577: a verification error (corrupt stored hash, Argon2
         // failure) is not the same answer as a genuine wrong secret, so it
         // is logged distinctly before falling through to the same refusal.
@@ -568,6 +610,7 @@ impl InvoiceIssuerConnectService {
             return Err(invalid());
         }
 
+        // SPEC-13.1026: conditional update: one racing callback wins
         let consumed = sqlx::query(
             "UPDATE invoice_issuer_oauth_states SET consumed_at = NOW() \
              WHERE id = $1 AND consumed_at IS NULL",
@@ -586,6 +629,7 @@ impl InvoiceIssuerConnectService {
         Ok((row.tenant_id, row.code_verifier, row.redirect_uri))
     }
 
+    // SPEC-13.1031
     /// Record the connection the way the rest of the subsystem reads it.
     ///
     /// `invoicing` is enabled because connecting a provider through this
@@ -627,6 +671,7 @@ impl InvoiceIssuerConnectService {
         .bind(organisation_id)
         .execute(&mut *tx)
         .await;
+        // SPEC-13.1032: 23505 is the cross-tenant organisation index
         match insert {
             Ok(_) => {}
             // Deliberate suppression (`docs/invariants/error-visibility.md`
@@ -649,6 +694,7 @@ impl InvoiceIssuerConnectService {
     }
 }
 
+// SPEC-13.1036
 /// What a per-provider settings page renders (MAPPS-1143).
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct InvoiceIssuerOverview {
@@ -716,6 +762,7 @@ struct OauthStateRow {
     expires_at: chrono::DateTime<Utc>,
 }
 
+// SPEC-13.1022: challenge only, never the verifier
 /// The consent URL to send an admin to.
 fn authorization_url(
     provider: InvoiceProviderKind,
@@ -842,6 +889,7 @@ struct CallbackQuery {
     error: Option<String>,
 }
 
+// SPEC-13.1039
 /// Admin-only, under `/api/v1/integrations`.
 pub fn invoice_issuer_connect_routes(service: Arc<InvoiceIssuerConnectService>) -> Router {
     Router::new()
@@ -865,6 +913,7 @@ pub fn invoice_issuer_connect_routes(service: Arc<InvoiceIssuerConnectService>) 
         .with_state(InvoiceIssuerConnectRouterState { service })
 }
 
+// SPEC-13.1041
 /// The public half. Unauthenticated by construction: a browser arriving
 /// from a consent screen carries no session, and the single-use state is
 /// the only identity it has.
@@ -874,6 +923,7 @@ pub fn invoice_issuer_public_routes(service: Arc<InvoiceIssuerConnectService>) -
         .with_state(InvoiceIssuerConnectRouterState { service })
 }
 
+// SPEC-13.1040
 /// The path segment, parsed against the enum rather than passed through.
 fn parse_provider(raw: &str) -> AppResult<InvoiceProviderKind> {
     InvoiceProviderKind::parse(raw).ok_or_else(|| {
@@ -963,6 +1013,7 @@ async fn set_bills_delegation(
     Ok(axum::http::StatusCode::NO_CONTENT)
 }
 
+// SPEC-13.1041, SPEC-13.1042
 /// Always a redirect, never a JSON body: the caller is a browser.
 ///
 /// The failure reason is a flag rather than the provider's own text,
@@ -977,8 +1028,19 @@ async fn callback(
         "{}/settings/integrations?connect=failed",
         state.service.app_base.trim_end_matches('/')
     );
-    let Ok(provider) = parse_provider(&provider) else {
-        return Redirect::to(&failure);
+    // PMS-1660 F7: an unknown provider segment used to redirect to
+    // the failure URL with no log; an operator seeing "connect failed"
+    // in the browser could not find out why. Log the offending
+    // segment at warn before falling through.
+    let provider = match parse_provider(&provider) {
+        Ok(p) => p,
+        Err(_) => {
+            tracing::warn!(
+                provider_segment = %provider,
+                "invoice-issuer callback: unknown provider segment; redirecting to failure"
+            );
+            return Redirect::to(&failure);
+        }
     };
     if let Some(reason) = query.error.as_deref() {
         tracing::info!(
@@ -988,7 +1050,18 @@ async fn callback(
         );
         return Redirect::to(&failure);
     }
+    // PMS-1660 F7: a missing `code` or `state` used to redirect to
+    // failure with no log; the operator sees `connect=failed` and
+    // nothing explains why. Log which parameter was missing (never
+    // log the values themselves: they can be the single-use state
+    // secret) before redirecting.
     let (Some(code), Some(state_param)) = (query.code.as_deref(), query.state.as_deref()) else {
+        tracing::warn!(
+            provider = provider.as_str(),
+            code_present = query.code.is_some(),
+            state_present = query.state.is_some(),
+            "invoice-issuer callback: missing code or state; redirecting to failure"
+        );
         return Redirect::to(&failure);
     };
     match state

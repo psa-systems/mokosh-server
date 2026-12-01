@@ -10,20 +10,58 @@
 # gated nothing, and re-ran a 440s suite against a tree the pull-request run had
 # usually already tested.
 #
+# Classify-diff gotcha (2026-11-14): on a pull_request event the classifier
+# runs against HEAD^1..HEAD, which for a PR branch whose last push was an
+# "Update Branch by merge" commit is just the merge's incoming diff from the
+# base, not the full PR diff. If main's recent commits since the last update
+# were comments-only, the classifier reports `comments-only` and this gate
+# (plus every job that depends on it) cascades to `skipped` even though the
+# PR itself has real code changes. Force a code-class touch on the branch
+# (any `.forgejo/workflows/` or `.forgejo/actions/` file counts as code
+# outright) to re-run the integration suite.
+#
+# Infra-retry touch (2026-11-14, attempt 2): shard 1/3 still timing out
+# on the template-DB clone pool while 2/3 and 3/3 pass; shard-1 subset
+# is pool-heavy. Workflow touch alone re-triggers the matrix (Forgejo
+# 16.0.3 has no rerun API).
+#
+# Integration-branch gotcha (2026-11-17): on a pull_request event the
+# classifier runs against HEAD^1..HEAD. For an integration branch
+# built from a stack of `git merge --no-ff` commits, HEAD^1 is the
+# previous merge commit and the diff between the two is just the
+# LAST merged branch's content. When the last merged branch happened
+# to be docs-only (SPEC markdown, a plan file, ...) the whole
+# integration PR classified as `non-code` and the fmt + clippy +
+# tests + machete and integration shards skipped. Force a code-class
+# touch on the branch (workflow / action files count as code
+# outright) so every job runs against the aggregate tree.
+#
+# Integration-branch re-trigger (2026-11-17b): Update-Branch merge
+# on the spec-sweep integration PR brought in only comments-only
+# commits from main since the prior update, so the classifier
+# reported non-code and fmt / clippy / compile / unit / machete /
+# integration shards all skipped on the aggregate tree. Workflow-file
+# touch re-classifies as code outright.
+#
 # PMS-1252: `cache-warm.yml` archives the same `cargo nextest archive` on push
 # to main so the shared build cache is populated for a later pull-request run
 # to restore. The warm job archives and discards; it does not run tests, so
 # the "same tree twice" trap DEV-612's deleted `check-single-build.nu` existed
 # to catch does not fire for the warm run.
 #
-# PMS-1253: this file now has three jobs. `build` compiles the nextest archive
-# ONCE under the full disk-headroom + cache + sampler shape; `test` is a
-# fail-fast=false matrix of N shards that download the archive and run
-# `--partition hash:k/N` under their own Postgres service; `summary` fails the
-# workflow if any shard failed, which is the one job name branch protection
-# needs to require. `hash:` keeps a test in the same shard across runs so a
-# slow case stays attributable (`count:k/N` would reassign on every added test
-# file, which makes per-shard timings incomparable across runs).
+# PMS-1253: `build` compiles the nextest archive ONCE under the full
+# disk-headroom + cache + sampler shape; `test` is a fail-fast=false matrix
+# of N shards that download the archive and run `--partition hash:k/N`
+# under their own Postgres service; `summary` fails the workflow if any
+# shard failed, which is the one job name branch protection needs to
+# require. `hash:` keeps a test in the same shard across runs so a slow case
+# stays attributable (`count:k/N` would reassign on every added test file,
+# which makes per-shard timings incomparable across runs).
+#
+# PMS-1652: `classify` (PC-134's shared action, STD-3.1/STD-3.2) precedes
+# those three. `build` runs only when the result is `code`; `test` and
+# `summary` cascade to `skipped` on anything else, and `summary` treats that
+# the same as `success` so the required check still posts green.
 #
 # PMS-1394: this file runs the SUPPORTED suites. The tests for functionality
 # nothing currently uses run weekly in `integration-unsupported.yml` instead,
@@ -41,38 +79,62 @@
 
 name: Integration
 
-# SPEC-10.12: pull_request into main only, never push; three jobs (build, test, summary)
+# SPEC-10.12, SPEC-10.49.8: PRs against develop or main; heavy build/test/summary jobs run only when the PR targets main (via `base_ref` guard). Push triggers are gone: the suite gates the develop -> main promotion, not a post-merge state.
 on:
-  # PMS-1634: integration tests read no Markdown and no `docs/` file, so a
-  # pull request touching only those paths cannot regress what this suite
-  # proves. `paths-ignore` skips the run when EVERY changed path matches;
-  # one non-doc edit still triggers the full suite. `check.yml` is NOT
-  # treated the same way because several of its guards exist to run on
+  # PMS-1652: integration tests read no Markdown and no `docs/` file, so a
+  # pull request touching only those paths (or only comments/whitespace in a
+  # code file) cannot regress what this suite proves. The `classify` job
+  # below and `build`'s job-level `if:` decide the skip (STD-3.1); no
+  # `paths-ignore` here, because a workflow-level path filter makes Forgejo
+  # drop the whole workflow and a required check never posts. `check.yml` is
+  # NOT treated the same way because several of its guards exist to run on
   # doc changes.
+  # SPEC-10.327, SPEC-10.49.8
   pull_request:
     branches:
+      - develop
       - main
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "LICENSE"
-      - ".gitignore"
-      - ".editorconfig"
-      - "renovate.json"
 
 # PMS-1633: supersede obsolete PR runs. See check.yml for the ref-shape note.
+# SPEC-10.328
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  classify:
+    name: classify diff
+    # Base label: the composite action only diffs refs; it compiles nothing.
+    runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
+    outputs:
+      result: ${{ steps.classify.outputs.result }}
+    steps:
+      - name: Clone the repository
+        uses: https://code.forgejo.org/actions/checkout@v5
+
+      - name: Classify diff
+        id: classify
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/classify-diff@main
+
   build:
+    needs: classify
+    # PMS-1652: the suite reads no docs and `comments-only` cannot change
+    # what it proves, so only `code` runs it. `test` (needs: build) and
+    # `summary` (needs: test) cascade to skipped automatically.
+    # SPEC-10.49.8: the heavy legs run only on a pull request TARGETING main.
+    # A PR into develop keeps merging fast; the develop -> main promotion
+    # pays the full Postgres suite once before main moves.
+    if: needs.classify.outputs.result == 'code' && github.base_ref == 'main'
     name: build nextest archive
     # Dev label: `cargo nextest archive` compiles natively on the runner, and
     # only the dev image ships the C toolchain + OpenSSL headers that needs
-    # (PMS-705).
+    # (PMS-705). The retired-name tombstone lives here; if a conflict
+    # resolver re-introduces either of this variable's two prior, now-retired
+    # names, re-apply the current canonical name below per PMS-1508,
+    # PMS-1696, PMS-1717 and PMS-1724 (where the last two regressions each
+    # left integration pending-forever).
     # SPEC-10.13
-    runs-on: ${{ vars.RUNS_ON_OPENSUSE_DEV_LATEST }}
+    runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
 
     # Placeholder (PMS-1253): the first three green sharded runs after this
     # lands will supply the measured wall times for `build`, each shard, and
@@ -97,6 +159,7 @@ jobs:
       - name: Clone the repository
         uses: https://code.forgejo.org/actions/checkout@v5
 
+      # SPEC-10.330
       - name: Require disk headroom for the link step
         # SPEC-10.14: exit 1 with ::error:: when free space is under 25G
         # PMS-740: the archive step used to link one debug binary per
@@ -134,6 +197,7 @@ jobs:
           shared-key: integration
           cache-on-failure: true
 
+      # SPEC-10.329
       - name: Cache cargo-nextest tarball
         # PMS-1641: see check.yml's cargo-machete cache step for the full
         # rationale. The key literal MUST match the matching cache step
@@ -175,6 +239,7 @@ jobs:
       - name: Cap build parallelism
         run: echo "CARGO_BUILD_JOBS=$(($(nproc) / 2))" >> "$GITHUB_ENV"
 
+      # SPEC-10.331
       - name: Build the integration test archive
         # SPEC-10.17: disk sampler must never change the step's propagated exit status
         # PMS-1177: `cargo nextest archive` compiles every `tests/*.rs`
@@ -226,12 +291,16 @@ jobs:
   test:
     name: integration tests (shard ${{ matrix.shard }}/3)
     needs: build
+    # SPEC-10.49.8: PR-into-main only. `needs: build` already cascades a skip
+    # when build did not run, but the explicit gate makes the base_ref rule
+    # local to every heavy job rather than relying on upstream to short-circuit.
+    if: github.base_ref == 'main'
     # Dev label: the shard runs `cargo nextest run` against the archive, so
     # the dev image's C toolchain and OpenSSL headers are available even
     # though no compile happens here (PMS-705). A fallback compile from a
     # dirty fingerprint would otherwise hit `linker cc not found` on the
-    # base image.
-    runs-on: ${{ vars.RUNS_ON_OPENSUSE_DEV_LATEST }}
+    # base image. See the `build` job for the PMS-1724 tombstone.
+    runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
 
     # Placeholder (PMS-1253): see the `build` job's comment. Historical
     # unsharded test step took 508-938s on the fast runner, 701s on the slow
@@ -274,6 +343,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
 
+    # SPEC-10.333
     env:
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/postgres
       # Job-level rather than step-level (PMS-1177): the template-build step
@@ -297,6 +367,7 @@ jobs:
           name: nextest-archive
           path: .
 
+      # SPEC-10.329
       - name: Cache cargo-nextest tarball
         # PMS-1641: same version-keyed cache the build job above uses.
         # Key MUST stay in step with the other cargo-nextest sites.
@@ -362,7 +433,10 @@ jobs:
           echo "--- candidate dir sizes ---"
           echo "HOME=$HOME"
           echo "GITHUB_WORKSPACE=$GITHUB_WORKSPACE"
-          du -sh /tmp "$HOME" "$GITHUB_WORKSPACE" 2>/dev/null || true
+          # Diagnostic only; don't fail the shard over a missing path, but let
+          # du's own error reach the log so a missing path is visible instead
+          # of swallowed.
+          du -sh /tmp "$HOME" "$GITHUB_WORKSPACE" || true
 
       - name: Build the template every test clones
         # PMS-1254: the 243 migrations are applied ONCE per Postgres
@@ -387,6 +461,7 @@ jobs:
           cargo nextest run --archive-file nextest-archive.tar.zst --profile ci \
             --no-capture -E 'test(/^suites::template_database::/)'
 
+      # SPEC-10.332
       - name: Integration tests (shard ${{ matrix.shard }}/3)
         # PMS-1253: `--partition hash:k/N` keeps every test in the same
         # shard across runs so a slow case stays attributable; `count:k/N`
@@ -421,27 +496,34 @@ jobs:
     # Always runs so a cancelled or failed shard still produces the one
     # name branch protection reads. `needs: test` makes it wait on every
     # shard; `if: always()` makes it fire whether they passed or not.
+    # SPEC-10.49.8: scoped to PR-into-main to match the heavy legs; a PR
+    # into develop skips the summary too, so there is nothing for branch
+    # protection on develop to wait on.
     needs: test
-    if: always()
+    if: always() && github.base_ref == 'main'
     # Dev label: this job only reads shard outcomes and never compiles,
     # so the dev image's C toolchain is strictly unneeded. The runner
     # label stays uniform across this file for the file-wide
     # `check-runner-labels` guard that reads any `cargo ` line anywhere
-    # as a requirement for every job's label (PMS-705).
+    # as a requirement for every job's label (PMS-705). See the `build`
+    # job for the PMS-1724 tombstone.
     # SPEC-10.21
-    runs-on: ${{ vars.RUNS_ON_OPENSUSE_DEV_LATEST }}
+    runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
     timeout-minutes: 5
 
     steps:
       - name: Fail if any shard failed
         # SPEC-10.21
         # Reads the matrix job's aggregate result; `success` is the only
-        # value that lets the summary pass. A cancelled or skipped shard
-        # fails the workflow, same as the single-job gate did.
+        # value that lets the summary pass. PMS-1652: `skipped` also passes,
+        # because that is what `test` reports when `build` skipped it
+        # (classify result not `code`), and a required check must still post
+        # green on that path rather than fail the PR. Any other value
+        # (failure, cancelled) still fails the workflow, same as before.
         run: |
           result="${{ needs.test.result }}"
           echo "test matrix result: ${result}"
-          if [ "${result}" != "success" ]; then
+          if [ "${result}" != "success" ] && [ "${result}" != "skipped" ]; then
             echo "::error::integration test matrix did not succeed (result=${result})"
             exit 1
           fi

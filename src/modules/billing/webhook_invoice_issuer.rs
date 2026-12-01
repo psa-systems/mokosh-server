@@ -14,11 +14,11 @@
 //! installation's own webhook secret, written to `SecretKind::Integration`
 //! during OAuth consent in the Phase 2c reconnect flow.
 //!
-//! Nothing mounts routes yet; the signatures of these helpers match
-//! the shape every provider webhook in `src/modules/billing/webhook.rs`
-//! already uses (`verify_and_parse_webhook` on `PaymentProvider`), so
-//! Phase 3b's receiver code calls these verifiers directly without
-//! re-shaping them.
+//! The receiver routes are mounted at `/api/v1/webhooks/xero` and
+//! `/api/v1/webhooks/quickbooks`; the helpers here are the verifiers the
+//! handler calls, shaped like the ones every provider webhook in
+//! `src/modules/billing/webhook.rs` uses (`verify_and_parse_webhook` on
+//! `PaymentProvider`).
 
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
@@ -27,6 +27,7 @@ use sha2::Sha256;
 
 type HmacSha256 = Hmac<Sha256>;
 
+// SPEC-13.1082
 /// Verify a Xero webhook delivery.
 ///
 /// Xero sends the `x-xero-signature` header carrying `base64(hmac_sha256(body, webhook_signing_key))`.
@@ -38,6 +39,7 @@ pub fn verify_xero_signature(body: &[u8], signature_header: &str, signing_key: &
     verify_hmac_sha256_base64(body, signature_header.trim(), signing_key)
 }
 
+// SPEC-13.1082
 /// Verify a QuickBooks webhook delivery.
 ///
 /// QuickBooks sends the `intuit-signature` header carrying
@@ -55,6 +57,7 @@ pub fn verify_quickbooks_signature(
     verify_hmac_sha256_base64(body, signature_header.trim(), verifier_token)
 }
 
+// SPEC-13.1082
 /// Shared HMAC-SHA256 + base64 verifier used by both providers. Private
 /// because it names no provider: a caller that wants to add a third
 /// provider on this scheme goes through [`verify_xero_signature`] or
@@ -174,7 +177,7 @@ use uuid::Uuid;
 use crate::modules::auth::TenantId;
 use crate::modules::billing::invoice_issuer::InvoiceProviderKind;
 use crate::modules::billing::invoice_issuer_dispatch::{ExternalInvoiceState, IssuerDispatcher};
-use crate::modules::billing::service::BillingService;
+use crate::modules::billing::service::{BillingService, GatewayPaymentOutcome};
 use crate::utils::error::{AppError, AppResult};
 
 /// State for one invoice-issuer webhook mount.
@@ -248,6 +251,7 @@ struct QuickBooksEntity {
     id: String,
 }
 
+// SPEC-13.1086
 /// The document ids one delivery names, in the order the provider sent
 /// them.
 ///
@@ -264,11 +268,18 @@ struct QuickBooksEntity {
 /// document type is settled by asking the provider, in
 /// `external_bill_settlement`.
 fn invoice_events(provider: InvoiceProviderKind, body: &[u8]) -> AppResult<Vec<InvoiceEvent>> {
-    match provider {
+    // PMS-1660 finding: events with an empty id or organisation id used
+    // to be filtered out silently, so a delivery whose entries were all
+    // empty-id noise recorded no delivery row at all and contradicted
+    // the handler's "Every outcome is recorded" comment. Count the
+    // drops here and log at `info` so an operator seeing "no activity"
+    // in the delivery log can tell apart "nothing arrived" from
+    // "arrived, all dropped as shape noise".
+    let events: Vec<InvoiceEvent> = match provider {
         InvoiceProviderKind::Xero => {
             let delivery: XeroDelivery = serde_json::from_slice(body)
                 .map_err(|e| AppError::BadRequest(format!("unreadable Xero delivery: {e}")))?;
-            Ok(delivery
+            delivery
                 .events
                 .into_iter()
                 .filter(|e| e.event_category.eq_ignore_ascii_case("INVOICE"))
@@ -276,14 +287,13 @@ fn invoice_events(provider: InvoiceProviderKind, body: &[u8]) -> AppResult<Vec<I
                     organisation_id: e.tenant_id,
                     external_invoice_id: e.resource_id,
                 })
-                .filter(|e| !e.external_invoice_id.is_empty() && !e.organisation_id.is_empty())
-                .collect())
+                .collect()
         }
         InvoiceProviderKind::Quickbooks => {
             let delivery: QuickBooksDelivery = serde_json::from_slice(body).map_err(|e| {
                 AppError::BadRequest(format!("unreadable QuickBooks delivery: {e}"))
             })?;
-            Ok(delivery
+            delivery
                 .event_notifications
                 .into_iter()
                 .flat_map(|n| {
@@ -307,10 +317,24 @@ fn invoice_events(provider: InvoiceProviderKind, body: &[u8]) -> AppResult<Vec<I
                         })
                         .collect::<Vec<_>>()
                 })
-                .filter(|e| !e.external_invoice_id.is_empty() && !e.organisation_id.is_empty())
-                .collect())
+                .collect()
         }
+    };
+    let total = events.len();
+    let kept: Vec<InvoiceEvent> = events
+        .into_iter()
+        .filter(|e| !e.external_invoice_id.is_empty() && !e.organisation_id.is_empty())
+        .collect();
+    let dropped = total - kept.len();
+    if dropped > 0 {
+        tracing::info!(
+            provider = provider.as_str(),
+            dropped,
+            total,
+            "invoice-issuer webhook: dropped events with empty id or organisation id"
+        );
     }
+    Ok(kept)
 }
 
 /// One invoice event, with the organisation it belongs to.
@@ -342,15 +366,13 @@ fn verify(provider: InvoiceProviderKind, body: &[u8], signature: &str, key: &str
     }
 }
 
-/// `POST /api/v1/{xero,quickbooks}/webhooks/{tenant_id}`.
+// SPEC-13.1083, SPEC-13.1092: actual mount is /api/v1/webhooks/<provider>
+/// `POST /api/v1/webhooks/xero` and `POST /api/v1/webhooks/quickbooks`.
 ///
-/// The tenant is in the path, which is the shape the payment receivers
-/// already use (`provider_webhook_handler`). MAPPS-1099 proposed a path
-/// with no tenant in it, which forces the receiver to parse an unverified
-/// body to find out whose key to verify with. Each tenant registers their
-/// own provider app here, so each configures their own webhook URL, and
-/// putting the tenant in the path means the signature is checked before a
-/// single field of the body is believed.
+/// There is no tenant in the path: the signing key belongs to the deployment's
+/// provider application, so the signature is checked first and each event then
+/// names its own organisation, which resolves the tenant. The signature is
+/// checked before a single field of the body is believed.
 ///
 /// Every outcome is recorded before the answer goes back (PMS-1182), so
 /// "they never called", "we refused it" and "we took it and it matched
@@ -365,6 +387,7 @@ pub async fn invoice_issuer_webhook_handler(
 ) -> AppResult<impl IntoResponse> {
     let provider = state.provider;
 
+    // SPEC-13.1084: signature checked before the body is read
     // MAPPS-1139: the key belongs to the deployment, because the webhook
     // subscription belongs to the application and the application is the
     // deployment's. A host that connects and issues but never subscribed has
@@ -375,20 +398,38 @@ pub async fn invoice_issuer_webhook_handler(
     // 401 with nothing written. There is no tenant to write a row against
     // yet, which is the shape of this route (MAPPS-1141): the signature is
     // checked first and the delivery says afterwards whose it is.
+    // PMS-1660 F8: all three 401 branches used to answer with no log,
+    // so a misconfigured subscription (wrong key) or a forged signature
+    // was invisible to the operator. Log at warn naming which branch
+    // hit before 401ing. No secret values in the log: the signature
+    // is skipped, only its presence is recorded.
     let Some(key) = state
         .dispatcher
         .webhook_key(provider)
         .filter(|k| !k.trim().is_empty())
     else {
+        tracing::warn!(
+            provider = provider.as_str(),
+            "invoice-issuer webhook: no signing key configured for this provider; 401"
+        );
         return Err(AppError::Unauthorized);
     };
     let Some(signature) = signature_header(provider, &headers) else {
+        tracing::warn!(
+            provider = provider.as_str(),
+            "invoice-issuer webhook: signature header missing; 401"
+        );
         return Err(AppError::Unauthorized);
     };
     if !verify(provider, &body, signature, key) {
+        tracing::warn!(
+            provider = provider.as_str(),
+            "invoice-issuer webhook: signature did not verify against the stored key; 401"
+        );
         return Err(AppError::Unauthorized);
     }
 
+    // SPEC-13.1085
     // Verified, so the body can be read. Each event names the organisation
     // it is about and is resolved on its own: Xero batches events into one
     // POST and the batch is not guaranteed to be about one organisation,
@@ -396,6 +437,7 @@ pub async fn invoice_issuer_webhook_handler(
     // this route must not make.
     let events = invoice_events(provider, &body)?;
     for event in events {
+        // SPEC-13.1087
         let Some(tenant_id) = state
             .billing
             .tenant_for_external_organisation(provider.as_str(), &event.organisation_id)
@@ -415,6 +457,7 @@ pub async fn invoice_issuer_webhook_handler(
             continue;
         };
         let scoped = TenantId::from_trusted(tenant_id);
+        // SPEC-13.1091: a failed event stops the batch
         let result = apply_one(&state, scoped, &event).await;
         match &result {
             Ok(outcome) => record(&state, tenant_id, outcome.as_str(), None, None).await,
@@ -441,6 +484,9 @@ enum Outcome {
     /// Verified, the invoice is ours, and the money could not be recorded.
     /// A human has to look; the provider retrying will not change it.
     Unreconciled,
+    /// Verified, and a prior delivery already recorded this payment. Nothing
+    /// for a human to do, and not the same as an unrelated event.
+    BenignRedelivery,
 }
 
 impl Outcome {
@@ -449,10 +495,12 @@ impl Outcome {
             Outcome::Accepted => "accepted",
             Outcome::Ignored => "ignored",
             Outcome::Unreconciled => "unreconciled",
+            Outcome::BenignRedelivery => "benign_redelivery",
         }
     }
 }
 
+// SPEC-13.1089
 /// One event that was not an invoice, tried as a bill (PMS-1543).
 ///
 /// The MSP's accountant works in the provider, so the provider is where a
@@ -490,6 +538,7 @@ async fn apply_bill_event(
         // cannot tell apart on its own.
         return Ok(Outcome::Ignored);
     };
+    // SPEC-13.1090
     if settlement.voided {
         // A bill the provider voided is a disagreement worth a human, not
         // a local void: voiding here would discard the MSP's own record of
@@ -525,6 +574,7 @@ async fn apply_bill_event(
     })
 }
 
+// SPEC-13.1088
 /// One event, for the tenant it resolved to.
 async fn apply_one(
     state: &InvoiceIssuerWebhookState,
@@ -564,7 +614,7 @@ async fn apply_one(
                 // being unlucky. There is no money to record, so there is
                 // nothing to do.
                 if local.balance_due <= rust_decimal::Decimal::ZERO {
-                    return Ok(Outcome::Ignored);
+                    return Ok(Outcome::BenignRedelivery);
                 }
                 // The money went to the provider, so Mokosh records what
                 // the provider collected and lets the one writer derive the
@@ -587,16 +637,14 @@ async fn apply_one(
                         }),
                     )
                     .await?;
-                outcome = if recorded {
-                    Outcome::Accepted
-                } else if matches!(outcome, Outcome::Ignored) {
-                    // Already recorded by a prior delivery, or refused by a
-                    // guard. The first is the common case and is not a
-                    // problem; both are states a human can read off the
-                    // delivery row rather than states to retry.
-                    Outcome::Unreconciled
-                } else {
-                    outcome
+                outcome = match recorded {
+                    GatewayPaymentOutcome::Recorded => Outcome::Accepted,
+                    // A prior delivery already recorded it: benign, nothing
+                    // for a human to do.
+                    GatewayPaymentOutcome::AlreadyRecorded => Outcome::BenignRedelivery,
+                    // Refused by a guard: a state a human can read off the
+                    // delivery row rather than one to retry.
+                    GatewayPaymentOutcome::Refused => Outcome::Unreconciled,
                 };
             }
             ExternalInvoiceState::Voided => {
@@ -613,6 +661,7 @@ async fn apply_one(
     Ok(outcome)
 }
 
+// SPEC-13.1091
 /// PMS-1182's row, written on every path.
 ///
 /// `payment_webhook_deliveries` rather than a table of its own: its

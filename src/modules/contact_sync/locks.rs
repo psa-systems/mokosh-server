@@ -22,7 +22,7 @@ use uuid::Uuid;
 use super::sync::fields;
 use crate::modules::audit::{audit_write, AuditAction, AuditCtx};
 use crate::modules::auth::TenantId;
-use crate::utils::error::AppResult;
+use crate::utils::error::{AppError, AppResult};
 
 /// The lockable fields of one contact at one moment, as comparable strings.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +45,7 @@ const SCALAR_COLUMNS: &[&str] = &[
 impl EditSnapshot {
     /// Capture the lockable fields, or `None` when the contact has no live
     /// link and so nothing to lock.
+    // SPEC-15.676
     pub async fn capture_if_linked(
         conn: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -64,6 +65,7 @@ impl EditSnapshot {
         Self::capture(conn, tenant_id, contact_id).await.map(Some)
     }
 
+    // SPEC-15.676
     async fn capture(
         conn: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -87,19 +89,26 @@ impl EditSnapshot {
         .bind(contact_id)
         .fetch_optional(&mut *conn)
         .await?;
+        // A vanished contact would read as "every field cleared", so a lock
+        // comparison against it would lock everything. Fail instead.
+        let Some((scalars, tags, phones)) = row else {
+            return Err(AppError::NotFound("Contact".to_string()));
+        };
         let mut values = BTreeMap::new();
-        if let Some((scalars, tags, phones)) = row {
-            for column in SCALAR_COLUMNS {
-                let value = scalars
-                    .get(*column)
-                    .and_then(|v| v.as_str())
-                    .unwrap_or_default()
-                    .to_string();
-                values.insert(*column, value);
-            }
-            values.insert(fields::TAGS, tags);
-            values.insert(fields::PHONES, phones);
+        for column in SCALAR_COLUMNS {
+            // The query COALESCEs every column to text, so a non-string here
+            // means the shape drifted, which must not read as an empty value.
+            let value = scalars
+                .get(*column)
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| {
+                    AppError::internal(format!("edit snapshot is missing text field {column}"))
+                })?
+                .to_string();
+            values.insert(*column, value);
         }
+        values.insert(fields::TAGS, tags);
+        values.insert(fields::PHONES, phones);
         Ok(Self { values })
     }
 
@@ -117,6 +126,7 @@ impl EditSnapshot {
 /// after its write, with the capture taken before it. Returns the fields newly
 /// locked; a field already locked stays as it was, with its original who and
 /// when.
+// SPEC-15.677
 pub async fn lock_edited_fields(
     conn: &mut sqlx::PgConnection,
     tenant_id: TenantId,

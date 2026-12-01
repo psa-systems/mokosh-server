@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use crate::db::Database;
 use crate::modules::auth::TenantId;
-use crate::utils::error::AppResult;
+use crate::utils::error::{AppError, AppResult};
 
 #[derive(Clone)]
 pub struct ReportsService {
@@ -20,6 +20,7 @@ impl ReportsService {
         Self { db }
     }
 
+    // SPEC-15.1605: read-only tenant tx, dropped without commit
     /// Run a whitelisted custom report inside a tenant-scoped transaction
     /// so the dynamic (but fully whitelisted) query carries the RLS
     /// `app.current_tenant` GUC (PMS-256). Read-only: the tx is dropped
@@ -30,10 +31,11 @@ impl ReportsService {
         spec: &super::custom::CustomSpec,
     ) -> AppResult<super::custom::CustomReportResponse> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        super::custom::run(&mut *tx, tenant_id, spec).await
+        super::custom::run(&mut tx, tenant_id, spec).await
     }
 
     // PMS-95 dashboard --------------------------------------------------------
+    // SPEC-15.1579, SPEC-15.1580, SPEC-15.1581
     /// `user_tz` is the active user's `users.timezone` preference (PMS-253).
     /// The 30-day ticket trend is the one server-computed per-day bucket on a
     /// `timestamptz`, so it must group by the user's local day rather than the
@@ -143,6 +145,7 @@ impl ReportsService {
     }
 
     // PMS-96 tickets ----------------------------------------------------------
+    // SPEC-15.1582, SPEC-15.1583
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn tickets(
         &self,
@@ -159,25 +162,29 @@ impl ReportsService {
             from.unwrap_or_else(|| today - chrono::Duration::days(30)),
             to.unwrap_or(today),
         );
+        reject_inverted_range(from, to)?;
+        let tz_name = mokosh_types::datetime::canonical_tz_name(user_tz);
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let opened: Vec<(String, i64)> = sqlx::query_as(
             r#"SELECT ts.name, COUNT(*)::bigint
                FROM tickets t INNER JOIN ticket_statuses ts ON t.status_id = ts.id
-               WHERE t.tenant_id = $1 AND t.created_at::date BETWEEN $2 AND $3
+               WHERE t.tenant_id = $1 AND (t.created_at AT TIME ZONE $4)::date BETWEEN $2 AND $3
                GROUP BY ts.name ORDER BY ts.name"#,
         )
         .bind(tenant_id)
         .bind(from)
         .bind(to)
+        .bind(tz_name)
         .fetch_all(&mut *tx)
         .await?;
         let closed: i64 = sqlx::query_scalar(
             r#"SELECT COUNT(*)::bigint FROM tickets
-               WHERE tenant_id = $1 AND closed_at::date BETWEEN $2 AND $3"#,
+               WHERE tenant_id = $1 AND (closed_at AT TIME ZONE $4)::date BETWEEN $2 AND $3"#,
         )
         .bind(tenant_id)
         .bind(from)
         .bind(to)
+        .bind(tz_name)
         .fetch_one(&mut *tx)
         .await?;
         // The name travels with the id here rather than being resolved later
@@ -189,12 +196,14 @@ impl ReportsService {
                       COUNT(*)::bigint
                FROM tickets t
                LEFT JOIN users u ON u.id = t.assigned_to_id
-               WHERE t.tenant_id = $1 AND t.created_at::date BETWEEN $2 AND $3
-               GROUP BY t.assigned_to_id, u.first_name, u.last_name, u.email"#,
+               WHERE t.tenant_id = $1 AND (t.created_at AT TIME ZONE $4)::date BETWEEN $2 AND $3
+               GROUP BY t.assigned_to_id, u.first_name, u.last_name, u.email
+               ORDER BY COUNT(*) DESC, t.assigned_to_id NULLS LAST"#,
         )
         .bind(tenant_id)
         .bind(from)
         .bind(to)
+        .bind(tz_name)
         .fetch_all(&mut *tx)
         .await?;
         // PMS-1491: a `Some` assignee id with no resolved name is a failed
@@ -231,6 +240,7 @@ impl ReportsService {
     }
 
     // PMS-97 time -------------------------------------------------------------
+    // SPEC-15.1584
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn time(
         &self,
@@ -245,6 +255,7 @@ impl ReportsService {
             from.unwrap_or_else(|| today - chrono::Duration::days(30)),
             to.unwrap_or(today),
         );
+        reject_inverted_range(from, to)?;
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         // Joined to `users` for the same reason as the ticket assignee query
         // above: the PDF export names the user rather than printing their id
@@ -286,6 +297,20 @@ impl ReportsService {
             .map(|(id, _, _)| *id)
             .collect();
         crate::utils::unresolved_person::log_unresolved_person_names("reports.time", &unresolved);
+        // Same as the user branch: an unresolved work type is logged, not
+        // only rendered as "Unknown work type" (SPEC-15.1584).
+        let unresolved_work_types: Vec<Uuid> = by_work_type
+            .iter()
+            .filter(|(_, name, _)| name.is_none())
+            .map(|(id, _, _)| *id)
+            .collect();
+        if !unresolved_work_types.is_empty() {
+            tracing::warn!(
+                tenant_id = %tenant_id,
+                work_type_ids = ?unresolved_work_types,
+                "reports.time: work_type_ids did not resolve to names; rendering as 'Unknown work type'"
+            );
+        }
         Ok(TimeReportResponse {
             from,
             to,
@@ -309,6 +334,7 @@ impl ReportsService {
     }
 
     // PMS-98 billing ----------------------------------------------------------
+    // SPEC-15.1585, SPEC-15.1586
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn billing(
         &self,
@@ -316,6 +342,20 @@ impl ReportsService {
         company_id: Option<Uuid>,
     ) -> AppResult<BillingReportResponse> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        // 404 an unknown company id up front so it is not mistaken for an
+        // empty report.
+        if let Some(c) = company_id {
+            let exists: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM companies WHERE tenant_id = $1 AND id = $2)",
+            )
+            .bind(tenant_id)
+            .bind(c)
+            .fetch_one(&mut *tx)
+            .await?;
+            if !exists {
+                return Err(AppError::NotFound("Company".to_string()));
+            }
+        }
         let totals: Option<(Decimal, Decimal, Decimal)> = if let Some(c) = company_id {
             sqlx::query_as(
                 r#"SELECT COALESCE(SUM(total), 0), COALESCE(SUM(amount_paid), 0),
@@ -339,10 +379,11 @@ impl ReportsService {
         let (invoiced, paid, outstanding) =
             totals.unwrap_or((Decimal::ZERO, Decimal::ZERO, Decimal::ZERO));
 
-        // PMS-1418: the report's own scope, echoed back so the PDF can state
-        // which client it covers rather than staying silent. `None` when
-        // `company_id` names no row in this tenant, the same as when none was
-        // given: either way the totals above cover every client.
+        // PMS-1418: the report's own scope, echoed back so the PDF can
+        // state which client it covers rather than staying silent.
+        //
+        // The `exists` check above 404s an unknown id, so `None` here means
+        // only "no company_id given".
         let company_name: Option<String> = match company_id {
             Some(c) => {
                 sqlx::query_scalar(r#"SELECT name FROM companies WHERE tenant_id = $1 AND id = $2"#)
@@ -367,7 +408,14 @@ impl ReportsService {
                FROM invoices
                WHERE tenant_id = $1 AND balance_due > 0
                  AND ($2::uuid IS NULL OR company_id = $2)
-               GROUP BY bucket"#,
+               GROUP BY bucket
+               ORDER BY MIN(CASE
+                    WHEN due_date >= CURRENT_DATE THEN 0
+                    WHEN CURRENT_DATE - due_date <= 30 THEN 1
+                    WHEN CURRENT_DATE - due_date <= 60 THEN 2
+                    WHEN CURRENT_DATE - due_date <= 90 THEN 3
+                    ELSE 4
+                  END)"#,
         )
         .bind(tenant_id)
         .bind(company_id)
@@ -387,6 +435,7 @@ impl ReportsService {
     }
 
     // PMS-179 projects --------------------------------------------------------
+    // SPEC-15.1587
     /// Project delivery: counts by status, budget vs actual (actuals come
     /// from `time_entries` linked to a project), task completion, and
     /// overdue projects. Powers the SPA project-status / budget-tracking /
@@ -485,6 +534,7 @@ impl ReportsService {
     }
 
     // PMS-179 clients ---------------------------------------------------------
+    // SPEC-15.1588
     /// Client / CMDB summary: company counts, asset inventory by type and
     /// status, warranties expiring soon, and contract renewals. Powers the
     /// SPA client-summary / asset-inventory / contract-renewals report types.
@@ -737,11 +787,24 @@ struct RequestTypeDurationRow {
 }
 
 /// First day of the calendar month containing `today`.
+/// A window whose start is after its end is a client mistake, not an empty
+/// report.
+fn reject_inverted_range(from: NaiveDate, to: NaiveDate) -> AppResult<()> {
+    if from > to {
+        return Err(AppError::validation_field(
+            "from",
+            "must not be later than `to`",
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) fn month_start(today: NaiveDate) -> NaiveDate {
     today.with_day(1).unwrap_or(today)
 }
 
 impl ReportsService {
+    // SPEC-15.1589, SPEC-15.1590
     /// Time tracked against tickets that came from a client request
     /// submission, grouped by the request type that produced them.
     ///
@@ -770,6 +833,7 @@ impl ReportsService {
             from.unwrap_or_else(|| month_start(today)),
             to.unwrap_or(today),
         );
+        reject_inverted_range(from, to)?;
 
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let rows = sqlx::query_as::<_, RequestTypeDurationRow>(
@@ -830,6 +894,24 @@ impl ReportsService {
     }
 }
 
+// SPEC-15.1580: SLA clock definition
 /// PMS-1238: the SLA clock runs only while a ticket is unresolved, unclosed
 /// and not in a closed status, the same definition the SLA worker uses.
 const SLA_CLOCK_RUNNING: &str = " AND resolved_at IS NULL AND closed_at IS NULL AND NOT COALESCE((SELECT is_closed FROM ticket_statuses s WHERE s.id = status_id), FALSE)";
+
+#[cfg(test)]
+mod range_tests {
+    use super::*;
+
+    #[test]
+    fn an_inverted_range_is_refused_and_a_single_day_is_not() {
+        let a = NaiveDate::from_ymd_opt(2026, 1, 2).unwrap();
+        let b = NaiveDate::from_ymd_opt(2026, 1, 3).unwrap();
+        assert!(reject_inverted_range(a, b).is_ok());
+        assert!(reject_inverted_range(a, a).is_ok());
+        assert!(matches!(
+            reject_inverted_range(b, a),
+            Err(AppError::Validation { .. })
+        ));
+    }
+}

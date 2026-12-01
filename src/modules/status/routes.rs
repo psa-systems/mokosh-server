@@ -7,14 +7,15 @@
 //! - `GET /status/*` is internal-user-authenticated: a company's own
 //!   staff looking at their own systems.
 //!
-//! parity record 2026-09-25: `/status/companies/{company_id}/backup`,
-//! `/reports/status/backup-success-rate` and `/reports/status/uptime`
-//! have no SPA caller today. PMS-795 and PMS-797 ship the server plane
-//! first (schema, service, routes, retention worker, integration tests)
-//! so the SPA "Client status" and reports screens can build against a
-//! stable surface; the mokosh-apps screens are filed under the same
-//! tickets and land after this merges. The route shapes are already the
-//! ones the spec commits to.
+//! parity record 2026-11-17: `/reports/status/backup-success-rate`
+//! and `/reports/status/uptime` have no SPA caller today. PMS-797
+//! ships the server plane first (schema, service, routes, retention
+//! worker, integration tests) so the SPA reports screens can build
+//! against a stable surface; those screens are filed under the same
+//! ticket and land separately. Remove a route from this list when it
+//! ships a SPA caller. The `/status/companies/{company_id}/backup`
+//! route (previously listed) has shipped a SPA caller in the contacts
+//! page.
 
 use crate::utils::json::Json;
 use axum::{
@@ -84,7 +85,9 @@ const EXTERNAL_SOURCE_TACTICAL_RMM: &str = "tactical_rmm";
 /// `POST /api/v1/rmm/status`. Machine-authenticated by HMAC over the raw
 /// body: a byte rewritten by any middle layer turns the signature into
 /// a 401, which is why the path is in the sanitizer's `RAW_BODY_PATHS`
-/// list.
+/// list. An unparsable body also answers 401, not 400, so the endpoint does
+/// not tell an unauthenticated caller whether a payload was well-formed.
+// SPEC-15.2109, SPEC-15.2113
 async fn ingest_status(
     State(state): State<StatusRouterState>,
     headers: HeaderMap,
@@ -125,6 +128,14 @@ async fn ingest_status(
         return Err(AppError::Unauthorized);
     }
 
+    // PMS-1666 F8: `IngestStatusRequest.system_name` carries
+    // `#[validate(length(min = 1, max = 255))]` but no code path
+    // called `.validate()`, so an empty or oversized name was stored.
+    // Validate AFTER the HMAC check, so a validation 422 is never an
+    // oracle for authenticated vs unauthenticated callers (an
+    // unauthenticated POST still only gets 401).
+    validator::Validate::validate(&request)?;
+
     match state
         .service
         .ingest(tenant_id, EXTERNAL_SOURCE_TACTICAL_RMM, &request)
@@ -138,6 +149,7 @@ async fn ingest_status(
 }
 
 /// Latest observation per known check kind for one monitored system.
+// SPEC-15.2114
 async fn get_system_current_status(
     State(state): State<StatusRouterState>,
     RequireAuth(user): RequireAuth,
@@ -152,6 +164,7 @@ async fn get_system_current_status(
 
 /// Per-company backup rollup: every monitored system on the company and
 /// the current backup outcome per system.
+// SPEC-15.2115
 async fn get_company_backup_status(
     State(state): State<StatusRouterState>,
     RequireAuth(user): RequireAuth,
@@ -172,6 +185,7 @@ struct AggregateWindow {
 }
 
 impl AggregateWindow {
+    // SPEC-15.2116, SPEC-15.2117
     fn validate(&self) -> AppResult<()> {
         if self.from >= self.to {
             return Err(AppError::validation_field(
@@ -187,6 +201,7 @@ impl AggregateWindow {
 /// Both `from` and `to` are RFC 3339 timestamps; the window is a
 /// half-open interval `[from, to)` so a day-by-day report can advance
 /// with no gap and no overlap.
+// SPEC-15.2116
 async fn backup_success_rate_report(
     State(state): State<StatusRouterState>,
     RequireAuth(user): RequireAuth,
@@ -202,6 +217,7 @@ async fn backup_success_rate_report(
 
 /// `GET /reports/status/uptime?company_id=..&from=..&to=..`. Same
 /// window semantics as the rate above.
+// SPEC-15.2117
 async fn uptime_report(
     State(state): State<StatusRouterState>,
     RequireAuth(user): RequireAuth,

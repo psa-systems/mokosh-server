@@ -9,6 +9,13 @@ Mokosh Server: PSA (Professional Services Automation) REST API for MSPs. Rust + 
 - `mokosh-server`: long-running HTTP API (`src/main.rs`).
 - `mokosh-bootstrap`: one-shot CLI for first-run Infisical setup and OIDC client registration (`src/bin/mokosh-bootstrap.rs`).
 
+### Branch model
+
+Changes merge into `develop` by PR. Push to `develop` publishes
+`mokosh-server:latest`; push to `main` dry-runs the image. PRs run
+fmt + clippy only. See SPEC-10.49. Post-bump: `just install-hooks`
+and set `INTERNAL_NAMES_PROJECT_KEYS` in the dev shell (PSTD-1.2.8).
+
 ## Common commands
 
 All driven through `just` (see `justfile`). Needs `just`, Nushell `0.112.2`, Docker + Compose v2, Rust `1.98.1` (the patch `rust-toolchain.toml` pins, so rustfmt and clippy match CI), `sqlx-cli`, and `cargo-machete` for the unused-dependency gate.
@@ -43,7 +50,7 @@ just check-docker          # validate OCI image builder stage (NOT part of `just
 just build-docker          # build production OCI image (oci-build/Dockerfile)
 ```
 
-`just check` and `just pre-push` together cover `check.yml` except its doc tests ([details](docs/dev-docs/local-vs-ci-checks.md#how-the-two-recipes-relate)). `pre-commit`, `pre-push`, `install-hooks` and `create-release` come from the `common` submodule, so a fresh clone runs `git submodule update --init` first.
+`just check` and `just pre-push` together cover `check.yml` except its doc tests ([details](docs/dev-docs/local-vs-ci-checks.md#how-the-two-recipes-relate)). Every `just` recipe needs the `common` submodule fetched first, because `justfile` unconditionally imports `common/common.just`; `pre-commit`, `pre-push`, `install-hooks` and `create-release` additionally run recipe bodies defined inside it.
 
 A new `check.yml` step needs its recipe in `just check` or `just pre-push`, and its line in `docs/recipes.md`.
 
@@ -96,8 +103,9 @@ migrations/             SQLx migrations, embedded at compile time via sqlx::migr
 oci-build/Dockerfile    Production multi-stage Alpine + musl
 Dockerfile              Dev image (debug build, source-mounted)
 compose.dev.yml         Traefik-routed dev stack (per-developer *.a8n.run)
-.forgejo/workflows/     CI (Forgejo)
-docs/                   Contributor/user docs; dev-docs/ = internal notes
+.forgejo/workflows/     CI (Forgejo); `publish-docs.yml` pushes docs/public/ to docs.a8n.systems on main
+sarracenia.toml         Storefront push config; narrowed to docs/public/**/*.md only
+docs/                   Internal docs; only docs/public/ is published to docs.a8n.systems
 ```
 
 ### Auth: two independent mechanisms (PMS-295)
@@ -180,6 +188,7 @@ One line per rule, or per group of rules answering one subject, linking its full
 - `users` mirrors to `identities` one way ([PMS-1120](docs/invariants/identity-auth.md#identity-mirror-pms-1120))
 - A TOTP secret is sealed on both planes ([PMS-1055](docs/invariants/identity-auth.md#totp-secret-pms-1055))
 - A grant invitation mirrors into Bunyip only on accept, and cancel never orphans it ([PMS-1208](docs/invariants/identity-auth.md#grant-invitations-pms-1208))
+- A setting's category, not its route, decides whether every user or only an admin reaches it ([PMS-1350](docs/invariants/identity-auth.md#settings-visibility-pms-1350))
 
 ### Configuration and providers
 
@@ -196,7 +205,7 @@ One line per rule, or per group of rules answering one subject, linking its full
 - The Google OAuth client is the host's ([PMS-1430](docs/invariants/config-providers.md#google-client-pms-1340))
 - A one-time correction runs once per boot ([PMS-1320](docs/invariants/config-providers.md#one-shots-pms-1320))
 - Healing one DB role's password never rewrites the other's ([PMS-1469](docs/architecture.md#migration-rules))
-- A feature toggle is a registry entry, off unless a row says otherwise ([PMS-1414](docs/feature-toggles.md))
+- A feature toggle is a registry entry, off unless a row says otherwise ([PMS-1414](docs/public/feature-toggles.md))
 - Every stored object puts its tenant first ([PMS-1318](docs/invariants/config-providers.md#tenant-first-pms-1318))
 - Storage settings are `STORAGE_`-prefixed ([PMS-1317](docs/invariants/config-providers.md#storage-names-pms-1317))
 
@@ -223,6 +232,7 @@ One line per rule, or per group of rules answering one subject, linking its full
 - A database test is `#[mokosh_test]` ([PMS-1254](docs/invariants/ci-release.md#test-databases-pms-1254))
 - The SPA repository is `mokosh-apps` ([PMS-856](docs/invariants/ci-release.md#client-repo-pms-856))
 - Docker resources carry the app prefix ([details](docs/invariants/ci-release.md#docker-naming))
+- `docs/specification.md` is the normative requirement set; code cites it as `// SPEC-<section>.<n>` ([specification](docs/specification.md))
 
 ### Knowledge base
 

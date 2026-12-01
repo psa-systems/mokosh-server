@@ -34,6 +34,7 @@ impl ProjectsService {
     /// side by side should not be able to show a budget that includes a
     /// project the counts do not.
     // SPEC-7.452: counts_by_status and total_budget are computed in one transaction, so both describe the same instant
+    // SPEC-7.1057: counts per status present, plus the string sum of budget_amount (0 when none)
     pub async fn project_summary(&self, tenant_id: TenantId) -> AppResult<ProjectSummaryResponse> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
 
@@ -186,6 +187,7 @@ impl ProjectsService {
     ) -> AppResult<ProjectResponse> {
         let id = Uuid::new_v4();
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        // SPEC-7.1056: status and billing_method are not checked here; the DB CHECK answers a bad value with a 500
         sqlx::query(
             r#"
             INSERT INTO projects (
@@ -312,6 +314,9 @@ impl ProjectsService {
         .await?;
 
         // SPEC-7.447: every field uses COALESCE($n, column), so an omitted field in the request leaves the stored value unchanged
+        // PMS-1679: except the four the edit modal can blank, which are double
+        // options: `$16`-`$19` say whether each was sent, so an explicit null
+        // clears the column instead of COALESCE keeping it.
         let affected = sqlx::query(
             r#"
             UPDATE projects SET
@@ -319,11 +324,11 @@ impl ProjectsService {
                 description = COALESCE($4, description),
                 status = COALESCE($5, status),
                 project_manager_id = COALESCE($6, project_manager_id),
-                start_date = COALESCE($7, start_date),
-                target_end_date = COALESCE($8, target_end_date),
+                start_date = CASE WHEN $16 THEN $7 ELSE start_date END,
+                target_end_date = CASE WHEN $17 THEN $8 ELSE target_end_date END,
                 actual_end_date = COALESCE($9, actual_end_date),
-                budget_hours = COALESCE($10, budget_hours),
-                budget_amount = COALESCE($11, budget_amount),
+                budget_hours = CASE WHEN $18 THEN $10 ELSE budget_hours END,
+                budget_amount = CASE WHEN $19 THEN $11 ELSE budget_amount END,
                 billing_method = COALESCE($12, billing_method),
                 hourly_rate = COALESCE($13, hourly_rate),
                 is_billable = COALESCE($14, is_billable),
@@ -338,15 +343,19 @@ impl ProjectsService {
         .bind(&request.description)
         .bind(&request.status)
         .bind(request.project_manager_id)
-        .bind(request.start_date)
-        .bind(request.target_end_date)
+        .bind(request.start_date.flatten())
+        .bind(request.target_end_date.flatten())
         .bind(request.actual_end_date)
-        .bind(request.budget_hours)
-        .bind(request.budget_amount)
+        .bind(request.budget_hours.flatten())
+        .bind(request.budget_amount.flatten())
         .bind(&request.billing_method)
         .bind(request.hourly_rate)
         .bind(request.is_billable)
         .bind(request.default_due_business_days)
+        .bind(request.start_date.is_some())
+        .bind(request.target_end_date.is_some())
+        .bind(request.budget_hours.is_some())
+        .bind(request.budget_amount.is_some())
         .execute(&mut *tx)
         .await?
         .rows_affected();
@@ -519,6 +528,7 @@ impl ProjectsService {
     }
 
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
+    // SPEC-7.1061: the response is the request plus the RETURNING project_id
     // SPEC-7.461: a full-field UPDATE (not COALESCE'd) scoped by tenant_id and id; no matching row 404s; no audit row is written on update
     // SPEC-7.462: does not call ensure_project_open, so a phase under a now-cancelled project can still be edited
     pub async fn update_project_phase(
@@ -694,6 +704,7 @@ impl ProjectsService {
     }
 
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
+    // SPEC-7.1063: a status still referenced by a task fails with an unmapped FK error (500)
     // SPEC-7.468: deletes by tenant_id + id; zero rows affected 404s; no audit row written, and no FK-violation mapping (contrast with delete_project_type)
     pub async fn delete_task_status(&self, tenant_id: TenantId, id: Uuid) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -753,6 +764,7 @@ impl ProjectsService {
     ) -> AppResult<ProjectTypeResponse> {
         let id = Uuid::new_v4();
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        // SPEC-7.1062: a failed request rolls back the is_default clearing
         // SPEC-7.471: creating a default clears is_default on every other tenant row first, in the same transaction
         if request.is_default {
             sqlx::query("UPDATE project_types SET is_default = FALSE, updated_at = NOW() WHERE tenant_id = $1 AND is_default = TRUE")
@@ -960,6 +972,7 @@ impl ProjectsService {
         ctx: &AuditCtx,
     ) -> AppResult<TaskResponse> {
         let id = Uuid::new_v4();
+        // SPEC-7.1064: today is the caller's own-timezone date and is computed before the project guard
         // SPEC-7.483: an omitted due_date defaults from today + N business days, where N is the project's default_due_business_days override (0 disables it) if set, else the tenant-wide scheduling default; a supplied due_date is used as-is
         // PMS-345: when no due date is given, fall back to the standard due
         // date (today + N business days; N = 0 disables it). The offset is
@@ -1134,15 +1147,19 @@ impl ProjectsService {
                 .and_then(|v| v.as_str())
                 .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
         };
-        let effective_start = request.start_date.or_else(|| stored_date("start_date"));
-        let effective_due = request.due_date.or_else(|| stored_date("due_date"));
+        // SPEC-7.1060, PMS-1679: an absent date is the stored one; an explicit
+        // null is no date at all, so it cannot invert the range.
+        let effective_start = request
+            .start_date
+            .unwrap_or_else(|| stored_date("start_date"));
+        let effective_due = request.due_date.unwrap_or_else(|| stored_date("due_date"));
         if !task_dates_ok(effective_start, effective_due) {
             return Err(AppError::BadRequest(
                 "Due date must be on or after the start date".to_string(),
             ));
         }
 
-        // SPEC-7.494: every field except completed_at uses COALESCE($n, column), so an omitted field in the request leaves the stored value unchanged
+        // SPEC-7.494: every field except completed_at, start_date and due_date uses COALESCE($n, column), so an omitted field in the request leaves the stored value unchanged; the two dates are cleared by an explicit null (PMS-1679)
         // SPEC-7.495: completed_at is inferred from the supplied status_id's is_completed flag via a CASE, not a second read: moving to a completed status stamps it (if not already stamped), moving to a non-completed status clears it, and an omitted status_id leaves it untouched
         // When the new status is completed, stamp completed_at; clearing
         // back to non-completed clears it. Two reads (status flag check)
@@ -1157,8 +1174,8 @@ impl ProjectsService {
                   priority = COALESCE($7, priority),
                   assigned_to_id = COALESCE($8, assigned_to_id),
                   estimated_hours = COALESCE($9, estimated_hours),
-                  start_date = COALESCE($10, start_date),
-                  due_date = COALESCE($11, due_date),
+                  start_date = CASE WHEN $13 THEN $10 ELSE start_date END,
+                  due_date = CASE WHEN $14 THEN $11 ELSE due_date END,
                   sort_order = COALESCE($12, sort_order),
                   completed_at = CASE
                       WHEN $5::uuid IS NOT NULL AND EXISTS (
@@ -1181,9 +1198,11 @@ impl ProjectsService {
         .bind(&request.priority)
         .bind(request.assigned_to_id)
         .bind(request.estimated_hours)
-        .bind(request.start_date)
-        .bind(request.due_date)
+        .bind(request.start_date.flatten())
+        .bind(request.due_date.flatten())
         .bind(request.sort_order)
+        .bind(request.start_date.is_some())
+        .bind(request.due_date.is_some())
         .execute(&mut *tx)
         .await?
         .rows_affected();

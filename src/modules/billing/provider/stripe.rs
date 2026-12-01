@@ -35,6 +35,7 @@ use crate::utils::error::{AppError, AppResult};
 
 /// Stripe REST API base. Overridable via `STRIPE_API_BASE` so an integration
 /// test can point the checkout call at a stub; defaults to the live host.
+// SPEC-13.714
 fn api_base() -> String {
     crate::config::get(&crate::config::registry::STRIPE_API_BASE)
         .filter(|s| !s.is_empty())
@@ -74,6 +75,7 @@ struct StripeCredentials {
 /// A blob that does not parse is a `Configuration` error and not a 500 with a
 /// serde message: the operator stored it, so the fix is theirs, and the error
 /// text must never carry the plaintext it failed to parse.
+// SPEC-13.715, SPEC-13.707
 pub fn from_config(plaintext: &str, http: reqwest::Client) -> AppResult<StripeProvider> {
     let creds: StripeCredentials = serde_json::from_str(plaintext).map_err(|_| {
         AppError::Configuration("stored Stripe config is not valid JSON".to_string())
@@ -110,10 +112,12 @@ impl StripeProvider {
 
 #[async_trait]
 impl PaymentProvider for StripeProvider {
+    // SPEC-13.709
     fn id(&self) -> &'static str {
         "stripe"
     }
 
+    // SPEC-13.716, SPEC-13.717, SPEC-13.718, SPEC-13.719
     async fn create_checkout_session(
         &self,
         params: &CheckoutParams<'_>,
@@ -194,6 +198,7 @@ impl PaymentProvider for StripeProvider {
         })
     }
 
+    // SPEC-13.720, SPEC-13.721, SPEC-13.710
     async fn verify_and_parse_webhook(
         &self,
         raw_body: &[u8],
@@ -229,6 +234,7 @@ impl PaymentProvider for StripeProvider {
     /// an endpoint that takes one, and the only proof is a delivery it
     /// verifies, so the shape is checked here and the rest is reported as
     /// unchecked rather than dressed up as a pass.
+    // SPEC-13.729, SPEC-13.730
     async fn check(&self) -> AppResult<Vec<GatewayCheck>> {
         let url = format!("{}/v1/account", api_base());
         let resp = self
@@ -266,6 +272,7 @@ impl PaymentProvider for StripeProvider {
         Ok(vec![key_check, webhook_check])
     }
 
+    // SPEC-13.731
     async fn capture(&self, order_id: &str) -> AppResult<()> {
         // Checkout charges when the buyer completes, so there is never anything
         // to capture. Reaching here means a `RequiresCapture` event was routed
@@ -285,6 +292,7 @@ impl PaymentProvider for StripeProvider {
     /// database join. `payment_method_data[allow_redisplay] = always` lets
     /// Stripe show this card again on a future checkout session for the
     /// same Customer, which is the whole point of saving it.
+    // SPEC-13.732
     async fn create_setup_intent_session(
         &self,
         params: &SetupIntentParams<'_>,
@@ -357,6 +365,7 @@ impl PaymentProvider for StripeProvider {
     /// if the detach fails we surface the error and keep the row, so the
     /// contact can retry; if the row deleted first and the detach then
     /// failed, the card would stay attached with no mokosh record of it.
+    // SPEC-13.733
     async fn detach_payment_method(&self, provider_pm_id: &str) -> AppResult<()> {
         if provider_pm_id.is_empty() {
             return Err(AppError::BadRequest(
@@ -405,6 +414,7 @@ const SIGNATURE_HEADER: &str = "Stripe-Signature";
 /// `payment_status` is not `paid`, or one missing our metadata (an unrelated
 /// session on the tenant's account) - becomes [`PaymentEvent::Ignored`] so the
 /// handler answers 200 rather than provoking retries.
+// SPEC-13.722, SPEC-13.723, SPEC-13.726, SPEC-13.727
 fn parse_stripe_event(raw_body: &[u8]) -> AppResult<PaymentEvent> {
     // DEV-514: envelope parse (id + type + raw JSON) comes from the shared
     // dunite-stripe-core crate; mokosh maps `data.object` to its own
@@ -433,25 +443,55 @@ fn parse_stripe_event(raw_body: &[u8]) -> AppResult<PaymentEvent> {
                 Some(pi) if !pi.is_empty() => pi.to_string(),
                 _ => return Ok(PaymentEvent::Ignored { kind }),
             };
-            let currency = object["currency"]
-                .as_str()
-                .unwrap_or("usd")
-                .to_ascii_uppercase();
+            // PMS-1660 finding: a `charge.refunded` without a currency
+            // used to be recorded as USD silently. The field is
+            // required by the Stripe contract, so an absent value is
+            // an upstream shape problem the operator should see, not
+            // a fact we invent. Treat as Ignored + WARN so the event
+            // delivery log records "refused" and the operator can grep
+            // for it.
+            let currency = match object["currency"].as_str() {
+                Some(c) if !c.is_empty() => c.to_ascii_uppercase(),
+                _ => {
+                    tracing::warn!(
+                        payment_intent = %provider_reference,
+                        "stripe charge.refunded missing currency; ignoring event"
+                    );
+                    return Ok(PaymentEvent::Ignored { kind });
+                }
+            };
             // A charge carries the cumulative list of every refund against it,
             // each with its own id. Recording all of them with ON CONFLICT DO
             // NOTHING on the refund id makes redelivery + incremental refunds
             // both idempotent: only refunds not yet seen actually insert.
+            //
+            // PMS-1660 finding: entries missing a string `id` or integer
+            // `amount` were silently dropped by filter_map, so a partially
+            // malformed refund list recorded fewer refunds than the charge
+            // actually carries with no breadcrumb. Warn naming the event +
+            // the offending entry so an operator can tie the shortfall
+            // back to the upstream shape.
             let refunds: Vec<RefundLine> = object["refunds"]["data"]
                 .as_array()
                 .map(|arr| {
                     arr.iter()
                         .filter_map(|r| {
-                            let id = r["id"].as_str()?.to_string();
-                            let amount = from_minor_units(r["amount"].as_i64()?);
-                            Some(RefundLine {
-                                provider_reference: id,
-                                amount,
-                            })
+                            let id = r["id"].as_str().map(str::to_string);
+                            let amount_minor = r["amount"].as_i64();
+                            match (id, amount_minor) {
+                                (Some(id), Some(minor)) if !id.is_empty() => Some(RefundLine {
+                                    provider_reference: id,
+                                    amount: from_minor_units(minor),
+                                }),
+                                _ => {
+                                    tracing::warn!(
+                                        payment_intent = %provider_reference,
+                                        entry = %r,
+                                        "stripe charge.refunded refund entry missing id or amount; dropping"
+                                    );
+                                    None
+                                }
+                            }
                         })
                         .collect()
                 })
@@ -472,6 +512,7 @@ fn parse_stripe_event(raw_body: &[u8]) -> AppResult<PaymentEvent> {
 
 /// Split out from [`parse_stripe_event`] so a `checkout.session.completed`
 /// in `mode: 'payment'` keeps the exact pre-MAPPS-674 shape.
+// SPEC-13.724, SPEC-13.725
 fn parse_stripe_payment_session(
     raw: &Value,
     object: &Value,
@@ -494,6 +535,32 @@ fn parse_stripe_payment_session(
     let (Some(tenant_id), Some(invoice_id), Some(amount_total)) =
         (tenant_id, invoice_id, amount_total)
     else {
+        // A paid session we cannot tie to an invoice is a real payment nobody
+        // will reconcile, so it must not read like an unrelated event.
+        tracing::warn!(
+            %kind,
+            has_tenant = tenant_id.is_some(),
+            has_invoice = invoice_id.is_some(),
+            has_amount = amount_total.is_some(),
+            "stripe paid session lacks the metadata or amount needed to reconcile it; ignoring"
+        );
+        return Ok(PaymentEvent::Ignored { kind });
+    };
+    // PMS-1660 finding: an absent `currency` used to be defaulted to
+    // USD silently. Stripe's contract requires currency on a succeeded
+    // payment, so an absent value is an upstream shape problem the
+    // operator should see; Ignore + WARN so the delivery log records
+    // "refused" and the operator can grep for it.
+    let Some(currency) = object["currency"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_ascii_uppercase())
+    else {
+        tracing::warn!(
+            tenant_id = %tenant_id,
+            invoice_id = %invoice_id,
+            "stripe payment session missing currency; ignoring event"
+        );
         return Ok(PaymentEvent::Ignored { kind });
     };
     Ok(PaymentEvent::PaymentSucceeded {
@@ -501,10 +568,7 @@ fn parse_stripe_payment_session(
         tenant_id,
         invoice_id,
         amount: from_minor_units(amount_total),
-        currency: object["currency"]
-            .as_str()
-            .unwrap_or("usd")
-            .to_ascii_uppercase(),
+        currency,
         raw: raw.clone(),
     })
 }
@@ -524,6 +588,7 @@ fn parse_stripe_payment_session(
 /// Any field absent means an unrelated session on the tenant's account,
 /// which is [`PaymentEvent::Ignored`] so the receiver 200s and the provider
 /// stops retrying.
+// SPEC-13.728
 fn parse_stripe_setup_session(
     raw: &Value,
     object: &Value,
@@ -574,6 +639,21 @@ fn parse_stripe_setup_session(
     let exp_month = card["exp_month"].as_i64().unwrap_or(0);
     let exp_year = card["exp_year"].as_i64().unwrap_or(0);
     if brand.is_empty() || last4.is_empty() || exp_month == 0 || exp_year == 0 {
+        return Ok(PaymentEvent::Ignored { kind });
+    }
+    // PMS-1660: `as u8` / `as u16` truncate silently. Stripe hands back
+    // exp_month in 1..=12 and exp_year as a four-digit year, so an
+    // out-of-range value means we misread the shape (expanded vs id)
+    // or Stripe changed the schema. Refuse the event (Ignored, with a
+    // warn) rather than storing a truncated expiry that encrypts to a
+    // card the processor will not match.
+    if !(1..=12).contains(&exp_month) || !(1900..=9999).contains(&exp_year) {
+        tracing::warn!(
+            exp_month,
+            exp_year,
+            provider_pm_id,
+            "stripe payment-method card exp_month/exp_year out of plausible range; ignoring event"
+        );
         return Ok(PaymentEvent::Ignored { kind });
     }
     Ok(PaymentEvent::PaymentMethodAttached {

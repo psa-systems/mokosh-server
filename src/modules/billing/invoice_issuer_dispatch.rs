@@ -20,7 +20,7 @@
 
 use std::sync::Arc;
 
-use chrono::{NaiveDate, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::prelude::*;
 use rust_decimal::Decimal;
 use uuid::Uuid;
@@ -185,6 +185,7 @@ impl IssuerDispatcher {
         }
     }
 
+    // SPEC-13.1055, SPEC-13.1056, SPEC-13.1057, SPEC-13.1058
     /// Raise one bill in the provider the tenant delegated Bills and
     /// expenses to (MAPPS-1155).
     ///
@@ -370,6 +371,7 @@ impl IssuerDispatcher {
         }
     }
 
+    // SPEC-13.1059, SPEC-13.1060, SPEC-13.1061, SPEC-13.1062
     /// Record one reimbursed claim in the provider the tenant delegated
     /// Bills and expenses to (PMS-1541).
     ///
@@ -568,6 +570,7 @@ impl IssuerDispatcher {
         }
     }
 
+    // SPEC-13.1043
     /// Whether the deployment has delegated BILLS switched on
     /// (MAPPS-1155). Its own switch, for the reason the feature registry
     /// gives: the invoice flag names the invoice issuer.
@@ -576,6 +579,7 @@ impl IssuerDispatcher {
             .is_enabled(crate::modules::features::Feature::DelegatedBills)
     }
 
+    // SPEC-13.1043
     /// Whether the deployment-wide toggle is on, with no query and no
     /// await (MAPPS-1134).
     ///
@@ -590,6 +594,7 @@ impl IssuerDispatcher {
             .is_enabled(crate::modules::features::Feature::DelegatedInvoiceIssuer)
     }
 
+    // SPEC-13.1044, SPEC-13.1047
     /// Decide and (if delegated) carry out the external issue for one
     /// invoice. Returns `IssuerPlan::Local` for every path that leaves
     /// `create_invoice`'s current body unchanged:
@@ -627,6 +632,7 @@ impl IssuerDispatcher {
         let quickbooks_delegated = self
             .delegates(tenant_id, IntegrationProvider::Quickbooks)
             .await?;
+        // SPEC-13.1046: Xero first
         let selection = select_issuer_with(true, || xero_delegated, || quickbooks_delegated);
 
         match selection {
@@ -646,6 +652,7 @@ impl IssuerDispatcher {
         }
     }
 
+    // SPEC-13.1045: error counts as live on purpose
     /// Whether this tenant's invoices go through `provider`.
     ///
     /// The capability AND a live connection, which MAPPS-1145 made two
@@ -684,6 +691,7 @@ impl IssuerDispatcher {
                 .any(|c| c == Capability::Invoicing.as_str()))
     }
 
+    // SPEC-13.1048
     async fn issue_through_xero(
         &self,
         tenant_id: TenantId,
@@ -720,12 +728,14 @@ impl IssuerDispatcher {
         let xero_lines: Vec<XeroLineItemInput> = request
             .lines
             .iter()
-            .map(|l| XeroLineItemInput {
-                description: l.description.clone(),
-                quantity_hundredths: decimal_to_hundredths(l.quantity),
-                unit_price_minor: decimal_to_minor(l.unit_price),
+            .map(|l| {
+                Ok(XeroLineItemInput {
+                    description: l.description.clone(),
+                    quantity_hundredths: decimal_to_hundredths(l.quantity)?,
+                    unit_price_minor: decimal_to_minor(l.unit_price)?,
+                })
             })
-            .collect();
+            .collect::<AppResult<_>>()?;
 
         let xero_request = XeroIssueInvoiceRequest {
             contact_id,
@@ -748,6 +758,7 @@ impl IssuerDispatcher {
         self.xero.issue_invoice(&credentials, &xero_request).await
     }
 
+    // SPEC-13.1049
     async fn issue_through_quickbooks(
         &self,
         tenant_id: TenantId,
@@ -806,7 +817,7 @@ impl IssuerDispatcher {
             qbo_lines.push(
                 crate::modules::billing::provider_invoice::quickbooks::QuickBooksLineItemInput {
                     description: line.description.clone(),
-                    amount_minor: decimal_to_minor(line.quantity * line.unit_price),
+                    amount_minor: decimal_to_minor(line.quantity * line.unit_price)?,
                     item_id: mapping.external_item_id.clone(),
                 },
             );
@@ -831,6 +842,7 @@ impl IssuerDispatcher {
     /// up-to-date state and `refreshed` is true iff a refresh ran
     /// (used by callers that want to log a telemetry event on
     /// rotation).
+    // SPEC-13.1071
     /// The key this tenant's provider signs webhook deliveries with
     /// (MAPPS-1136), or `None` when they connected without one.
     ///
@@ -858,6 +870,7 @@ impl IssuerDispatcher {
     /// receiver comes and looks, through the same credential load and
     /// near-expiry refresh an issue goes through, because a webhook can
     /// easily be the first call after a token has aged out.
+    // SPEC-13.1063
     /// Tell the provider a bill it holds has been paid (PMS-1545).
     ///
     /// The outbound mirror of PMS-1543: that one records what the provider
@@ -866,9 +879,10 @@ impl IssuerDispatcher {
     /// provider showing it owing, and the accountant reconciled against a
     /// balance wrong by the amount paid.
     ///
-    /// `None` when there is nothing to tell: no dispatcher, the switch
-    /// off, or a bill no provider holds. Each missing mapping is a
-    /// `Conflict` naming the route that sets it, as every other push
+    /// Returns the provider's id for the payment it recorded. The caller
+    /// decides whether there is anything to tell (a dispatcher, the switch
+    /// on, a bill a provider holds) before calling. Each missing mapping is
+    /// a `Conflict` naming the route that sets it, as every other push
     /// here is.
     pub async fn pay_bill_in_provider(
         &self,
@@ -949,6 +963,7 @@ impl IssuerDispatcher {
         }
     }
 
+    // SPEC-13.1064: read before write
     /// Void the provider's copy of an invoice Mokosh has replaced
     /// (PMS-1544).
     ///
@@ -1018,6 +1033,7 @@ impl IssuerDispatcher {
         }
     }
 
+    // SPEC-13.1065, SPEC-13.1066, SPEC-13.1067: creation fatal, application not
     /// Issue a credit note in the provider that holds the invoice it
     /// corrects, and apply it there (PMS-1546).
     ///
@@ -1048,6 +1064,19 @@ impl IssuerDispatcher {
             IntegrationCredentialBlob::Xero(x) => {
                 let creds = xero_credentials(self.apps.require(InvoiceProviderKind::Xero)?, x);
                 let contact_id = self.xero_contact_for(tenant_id, shape.company_id).await?;
+                // PMS-1660 finding: Xero identifies an invoice by UUID,
+                // and this id came from Xero itself when the invoice was
+                // issued, so a value that will not parse is a local
+                // corruption rather than a caller's mistake. Parse it
+                // BEFORE the create, because the previous order (parse
+                // after `issue_credit_note`) left an unreferenced credit
+                // note at Xero whenever the parse failed.
+                let invoice_id = Uuid::parse_str(shape.external_invoice_id).map_err(|_| {
+                    AppError::internal(format!(
+                        "invoice is recorded as Xero {} but Xero expects a UUID InvoiceID",
+                        shape.external_invoice_id
+                    ))
+                })?;
                 let request = XeroIssueCreditNoteRequest {
                     contact_id,
                     issue_date: shape.issue_date,
@@ -1055,24 +1084,19 @@ impl IssuerDispatcher {
                     lines: shape
                         .lines
                         .iter()
-                        .map(|l| XeroLineItemInput {
-                            description: l.description.clone(),
-                            quantity_hundredths: decimal_to_hundredths(l.quantity),
-                            unit_price_minor: decimal_to_minor(l.unit_price),
+                        .map(|l| {
+                            Ok(XeroLineItemInput {
+                                description: l.description.clone(),
+                                quantity_hundredths: decimal_to_hundredths(l.quantity)?,
+                                unit_price_minor: decimal_to_minor(l.unit_price)?,
+                            })
                         })
-                        .collect(),
+                        .collect::<AppResult<_>>()?,
                 };
+                // Before the create, so an unrepresentable total refuses the
+                // dispatch while the provider still holds nothing.
+                let total_minor = decimal_to_minor(shape.total)?;
                 let reference = self.xero.issue_credit_note(&creds, &request).await?;
-                // Xero identifies an invoice by UUID, and this id came
-                // from Xero itself when the invoice was issued, so a
-                // value that will not parse is a local corruption rather
-                // than a caller's mistake.
-                let invoice_id = Uuid::parse_str(shape.external_invoice_id).map_err(|_| {
-                    AppError::internal(format!(
-                        "invoice is recorded as Xero {} but Xero expects a UUID InvoiceID",
-                        shape.external_invoice_id
-                    ))
-                })?;
                 let allocation = match self
                     .xero
                     .allocate_credit_note(
@@ -1080,7 +1104,7 @@ impl IssuerDispatcher {
                         &reference.external_credit_note_id,
                         &XeroAllocateCreditRequest {
                             invoice_id,
-                            amount_minor: decimal_to_minor(shape.total),
+                            amount_minor: total_minor,
                             date: shape.issue_date,
                         },
                     )
@@ -1140,12 +1164,13 @@ impl IssuerDispatcher {
                     lines.push(
                         crate::modules::billing::provider_invoice::quickbooks::QuickBooksLineItemInput {
                             description: line.description.clone(),
-                            amount_minor: decimal_to_minor(line.quantity * line.unit_price),
+                            amount_minor: decimal_to_minor(line.quantity * line.unit_price)?,
                             item_id: mapping.external_item_id.clone(),
                         },
                     );
                 }
 
+                let total_minor = decimal_to_minor(shape.total)?;
                 let reference = self
                     .quickbooks
                     .issue_credit_memo(
@@ -1166,7 +1191,7 @@ impl IssuerDispatcher {
                             customer_id: customer_mapping.external_customer_id.clone(),
                             invoice_id: shape.external_invoice_id.to_string(),
                             credit_memo_id: reference.external_credit_note_id.clone(),
-                            amount_minor: decimal_to_minor(shape.total),
+                            amount_minor: total_minor,
                             applied_on: shape.issue_date,
                         },
                     )
@@ -1183,6 +1208,7 @@ impl IssuerDispatcher {
         }
     }
 
+    // SPEC-13.1068
     /// Void the provider's copy of a credit note (PMS-1546).
     ///
     /// PMS-1544's rule in a second place: a document the customer holds
@@ -1282,6 +1308,7 @@ impl IssuerDispatcher {
         })
     }
 
+    // SPEC-13.1069
     /// What the provider says has been settled against one delegated bill
     /// (PMS-1543).
     ///
@@ -1314,6 +1341,7 @@ impl IssuerDispatcher {
         }
     }
 
+    // SPEC-13.1070
     pub async fn external_status(
         &self,
         tenant_id: TenantId,
@@ -1359,6 +1387,7 @@ impl IssuerDispatcher {
         }
     }
 
+    // SPEC-13.1052, SPEC-13.1053, SPEC-13.1054
     async fn load_and_refresh_blob(
         &self,
         tenant_id: TenantId,
@@ -1366,8 +1395,23 @@ impl IssuerDispatcher {
     ) -> AppResult<(IntegrationCredentialBlob, bool)> {
         let key = SecretKey::integration(*tenant_id, provider.as_str());
         let stored = self.secrets.get(&key).await?;
-        let mut blob = parse_blob(stored.as_deref(), provider)?;
+        let blob = parse_blob(stored.as_deref(), provider)?;
 
+        let now = Utc::now();
+        // Fast path: a token that is not near expiry needs no lock.
+        if !blob_near_expiry(&blob, now) {
+            return Ok((blob, false));
+        }
+        // Serialise the refresh per tenant and provider, then re-read: a
+        // concurrent caller may have rotated the token while this one waited,
+        // and refreshing from the old refresh token would fail with
+        // `invalid_grant`. The lock is released when `_guard` drops.
+        let _guard = self
+            .mappings
+            .lock_credential_refresh(tenant_id, provider)
+            .await?;
+        let stored = self.secrets.get(&key).await?;
+        let mut blob = parse_blob(stored.as_deref(), provider)?;
         let now = Utc::now();
         let refreshed = match &mut blob {
             IntegrationCredentialBlob::Xero(x) => {
@@ -1404,9 +1448,41 @@ impl IssuerDispatcher {
 
         if refreshed {
             let raw = serialize_blob(&blob)?;
-            self.secrets.put(&key, &raw).await?;
+            // The provider has already rotated the refresh token, so a failed
+            // write-back loses the only copy of the new one: say so loudly and
+            // distinctly from an ordinary secret-store error.
+            if let Err(e) = self.secrets.put(&key, &raw).await {
+                tracing::error!(
+                    tenant_id = %tenant_id,
+                    provider = provider.as_str(),
+                    error = ?e,
+                    "invoice-issuer refresh succeeded but the rotated credentials could not be stored; the tenant must reconnect"
+                );
+                return Err(AppError::internal(format!(
+                    "refreshed {} credentials could not be stored; reconnect the integration",
+                    provider.as_str()
+                )));
+            }
         }
         Ok((blob, refreshed))
+    }
+}
+
+/// Whether the stored access token is close enough to expiry to refresh.
+fn blob_near_expiry(blob: &IntegrationCredentialBlob, now: DateTime<Utc>) -> bool {
+    match blob {
+        IntegrationCredentialBlob::Xero(x) => {
+            crate::modules::billing::provider_invoice::xero::access_token_near_expiry(
+                x.access_token_expires_at,
+                now,
+            )
+        }
+        IntegrationCredentialBlob::Quickbooks(q) => {
+            crate::modules::billing::provider_invoice::quickbooks::access_token_near_expiry(
+                q.access_token_expires_at,
+                now,
+            )
+        }
     }
 }
 
@@ -1477,21 +1553,39 @@ pub struct CreateInvoiceRequestShape<'a> {
     pub lines: &'a [CreateInvoiceLineRequest],
 }
 
+// SPEC-13.1050, SPEC-13.1051
 /// Convert a positive-or-negative `Decimal` to minor units (hundredths
 /// of a major unit, so `12.34` -> `1234`). The Xero and QuickBooks
 /// clients both take `i64` minor units in; this is the one place the
 /// decimal-to-integer conversion lives.
-fn decimal_to_minor(d: Decimal) -> i64 {
-    (d * Decimal::from(100))
-        .round_dp(0)
-        .to_i64()
-        .unwrap_or_default()
+///
+/// PMS-1660: `round_dp(0)` defaults to `MidpointNearestEven` (banker's
+/// rounding), so a midpoint rounded to the nearest EVEN integer. The
+/// `invoice_lines` writer rounds half-away-from-zero (and the sibling
+/// test below pins that rule as the contract), so a `122.5` minor-unit
+/// value stored as `12.25 * 100 = 1225` tenths would land on `122`
+/// here and `123` in the row that was already sent to the customer,
+/// causing the dispatched provider total to diverge from the issued
+/// invoice. Use `MidpointAwayFromZero` explicitly.
+fn decimal_to_minor(d: Decimal) -> AppResult<i64> {
+    d.checked_mul(Decimal::from(100))
+        .map(|minor| {
+            minor.round_dp_with_strategy(0, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
+        })
+        .and_then(|minor| minor.to_i64())
+        .ok_or_else(|| {
+            // Roughly 92 quadrillion in major units: a bookkeeping mistake
+            // upstream. Refuse the dispatch rather than send a zero-value line.
+            AppError::internal(format!(
+                "amount {d} does not fit in i64 minor units; refusing to send it to the provider"
+            ))
+        })
 }
 
 /// Convert a `Decimal` quantity to hundredths (matches
 /// `invoice_lines.quantity_hundredths` and the Xero line
 /// `quantity_hundredths` input).
-fn decimal_to_hundredths(d: Decimal) -> i64 {
+fn decimal_to_hundredths(d: Decimal) -> AppResult<i64> {
     decimal_to_minor(d)
 }
 
@@ -1501,11 +1595,11 @@ mod tests {
 
     #[test]
     fn decimal_to_minor_handles_the_common_cases() {
-        assert_eq!(decimal_to_minor(Decimal::from(0)), 0);
-        assert_eq!(decimal_to_minor(Decimal::from(1)), 100);
-        assert_eq!(decimal_to_minor(Decimal::new(1234, 2)), 1234);
-        assert_eq!(decimal_to_minor(Decimal::new(-1234, 2)), -1234);
-        assert_eq!(decimal_to_minor(Decimal::new(5, 1)), 50);
+        assert_eq!(decimal_to_minor(Decimal::from(0)).unwrap(), 0);
+        assert_eq!(decimal_to_minor(Decimal::from(1)).unwrap(), 100);
+        assert_eq!(decimal_to_minor(Decimal::new(1234, 2)).unwrap(), 1234);
+        assert_eq!(decimal_to_minor(Decimal::new(-1234, 2)).unwrap(), -1234);
+        assert_eq!(decimal_to_minor(Decimal::new(5, 1)).unwrap(), 50);
     }
 
     /// A fractional cent rounds half-away-from-zero, matching the
@@ -1514,7 +1608,27 @@ mod tests {
     /// drift from the row's own total column.
     #[test]
     fn decimal_to_minor_rounds_half_away_from_zero() {
-        assert_eq!(decimal_to_minor(Decimal::new(1235, 3)), 124); // 1.235 -> 1.24
-        assert_eq!(decimal_to_minor(Decimal::new(-1235, 3)), -124);
+        assert_eq!(decimal_to_minor(Decimal::new(1235, 3)).unwrap(), 124); // 1.235 -> 1.24
+        assert_eq!(decimal_to_minor(Decimal::new(-1235, 3)).unwrap(), -124);
+    }
+
+    #[test]
+    fn decimal_to_minor_refuses_an_amount_that_overflows() {
+        assert!(decimal_to_minor(Decimal::MAX).is_err());
+    }
+
+    /// The old `round_dp(0)` defaulted to banker's rounding,
+    /// which agreed with half-away-from-zero at `.235` (last-rounded
+    /// digit was odd either way) but disagreed on even-digit midpoints:
+    /// `1.225` landed on `122` under banker's and `123` under
+    /// half-away-from-zero, so the dispatched total drifted from the
+    /// row the customer already holds. Pin both cases so a future
+    /// regression trips here.
+    #[test]
+    fn decimal_to_minor_rounds_even_midpoints_away_from_zero() {
+        assert_eq!(decimal_to_minor(Decimal::new(1225, 3)).unwrap(), 123); // 1.225 -> 1.23
+        assert_eq!(decimal_to_minor(Decimal::new(-1225, 3)).unwrap(), -123);
+        assert_eq!(decimal_to_minor(Decimal::new(1245, 3)).unwrap(), 125); // 1.245 -> 1.25
+        assert_eq!(decimal_to_minor(Decimal::new(-1245, 3)).unwrap(), -125);
     }
 }

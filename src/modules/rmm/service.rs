@@ -14,6 +14,7 @@ use crate::utils::pagination::PaginationParams;
 
 use super::models::*;
 
+// SPEC-15.1546: outbound guard on the test probe
 /// Parse and screen a stored `api_url` before the reachability probe connects
 /// to it (PMS-809). The error string is what the endpoint reports back, so a
 /// refused target reads as unreachable-with-a-reason rather than a bare false.
@@ -92,6 +93,7 @@ impl RmmService {
     }
 
     // PMS-102 connections CRUD ------------------------------------------------
+    // SPEC-15.1538
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_connections(
         &self,
@@ -120,6 +122,7 @@ impl RmmService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
+    // SPEC-15.1541
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_connection(
         &self,
@@ -134,11 +137,12 @@ impl RmmService {
         };
         let id = Uuid::new_v4();
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        sqlx::query(
+        let created_at: chrono::DateTime<chrono::Utc> = sqlx::query_scalar(
             r#"INSERT INTO rmm_connections
                (id, tenant_id, name, provider, api_url, api_key_encrypted,
                 api_secret_encrypted, is_active, sync_interval_minutes)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)"#,
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+               RETURNING created_at"#,
         )
         .bind(id)
         .bind(tenant_id)
@@ -149,7 +153,7 @@ impl RmmService {
         .bind(&secret_enc)
         .bind(request.is_active)
         .bind(request.sync_interval_minutes)
-        .execute(&mut *tx)
+        .fetch_one(&mut *tx)
         .await?;
         let after: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM rmm_connections t WHERE tenant_id = $1 AND id = $2",
@@ -170,6 +174,7 @@ impl RmmService {
         )
         .await?;
         tx.commit().await?;
+        // `created_at` comes from RETURNING so it matches a later GET.
         Ok(RmmConnectionResponse {
             id,
             name: request.name.clone(),
@@ -180,10 +185,11 @@ impl RmmService {
             last_sync_at: None,
             sync_status: "never".into(),
             last_error: None,
-            created_at: chrono::Utc::now(),
+            created_at,
         })
     }
 
+    // SPEC-15.1543
     /// `GET /api/v1/rmm/connections/{id}`. Returns 404 when the row
     /// does not exist in the caller's tenant.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -206,6 +212,7 @@ impl RmmService {
             .ok_or_else(|| AppError::NotFound("RMM connection".to_string()))
     }
 
+    // SPEC-15.1543, SPEC-15.1544
     /// `PUT /api/v1/rmm/connections/{id}`. Missing fields on the
     /// request leave the existing column value untouched. `api_key`
     /// and `api_secret` are only re-encrypted when explicitly
@@ -257,6 +264,7 @@ impl RmmService {
         self.get_connection(tenant_id, id).await
     }
 
+    // SPEC-15.1543
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn delete_connection(&self, tenant_id: TenantId, id: Uuid) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -273,6 +281,7 @@ impl RmmService {
         Ok(())
     }
 
+    // SPEC-15.1545, SPEC-15.1546, SPEC-15.1547
     /// `POST /api/v1/rmm/connections/:id/test`: probe the RMM endpoint.
     /// v1 just decrypts the credentials and HEADs the api_url to confirm
     /// reachability; per-provider auth check is the next commit.
@@ -310,23 +319,28 @@ impl RmmService {
                 .map_err(|e| e.to_string()),
             Err(e) => Err(e),
         };
-        let summary = match result {
-            Ok(status) => serde_json::json!({"reachable": true, "status": status}),
-            Err(e) => serde_json::json!({"reachable": false, "error": e}),
+        let (summary, last_error) = match result {
+            Ok(status) => (
+                serde_json::json!({"reachable": true, "status": status}),
+                None,
+            ),
+            Err(e) => (serde_json::json!({"reachable": false, "error": e}), Some(e)),
         };
-        let last_sync_status = if summary["reachable"].as_bool().unwrap_or(false) {
+        let last_sync_status = if last_error.is_none() {
             "success"
         } else {
             "failed"
         };
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         sqlx::query(
-            r#"UPDATE rmm_connections SET sync_status = $3, last_sync_at = NOW(), updated_at = NOW()
+            r#"UPDATE rmm_connections
+               SET sync_status = $3, last_error = $4, last_sync_at = NOW(), updated_at = NOW()
                WHERE tenant_id = $1 AND id = $2"#,
         )
         .bind(tenant_id)
         .bind(id)
         .bind(last_sync_status)
+        .bind(&last_error)
         .execute(&mut *tx)
         .await?;
         tx.commit().await?;
@@ -334,6 +348,7 @@ impl RmmService {
     }
 
     // PMS-103 device mappings -------------------------------------------------
+    // SPEC-15.1538, SPEC-15.1539
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_device_mappings(
         &self,
@@ -380,6 +395,7 @@ impl RmmService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
+    // SPEC-15.1548
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_device_mapping(
         &self,
@@ -450,6 +466,7 @@ impl RmmService {
             .ok_or_else(|| AppError::NotFound("RMM device mapping".to_string()))
     }
 
+    // SPEC-15.1549
     /// `PUT /api/v1/rmm/device-mappings/{id}`. Missing fields on the
     /// request leave the existing column value untouched (COALESCE),
     /// matching the connection update semantics. `rmm_connection_id` is
@@ -486,6 +503,7 @@ impl RmmService {
         self.get_device_mapping(tenant_id, id).await
     }
 
+    // SPEC-15.1549
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn delete_device_mapping(&self, tenant_id: TenantId, id: Uuid) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -503,6 +521,7 @@ impl RmmService {
     }
 
     // PMS-104 alert rules + ingestion ----------------------------------------
+    // SPEC-15.1538, SPEC-15.1539
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_alert_rules(
         &self,
@@ -565,6 +584,7 @@ impl RmmService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
+    // SPEC-15.1550
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_alert_rule(
         &self,
@@ -640,6 +660,7 @@ impl RmmService {
             .ok_or_else(|| AppError::NotFound("RMM alert rule".to_string()))
     }
 
+    // SPEC-15.1551
     /// `PUT /api/v1/rmm/alert-rules/{id}`. Missing fields on the request
     /// leave the existing column value untouched (COALESCE), matching the
     /// connection update semantics. `rmm_connection_id` is not editable.
@@ -682,6 +703,7 @@ impl RmmService {
         self.get_alert_rule(tenant_id, id).await
     }
 
+    // SPEC-15.1551
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn delete_alert_rule(&self, tenant_id: TenantId, id: Uuid) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -698,6 +720,7 @@ impl RmmService {
         Ok(())
     }
 
+    // SPEC-15.1554, SPEC-15.1555, SPEC-15.1556, SPEC-15.1558, SPEC-15.1559, SPEC-15.1560, SPEC-15.1561
     /// Ingest an RMM alert. Matches `(rmm_connection_id, alert_type)`
     /// to active rules; for each rule with `auto_create_ticket = true`
     /// AND whose `suppression_rules` does not gate the alert, creates
@@ -717,8 +740,26 @@ impl RmmService {
         &self,
         tenant_id: TenantId,
         request: &IngestAlertRequest,
-    ) -> AppResult<u64> {
+    ) -> AppResult<IngestSummary> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        // The signed webhook authenticates against the stored secret, which
+        // outlives deactivation, so refuse here.
+        let connection_active: Option<Option<bool>> = sqlx::query_scalar(
+            "SELECT is_active FROM rmm_connections WHERE tenant_id = $1 AND id = $2",
+        )
+        .bind(tenant_id)
+        .bind(request.rmm_connection_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        match connection_active {
+            None => return Err(AppError::NotFound("RMM connection".to_string())),
+            Some(active) if !active.unwrap_or(false) => {
+                return Err(AppError::Forbidden(
+                    "RMM connection is inactive; alert refused".to_string(),
+                ));
+            }
+            Some(_) => {}
+        }
         let rules: Vec<AlertRuleRow> = sqlx::query_as(
             r#"SELECT id, rmm_connection_id, NULL::text AS rmm_connection_name, name, alert_type,
                       auto_create_ticket, assign_to_id, queue_id, is_active, ticket_template,
@@ -755,100 +796,138 @@ impl RmmService {
             "rmm_connection_id": request.rmm_connection_id.to_string(),
         });
 
-        let mut created = 0u64;
+        let mut summary = IngestSummary::default();
+        let mut first_error: Option<AppError> = None;
         for rule in rules {
-            if !rule.auto_create_ticket.unwrap_or(false) {
-                continue;
-            }
-            let Some(company_id) = mapping_company else {
-                tracing::warn!(
-                    rule = %rule.name,
-                    rmm_connection_id = %request.rmm_connection_id,
-                    "no mapped company for device",
-                );
-                continue;
-            };
-            if alert_suppressed(rule.suppression_rules.as_ref(), request) {
-                tracing::debug!(
-                    rule = %rule.name,
-                    alert_type = %request.alert_type,
-                    severity = ?request.severity,
-                    "rmm alert suppressed by rule.suppression_rules",
-                );
-                continue;
-            }
-
-            // Render title / description from the template if the rule
-            // supplies one; otherwise use the raw alert body.
-            let (title, description) =
-                render_alert_fields(rule.ticket_template.as_ref(), request, &context);
-
-            // Dedupe: skip if an OPEN ticket with the same source/title
-            // exists within the dedupe window. Closed tickets are
-            // re-eligible so a recurring problem can re-open a ticket.
-            if let Some(window) = dedupe_window_minutes(rule.suppression_rules.as_ref()) {
-                let mut dedupe_tx = self.db.begin_with_tenant(tenant_id).await?;
-                let dup: Option<Uuid> = sqlx::query_scalar(
-                    r#"SELECT t.id
-                       FROM tickets t
-                       JOIN ticket_statuses s ON t.status_id = s.id
-                       WHERE t.tenant_id = $1 AND t.source = 'rmm'
-                         AND t.company_id = $2 AND t.title = $3
-                         AND s.is_closed = FALSE
-                         AND t.created_at >= NOW() - ($4 * INTERVAL '1 minute')
-                       LIMIT 1"#,
-                )
-                .bind(tenant_id)
-                .bind(company_id)
-                .bind(&title)
-                .bind(window)
-                .fetch_optional(&mut *dedupe_tx)
-                .await?;
-                drop(dedupe_tx);
-                if dup.is_some() {
-                    tracing::debug!(
+            match self
+                .ingest_for_rule(tenant_id, &rule, request, &context, mapping_company)
+                .await
+            {
+                Ok(true) => summary.created += 1,
+                Ok(false) => {}
+                Err(e) => {
+                    // One rule failing must not hide the tickets earlier rules
+                    // already created, nor stop the later rules.
+                    tracing::error!(
                         rule = %rule.name,
-                        window_min = window,
-                        "rmm alert dropped by dedupe window",
+                        rmm_connection_id = %request.rmm_connection_id,
+                        error = %e,
+                        "rmm alert rule failed to create its ticket",
                     );
-                    continue;
+                    summary.failed += 1;
+                    first_error.get_or_insert(e);
                 }
             }
-
-            let Some(default_creator) = self.default_creator(tenant_id).await? else {
-                tracing::warn!(
-                    rule = %rule.name,
-                    rmm_connection_id = %request.rmm_connection_id,
-                    "no default ticket creator",
-                );
-                continue;
-            };
-            let req = CreateTicketRequest {
-                title: title.clone(),
-                description: Some(description.clone()),
-                queue_id: rule.queue_id,
-                source: TicketSource::Rmm,
-                company_id,
-                assigned_to_id: rule.assign_to_id,
-                is_billable: false,
-                ..Default::default()
-            };
-            // RMM ingest is a background path (no AuditCtx extractor);
-            // attribute the auto-created ticket to the system actor.
-            // `TicketService` is on `TenantId`, so the scope flows
-            // straight through; `AuditCtx::system` is still a `Uuid`
-            // context bag, so unwrap only there.
-            self.tickets
-                .create_ticket(
-                    tenant_id,
-                    default_creator,
-                    &req,
-                    &crate::modules::audit::AuditCtx::system(tenant_id.get()),
-                )
-                .await?;
-            created += 1;
         }
-        Ok(created)
+        // Nothing created and something failed: surface the error so the
+        // sender retries; with a partial success a retry would duplicate.
+        if summary.created == 0 {
+            if let Some(e) = first_error {
+                return Err(e);
+            }
+        }
+        Ok(summary)
+    }
+
+    /// Apply one alert rule. `Ok(true)` when a ticket was created.
+    async fn ingest_for_rule(
+        &self,
+        tenant_id: TenantId,
+        rule: &AlertRuleRow,
+        request: &IngestAlertRequest,
+        context: &serde_json::Value,
+        mapping_company: Option<Uuid>,
+    ) -> AppResult<bool> {
+        if !rule.auto_create_ticket.unwrap_or(false) {
+            return Ok(false);
+        }
+        let Some(company_id) = mapping_company else {
+            tracing::warn!(
+                rule = %rule.name,
+                rmm_connection_id = %request.rmm_connection_id,
+                "no mapped company for device",
+            );
+            return Ok(false);
+        };
+        if alert_suppressed(rule.suppression_rules.as_ref(), request) {
+            tracing::debug!(
+                rule = %rule.name,
+                alert_type = %request.alert_type,
+                severity = ?request.severity,
+                "rmm alert suppressed by rule.suppression_rules",
+            );
+            return Ok(false);
+        }
+
+        // Render title / description from the template if the rule
+        // supplies one; otherwise use the raw alert body.
+        let (title, description) =
+            render_alert_fields(rule.ticket_template.as_ref(), request, context);
+
+        // Dedupe: skip if an OPEN ticket with the same source/title
+        // exists within the dedupe window. Closed tickets are
+        // re-eligible so a recurring problem can re-open a ticket.
+        if let Some(window) = dedupe_window_minutes(rule.suppression_rules.as_ref()) {
+            let mut dedupe_tx = self.db.begin_with_tenant(tenant_id).await?;
+            let dup: Option<Uuid> = sqlx::query_scalar(
+                r#"SELECT t.id
+                   FROM tickets t
+                   JOIN ticket_statuses s ON t.status_id = s.id
+                   WHERE t.tenant_id = $1 AND t.source = 'rmm'
+                     AND t.company_id = $2 AND t.title = $3
+                     AND s.is_closed = FALSE
+                     AND t.created_at >= NOW() - ($4 * INTERVAL '1 minute')
+                   LIMIT 1"#,
+            )
+            .bind(tenant_id)
+            .bind(company_id)
+            .bind(&title)
+            .bind(window)
+            .fetch_optional(&mut *dedupe_tx)
+            .await?;
+            drop(dedupe_tx);
+            if dup.is_some() {
+                tracing::debug!(
+                    rule = %rule.name,
+                    window_min = window,
+                    "rmm alert dropped by dedupe window",
+                );
+                return Ok(false);
+            }
+        }
+
+        let Some(default_creator) = self.default_creator(tenant_id).await? else {
+            tracing::warn!(
+                rule = %rule.name,
+                rmm_connection_id = %request.rmm_connection_id,
+                "no default ticket creator",
+            );
+            return Ok(false);
+        };
+        let req = CreateTicketRequest {
+            title: title.clone(),
+            description: Some(description.clone()),
+            queue_id: rule.queue_id,
+            source: TicketSource::Rmm,
+            company_id,
+            assigned_to_id: rule.assign_to_id,
+            is_billable: false,
+            ..Default::default()
+        };
+        // RMM ingest is a background path (no AuditCtx extractor);
+        // attribute the auto-created ticket to the system actor.
+        // `TicketService` is on `TenantId`, so the scope flows
+        // straight through; `AuditCtx::system` is still a `Uuid`
+        // context bag, so unwrap only there.
+        self.tickets
+            .create_ticket(
+                tenant_id,
+                default_creator,
+                &req,
+                &crate::modules::audit::AuditCtx::system(tenant_id.get()),
+            )
+            .await?;
+        Ok(true)
     }
 
     async fn default_creator(&self, tenant_id: TenantId) -> AppResult<Option<Uuid>> {
@@ -863,6 +942,7 @@ impl RmmService {
         .await?)
     }
 
+    // SPEC-15.1552, SPEC-15.1553: secret for signature check, none means 401
     /// PMS-105: verify the HMAC-SHA256 signature on an inbound alert.
     /// Returns the connection's stored secret; the route handler does
     /// the constant-time compare.
@@ -888,6 +968,13 @@ impl RmmService {
             &self.encryption_key,
         )?))
     }
+}
+
+/// Outcome of one alert ingest across every matching rule.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct IngestSummary {
+    pub created: u64,
+    pub failed: u64,
 }
 
 #[derive(sqlx::FromRow)]
@@ -991,6 +1078,7 @@ impl From<AlertRuleRow> for RmmAlertRuleResponse {
     }
 }
 
+// SPEC-15.1557
 /// Severity ladder used by suppression checks. Anything outside the
 /// known set ranks higher than `critical` so unknown severities are
 /// never silently dropped.
@@ -1004,10 +1092,18 @@ fn severity_rank(s: Option<&str>) -> u8 {
     }
 }
 
+// SPEC-15.1557
 /// Returns true if the alert is below the rule's `min_severity` (and
 /// therefore should be dropped before any ticket is created). When the
 /// rule has no `suppression_rules` or no `min_severity` key, returns
 /// false (accept).
+///
+/// PMS-1667: an unknown `min_severity` string (a typo, a rule copied
+/// from another vendor's vocabulary) used to rank as `u8::MAX` through
+/// `severity_rank`, so EVERY known-severity alert compared less than it
+/// and was silently suppressed. A whole tenant could stop getting
+/// tickets because of one typo. Refuse to suppress on an unknown
+/// min_severity and log a WARN so an operator can find the rule.
 fn alert_suppressed(rules: Option<&serde_json::Value>, alert: &IngestAlertRequest) -> bool {
     let Some(rules) = rules else {
         return false;
@@ -1015,7 +1111,26 @@ fn alert_suppressed(rules: Option<&serde_json::Value>, alert: &IngestAlertReques
     let Some(min_sev) = rules.get("min_severity").and_then(|v| v.as_str()) else {
         return false;
     };
+    if !is_known_severity(min_sev) {
+        tracing::warn!(
+            min_severity = %min_sev,
+            "rmm rule's suppression_rules.min_severity is not one of {{low, info, medium, warning, high, critical}}; accepting the alert instead of silently dropping every incoming alert",
+        );
+        return false;
+    }
     severity_rank(alert.severity.as_deref()) < severity_rank(Some(min_sev))
+}
+
+/// The vocabulary `severity_rank` recognises explicitly; used by
+/// `alert_suppressed` so a typo in a rule's `min_severity` does not get
+/// quietly ranked as `u8::MAX` (above everything) and suppress every
+/// alert.
+// SPEC-15.1558
+fn is_known_severity(s: &str) -> bool {
+    matches!(
+        s,
+        "low" | "info" | "medium" | "warning" | "high" | "critical"
+    )
 }
 
 /// Pulls `dedupe_window_minutes` out of the rule's `suppression_rules`
@@ -1029,6 +1144,7 @@ fn dedupe_window_minutes(rules: Option<&serde_json::Value>) -> Option<i32> {
         .filter(|n| *n > 0)
 }
 
+// SPEC-15.1559
 /// Render the (title, description) fields from the rule's
 /// `ticket_template` JSONB. Both fields fall back to the raw alert
 /// when the template is missing or omits a key.
@@ -1081,6 +1197,24 @@ mod tests {
         assert!(!alert_suppressed(None, &alert(Some("low"))));
         let rules = serde_json::json!({});
         assert!(!alert_suppressed(Some(&rules), &alert(Some("low"))));
+    }
+
+    /// PMS-1667: a typoed or alien min_severity used to rank as u8::MAX
+    /// through `severity_rank`, so every known-severity alert was less
+    /// than it and silently suppressed. The fix refuses to suppress when
+    /// min_severity is not in the known vocabulary; a typo stops being a
+    /// silent kill-switch and the operator sees a WARN they can trace.
+    #[test]
+    fn suppression_does_not_drop_everything_on_a_typoed_min_severity() {
+        for bad in ["catastrophic", "Critical", "LOW", "WARN", "", "9999"] {
+            let rules = serde_json::json!({"min_severity": bad});
+            for incoming in ["low", "info", "medium", "warning", "high", "critical"] {
+                assert!(
+                    !alert_suppressed(Some(&rules), &alert(Some(incoming))),
+                    "min_severity={bad:?}, incoming={incoming:?}: unknown rule value must not suppress a known-severity alert"
+                );
+            }
+        }
     }
 
     #[test]

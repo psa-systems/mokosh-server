@@ -404,6 +404,7 @@ pub struct Ticket {
 /// at its default value automatically. The HTTP path still goes
 /// through `Deserialize + Validate`, which enforces the non-empty
 /// title + present company_id at the boundary.
+// SPEC-7.1092: title 1-500, source defaults portal, is_billable true, estimated_hours range, email ids max 255.
 #[derive(Debug, Clone, Default, Deserialize, Validate)]
 pub struct CreateTicketRequest {
     #[validate(length(min = 1, max = 500))]
@@ -545,7 +546,11 @@ pub struct TicketResponse {
     pub description: Option<String>,
     pub status: TicketStatusSummary,
     pub priority: TicketPrioritySummary,
+    /// MAPPS-1223: the id beside each name, so a client binds its editor to
+    /// the saved value instead of matching the name against a lookup list.
+    pub type_id: Option<Uuid>,
     pub type_name: Option<String>,
+    pub category_id: Option<Uuid>,
     pub category_name: Option<String>,
     pub queue_name: String,
     pub source: TicketSource,
@@ -553,6 +558,20 @@ pub struct TicketResponse {
     pub company_name: String,
     pub contact_id: Option<Uuid>,
     pub contact_name: Option<String>,
+    /// MAPPS-1223: the four PMS-1565 made writable on `UpdateTicketRequest`
+    /// and the response never carried, so a client could set them and never
+    /// read them back. Id plus display name, the `contact_*` shape.
+    pub site_id: Option<Uuid>,
+    pub site_name: Option<String>,
+    pub team_id: Option<Uuid>,
+    pub team_name: Option<String>,
+    pub contract_id: Option<Uuid>,
+    /// Nullable on the contract, so `contract_name` (never null) is carried
+    /// too for a label that always exists.
+    pub contract_number: Option<String>,
+    pub contract_name: Option<String>,
+    pub sla_id: Option<Uuid>,
+    pub sla_name: Option<String>,
     pub assigned_to_id: Option<Uuid>,
     pub assigned_to_name: Option<String>,
     pub sla_due_date: Option<DateTime<Utc>>,
@@ -627,6 +646,7 @@ pub const SLA_AT_RISK_LEAD_CEIL: chrono::Duration = chrono::Duration::hours(24);
 // SPEC-4.88: 20 percent of the window, clamped to [floor, ceil], floor on a
 // non-positive window.
 // SPEC-7.138: lead = 20% of (due - created_at), floor division, clamped to [5m, 24h].
+// SPEC-7.1045: shared by the sweep worker and the SLA status badge.
 pub fn sla_at_risk_lead(created_at: DateTime<Utc>, due: DateTime<Utc>) -> chrono::Duration {
     let window = due - created_at;
     // SPEC-7.139: returns exactly the 5-minute floor (not a clamped

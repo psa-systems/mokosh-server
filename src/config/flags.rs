@@ -11,9 +11,9 @@
 //! with the value type ([`FlagValue`]); the default stays with the
 //! flag ([`FlagDefault`]). A caller reads the flag through the ONE
 //! read path [`Flag::read`], which trims, parses, and falls back to
-//! the flag's default when a raw value did not parse. A typo does
-//! not stop the boot: a flag is never security-critical enough for
-//! that outcome, mirroring the PMS-902 rule for mail dispatch.
+//! the flag's default when a raw value did not parse. [`check_boot`]
+//! runs at startup and refuses to boot on a typo'd flag, rather than
+//! serving the default silently.
 //!
 //! # Undeclared keys do not compile
 //!
@@ -58,6 +58,7 @@ pub trait FlagValue: Sized + Copy + PartialEq {
 }
 
 impl FlagValue for bool {
+    // SPEC-6.30: accepted spellings of a boolean flag.
     /// Case-insensitive `"1" | "true" | "yes"` for true and
     /// `"0" | "false" | "no"` for false; anything else is `None`,
     /// which lets the flag's default stand.
@@ -67,6 +68,7 @@ impl FlagValue for bool {
     /// migration onto [`Flag`] preserves the shipping behaviour.
     fn parse(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
+            // SPEC-2.220
             "1" | "true" | "yes" => Some(true),
             "0" | "false" | "no" => Some(false),
             _ => None,
@@ -116,8 +118,9 @@ pub enum FlagDefault<T: FlagValue> {
 /// of the default (`Constant` or `PerProfile`), never the flag's
 /// resolved value. A boolean is not sensitive on its own, but the
 /// pattern holds for future non-bool flags whose value may be.
-// SPEC-1 and 2.143: a Flag is a declared application-tier key plus a typed default, distinct
+// a Flag is a declared application-tier key plus a typed default, distinct
 // from a ConfigKey's own Tier (a flag always stays on Application so it is refresh-visible).
+// SPEC-2.217
 pub struct Flag<T: FlagValue> {
     key: &'static ConfigKey,
     default: FlagDefault<T>,
@@ -147,8 +150,10 @@ impl<T: FlagValue> Flag<T> {
     /// value (trimmed length zero) is treated as unset for the same
     /// reason [`AppConfig::from_env`] treats blanks as unset: a
     /// compose key forwarded but unset arrives as `""` (PMS-836).
-    // SPEC-1 and 2.144: the one read path for a flag; a blank or unparsable raw
+    // the one read path for a flag; a blank or unparsable raw
     // value falls back to the flag's default rather than failing the read.
+    // SPEC-6.30: a set value that does not parse warns and serves the default.
+    // SPEC-2.219
     pub fn read(&self) -> T {
         match config::get(self.key) {
             Some(raw) if !raw.trim().is_empty() => match T::parse(&raw) {
@@ -201,8 +206,9 @@ impl<T: FlagValue> Flag<T> {
     /// `MOKOSH_DEPLOYMENT_MODE`, and PMS-902 already argued the case
     /// for the lenient reader when the answer only gates behaviour
     /// with a safe default.
-    // SPEC-1 and 2.145: FlagDefault::PerProfile resolves against the current
+    // FlagDefault::PerProfile resolves against the current
     // DeploymentMode on every read rather than freezing a mode at construction.
+    // SPEC-2.222
     pub fn resolved_default(&self) -> T {
         match self.default {
             FlagDefault::Constant(value) => value,
@@ -242,21 +248,8 @@ impl<T: FlagValue> std::fmt::Debug for Flag<T> {
     }
 }
 
-/// PMS-983: the organizations feature.
-///
-/// A SaaS deployment has multi-user organizations enabled by
-/// default, matching the current shipping behaviour on nc-01 and
-/// c-01. A self-hosted deployment starts with organizations off,
-/// matching the single-user default the customer image ships with
-/// today.
-pub static ORGANIZATIONS_ENABLED: Flag<bool> = Flag::new(
-    &registry::ORGANIZATIONS_ENABLED,
-    FlagDefault::PerProfile {
-        self_hosted: false,
-        saas: true,
-    },
-);
-
+// SPEC-6.31
+// SPEC-2.218
 /// PMS-658 / PMS-983: opt-in gate on the suspicious-login
 /// notify-and-approve flow.
 ///
@@ -272,6 +265,7 @@ pub static LOGIN_APPROVAL_ENABLED: Flag<bool> = Flag::new(
     FlagDefault::Constant(false),
 );
 
+// SPEC-6.31
 /// Opts in to JIT-provisioning a personal tenant for a first-sight bunyip
 /// identity whose email the OP has verified. Off by default so production
 /// stays invitation-only; staging opts in through its compose.
@@ -304,16 +298,40 @@ impl<T: FlagValue + Sync> FlagCheck for Flag<T> {
 /// not be covered by [`check_boot`], so a typo in it would go back to
 /// reading silently as the default; there is no other enforcement that this
 /// list stays complete.
-static ALL_FLAGS: &[&dyn FlagCheck] = &[
-    &ORGANIZATIONS_ENABLED,
-    &LOGIN_APPROVAL_ENABLED,
-    &ALLOW_UNINVITED_BUNYIP_SIGNUP,
-];
+static ALL_FLAGS: &[&dyn FlagCheck] = &[&LOGIN_APPROVAL_ENABLED, &ALLOW_UNINVITED_BUNYIP_SIGNUP];
 
-/// PMS-1577: refuse to start when any declared flag is set but unparseable.
+/// Flags that were declared but never read; setting one refuses boot so an
+/// operator learns the setting does nothing instead of trusting it.
+const RETIRED_FLAGS: &[&str] = &["ORGANIZATIONS_ENABLED"];
+
+/// Refuse boot when a retired flag is set to a non-blank value. A forwarded
+/// but unset variable arrives as `""` and passes.
+pub fn check_retired(lookup: impl Fn(&str) -> Option<String>) -> Result<(), String> {
+    let set: Vec<&str> = RETIRED_FLAGS
+        .iter()
+        .copied()
+        .filter(|name| lookup(name).is_some_and(|v| !v.trim().is_empty()))
+        .collect();
+    if set.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "boot refused: {} retired feature flag(s) set.\n\n{}\n\nThese flags never changed any behavior; remove them from your compose file or environment.",
+        set.len(),
+        set.iter()
+            .map(|name| format!("{name} is retired and has no replacement"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    ))
+}
+
+// SPEC-6.32
+// SPEC-2.221
+/// Refuse to start when any declared flag is set but unparseable.
 /// Collects every failing flag into one combined error, mirroring
 /// `main.rs`'s `check_deployment_requirements`.
 pub fn check_boot() -> Result<(), String> {
+    check_retired(|name| std::env::var(name).ok())?;
     let errors: Vec<String> = ALL_FLAGS
         .iter()
         .filter_map(|flag| flag.check().err())
@@ -333,6 +351,16 @@ pub fn check_boot() -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::config::{refresh_test_lock, Tier};
+
+    /// No shipping flag has a per-profile default, so the shape is exercised
+    /// on a test-local flag.
+    static PER_PROFILE_FLAG: Flag<bool> = Flag::new(
+        &registry::LOGIN_APPROVAL_ENABLED,
+        FlagDefault::PerProfile {
+            self_hosted: false,
+            saas: true,
+        },
+    );
 
     /// RAII: remove `keys` on construction and again on drop, then
     /// refresh the configuration generation. A test failure cannot
@@ -389,7 +417,6 @@ mod tests {
     #[test]
     fn every_shipping_flag_names_an_application_tier_key() {
         assert_eq!(LOGIN_APPROVAL_ENABLED.key().tier(), Tier::Application);
-        assert_eq!(ORGANIZATIONS_ENABLED.key().tier(), Tier::Application);
     }
 
     /// The Debug print carries the key name and the SHAPE of the
@@ -403,8 +430,8 @@ mod tests {
         assert!(!printed.contains("true"), "{printed}");
         assert!(!printed.contains("false"), "{printed}");
 
-        let printed = format!("{ORGANIZATIONS_ENABLED:?}");
-        assert!(printed.contains("ORGANIZATIONS_ENABLED"), "{printed}");
+        let printed = format!("{PER_PROFILE_FLAG:?}");
+        assert!(printed.contains("LOGIN_APPROVAL_ENABLED"), "{printed}");
         assert!(printed.contains("PerProfile"), "{printed}");
     }
 
@@ -428,13 +455,13 @@ mod tests {
         let _cleanup = EnvGuard::new(&["MOKOSH_DEPLOYMENT_MODE"]);
 
         assert!(
-            !ORGANIZATIONS_ENABLED.resolved_default(),
+            !PER_PROFILE_FLAG.resolved_default(),
             "unset MOKOSH_DEPLOYMENT_MODE resolves to self-hosted, which takes the self_hosted arm"
         );
 
         std::env::set_var("MOKOSH_DEPLOYMENT_MODE", "saas");
         assert!(
-            ORGANIZATIONS_ENABLED.resolved_default(),
+            PER_PROFILE_FLAG.resolved_default(),
             "saas mode flips the per-profile default to the saas arm"
         );
     }
@@ -533,6 +560,16 @@ mod tests {
         let err = check_boot().expect_err("a typo'd flag must refuse to boot");
         assert!(err.contains("LOGIN_APPROVAL_ENABLED"), "{err}");
         assert!(err.contains("ture"), "{err}");
+    }
+
+    #[test]
+    fn a_retired_flag_refuses_boot_when_set_and_passes_when_blank() {
+        let set =
+            |v: &'static str| move |n: &str| (n == "ORGANIZATIONS_ENABLED").then(|| v.to_string());
+        assert!(check_retired(|_| None).is_ok());
+        assert!(check_retired(set("  ")).is_ok());
+        let err = check_retired(set("true")).expect_err("retired flag must refuse boot");
+        assert!(err.contains("ORGANIZATIONS_ENABLED"), "{err}");
     }
 
     /// `served_by` names the provider that held the flag's raw

@@ -23,7 +23,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use sqlx::Row;
+use sqlx::{Acquire, Row};
 use uuid::Uuid;
 
 use crate::db::Database;
@@ -55,6 +55,7 @@ impl ScheduledDashboardsWorker {
         Self { db, dashboards }
     }
 
+    // SPEC-15.1647, SPEC-15.1651, SPEC-15.1652
     /// Process up to `limit` due schedules in a single transaction.
     /// Exposed publicly so the integration test can drive the
     /// worker deterministically (no sleep / no spawn).
@@ -88,15 +89,29 @@ impl ScheduledDashboardsWorker {
             let cron_expr: String = row.try_get("cron_expr")?;
             let recipient_email: Option<String> = row.try_get("recipient_email")?;
 
-            let outcome = self
-                .materialise_and_enqueue(
-                    &mut tx,
-                    tenant_id,
-                    dashboard_id,
-                    user_id,
-                    recipient_email.as_deref(),
-                )
-                .await;
+            // A savepoint isolates each delivery (see saved_reports/worker.rs).
+            let outcome = {
+                let mut inner = tx.begin().await?;
+                let result = self
+                    .materialise_and_enqueue(
+                        &mut inner,
+                        tenant_id,
+                        dashboard_id,
+                        user_id,
+                        recipient_email.as_deref(),
+                    )
+                    .await;
+                match result {
+                    Ok(()) => {
+                        inner.commit().await?;
+                        Ok(())
+                    }
+                    Err(e) => {
+                        drop(inner);
+                        Err(e)
+                    }
+                }
+            };
 
             // Advance the schedule regardless of outcome. A failing
             // render should not stall its next cadence; the
@@ -155,6 +170,7 @@ impl ScheduledDashboardsWorker {
         Ok(stats)
     }
 
+    // SPEC-15.1648, SPEC-15.1650
     /// Run one schedule end-to-end: pull the dashboard, render a
     /// text snapshot of its layout, look up the recipient, and
     /// INSERT into `notifications` so the DispatcherWorker sends
@@ -218,6 +234,7 @@ impl ScheduledDashboardsWorker {
 
 #[async_trait]
 impl Job for ScheduledDashboardsWorker {
+    // SPEC-15.1647: job name
     fn name(&self) -> &'static str {
         "scheduled_dashboards"
     }
@@ -230,6 +247,7 @@ impl Job for ScheduledDashboardsWorker {
     }
 }
 
+// SPEC-15.1648
 /// Render the dashboard's layout JSONB into a text snapshot suitable
 /// for the email body. v1 surfaces the dashboard name + the widget
 /// keys the SPA stored - enough for the recipient to know what got
@@ -250,6 +268,7 @@ fn render_snapshot(name: &str, layout: &serde_json::Value) -> String {
     out
 }
 
+// SPEC-15.1649
 /// Pull a flat list of widget keys / labels out of the SPA-owned
 /// `layout` blob. The blob is opaque to the server; the shape the SPA
 /// actually writes (PMS-453) is
@@ -259,8 +278,7 @@ fn render_snapshot(name: &str, layout: &serde_json::Value) -> String {
 ///   - `{ "widgets": ["...", ...] }`
 ///   - `{ "rows": [{"widgets": [...]}, ...] }`
 ///
-/// This pulls keys from any of the shapes; unknown shapes return an
-/// empty Vec so the snapshot still renders. The raw key is rendered
+/// Unknown shapes return an empty Vec so the snapshot still renders. The raw key is rendered
 /// rather than a catalog title because the widget catalog lives in the
 /// SPA, not here.
 fn extract_widget_keys(layout: &serde_json::Value) -> Vec<String> {
@@ -269,33 +287,38 @@ fn extract_widget_keys(layout: &serde_json::Value) -> Vec<String> {
     out
 }
 
+// SPEC-15.1649
+/// Only the `widgets` arrays (top level, or inside each `rows` entry) are
+/// read: a widget's own `tags` or `options` array is not a widget.
 fn walk(v: &serde_json::Value, out: &mut Vec<String>) {
-    match v {
-        serde_json::Value::Object(map) => {
-            // `widget_key` is what the SPA's WidgetSpec serialises; `key`
-            // and `label` stay as fallbacks for hand-authored blobs.
-            let name = map
-                .get("widget_key")
-                .and_then(|v| v.as_str())
-                .or_else(|| map.get("key").and_then(|v| v.as_str()))
-                .or_else(|| map.get("label").and_then(|v| v.as_str()));
-            if let Some(name) = name {
-                out.push(name.to_string());
-            }
-            for child in map.values() {
-                walk(child, out);
-            }
-        }
-        serde_json::Value::Array(items) => {
-            for item in items {
-                if let Some(s) = item.as_str() {
-                    out.push(s.to_string());
-                } else {
-                    walk(item, out);
+    let Some(map) = v.as_object() else {
+        return;
+    };
+    if let Some(items) = map.get("widgets").and_then(|w| w.as_array()) {
+        for item in items {
+            match item {
+                serde_json::Value::String(s) => out.push(s.clone()),
+                serde_json::Value::Object(widget) => {
+                    // `widget_key` is what the SPA's WidgetSpec serialises;
+                    // `key` and `label` stay as fallbacks for hand-authored
+                    // blobs.
+                    let name = widget
+                        .get("widget_key")
+                        .and_then(|v| v.as_str())
+                        .or_else(|| widget.get("key").and_then(|v| v.as_str()))
+                        .or_else(|| widget.get("label").and_then(|v| v.as_str()));
+                    if let Some(name) = name {
+                        out.push(name.to_string());
+                    }
                 }
+                _ => {}
             }
         }
-        _ => {}
+    }
+    if let Some(rows) = map.get("rows").and_then(|r| r.as_array()) {
+        for row in rows {
+            walk(row, out);
+        }
     }
 }
 
@@ -353,6 +376,24 @@ mod tests {
         );
         assert!(populated.contains("open_tickets"));
         assert!(!populated.contains("no widgets configured"));
+    }
+
+    /// A widget's own array (`tags`) is not a widget.
+    #[test]
+    fn snapshot_ignores_arrays_inside_a_widget() {
+        let layout = json!({
+            "widgets": [{"widget_key": "open_tickets", "tags": ["not-a-widget"]}]
+        });
+        let snap = render_snapshot("Tagged", &layout);
+        assert!(snap.contains("open_tickets"));
+        assert!(!snap.contains("not-a-widget"));
+    }
+
+    #[test]
+    fn snapshot_reads_widgets_inside_rows() {
+        let layout = json!({ "rows": [{"widgets": [{"key": "a"}]}, {"widgets": ["b"]}] });
+        let snap = render_snapshot("Rows", &layout);
+        assert!(snap.contains("  - a\n") && snap.contains("  - b\n"));
     }
 
     #[test]

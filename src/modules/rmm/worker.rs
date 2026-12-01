@@ -53,11 +53,27 @@ impl RmmSyncWorker {
         Self { db, encryption_key }
     }
 
+    // SPEC-15.1567, SPEC-15.1568
     /// Pick up every active connection past its `sync_interval_minutes`
     /// window and sync each via its `RmmProvider`. Returns the number
     /// of connections processed.
     #[tracing::instrument(skip_all)]
     pub async fn run_tick(&self) -> AppResult<u64> {
+        // Expire a stale `in_progress` claim (one hour; a sync takes minutes)
+        // so a crash mid-sync does not exclude the connection from every
+        // later tick forever.
+        let _ = sqlx::query(
+            r#"UPDATE rmm_connections
+               SET sync_status = 'failed',
+                   last_error = 'rmm sync did not finish in the expected window; the worker treated the stale in_progress claim as a crash and will retry on the next tick',
+                   updated_at = NOW()
+               WHERE sync_status = 'in_progress'
+                 AND updated_at <= NOW() - INTERVAL '1 hour'"#,
+        )
+        .execute(self.db.migrator_pool())
+        .await
+        .map_err(|e| AppError::Database(format!("rmm worker expire stale in_progress: {e}")))?;
+
         let due: Vec<DueConnection> = sqlx::query_as(
             r#"
             SELECT id, tenant_id, provider, api_url, api_key_encrypted, api_secret_encrypted
@@ -130,6 +146,7 @@ impl RmmSyncWorker {
         Ok(count)
     }
 
+    // SPEC-15.1569, SPEC-15.1570, SPEC-15.1571, SPEC-15.1575
     /// Sync a single connection against the given provider. Public so
     /// the integration test can inject a mock provider directly,
     /// bypassing the `build_provider` factory.
@@ -184,6 +201,7 @@ impl RmmSyncWorker {
         Ok(stats)
     }
 
+    // SPEC-15.1569: atomic claim
     /// Atomically claim the connection: flips it to `in_progress` only if it
     /// was not already there, so two replicas racing on the same due row
     /// cannot both proceed. Returns `true` when this call won the claim.
@@ -202,6 +220,7 @@ impl RmmSyncWorker {
         Ok(result.rows_affected() == 1)
     }
 
+    // SPEC-15.1568
     async fn mark_failed(&self, connection_id: Uuid, err: String) -> AppResult<()> {
         sqlx::query(
             r#"UPDATE rmm_connections
@@ -219,6 +238,7 @@ impl RmmSyncWorker {
         Ok(())
     }
 
+    // SPEC-15.1570, SPEC-15.1575
     async fn upsert_mapping(
         &self,
         tenant_id: Uuid,
@@ -253,6 +273,7 @@ impl RmmSyncWorker {
         Ok(())
     }
 
+    // SPEC-15.1572, SPEC-15.1573, SPEC-15.1574
     /// Match-or-create the `assets` row for this mapping. The mapping
     /// must already carry a `company_id` (admin-curated) before sync
     /// will spawn an asset; otherwise return `Ok(None)` and leave the
@@ -387,6 +408,13 @@ impl RmmSyncWorker {
         .map_err(|e| AppError::Database(format!("rmm read asset_type: {e}")))?;
         drop(type_tx);
         let Some(asset_type_id) = asset_type_id else {
+            // Visible, not silent: otherwise every sync leaves company-mapped
+            // devices unlinked with no trace (SPEC-15.1574).
+            tracing::warn!(
+                tenant_id = %tenant_id,
+                rmm_device_id = %d.rmm_device_id,
+                "rmm: tenant has no asset_types seeded; leaving device unlinked"
+            );
             return Ok(None);
         };
 
@@ -434,6 +462,7 @@ impl RmmSyncWorker {
         }))
     }
 
+    // SPEC-15.1572, SPEC-15.1573, SPEC-15.1574: asset audit entry
     async fn write_audit(
         &self,
         tenant_id: Uuid,
@@ -481,6 +510,7 @@ impl RmmSyncWorker {
 
 #[async_trait]
 impl Job for RmmSyncWorker {
+    // SPEC-15.1567: job name
     fn name(&self) -> &'static str {
         "rmm_sync"
     }

@@ -31,29 +31,29 @@ use std::time::{Duration, Instant};
 
 use mokosh_types::auth::UserRole;
 
+// SPEC-5.217
 /// BUNYIP-674 option B: project a grant role from Bunyip's PMS-1162
 /// vocabulary (`admin` / `manager` / `technician` / `finance` /
 /// `read_only`) onto Mokosh's [`UserRole`]. `None` on an unknown
 /// value so the middleware refuses to place the caller rather than
 /// silently granting one of the seven mokosh roles by accident.
 ///
-/// `read_only` maps to [`UserRole::Technician`], the least-privilege
-/// mokosh role that already exists. This is deliberately over-
-/// privileged for now: mokosh has no first-class read-only tier, and
-/// a real one is a follow-up (a ticket separately opened once the
-/// grant surface has enough traffic to justify the schema move).
-/// Until then a `read_only` grantee has technician-level WRITE
-/// access on the granted tenant; a grant issuer who needs strict
-/// read-only should not issue this role yet.
+/// MAPPS-877 (2026-09-18): `read_only` now projects onto the
+/// first-class [`UserRole::ReadOnly`] variant that landed alongside
+/// migration 297. Before this it deliberately mapped to
+/// [`UserRole::Technician`] because mokosh had no read-only tier;
+/// that gave every `read_only` grantee technician-level WRITE access
+/// on the granted workspace, so a viewer could create companies,
+/// invoices and tickets. `ReadOnly::can_write` returns false and
+/// every mutating handler that carries the `RequireWriteAccess`
+/// extractor refuses that role at the router boundary.
 pub fn map_grant_role(vocab: &str) -> Option<UserRole> {
     match vocab {
         "admin" => Some(UserRole::Admin),
         "manager" => Some(UserRole::Manager),
         "technician" => Some(UserRole::Technician),
         "finance" => Some(UserRole::Finance),
-        // See the note above: intentionally maps to Technician until
-        // a first-class read-only tier lands.
-        "read_only" => Some(UserRole::Technician),
+        "read_only" => Some(UserRole::ReadOnly),
         _ => None,
     }
 }
@@ -112,6 +112,7 @@ struct GrantRow {
 pub struct MokoshBunyipGrantService;
 
 impl MokoshBunyipGrantService {
+    // SPEC-5.218, SPEC-5.219
     /// Whether the caller (`grantee_bunyip_user_id`) currently holds an
     /// active grant to the named Mokosh tenant. `false` covers both
     /// "no grant row" and "row present but revoked".
@@ -175,6 +176,7 @@ impl MokoshBunyipGrantService {
         Ok(active)
     }
 
+    // SPEC-5.219, SPEC-5.220
     /// BUNYIP-674 option B (phase 2): the ROLE the grant carries when
     /// it is active, `None` otherwise. Consults the same 30s cache
     /// [`Self::is_grant_active`] populates and never re-queries when
@@ -228,6 +230,7 @@ impl MokoshBunyipGrantService {
         Ok(if active { role } else { None })
     }
 
+    // SPEC-5.221: delegates to upsert_with_email
     /// Idempotent UPSERT called from the webhook receiver. `role` is
     /// `Some` on a `granted` event and `None` on a `revoked` one; the
     /// CHECK constraint on the table pins the role-vs-revoked_at
@@ -270,6 +273,7 @@ impl MokoshBunyipGrantService {
         .await
     }
 
+    // SPEC-5.221, SPEC-5.222, SPEC-5.223
     /// PMS-1208 finding 3: 9-arg variant that also records the grantee's
     /// `grantee_email` (case-insensitively indexed on the mirror in
     /// migration 269). The accept path and the webhook receiver's granted
@@ -389,6 +393,7 @@ pub enum GranteeLeaveOutcome {
 }
 
 impl MokoshBunyipGrantService {
+    // SPEC-5.224, SPEC-5.225
     /// PMS-1210: the caller leaves an account they were granted access to.
     ///
     /// Identifies the row by the mokosh-side `id` AND the caller's

@@ -28,10 +28,10 @@ integration rather than per deployment as infrastructure, so they do not appear 
 `src/config/`, `src/secrets/`, `src/storage/` and `src/app_secrets/` implement the kinds above. `src/app_secrets/`
 (PMS-988) is Mokosh's application-tier `AppSecretProvider`, with a `GovernedSecret` registry holding `SMTP_PASSWORD`
 and, since PMS-1430, the host's Google OAuth client id and secret. A pair like that one joins as TWO entries rather
-than one holding two values: both halves then resolve from the same provider, and the four-way classification reports
+than one holding two values: both halves then resolve from the same provider, and the five-way classification reports
 each separately, which is what makes a half-configured host a boot error naming the key that is missing. Its selection
 variable is `APP_SECRET_BACKEND`, and NOT the tenant tier's `SECRET_BACKEND`: PMS-1424 split them, because this tier
-accepts all four providers while the tenant tier accepts only `database` and `infisical`. A tenant secret is a
+accepts all five providers while the tenant tier accepts only `database` and `infisical`. A tenant secret is a
 per-tenant write, which a read-only file or environment provider cannot hold, so sharing one variable made two of this
 tier's providers unselectable on any deployment that boots.
 [ROADMAP.md](ROADMAP.md) links the phase, and the issue, for every kind.
@@ -221,7 +221,7 @@ in PMS-1012 as subcommands of `mokosh-server`, so an external migration tool can
 Step 6 refuses, per key, unless **both** the provider being purged is disabled **and** the key is verified
 present, live, in the provider now serving it. That interlock is why "I deleted the old copies and email broke"
 cannot happen. There is no `--force` flag on any of the three commands; a refused purge is named with the
-reason and means the migration is not finished. See `docs/operator-provider-runbook.md` for the walk-through
+reason and means the migration is not finished. See `docs/public/operations/provider-runbook.md` for the walk-through
 that turns the six steps into commands.
 
 Not every provider can purge. The environment provider cannot (a process cannot unset a variable for its own
@@ -404,7 +404,6 @@ A flag declares a `FlagDefault<T>` beside its key: `Constant(value)` for one def
 
 The current shipping flags:
 
-- `ORGANIZATIONS_ENABLED`: on by default for `saas`, off by default for `self-hosted`.
 - `LOGIN_APPROVAL_ENABLED`: off by default in both profiles (PMS-658 gates a login and stays opt-in).
 
 Existing consumers that cache the flag value at construction (`AuthService::login_approval_enabled`) still take a

@@ -19,6 +19,7 @@ use uuid::Uuid;
 /// the portal middleware) so the extractors can render the RFC 6750
 /// `WWW-Authenticate` challenge that matches the actual failure instead of a
 /// single opaque 401.
+// SPEC-5.140: Absent, Accepted, Expired, SessionEnded, Rejected classify the presented bearer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BearerOutcome {
     /// No `Authorization: Bearer` header was presented.
@@ -46,6 +47,7 @@ pub enum BearerOutcome {
 /// absence as a refusal would 401 every caller the moment this shipped. The
 /// lookup is one `HashMap::get` behind a read lock over a map that is empty
 /// until a logout arrives.
+// SPEC-5.142: a token with no sid is never treated as ended.
 async fn session_ended(
     revoked: &crate::modules::auth::backchannel_logout::RevokedSessions,
     claims: &super::oidc_rs::AtClaims,
@@ -59,6 +61,7 @@ async fn session_ended(
 /// PMS-1299 (F7a): a rejection any anonymous caller can trigger with a junk
 /// token stays at `debug`; only a JWKS or discovery outage is an operator
 /// problem and stays at `warn`.
+// SPEC-5.143: JWKS/discovery outages log at warn, every other rejection at debug.
 fn is_anonymous_rejection(error: &VerifyError) -> bool {
     !matches!(
         error,
@@ -70,6 +73,7 @@ impl BearerOutcome {
     /// Classify a bunyip verification failure. Only `Expired` is singled out;
     /// every other variant is an ordinary `invalid_token` rejection as far as
     /// RFC 6750 section 3.1 is concerned.
+    // SPEC-5.140: only Expired is singled out; other verify errors are Rejected.
     fn from_verify_error(error: &VerifyError) -> Self {
         match error {
             VerifyError::Expired => Self::Expired,
@@ -79,11 +83,13 @@ impl BearerOutcome {
 
     /// The `WWW-Authenticate` value a 401 for this outcome must carry
     /// (RFC 6750 section 3).
+    // SPEC-5.150: exact WWW-Authenticate values per outcome.
     fn challenge(self) -> &'static str {
         match self {
             Self::Expired => {
                 r#"Bearer error="invalid_token", error_description="The access token expired""#
             }
+            // SPEC-2.93
             Self::Rejected => r#"Bearer error="invalid_token""#,
             Self::SessionEnded => {
                 r#"Bearer error="invalid_token", error_description="The session was ended at the identity provider""#
@@ -123,6 +129,7 @@ impl From<AppError> for AuthRejection {
     /// Forbidden, the 404 module gate, the 500 wiring bug) never concern a
     /// bearer, so they render unchanged with no challenge. This also carries
     /// the `?` conversions inside the extractor bodies.
+    // SPEC-5.151: post-credential errors carry no challenge.
     fn from(error: AppError) -> Self {
         Self {
             error,
@@ -160,6 +167,7 @@ impl axum::response::IntoResponse for AuthRejection {
 /// Read the bearer outcome the middleware recorded. Defaults to `Absent`, so a
 /// route somehow mounted without the middleware still answers a bare `Bearer`
 /// challenge rather than claiming a credential was rejected.
+// SPEC-5.151: a missing extension reads as Absent.
 pub(crate) fn bearer_outcome(parts: &axum::http::request::Parts) -> BearerOutcome {
     parts
         .extensions
@@ -244,6 +252,7 @@ impl AuthMiddleware {
 /// when absent, the membership id is resolved from
 /// `(email, tenant_id)`. Runs on the migrator pool because both
 /// identity-plane tables are RLS-exempt.
+// SPEC-5.148: identity, membership id and tenant-scoped memberships; no-op when unauthenticated.
 async fn enrich_auth_state_with_identity(
     auth_service: &AuthService,
     state: AuthState,
@@ -253,27 +262,51 @@ async fn enrich_auth_state_with_identity(
         return state;
     };
     let pool = auth_service.db().migrator_pool();
-    let identity_id = crate::db::identity::IdentityRepo::find_id_by_email(pool, &user.email)
+    // PMS-1658: `.ok().flatten()` / `.unwrap_or_default()` on each of
+    // the three repo calls used to render a DB failure as "no identity /
+    // no membership / no memberships" and the request kept running with
+    // no breadcrumb. Preserve the resilient fallback shape (an auth
+    // path should not 500 when identity enrichment is best-effort) but
+    // WARN per failure with the user id + tenant id.
+    let identity_id = match crate::db::identity::IdentityRepo::find_id_by_email(pool, &user.email)
         .await
-        .ok()
-        .flatten();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!(user_id = %user.id, tenant_id = %tenant_id, error = %e, "enrich_auth_state: identity lookup failed; proceeding without identity");
+            None
+        }
+    };
     let active_membership_id = match mid_hint {
         Some(mid) => Some(mid),
-        None => crate::db::identity::MembershipRepo::find_id_by_email_and_tenant(
+        None => match crate::db::identity::MembershipRepo::find_id_by_email_and_tenant(
             pool,
             &user.email,
             tenant_id,
         )
         .await
-        .ok()
-        .flatten(),
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::warn!(user_id = %user.id, tenant_id = %tenant_id, error = %e, "enrich_auth_state: active membership lookup failed");
+                None
+            }
+        },
     };
     let memberships = match identity_id {
-        Some(id) => {
-            crate::db::identity::MembershipRepo::list_views_for_identity(pool, id, Some(tenant_id))
-                .await
-                .unwrap_or_default()
-        }
+        Some(id) => match crate::db::identity::MembershipRepo::list_views_for_identity(
+            pool,
+            id,
+            Some(tenant_id),
+        )
+        .await
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::warn!(user_id = %user.id, tenant_id = %tenant_id, error = %e, "enrich_auth_state: list_views_for_identity failed");
+                Vec::new()
+            }
+        },
         None => Vec::new(),
     };
     AuthState {
@@ -284,6 +317,8 @@ async fn enrich_auth_state_with_identity(
     }
 }
 
+// SPEC-5.140 SPEC-5.141 SPEC-5.144 SPEC-5.145: never rejects a bad credential; Bunyip first, legacy second.
+// SPEC-5.143: verify failures are logged by severity.
 /// Extract auth state from request
 pub async fn auth_middleware(
     State(auth_middleware): State<AuthMiddleware>,
@@ -499,6 +534,7 @@ pub async fn auth_middleware(
     // decoded - a missing or unparseable token skips the extra query. The
     // probe is unscoped (bypasses the tenant GUC) so it works for both auth
     // paths and for tenant-mismatched tokens.
+    // SPEC-5.147: tombstone probe only when unauthenticated and a sub was decoded.
     let auth_state = if !auth_state.is_authenticated {
         if let Some(sub) = candidate_sub {
             let probe = auth_middleware.auth_service.is_user_tombstoned(sub).await;
@@ -518,6 +554,7 @@ pub async fn auth_middleware(
     // sign in again). The MAPPS-348 tombstone upgrade above takes precedence
     // over principal_rejection - a deleted-account 410 is more specific than a
     // suspended-tenant 403.
+    // SPEC-5.146: a captured principal rejection answers directly, skipping the handler.
     if !auth_state.is_authenticated && !auth_state.deleted {
         if let Some(err) = principal_rejection {
             return err.into_response();
@@ -540,6 +577,52 @@ pub async fn auth_middleware(
     next.run(request).await
 }
 
+/// MAPPS-877: refuse a `ReadOnly` caller on any request whose method
+/// changes state. Runs after [`auth_middleware`] so it can read the
+/// `AuthState` the auth pass wrote to the request extensions; a
+/// caller who is not authenticated at all skips this check (their
+/// request will be refused by the extractors downstream with an
+/// ordinary 401, which is the right shape). Non-mutating methods
+/// (GET / HEAD / OPTIONS) pass through unchanged, so a read-only
+/// grantee can still browse the workspace.
+///
+/// Reasoning for the middleware shape rather than per-handler
+/// extractor swaps: mokosh has ~60 mutating endpoints across ~30
+/// files, and touching each of them individually would leave the
+/// enforcement scattered and hard to audit. One layer at the router
+/// root, tested in one place, is both smaller and easier to reason
+/// about. Handlers that gate on a specific role (RequireAdmin /
+/// RequireManager / RequireFinance) already refuse `ReadOnly`
+/// because their allowlist does not include it; this middleware is
+/// what catches the mutating handlers that only asked for
+/// `RequireAuth`.
+pub async fn require_write_for_mutations(request: Request, next: Next) -> Response {
+    use axum::http::Method;
+    let method = request.method().clone();
+    // Safe methods only ever read; let them through with no lookup.
+    if matches!(&method, &Method::GET | &Method::HEAD | &Method::OPTIONS) {
+        return next.run(request).await;
+    }
+    // Look up the caller's role from the AuthState the auth pass
+    // wrote. Nothing here = no bearer or a bearer the auth pass did
+    // not accept; the downstream extractor answers 401 with the
+    // proper `WWW-Authenticate` challenge, so passing through is
+    // correct.
+    let is_read_only = request
+        .extensions()
+        .get::<AuthState>()
+        .and_then(|s| s.user.as_ref())
+        .map(|u| !u.role.can_write())
+        .unwrap_or(false);
+    if is_read_only {
+        return AppError::Forbidden(
+            "This account is read-only and cannot make changes here.".to_string(),
+        )
+        .into_response();
+    }
+    next.run(request).await
+}
+
 /// PMS-1577: the tombstone probe's result folded into the next `AuthState`,
 /// pulled out of `auth_middleware` so the error branch is unit-testable
 /// without a database. `Ok(true)` upgrades to `deleted` (unchanged MAPPS-348
@@ -547,6 +630,7 @@ pub async fn auth_middleware(
 /// database error is logged with the user id first, because reading it as
 /// "definitely not tombstoned" the same way a real negative answer is read
 /// would hide a database outage behind an identical response.
+// SPEC-5.147: Ok(true) deleted, Ok(false) unchanged, Err warned and unchanged.
 fn resolve_tombstone_probe(auth_state: AuthState, sub: Uuid, probe: AppResult<bool>) -> AuthState {
     match probe {
         Ok(true) => AuthState::deleted(),
@@ -558,6 +642,7 @@ fn resolve_tombstone_probe(auth_state: AuthState, sub: Uuid, probe: AppResult<bo
     }
 }
 
+// SPEC-5.139: case-sensitive "Bearer " prefix on a text header.
 fn bearer(req: &Request) -> Option<&str> {
     req.headers()
         .get("Authorization")?
@@ -576,6 +661,7 @@ fn bearer(req: &Request) -> Option<&str> {
 /// PMS-769: when the request does end at a 401, `outcome` decides both the
 /// error code (`TOKEN_EXPIRED` for a presented-but-expired bearer, else
 /// `UNAUTHORIZED`) and the RFC 6750 challenge attached to the response.
+// SPEC-5.149: deleted is 410, expired is TokenExpired, otherwise Unauthorized.
 fn user_or_auth_error(
     auth_state: &AuthState,
     outcome: BearerOutcome,
@@ -593,6 +679,7 @@ fn user_or_auth_error(
     }
 }
 
+// SPEC-5.152: missing AuthState extension is unauthenticated (401).
 /// Extractor for requiring authentication
 #[derive(Clone)]
 pub struct RequireAuth(pub CurrentUser);
@@ -620,11 +707,50 @@ where
     }
 }
 
+/// MAPPS-877: extractor that requires an authenticated caller AND
+/// refuses any role whose `can_write()` returns false. Wraps
+/// `RequireAuth` so a signed-out request still 401s and a signed-in
+/// `ReadOnly` request 403s at the router boundary, before the
+/// handler runs and before any database write. Handlers that used
+/// `RequireAuth` to gate a mutation (POST / PUT / PATCH / DELETE)
+/// switch to `RequireWriteAccess` with no other change; role-gated
+/// mutations (`RequireAdmin`, `RequireManager`, etc.) already refuse
+/// `ReadOnly` by construction because their allowlist does not
+/// include it, so no change is needed there.
+///
+/// The rejection is `AppError::Forbidden` with a message that names
+/// the role, so a SPA that renders the button anyway can surface a
+/// specific reason rather than a generic 403.
+#[derive(Clone)]
+pub struct RequireWriteAccess(pub CurrentUser);
+
+impl<S> axum::extract::FromRequestParts<S> for RequireWriteAccess
+where
+    S: Send + Sync,
+{
+    type Rejection = AuthRejection;
+
+    async fn from_request_parts(
+        parts: &mut axum::http::request::Parts,
+        state: &S,
+    ) -> Result<Self, Self::Rejection> {
+        let RequireAuth(user) = RequireAuth::from_request_parts(parts, state).await?;
+        if !user.role.can_write() {
+            return Err(AppError::Forbidden(
+                "This account is read-only and cannot make changes here.".to_string(),
+            )
+            .into());
+        }
+        Ok(RequireWriteAccess(user))
+    }
+}
+
 /// MAPPS-491 (MAPPS-474 phase 2): extractor that surfaces the FULL
 /// authenticated `AuthState` (identity_id, active_membership_id,
 /// memberships, plus the user + tenant). Handlers that need the
-/// membership set — currently `GET /auth/memberships` — reach for this
+/// membership set - currently `GET /auth/memberships` - reach for this
 /// instead of `RequireAuth`, which only exposes `CurrentUser`.
+// SPEC-5.152: same 401/410 gate as RequireAuth.
 #[derive(Clone)]
 pub struct RequireAuthState(pub AuthState);
 
@@ -672,6 +798,7 @@ where
 /// The `tenant_id` field is hard-bound to the authenticated user's
 /// claim; handlers that need to switch tenants (super-admin only) must
 /// take an additional path / query parameter and gate it on role.
+// SPEC-5.152: tenant id comes only from the authenticated user.
 #[derive(Clone, Debug)]
 pub struct TenantScope {
     pub tenant_id: super::tenant::TenantId,
@@ -707,6 +834,7 @@ pub trait RoleRequirement {
     fn allowed_roles() -> &'static [&'static str];
 }
 
+// SPEC-5.152 SPEC-5.153: 401 when unauthenticated, 403 when the role string is not allowed.
 /// Extractor for requiring a specific role
 #[derive(Clone)]
 pub struct RequireRole<R: RoleRequirement>(pub CurrentUser, std::marker::PhantomData<R>);
@@ -738,6 +866,7 @@ where
     }
 }
 
+// SPEC-5.153: role allow-lists for Admin, SuperAdmin, Manager, Finance gates.
 /// Admin role requirement
 pub struct AdminRoles;
 impl RoleRequirement for AdminRoles {
@@ -838,6 +967,7 @@ pub trait ModuleGate: Send + Sync + 'static {
 ///
 /// The extractor reads an `Arc<SettingsService>` from the request's
 /// extensions; `create_api_router` adds it via `.layer(Extension(...))`.
+// SPEC-5.152 SPEC-5.154: auth first, then settings lookup; disabled or missing row is 404.
 #[derive(Clone, Debug)]
 pub struct RequireModuleEnabled<G: ModuleGate> {
     pub user: CurrentUser,
@@ -907,6 +1037,7 @@ macro_rules! gated_module {
     };
 }
 
+// SPEC-5.155: the gateable module names and their 404 labels.
 gated_module!(BillingModule, "billing", "Billing", RequireBilling);
 gated_module!(ProjectsModule, "projects", "Projects", RequireProjects);
 gated_module!(CalendarModule, "calendar", "Calendar", RequireCalendar);
@@ -955,6 +1086,7 @@ gated_module!(
 /// when the resolved principal fails `AuthService::ensure_principal_usable`
 /// (inactive user / non-active tenant, PMS-698). The caller treats `None` as
 /// "drop the bunyip path" and falls back to legacy.
+// SPEC-5.156: userinfo fetched only when local state is insufficient.
 async fn ensure_user_from_bunyip(
     auth_service: &Arc<AuthService>,
     tenants: Option<&Arc<crate::modules::tenants::TenantService>>,
@@ -1008,6 +1140,7 @@ async fn ensure_user_from_bunyip(
                 // name hints) on mismatch so we never JIT a wrong-identity row, but
                 // keep the request alive so a transient OP glitch does not 401 the
                 // user across the whole site.
+                // SPEC-5.159: userinfo must be for the verified sub; absent email_verified is false below.
                 let info = info.filter(|i| {
                     if i.sub == claims.sub {
                         true
@@ -1082,6 +1215,7 @@ pub enum LocalPlacement {
 /// Public because it is the branch production takes for an already-provisioned
 /// caller, and the query-budget regression test
 /// (`tests/suites/bunyip_query_budget.rs`) asserts its cost directly.
+// SPEC-5.156 SPEC-5.158 SPEC-5.170: no-userinfo path; read failure places without userinfo; grant tokens go grantee.
 pub async fn place_bunyip_user_from_local_state(
     auth_service: &Arc<AuthService>,
     tenants: Option<&Arc<crate::modules::tenants::TenantService>>,
@@ -1135,11 +1269,9 @@ pub async fn place_bunyip_user_from_local_state(
     // Admin. That is a full-privilege escalation on every request the
     // grantee makes: a `read_only` grant becomes an `admin` users row
     // within one round-trip. PMS-1208 finding 9. `place_grantee_caller`
-    // re-reads the row rather than reusing the resolved principal (its
-    // shape does not yet take a pre-resolved principal, and the DB read
-    // is cheap next to the correctness the branch buys).
+    // reuses the resolved principal when it already sits in the granted
+    // tenant and re-reads only otherwise.
     if claims.mokosh_grant_account_id.is_some() {
-        let _ = principal;
         return LocalPlacement::Placed(Box::new(
             place_grantee_caller(
                 auth_service,
@@ -1152,6 +1284,7 @@ pub async fn place_bunyip_user_from_local_state(
                 None,
                 None,
                 claims,
+                Some(principal),
             )
             .await,
         ));
@@ -1228,6 +1361,7 @@ pub async fn bunyip_userinfo_needed(
 /// reads the caller's `users` row and the "is an invite waiting" flag together.
 /// Everything after that is a pure function of that row, so a `Skip` hands the
 /// row straight to [`place_bunyip_caller`] rather than making it re-read.
+// SPEC-5.156 SPEC-5.157 SPEC-5.158: gate and grant check precede placement; read error is warned, not Needed.
 async fn resolve_bunyip_caller(
     auth_service: &Arc<AuthService>,
     invitations: Option<&Arc<crate::modules::invitations::InvitationsService>>,
@@ -1341,6 +1475,7 @@ async fn resolve_bunyip_caller(
 /// grant claim naming a Mokosh tenant Mokosh does not know about, so
 /// from the caller's point of view the grant is not active on this
 /// instance.
+// SPEC-5.171: grant gate first; unresolved slug is 403; lookup errors request userinfo.
 async fn resolve_grantee_caller(
     auth_service: &Arc<AuthService>,
     sub: uuid::Uuid,
@@ -1422,6 +1557,8 @@ async fn resolve_grantee_caller(
 /// Absent placement is JIT-provisioned via
 /// [`AuthService::place_grantee_user`], which is where the fresh
 /// `users.id` + `bunyip_user_id = sub` axis comes from.
+// SPEC-5.170 SPEC-5.171 SPEC-5.172 SPEC-5.173: grant gate, slug, role mapping, verified-email JIT.
+#[allow(clippy::too_many_arguments)]
 async fn place_grantee_caller(
     auth_service: &Arc<AuthService>,
     sub: uuid::Uuid,
@@ -1430,6 +1567,7 @@ async fn place_grantee_caller(
     given_name: Option<String>,
     family_name: Option<String>,
     claims: &super::oidc_rs::AtClaims,
+    resolved: Option<BunyipPrincipal>,
 ) -> (Option<AuthState>, Option<AppError>) {
     if let Err(e) = auth_service
         .ensure_grant_still_active_if_claimed(claims)
@@ -1446,13 +1584,22 @@ async fn place_grantee_caller(
     };
     let target_tenant = match auth_service.resolve_tenant_slug_opt(target_slug).await {
         Ok(Some(t)) => t,
-        _ => {
+        Ok(None) => {
             return (
                 None,
                 Some(AppError::Forbidden(
                     "Access to this organization is not active".to_string(),
                 )),
             )
+        }
+        Err(e) => {
+            // PMS-1658: the old `_ =>` collapsed Err into the same
+            // 403 as Ok(None), so a DB fault on the slug lookup read
+            // as "unknown slug" with no breadcrumb. Log and surface
+            // Internal so the operator can tell the two apart; the
+            // caller still refuses the request.
+            tracing::warn!(slug = %target_slug, error = %e, "place_grantee_caller: tenant slug lookup failed");
+            return (None, Some(e));
         }
     };
 
@@ -1481,10 +1628,16 @@ async fn place_grantee_caller(
         }
     };
 
-    let user = match auth_service
-        .find_bunyip_principal_in_tenant(sub, target_tenant)
-        .await
-    {
+    // The pre-resolved principal is only the grantee's row when it was read from the granted tenant.
+    let principal_in_target = match resolved.filter(|p| p.user.tenant_id == target_tenant) {
+        Some(p) => Ok(Some(p)),
+        None => {
+            auth_service
+                .find_bunyip_principal_in_tenant(sub, target_tenant)
+                .await
+        }
+    };
+    let user = match principal_in_target {
         Ok(Some(principal)) => {
             if let Err(e) = auth_service.ensure_principal_usable(&principal.user).await {
                 return (None, Some(e));
@@ -1637,6 +1790,7 @@ pub async fn place_bunyip_user(
 /// 403 response instead of dropping to a generic 401 the SPA reads as
 /// "session expired" and loops on.
 #[allow(clippy::too_many_arguments)]
+// SPEC-5.170: any mokosh_grant_account_id claim routes to the grantee path.
 pub async fn place_bunyip_user_with_rejection(
     auth_service: &Arc<AuthService>,
     tenants: Option<&Arc<crate::modules::tenants::TenantService>>,
@@ -1664,6 +1818,7 @@ pub async fn place_bunyip_user_with_rejection(
             given_name,
             family_name,
             claims,
+            None,
         )
         .await;
     }
@@ -1689,6 +1844,8 @@ pub async fn place_bunyip_user_with_rejection(
 /// (every test call site, and the userinfo branch) resolves from the database
 /// exactly as before.
 #[allow(clippy::too_many_arguments)]
+// SPEC-5.160 SPEC-5.161 SPEC-5.162 SPEC-5.163 SPEC-5.164 SPEC-5.165 SPEC-5.166 SPEC-5.167 SPEC-5.168 SPEC-5.169:
+// owner placement: refusal, tenant choice, best-effort side effects, post-gate, role reconcile.
 async fn place_bunyip_caller(
     auth_service: &Arc<AuthService>,
     tenants: Option<&Arc<crate::modules::tenants::TenantService>>,
@@ -1708,15 +1865,26 @@ async fn place_bunyip_caller(
     let gated_on_resolve = resolved.is_some();
     let placement = match resolved.as_ref() {
         Some(principal) => Some(principal.placement.clone()),
-        None => auth_service.find_user_placement(sub).await.ok().flatten(),
+        None => match auth_service.find_user_placement(sub).await {
+            Ok(p) => p,
+            Err(e) => {
+                // A failed read must not look like "no placement": that path can refuse a real user or provision a personal tenant.
+                tracing::warn!(error = %e, sub = %sub, "place_bunyip_caller: placement lookup failed; failing closed");
+                return (None, None);
+            }
+        },
     };
     let current = placement.as_ref().map(|(t, _)| *t);
 
     // An invite to address X is consumed only by a Bunyip user with verified X.
     let invite = match (invitations, email.as_deref()) {
-        (Some(invs), Some(em)) if email_verified => {
-            invs.newest_pending_for(em).await.ok().flatten()
-        }
+        (Some(invs), Some(em)) if email_verified => match invs.newest_pending_for(em).await {
+            Ok(i) => i,
+            Err(e) => {
+                tracing::warn!(error = %e, sub = %sub, "place_bunyip_caller: pending invitation lookup failed; failing closed");
+                return (None, None);
+            }
+        },
         _ => None,
     };
 
@@ -1835,6 +2003,11 @@ async fn place_bunyip_caller(
         Some(user) => user,
         None => match auth_service.get_user_by_id(target, sub).await {
             Ok(user) => user,
+            Err(e) if !matches!(e, AppError::NotFound(_)) => {
+                // Only a missing row may JIT; a DB fault must not mint a row over an existing user.
+                tracing::warn!(error = %e, sub = %sub, tenant_id = %target, "place_bunyip_caller: user lookup failed; rejecting");
+                return (None, None);
+            }
             Err(_) => {
                 // Persist the IdP-supplied email on the JIT insert ONLY when
                 // the IdP reports it verified.
@@ -2053,6 +2226,7 @@ async fn place_bunyip_caller(
 /// - absent claim (`None`) -> keep the local role unchanged. Back-compatible:
 ///   the legacy HS256 / standalone paths (which never carry the claim) are
 ///   unaffected.
+// SPEC-5.169: any claim value maps to Admin, never SuperAdmin; no claim keeps the local role.
 fn effective_role_from_bunyip(bunyip_role: Option<&str>, local: UserRole) -> UserRole {
     match bunyip_role {
         None => local,
@@ -2071,6 +2245,7 @@ fn effective_role_from_bunyip(bunyip_role: Option<&str>, local: UserRole) -> Use
     }
 }
 
+// SPEC-5.174: configured UUID, else UUID 1; unparseable value warns and falls back.
 fn default_bunyip_tenant_id() -> uuid::Uuid {
     let raw = crate::config::get(&crate::config::registry::OIDC_DEFAULT_TENANT_ID);
     match crate::config::parse::parse_optional::<uuid::Uuid>(
@@ -2103,6 +2278,7 @@ fn default_bunyip_tenant_id() -> uuid::Uuid {
 /// integration-test fixtures that still seed a role='super_admin' row
 /// in the default tenant (`common::seed_admin`) to keep those tests
 /// stable; it is a no-op in production.
+// SPEC-5.175: default tenant, no invite, role other than super_admin.
 fn is_stuck_in_default(
     current: Option<uuid::Uuid>,
     default_tenant: uuid::Uuid,

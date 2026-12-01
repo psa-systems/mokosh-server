@@ -18,11 +18,9 @@
 //! when it is present or falling back to the token's stored
 //! invitee id.
 //!
-//! PMS-840 parity record 2026-10-16: none of the seven routes in this
-//! file has a real SPA caller yet. MAPPS-1084 (in progress) is the
-//! accept/decline UI that will call the by-token surface; the owner and
-//! grantee list/revoke surfaces have no tracked SPA work yet either. The
-//! note comes off once a real caller lands.
+//! The by-token get/accept/decline routes have a SPA caller
+//! (MAPPS-1084 accept-grant page). The owner outbox, grantee inbox,
+//! and id-scoped cancel/accept/decline routes do not yet.
 
 use crate::utils::json::Json;
 use axum::{
@@ -143,6 +141,7 @@ impl From<GrantInvitation> for InvitationResponse {
 }
 
 impl InvitationResponse {
+    // SPEC-5.262
     /// PMS-1499: fill `tenant_slug` from `tenants.slug` by `tenant_id`. Runs
     /// on the migrator pool because the grant-invitation handlers either are
     /// pre-auth (by-token) or carry an auth context whose tenant may NOT be
@@ -150,17 +149,25 @@ impl InvitationResponse {
     /// tenants). A missing row (deleted/soft-deleted tenant) leaves the slug
     /// `None`; the caller falls back to its own lookup.
     pub async fn with_tenant_slug(mut self, db: &Database) -> Self {
-        let slug: Option<String> = sqlx::query_scalar("SELECT slug FROM tenants WHERE id = $1")
-            .bind(self.tenant_id)
-            .fetch_optional(db.migrator_pool())
-            .await
-            .ok()
-            .flatten();
+        let slug: Option<String> = match sqlx::query_scalar(
+            "SELECT slug FROM tenants WHERE id = $1",
+        )
+        .bind(self.tenant_id)
+        .fetch_optional(db.migrator_pool())
+        .await
+        {
+            Ok(s) => s,
+            Err(e) => {
+                tracing::warn!(error = %e, tenant_id = %self.tenant_id, "grant invitation tenant slug lookup failed");
+                None
+            }
+        };
         self.tenant_slug = slug;
         self
     }
 }
 
+// SPEC-5.254, SPEC-5.262
 /// PMS-1499: batch-resolve `tenant_slug` for a list of invitations with one
 /// `WHERE id = ANY($1)` round trip. The grantee inbox is cross-tenant by
 /// design, so a per-row slug lookup would be an N+1 against `tenants`. A row
@@ -174,12 +181,19 @@ async fn fill_tenant_slugs(
         return rows;
     }
     let ids: Vec<Uuid> = rows.iter().map(|r| r.tenant_id).collect();
-    let slug_rows: Vec<(Uuid, String)> =
-        sqlx::query_as("SELECT id, slug FROM tenants WHERE id = ANY($1)")
-            .bind(&ids)
-            .fetch_all(db.migrator_pool())
-            .await
-            .unwrap_or_default();
+    let slug_rows: Vec<(Uuid, String)> = match sqlx::query_as(
+        "SELECT id, slug FROM tenants WHERE id = ANY($1)",
+    )
+    .bind(&ids)
+    .fetch_all(db.migrator_pool())
+    .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::warn!(error = %e, tenant_ids = ?ids, "grant invitation batch tenant slug lookup failed");
+            Vec::new()
+        }
+    };
     let by_id: std::collections::HashMap<Uuid, String> = slug_rows.into_iter().collect();
     for r in rows.iter_mut() {
         if let Some(slug) = by_id.get(&r.tenant_id) {
@@ -220,6 +234,7 @@ pub struct InvitationMetadata {
     pub status: String,
 }
 
+// SPEC-5.246: RequireAdminUser (super_admin, admin) on each handler
 /// Owner-facing mount. Sits under `/api/v1/grants/invitations` in
 /// `create_api_router`.
 pub fn grant_invitations_owner_routes(
@@ -241,6 +256,7 @@ pub fn grant_invitations_owner_routes(
         .with_state(state)
 }
 
+// SPEC-5.246: RequireAuth on each handler
 /// Grantee-facing mount. Sits under `/api/v1/my-grants/invitations`.
 ///
 /// PMS-1500: id-scoped accept/decline routes alongside the inbox GET so the
@@ -267,6 +283,7 @@ pub fn grant_invitations_grantee_routes(
         .with_state(state)
 }
 
+// SPEC-5.246: GET open, accept/decline RequireAuth
 /// Unauthenticated mount for the token-driven endpoints. Sits
 /// under `/api/v1/grants/invitations/by-token`.
 ///
@@ -304,12 +321,14 @@ pub fn grant_invitations_by_token_routes(
         // backstop every other one in this module has. Layered on the whole
         // router rather than checked per-handler so all three routes share
         // one budget and a future route added here cannot forget it.
+        // SPEC-5.261
         .layer(middleware::from_fn_with_state(
             GrantInvitationTokenLimiter::new(GRANT_INVITATION_TOKEN_PER_MIN),
             grant_invitation_token_limit,
         ))
 }
 
+// SPEC-5.247, SPEC-5.248, SPEC-5.249, SPEC-5.250, SPEC-5.251, SPEC-5.253
 async fn create_invitation(
     State(state): State<GrantInvitationsState>,
     RequireAdminUser(caller): RequireAdminUser,
@@ -344,6 +363,21 @@ async fn create_invitation(
                 "You cannot invite yourself.".to_string(),
             ));
         }
+    }
+    // PMS-1658: reject an unknown grant role at create time with a
+    // precise 422, rather than storing it and failing opaquely later
+    // when `map_grant_role` returns None at accept / consume. The
+    // vocabulary mirrors BUNYIP-674's PMS-1162 set + `read_only` from
+    // migration 297.
+    const GRANT_ROLES: &[&str] = &["admin", "manager", "technician", "finance", "read_only"];
+    let role_trimmed = body.role.trim();
+    if !GRANT_ROLES.contains(&role_trimmed) {
+        return Err(AppError::validation_field(
+            "role",
+            format!(
+                "must be one of 'admin', 'manager', 'technician', 'finance', 'read_only'; got '{role_trimmed}'"
+            ),
+        ));
     }
     // PMS-1208 SaaS-mode gate: in the bunyip-federated deployment
     // (`bunyip_directory` is `Some`) the grantee eventually signs in
@@ -394,9 +428,8 @@ async fn create_invitation(
         _ => None,
     };
 
-    // The service's create returns Conflict on the partial-UNIQUE
-    // trip; the "already an active grant" pre-check runs here so
-    // the two 409s are named separately.
+    // The service's create returns Conflict on the partial-UNIQUE trip;
+    // there is no separate already-active-grant pre-check.
     let addr = invitee_email.unwrap();
     let resolved_invitee_id = body.invitee_bunyip_user_id.or(invitee_id_from_directory);
     let CreatedInvitation {
@@ -518,6 +551,7 @@ mod salutation_greeting {
     }
 }
 
+// SPEC-5.252
 /// Best-effort display name for the inviter, matching the shape
 /// `auth.welcome` uses: `first_name last_name` when both are
 /// present, else whichever is set, else the email local part.
@@ -532,6 +566,7 @@ fn display_name_for(caller: &super::CurrentUser) -> String {
     }
 }
 
+// SPEC-5.252
 /// Title-cased human label for the PMS-1162 role vocab.
 fn role_display(role: &str) -> String {
     match role {
@@ -544,6 +579,7 @@ fn role_display(role: &str) -> String {
     }
 }
 
+// SPEC-5.252
 /// "in 7 days" for a 7-day-out expiry, an absolute date otherwise.
 /// Deliberately coarse: the template says "the invitation expires
 /// {{expires_at_human}}", and a to-the-minute label reads worse than
@@ -563,15 +599,20 @@ fn humanize_expiry(expires_at: chrono::DateTime<chrono::Utc>) -> String {
 /// still fires with the substitution blank rather than blocking on
 /// a name lookup.
 async fn lookup_tenant_name(state: &GrantInvitationsState, tenant_id: Uuid) -> Option<String> {
-    sqlx::query_as::<_, (String,)>("SELECT name FROM tenants WHERE id = $1")
+    match sqlx::query_as::<_, (String,)>("SELECT name FROM tenants WHERE id = $1")
         .bind(tenant_id)
         .fetch_optional(state.db.migrator_pool())
         .await
-        .ok()
-        .flatten()
-        .map(|(name,)| name)
+    {
+        Ok(row) => row.map(|(name,)| name),
+        Err(e) => {
+            tracing::warn!(error = %e, tenant_id = %tenant_id, "grant invitation tenant name lookup failed");
+            None
+        }
+    }
 }
 
+// SPEC-5.254
 async fn list_owner_outbox(
     State(state): State<GrantInvitationsState>,
     RequireAdminUser(caller): RequireAdminUser,
@@ -585,6 +626,7 @@ async fn list_owner_outbox(
     Ok(Json(fill_tenant_slugs(&state.db, out).await))
 }
 
+// SPEC-5.255
 async fn list_grantee_inbox(
     State(state): State<GrantInvitationsState>,
     RequireAuth(caller): RequireAuth,
@@ -603,6 +645,7 @@ async fn list_grantee_inbox(
     Ok(Json(fill_tenant_slugs(&state.db, out).await))
 }
 
+// SPEC-5.256
 async fn cancel_invitation(
     State(state): State<GrantInvitationsState>,
     RequireAdminUser(caller): RequireAdminUser,
@@ -625,6 +668,7 @@ async fn cancel_invitation(
     Ok(StatusCode::NO_CONTENT)
 }
 
+// SPEC-5.257
 async fn get_invitation_by_token(
     State(state): State<GrantInvitationsState>,
     Path(token): Path<String>,
@@ -651,16 +695,20 @@ async fn get_invitation_by_token(
     // bunyip_user_id the invitation row carries. An unresolved lookup
     // leaves the SPA's existing "unresolved person" helper to render a
     // placeholder; the page does not refuse to load.
-    let inviter_name: Option<String> = sqlx::query_scalar(
+    let inviter_name: Option<String> = match sqlx::query_scalar::<_, Option<String>>(
         "SELECT NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), '') \
              FROM users WHERE bunyip_user_id = $1",
     )
     .bind(invitation.inviter_bunyip_user_id)
     .fetch_optional(state.db.migrator_pool())
     .await
-    .ok()
-    .flatten()
-    .flatten();
+    {
+        Ok(name) => name.flatten(),
+        Err(e) => {
+            tracing::warn!(error = %e, invitation_id = %invitation.id, "inviter name lookup failed");
+            None
+        }
+    };
 
     Ok(Json(InvitationMetadata {
         mokosh_account_name: name,
@@ -672,6 +720,7 @@ async fn get_invitation_by_token(
     }))
 }
 
+// SPEC-5.258
 async fn accept_invitation(
     State(state): State<GrantInvitationsState>,
     RequireAuth(caller): RequireAuth,
@@ -736,6 +785,7 @@ async fn accept_invitation(
     }
 }
 
+// SPEC-5.259
 async fn decline_invitation(
     State(state): State<GrantInvitationsState>,
     RequireAuth(caller): RequireAuth,
@@ -782,17 +832,24 @@ async fn decline_invitation(
 /// uses the same shape. Returns `None` for a legacy local user who has no
 /// Bunyip sub yet so the caller falls through to a 404 rather than a 500.
 async fn resolve_caller_bunyip_sub(db: &Database, user_id: Uuid) -> AppResult<Option<Uuid>> {
+    // `users.bunyip_user_id` is nullable: decode as `Option<Option<Uuid>>`
+    // and flatten so a NULL column reaches the "no sub -> None -> 404"
+    // branch instead of becoming a decode error (500). Same shape as
+    // `my_grants::leave_grant`.
     // SAFETY (PMS-285): identity-plane read of the caller's own row; the
     // grantee surface is cross-tenant by design and holds no scoped tenant
-    // GUC. Matches the shape `my_grants::leave_grant` uses.
-    let sub: Option<Uuid> =
-        sqlx::query_scalar("SELECT bunyip_user_id FROM users WHERE id = $1 LIMIT 1")
-            .bind(user_id)
-            .fetch_optional(db.pool())
-            .await?;
+    // GUC.
+    let sub: Option<Uuid> = sqlx::query_scalar::<_, Option<Uuid>>(
+        "SELECT bunyip_user_id FROM users WHERE id = $1 LIMIT 1",
+    )
+    .bind(user_id)
+    .fetch_optional(db.pool())
+    .await?
+    .flatten();
     Ok(sub)
 }
 
+// SPEC-5.260
 async fn accept_invitation_by_id(
     State(state): State<GrantInvitationsState>,
     RequireAuth(caller): RequireAuth,
@@ -840,6 +897,7 @@ async fn accept_invitation_by_id(
     }
 }
 
+// SPEC-5.260
 async fn decline_invitation_by_id(
     State(state): State<GrantInvitationsState>,
     RequireAuth(caller): RequireAuth,

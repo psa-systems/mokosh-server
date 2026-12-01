@@ -96,6 +96,19 @@ struct AmendedOriginalRow {
     external_invoice_id: Option<String>,
 }
 
+/// PMS-1656 F3: bound `BillingService`'s shared `reqwest` client, which
+/// the Stripe and PayPal `PaymentProvider` instances borrow via
+/// `provider::build`. Without this, a stalled gateway held the request
+/// open indefinitely (SPEC-11.4). 30s matches the general-purpose bound
+/// used by bunyip_directory, RMM and tickets::automation; the delegated
+/// invoice-issuer clients in `provider_invoice` pin their own 45s.
+fn default_billing_http_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .expect("build reqwest client")
+}
+
 impl BillingService {
     /// Zero-key constructor for callers that never touch secret material (the
     /// QA seeder). Its secret provider is the database one under the same zero
@@ -109,7 +122,7 @@ impl BillingService {
         Self {
             db,
             encryption_key: [0u8; 32],
-            http: reqwest::Client::new(),
+            http: default_billing_http_client(),
             mailer: None,
             portal_origin: None,
             secrets,
@@ -187,6 +200,7 @@ impl BillingService {
     /// separately so no excluded row goes unaccounted for. If the two drift,
     /// this starts explaining the absence of rows that were never eligible for
     /// another reason, which is worse than the message it replaced.
+    // SPEC-13.29
     async fn uninvoiceable_time_for_company(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -253,6 +267,7 @@ impl BillingService {
     /// with `billing_prefs/invoice_numbering`, and the invoices they already
     /// issued keep the numbers they have, because a number is a stored string
     /// on the row it belongs to.
+    // SPEC-13.20
     async fn next_invoice_number(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -272,6 +287,7 @@ impl BillingService {
     }
 
     /// The pre-PMS-979 shape: one counter for the whole tenant, `INV-000042`.
+    // SPEC-13.20
     async fn next_tenant_invoice_number(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -318,6 +334,7 @@ impl BillingService {
     /// `amount_paid` under READ COMMITTED and the later write discards the
     /// earlier one. Every path that mutates an invoice's payment state takes
     /// this lock first, in the same order, so they queue rather than deadlock.
+    // SPEC-13.95
     async fn lock_invoice_totals(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -393,6 +410,7 @@ impl BillingService {
     /// paid, and stamping it would put a payment date on money nobody sent, so
     /// a fully credited invoice reads `paid` with no payment date - which is
     /// the honest pair: nothing is owed and nobody paid.
+    // SPEC-13.94
     async fn recompute_invoice_balance(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -463,6 +481,7 @@ impl BillingService {
     /// `update_invoice` does, and deliberately NOT through
     /// `recompute_invoice_balance`: that derives `status` for a payment event
     /// and its fallback arm is `sent`, which would flip a draft.
+    // SPEC-13.24, SPEC-13.25
     async fn apply_tax(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -521,6 +540,7 @@ impl BillingService {
 
     /// PMS-1029: the tenant's active default rate, if it has one. Shared with
     /// quotes (PMS-1038).
+    // SPEC-13.24
     pub(crate) async fn default_tax_rate(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -538,6 +558,7 @@ impl BillingService {
     /// PMS-1029: a `tax_rate_id` must name an active rate in the caller's
     /// tenant. An FK check bypasses RLS, so a foreign id would satisfy the
     /// constraint and link silently (the PMS-333 reason for payment terms).
+    // SPEC-13.24
     pub(crate) async fn assert_tax_rate_in_tenant(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -558,6 +579,7 @@ impl BillingService {
         })
     }
 
+    // SPEC-13.19
     async fn assert_payment_term_in_tenant(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -592,6 +614,7 @@ impl BillingService {
     /// the quote flow asks the same question and two copies would drift on
     /// what "a contact of this company" means. This stays as the name the
     /// invoice paths already call.
+    // SPEC-13.103
     async fn assert_billing_contact_for_company(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -617,6 +640,7 @@ impl BillingService {
     /// Only an ACTIVE default is consulted. A retired default is an operator
     /// forgetting to move the flag, and linking new invoices to a term that
     /// no longer appears in the picker would be surprising.
+    // SPEC-13.21
     pub(crate) async fn resolve_due_date(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -707,6 +731,7 @@ impl BillingService {
 
     /// Fill in `company_name` on a batch of invoice responses (PMS-186), and
     /// `billing_contact_name` beside it (PMS-1173).
+    // SPEC-13.13, SPEC-13.15
     async fn enrich_invoices(
         &self,
         tenant_id: TenantId,
@@ -750,6 +775,7 @@ impl BillingService {
     /// yields the first name alone rather than a trailing space, and a contact
     /// with neither yields nothing, which reads the same as having no billing
     /// contact at all - the honest answer, since a nameless row names nobody.
+    // SPEC-13.15
     async fn contact_name_map(
         &self,
         tenant_id: TenantId,
@@ -781,6 +807,7 @@ impl BillingService {
 
     /// Fill in `company_name` and `invoice_number` on a batch of payment
     /// responses (PMS-186).
+    // SPEC-13.88
     async fn enrich_payments(
         &self,
         tenant_id: TenantId,
@@ -824,7 +851,7 @@ impl BillingService {
         Self {
             db,
             encryption_key,
-            http: reqwest::Client::new(),
+            http: default_billing_http_client(),
             mailer: None,
             portal_origin: None,
             secrets,
@@ -847,7 +874,7 @@ impl BillingService {
         Self {
             db,
             encryption_key,
-            http: reqwest::Client::new(),
+            http: default_billing_http_client(),
             mailer: Some(mailer),
             portal_origin: Some(portal_origin),
             secrets,
@@ -897,6 +924,7 @@ impl BillingService {
     /// error means it does not, and no local row may be written, which
     /// is why this runs before the transaction opens rather than inside
     /// it.
+    // SPEC-13.26
     async fn issue_externally(
         &self,
         tenant_id: TenantId,
@@ -919,6 +947,7 @@ impl BillingService {
     /// their totals in the browser. Uses the same filter as `list_invoices`
     /// (including the overdue-in-tenant-day predicate) so a widget asking
     /// for "sent + overdue" gets the number the list would show.
+    // SPEC-13.9, SPEC-13.10
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn summarize_invoices(
         &self,
@@ -940,8 +969,11 @@ impl BillingService {
             idx += 1;
         }
         if filter.q.is_some() {
+            // PMS-1660: `ESCAPE '\'` pairs with the backslash-escaped `%` and
+            // `_` the pattern below carries so a literal metacharacter in the
+            // caller's needle is matched literally.
             conds.push(format!(
-                "(invoice_number ILIKE ${idx} OR po_number ILIKE ${idx})"
+                "(invoice_number ILIKE ${idx} ESCAPE '\\' OR po_number ILIKE ${idx} ESCAPE '\\')"
             ));
             idx += 1;
         }
@@ -973,7 +1005,10 @@ impl BillingService {
             q = q.bind(cid);
         }
         if let Some(qstr) = &filter.q {
-            q = q.bind(format!("%{qstr}%"));
+            q = q.bind(format!(
+                "%{}%",
+                crate::utils::text::escape_like_wildcards(qstr)
+            ));
         }
         if filter.overdue.is_some() {
             q = q.bind(today);
@@ -985,6 +1020,7 @@ impl BillingService {
     /// PMS-35: paginated + filterable invoice list. `lines` is left
     /// `None` on list rollups — the customer-facing UI fetches lines
     /// only when expanding a row.
+    // SPEC-13.7, SPEC-13.10, SPEC-13.11, SPEC-13.15
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_invoices(
         &self,
@@ -1022,11 +1058,13 @@ impl BillingService {
             count_idx += 1;
         }
         if filter.q.is_some() {
+            // PMS-1660: `ESCAPE '\'` on both the data and count branches so a
+            // literal `%` or `_` in the needle is matched literally.
             data_conds.push(format!(
-                "(invoice_number ILIKE ${data_idx} OR po_number ILIKE ${data_idx})"
+                "(invoice_number ILIKE ${data_idx} ESCAPE '\\' OR po_number ILIKE ${data_idx} ESCAPE '\\')"
             ));
             count_conds.push(format!(
-                "(invoice_number ILIKE ${count_idx} OR po_number ILIKE ${count_idx})"
+                "(invoice_number ILIKE ${count_idx} ESCAPE '\\' OR po_number ILIKE ${count_idx} ESCAPE '\\')"
             ));
             data_idx += 1;
             count_idx += 1;
@@ -1104,7 +1142,7 @@ impl BillingService {
             cq = cq.bind(ctid);
         }
         if let Some(ref s) = filter.q {
-            let pattern = format!("%{s}%");
+            let pattern = format!("%{}%", crate::utils::text::escape_like_wildcards(s));
             q = q.bind(pattern.clone());
             cq = cq.bind(pattern);
         }
@@ -1116,7 +1154,10 @@ impl BillingService {
         let rows = q.fetch_all(&mut *tx).await?;
         let total = cq.fetch_one(&mut *tx).await?;
         drop(tx);
-        let mut resp: Vec<InvoiceResponse> = rows.into_iter().map(Into::into).collect();
+        let mut resp = rows
+            .into_iter()
+            .map(InvoiceResponse::try_from)
+            .collect::<Result<Vec<_>, _>>()?;
         for invoice in &mut resp {
             invoice.mark_overdue(today);
         }
@@ -1130,6 +1171,7 @@ impl BillingService {
     /// `subtotal = sum(line.total)` and `total = subtotal + tax -
     /// discount`. `balance_due` is initialised to `total`; payments
     /// move it down via PMS-39.
+    // SPEC-13.19, SPEC-13.22, SPEC-13.23, SPEC-13.26
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_invoice(
         &self,
@@ -1494,11 +1536,11 @@ impl BillingService {
     /// entries are flipped to `billing_status = 'billed'` with their
     /// `invoice_id` set, inside the SAME transaction.
     ///
-    /// Tax is left at 0: the existing `create_invoice` does not apply a
-    /// tax rate automatically (callers pass `tax_amount` explicitly), so
-    /// this path mirrors that and leaves tax to a follow-up edit via
-    /// `update_invoice`. Recurring contract-item billing is out of scope
-    /// (depends on the unmerged PMS-64) and is a follow-up.
+    /// Tax is applied through `apply_tax` over every line (time and mileage
+    /// lines are taxable): the request's `tax_rate_id` when named, else the
+    /// tenant's active default rate, else none. Recurring contract-item
+    /// billing is a separate path, [`Self::generate_due_recurring_invoices`].
+    // SPEC-13.22, SPEC-13.27, SPEC-13.28, SPEC-13.30, SPEC-13.31, SPEC-13.32, SPEC-13.33
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_invoice_from_time_entries(
         &self,
@@ -1894,8 +1936,8 @@ impl BillingService {
     ///
     /// For each `active`, non-`one_time` contract in the tenant that is
     /// due for its current billing period as of `now` and carries at
-    /// least one recurring item (`recurring_service` / `retainer`), this
-    /// creates one draft invoice whose lines mirror those items (name,
+    /// least one billable item (`billing_rule` of `every_period`, or `once`
+    /// and not yet billed), this creates one draft invoice whose lines mirror those items (name,
     /// quantity, unit_price). Idempotency is enforced by the
     /// `contract_invoice_runs` ledger: a row keyed UNIQUE on
     /// `(tenant_id, contract_id, period_start)` is inserted in the SAME
@@ -1912,16 +1954,17 @@ impl BillingService {
     /// non-`active` (draft/expired/cancelled/renewed) contracts,
     /// contracts whose `start_date` is in the future, contracts past
     /// their `end_date` for the computed period, and contracts with no
-    /// recurring items.
+    /// billable items.
     ///
     /// Reuses the same gapless `invoice_sequences` row-lock and
     /// invoice + invoice_lines write path as [`create_invoice`], plus
-    /// the in-transaction audit row. Tax / discount are left at 0,
-    /// matching the other invoice-creation paths.
+    /// the in-transaction audit row. The default tenant tax rate is applied
+    /// through `apply_tax` (no rate is named on this path); discount is 0.
     ///
     /// `now` is injected so tests (and the scheduler) drive periods
     /// deterministically. Returns the ids of invoices actually created
     /// this run (periods already billed contribute nothing). Tenant-scoped.
+    // SPEC-13.34, SPEC-13.35, SPEC-13.36
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn generate_due_recurring_invoices(
         &self,
@@ -2050,6 +2093,7 @@ impl BillingService {
     /// tick. A failure for one tenant is logged and skipped so a single
     /// bad tenant cannot stall the whole run. `now` is injected (the
     /// scheduler passes `Utc::now`).
+    // SPEC-13.41
     #[tracing::instrument(skip_all)]
     pub async fn generate_due_recurring_invoices_all_tenants(
         &self,
@@ -2096,6 +2140,7 @@ impl BillingService {
     /// gets its own transaction: one contract's conflict / empty-items
     /// skip never rolls back another contract's invoice.
     /// PMS-1037: every tenant's overdue reminders, once an hour.
+    // SPEC-13.43
     pub async fn send_due_reminders_all_tenants(&self, now: DateTime<Utc>) -> AppResult<u64> {
         let tenant_ids: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM tenants")
             .fetch_all(self.db.migrator_pool())
@@ -2145,6 +2190,7 @@ impl BillingService {
     /// open, so an SMTP round trip never holds a tenant connection (or the
     /// invoice_reminders row locks) for the whole batch. A failed send
     /// releases its own claim in its own short transaction.
+    // SPEC-13.44, SPEC-13.47, SPEC-13.48, SPEC-13.49, SPEC-13.50
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn send_due_reminders(
         &self,
@@ -2162,7 +2208,23 @@ impl BillingService {
 
         let org = crate::modules::tenants::OrgIdentity::load(&self.db, tenant_id).await?;
         let contact_line = org.contact_line("Questions about this invoice?", None);
-        let gateway = matches!(self.has_active_gateway(tenant_id).await, Ok(true));
+        // PMS-1660 finding: the old `matches!(.., Ok(true))` dropped
+        // the gateway-check error silently, so a transient DB fault
+        // would drop the pay link from every reminder in this sweep
+        // with no log. The sibling in `email_invoice` logs it; mirror
+        // that here. A failed check still falls back to "no gateway"
+        // (safer than sending a half-baked pay link).
+        let gateway = match self.has_active_gateway(tenant_id).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::warn!(
+                    tenant_id = %tenant_id,
+                    error = ?e,
+                    "send_due_reminders: has_active_gateway failed; sending without pay link"
+                );
+                false
+            }
+        };
 
         // PMS-1381 (F4): one batch lookup for every distinct company in this
         // sweep instead of one `company_portal_id` transaction per claim.
@@ -2242,6 +2304,7 @@ impl BillingService {
     /// `invoice_reminders` row. Returns only the invoices that were actually
     /// claimed (an invoice already reminded for this offset today is skipped,
     /// same as before).
+    // SPEC-13.45, SPEC-13.46, SPEC-13.47
     async fn claim_due_reminders(
         &self,
         tenant_id: TenantId,
@@ -2341,6 +2404,7 @@ impl BillingService {
         Ok(claims)
     }
 
+    // SPEC-13.25, SPEC-13.37, SPEC-13.38, SPEC-13.39, SPEC-13.40
     #[allow(clippy::too_many_arguments)]
     async fn generate_one_recurring_invoice(
         &self,
@@ -2567,6 +2631,7 @@ impl BillingService {
 
     /// PMS-41: list all tax rates for the tenant. Includes inactive
     /// ones so admins can see history; filter client-side as needed.
+    // SPEC-13.51
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_tax_rates(
         &self,
@@ -2598,6 +2663,7 @@ impl BillingService {
 
     /// PMS-41: create a tax rate. If `is_default = true`, demote any
     /// existing default first so only one rate is the tenant default.
+    // SPEC-13.52
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_tax_rate(
         &self,
@@ -2658,6 +2724,7 @@ impl BillingService {
     }
 
     /// PMS-41: update a tax rate. Same default-demote behaviour as create.
+    // SPEC-13.53
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn update_tax_rate(
         &self,
@@ -2738,6 +2805,7 @@ impl BillingService {
     }
 
     /// PMS-41: delete a tax rate.
+    // SPEC-13.54
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn delete_tax_rate(
         &self,
@@ -2755,12 +2823,23 @@ impl BillingService {
         .bind(id)
         .fetch_optional(&mut *tx)
         .await?;
-        let affected = sqlx::query("DELETE FROM tax_rates WHERE tenant_id = $1 AND id = $2")
+        let result = sqlx::query("DELETE FROM tax_rates WHERE tenant_id = $1 AND id = $2")
             .bind(tenant_id)
             .bind(id)
             .execute(&mut *tx)
-            .await?
-            .rows_affected();
+            .await;
+        let affected = match result {
+            Ok(r) => r.rows_affected(),
+            Err(e) => {
+                // An invoice still references this rate (FK 23503): 409, not 500.
+                if e.as_database_error().and_then(|d| d.code()).as_deref() == Some("23503") {
+                    return Err(AppError::Conflict(
+                        "Tax rate is referenced by invoices".to_string(),
+                    ));
+                }
+                return Err(e.into());
+            }
+        };
         if affected == 0 {
             return Err(AppError::NotFound("Tax rate".to_string()));
         }
@@ -2784,6 +2863,7 @@ impl BillingService {
     /// jurisdiction key (e.g. "US-CA", "EU-DE"). Returns the active
     /// rate for the supplied name, or the tenant's default if no name
     /// matches.
+    // SPEC-13.55
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn lookup_tax_rate(
         &self,
@@ -2826,6 +2906,7 @@ impl BillingService {
     /// non-secret metadata plus `configured` (whether a secret is stored). The
     /// decrypted config is never returned; decryption stays server-internal for
     /// actual gateway calls.
+    // SPEC-13.60, SPEC-13.61
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_payment_gateways(
         &self,
@@ -2889,9 +2970,15 @@ impl BillingService {
                     Vec::new()
                 }
             };
+            let provider = parse_stored(
+                GatewayProvider::from_str(&r.provider),
+                "gateway provider",
+                &r.provider,
+                r.id,
+            )?;
             gateways.push(PaymentGatewayConfigResponse {
                 id: r.id,
-                provider: GatewayProvider::from_str(&r.provider).unwrap_or(GatewayProvider::Stripe),
+                provider,
                 is_active: r.is_active,
                 is_test_mode: r.is_test_mode,
                 configured,
@@ -2910,6 +2997,7 @@ impl BillingService {
     /// stored secret; when omitted it preserves the existing secret (and is
     /// required when creating a gateway for the first time). The decrypted
     /// secret is never echoed back.
+    // SPEC-13.62, SPEC-13.63, SPEC-13.64, SPEC-13.65
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn upsert_payment_gateway(
         &self,
@@ -3164,6 +3252,7 @@ impl BillingService {
     }
 
     /// PMS-40: delete a payment gateway config. No-op if absent.
+    // SPEC-13.66
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn delete_payment_gateway(
         &self,
@@ -3240,6 +3329,7 @@ impl BillingService {
     /// missing-gateway `None`. The row asserts a credential exists; if it does
     /// not, something moved half-way, and answering "not configured" would turn
     /// that into a payment integration that silently switched itself off.
+    // SPEC-13.68
     async fn gateway_plaintext(
         &self,
         tenant_id: Uuid,
@@ -3270,6 +3360,7 @@ impl BillingService {
     /// An `Err` from the store is not fatal to the caller: a gateway whose
     /// credential cannot be read still has a row to list, and the caller
     /// answers an empty field list rather than failing the whole read.
+    // SPEC-13.60
     async fn credential_state(
         &self,
         tenant_id: Uuid,
@@ -3283,12 +3374,24 @@ impl BillingService {
         let plaintext = self
             .gateway_plaintext(tenant_id, provider_id, config_encrypted)
             .await?;
-        let stored: serde_json::Value = serde_json::from_str(&plaintext).unwrap_or(
-            // A blob that does not parse describes no fields. It is not an
-            // error here: `from_config` is what refuses it, with the message
-            // the admin needs, and this read exists to help them see why.
-            serde_json::Value::Null,
-        );
+        // PMS-1660 finding: a stored blob that did not parse used to
+        // read as "no fields stored" with no log, so an admin with a
+        // corrupt credential blob saw an empty list and had nothing to
+        // grep. Keep the fallback (the read exists to help them see
+        // why `from_config` refused it) but WARN with the provider id
+        // + decode error.
+        let stored: serde_json::Value = match serde_json::from_str(&plaintext) {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::warn!(
+                    provider_id = provider_id,
+                    tenant_id = %tenant_id,
+                    error = %e,
+                    "credential_state: stored gateway credential blob failed to decode; reading as empty"
+                );
+                serde_json::Value::Null
+            }
+        };
         Ok(specs
             .iter()
             .map(|spec| {
@@ -3317,6 +3420,7 @@ impl BillingService {
     /// discriminator) is reported as a single failed check rather than an
     /// error, because that IS the answer to "does this configuration work" and
     /// it is the one an admin most needs spelled out.
+    // SPEC-13.67
     pub async fn check_payment_gateway(
         &self,
         tenant_id: TenantId,
@@ -3418,6 +3522,7 @@ impl BillingService {
     /// without it - what every existing caller sends - and absent with several
     /// active is a request the server cannot answer, so it says so with the
     /// choices in the message rather than picking for the customer.
+    // SPEC-13.73
     fn pick_serveable(
         rows: Vec<(String, Option<String>)>,
         requested: Option<&str>,
@@ -3456,6 +3561,7 @@ impl BillingService {
     /// MAPPS-674: `pub` so the payment-methods service can build the same
     /// provider adapter the invoice pay path does, without a second reader
     /// of the encrypted credential.
+    // SPEC-13.73, SPEC-13.81
     pub async fn active_provider(
         &self,
         tenant_id: TenantId,
@@ -3578,6 +3684,7 @@ impl BillingService {
     ///
     /// It costs one secret read per active row, on a path that runs when an
     /// invoice is opened. That is the price of the answer being true.
+    // SPEC-13.74
     async fn usable_providers(
         &self,
         tenant_id: TenantId,
@@ -3656,6 +3763,7 @@ impl BillingService {
     /// away from is refused with no row; it is stated here rather than
     /// discovered. Trimming old rows on insert was considered and rejected for
     /// the same reason: it would let noise evict the history this exists for.
+    // SPEC-13.71
     #[allow(clippy::too_many_arguments)]
     pub async fn record_webhook_delivery(
         &self,
@@ -3697,6 +3805,7 @@ impl BillingService {
     /// this endpoint" is the single most informative sentence on the page when
     /// a payment did not record, and it is the one the application could not
     /// say before.
+    // SPEC-13.70
     pub async fn list_webhook_deliveries(
         &self,
         tenant_id: TenantId,
@@ -3731,6 +3840,7 @@ impl BillingService {
     /// single credential lookup runs on the BYPASSRLS `migrator_pool`, keyed by
     /// the `tenant_id` from the webhook URL path. `payment_gateway_configs` is
     /// RLS-covered and would fail closed on the unprivileged app pool here.
+    // SPEC-13.72
     pub async fn provider_for_webhook(
         &self,
         tenant_id: Uuid,
@@ -3764,6 +3874,7 @@ impl BillingService {
     /// invoice has nothing left to pay, or when the invoice is draft, pending,
     /// void, or written off. The payer is redirected to the returned `url`;
     /// the payment is reconciled later by the webhook, not by this call.
+    // SPEC-13.79, SPEC-13.80, SPEC-13.81
     pub async fn create_invoice_checkout_session(
         &self,
         tenant_id: TenantId,
@@ -3899,6 +4010,7 @@ impl BillingService {
     /// is accepted no matter which provider the customer eventually clicks;
     /// no active gateway falls back to [`DEFAULT_MIN_PARTIAL_AMOUNT`], the
     /// same value the pay endpoint would then reject the mint against.
+    // SPEC-13.77
     pub async fn min_partial_amount_across_active(
         &self,
         tenant_id: TenantId,
@@ -3921,6 +4033,7 @@ impl BillingService {
     /// clamps up to another provider's higher minimum on a dual-provider
     /// tenant, because by this point the payment is committed to the one
     /// gateway named.
+    // SPEC-13.77
     async fn provider_min_partial_amount(
         &self,
         tenant_id: TenantId,
@@ -3960,6 +4073,7 @@ impl BillingService {
     /// it answers is which tenant this is. It runs on the migrator pool for
     /// that reason and returns a tenant id and nothing else; every read and
     /// write after it is scoped to the tenant it returned.
+    // SPEC-13.86
     pub async fn tenant_for_external_organisation(
         &self,
         provider: &str,
@@ -3984,6 +4098,7 @@ impl BillingService {
     /// and `currency` come back with it because the caller is about to
     /// record what the provider collected, and both are what that record
     /// needs.
+    // SPEC-13.86
     pub async fn delegated_invoice(
         &self,
         tenant_id: TenantId,
@@ -4021,6 +4136,7 @@ impl BillingService {
     /// invoice (`external_provider IS NULL`) matches nothing. No
     /// `voided_by_id`, because no person did this; `void_reason` says who
     /// did.
+    // SPEC-13.87
     pub async fn void_delegated_invoice(
         &self,
         tenant_id: TenantId,
@@ -4081,6 +4197,7 @@ impl BillingService {
         Ok(true)
     }
 
+    // SPEC-13.83, SPEC-13.84
     #[allow(clippy::too_many_arguments)]
     pub async fn record_gateway_payment(
         &self,
@@ -4091,7 +4208,7 @@ impl BillingService {
         amount: Decimal,
         currency: &str,
         raw: &serde_json::Value,
-    ) -> AppResult<bool> {
+    ) -> AppResult<GatewayPaymentOutcome> {
         // PMS-1235: the resolved provider decides the recorded method, not a
         // literal that assumed every gateway was Stripe. A provider this
         // build does not recognise as a payment method still needs a value
@@ -4111,7 +4228,7 @@ impl BillingService {
         else {
             // Invoice deleted between checkout and webhook. Nothing to
             // reconcile; report handled so the provider stops retrying.
-            return Ok(false);
+            return Ok(GatewayPaymentOutcome::Refused);
         };
         // PMS-999: the webhook twin of the guard in `create_payment`. It
         // should be unreachable, because `create_invoice_checkout_session`
@@ -4130,7 +4247,7 @@ impl BillingService {
                 provider_id,
                 "gateway payment for an invoice that was never sent; not recording it"
             );
-            return Ok(false);
+            return Ok(GatewayPaymentOutcome::Refused);
         }
 
         // PMS-1468: the webhook twin of `create_payment`'s overpayment guard
@@ -4151,7 +4268,7 @@ impl BillingService {
                 provider_id,
                 "gateway payment exceeds invoice balance due; not recording it"
             );
-            return Ok(false);
+            return Ok(GatewayPaymentOutcome::Refused);
         }
 
         let payment_id = Uuid::new_v4();
@@ -4182,7 +4299,7 @@ impl BillingService {
 
         let Some(payment_id) = inserted else {
             // Already recorded by a prior delivery. Idempotent no-op.
-            return Ok(false);
+            return Ok(GatewayPaymentOutcome::AlreadyRecorded);
         };
 
         Self::recompute_invoice_balance(&mut tx, tenant_id, invoice_id).await?;
@@ -4211,7 +4328,7 @@ impl BillingService {
         .await?;
 
         tx.commit().await?;
-        Ok(true)
+        Ok(GatewayPaymentOutcome::Recorded)
     }
 
     /// PMS-711: record one or more refunds from a verified `charge.refunded`
@@ -4222,6 +4339,7 @@ impl BillingService {
     /// for a charge mokosh never recorded is a logged no-op (the provider may
     /// refund a payment taken outside mokosh). Recomputes the invoice's net
     /// payment state after inserting.
+    // SPEC-13.85
     pub async fn record_gateway_refunds(
         &self,
         tenant_id: TenantId,
@@ -4234,15 +4352,15 @@ impl BillingService {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
 
         // Resolve the payment this charge refers to, and its invoice.
-        let payment: Option<(Uuid, Option<Uuid>)> = sqlx::query_as(
-            "SELECT id, invoice_id FROM payments \
+        let payment: Option<(Uuid, Option<Uuid>, Decimal)> = sqlx::query_as(
+            "SELECT id, invoice_id, amount FROM payments \
              WHERE tenant_id = $1 AND gateway_transaction_id = $2",
         )
         .bind(tenant_id)
         .bind(provider_reference)
         .fetch_optional(&mut *tx)
         .await?;
-        let Some((payment_id, invoice_id)) = payment else {
+        let Some((payment_id, invoice_id, payment_amount)) = payment else {
             tracing::warn!(
                 target: "mokosh_server.billing",
                 %provider_reference,
@@ -4258,6 +4376,34 @@ impl BillingService {
         }
 
         for refund in refunds {
+            // A refund cannot return more than the payment took: capped to what
+            // remains so amount_paid never goes negative, and logged because the
+            // provider and Mokosh now disagree.
+            let already_refunded: Decimal = sqlx::query_scalar(
+                "SELECT COALESCE(SUM(amount), 0) FROM payment_refunds \
+                 WHERE tenant_id = $1 AND payment_id = $2 AND provider_reference <> $3",
+            )
+            .bind(tenant_id)
+            .bind(payment_id)
+            .bind(&refund.provider_reference)
+            .fetch_one(&mut *tx)
+            .await?;
+            let remaining = (payment_amount - already_refunded).max(Decimal::ZERO);
+            let amount = if refund.amount > remaining {
+                tracing::error!(
+                    %payment_id,
+                    refund_reference = %refund.provider_reference,
+                    refund_amount = %refund.amount,
+                    %remaining,
+                    "gateway refund exceeds what is left of the payment; capping it"
+                );
+                remaining
+            } else {
+                refund.amount
+            };
+            if amount <= Decimal::ZERO {
+                continue;
+            }
             sqlx::query(
                 r#"
                 INSERT INTO payment_refunds (
@@ -4272,7 +4418,7 @@ impl BillingService {
             .bind(tenant_id)
             .bind(payment_id)
             .bind(invoice_id)
-            .bind(refund.amount)
+            .bind(amount)
             .bind(currency)
             .bind(provider_id)
             .bind(&refund.provider_reference)
@@ -4308,6 +4454,7 @@ impl BillingService {
 
     /// PMS-39: list payments. Optional filter on invoice_id and/or
     /// company_id.
+    // SPEC-13.88
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_payments(
         &self,
@@ -4368,7 +4515,10 @@ impl BillingService {
         let rows = q.fetch_all(&mut *tx).await?;
         let total = cq.fetch_one(&mut *tx).await?;
         drop(tx);
-        let mut resp: Vec<PaymentResponse> = rows.into_iter().map(Into::into).collect();
+        let mut resp = rows
+            .into_iter()
+            .map(PaymentResponse::try_from)
+            .collect::<Result<Vec<_>, _>>()?;
         self.enrich_payments(tenant_id, &mut resp).await?;
         Ok((resp, total as u64))
     }
@@ -4377,6 +4527,7 @@ impl BillingService {
     /// invoice's `amount_paid` is bumped and `balance_due` recomputed
     /// in the same transaction; the status moves to `paid` (or
     /// `partially_paid`) accordingly.
+    // SPEC-13.90, SPEC-13.91
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_payment(
         &self,
@@ -4532,6 +4683,7 @@ impl BillingService {
     /// right call for unposted payments; once a payment has been
     /// posted to accounting it should be voided through a credit
     /// note instead - which is out of scope for this commit.
+    // SPEC-13.92
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn delete_payment(
         &self,
@@ -4601,6 +4753,8 @@ impl BillingService {
     /// `InvoiceStatus::is_frozen` invoices (sent, paid, partially paid,
     /// void, written off) - correction goes through a credit note,
     /// which is out of scope for this commit.
+    // SPEC-13.25, SPEC-13.96, SPEC-13.97, SPEC-13.98, SPEC-13.99, SPEC-13.100, SPEC-13.101, SPEC-13.102, SPEC-13.105,
+    // SPEC-13.106, SPEC-13.107, SPEC-13.108, SPEC-13.109, SPEC-13.111, SPEC-13.112, SPEC-13.113
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn update_invoice(
         &self,
@@ -4655,7 +4809,20 @@ impl BillingService {
         // one of those columns NULL, a row neither dedicated endpoint could
         // then reach: `is_frozen` blocked this method, and `write_off_invoice`
         // requires `sent` or `partially_paid`.
+        // `paid` and `partially_paid` are derived from payment rows by
+        // `recompute_invoice_balance`, so setting them here would claim money
+        // no payment backs.
         if let Some(status) = request.status {
+            if matches!(status, InvoiceStatus::Paid | InvoiceStatus::PartiallyPaid) {
+                return Err(AppError::validation(
+                    "status cannot be set to paid or partially_paid here",
+                    vec![FieldError::new(
+                        "status",
+                        "paid and partially_paid follow from recorded payments; record a payment instead of setting the status",
+                        "invalid_status_transition",
+                    )],
+                ));
+            }
             if matches!(status, InvoiceStatus::Void | InvoiceStatus::WrittenOff) {
                 return Err(AppError::validation(
                     "status cannot be set to void or written_off here",
@@ -4705,7 +4872,12 @@ impl BillingService {
         let Some((amount_paid, locked_status)) = locked else {
             return Err(AppError::NotFound("Invoice".to_string()));
         };
-        let locked_status = InvoiceStatus::from_str(&locked_status).unwrap_or(InvoiceStatus::Draft);
+        let locked_status = parse_stored(
+            InvoiceStatus::from_str(&locked_status),
+            "invoice status",
+            &locked_status,
+            invoice_id,
+        )?;
         if locked_status.is_frozen() {
             return Err(AppError::Conflict(format!(
                 "Invoice in status '{}' cannot be edited",
@@ -4848,8 +5020,12 @@ impl BillingService {
                         .to_string(),
                 ));
             };
-            let original_status =
-                InvoiceStatus::from_str(&original.status).unwrap_or(InvoiceStatus::Draft);
+            let original_status = parse_stored(
+                InvoiceStatus::from_str(&original.status),
+                "invoice status",
+                &original.status,
+                invoice_id,
+            )?;
             if !matches!(original_status, InvoiceStatus::Sent)
                 || original.amount_paid > Decimal::ZERO
                 || original.amount_credited > Decimal::ZERO
@@ -5408,6 +5584,7 @@ impl BillingService {
     ///
     /// `to` goes through [`Self::assert_company_in_tenant`] (PMS-1367): an FK
     /// check bypasses RLS, so another tenant's company id would satisfy it.
+    // SPEC-13.104
     async fn assert_draft_can_move_company(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -5419,9 +5596,11 @@ impl BillingService {
         let to_name = Self::assert_company_in_tenant(&mut *tx, tenant_id, to).await?;
         // The company it is on now: present by construction, so a missing row
         // is a deleted company rather than a bad request.
-        let from_name = Self::assert_company_in_tenant(&mut *tx, tenant_id, from)
-            .await
-            .unwrap_or_else(|_| "its current company".to_string());
+        let from_name = match Self::assert_company_in_tenant(&mut *tx, tenant_id, from).await {
+            Ok(name) => name,
+            Err(AppError::Validation { .. }) => "its current company".to_string(),
+            Err(e) => return Err(e),
+        };
 
         #[derive(sqlx::FromRow)]
         struct Holds {
@@ -5497,6 +5676,7 @@ impl BillingService {
     /// guard does not pick one either. `Err` is the sentence the operator
     /// sees, naming the company and what is missing, because "no recipient"
     /// is a state of the company rather than of the request.
+    // SPEC-13.105
     async fn resolve_invoice_recipient(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -5557,6 +5737,7 @@ impl BillingService {
     /// The logo store is built from the environment here rather than injected,
     /// the way every other consumer of `crate::storage` does it, so this does
     /// not widen a constructor that four call sites already use.
+    // SPEC-13.106
     async fn freeze_issuer(
         tx: &mut crate::db::TenantTransaction<'_>,
         tenant_id: TenantId,
@@ -5570,8 +5751,24 @@ impl BillingService {
         // A branding document that will not destructure is an empty one, not a
         // failure: an unreadable logo colour must not stop an invoice being
         // sent.
+        //
+        // PMS-1660 finding: the old `unwrap_or_default()` was silent, so
+        // a drift between the stored JSONB and `TenantBranding` only
+        // showed up as "invoice looks odd" with nothing to grep. Keep
+        // the fallback (per the comment above), WARN with the tenant
+        // id + decode error so an operator can trace the drift back.
         let branding: mokosh_types::tenants::TenantBranding =
-            serde_json::from_value(branding).unwrap_or_default();
+            match serde_json::from_value(branding.clone()) {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::warn!(
+                        tenant_id = %tenant_id,
+                        error = %e,
+                        "freeze_issuer: tenants.branding failed to decode; freezing with default"
+                    );
+                    Default::default()
+                }
+            };
         let logos = crate::modules::tenants::logo::TenantLogoStore::new(
             crate::modules::tenants::logo::TenantLogoConfig::from_env()?,
         );
@@ -5587,6 +5784,7 @@ impl BillingService {
     /// when there is not - which is every invoice sent before PMS-911, and
     /// every draft. A draft resolving live is right: it has not been sent, so
     /// there is nothing to preserve yet.
+    // SPEC-13.133
     pub async fn invoice_issuer(
         &self,
         tenant_id: TenantId,
@@ -5602,8 +5800,23 @@ impl BillingService {
         .await?
         .flatten();
         if let Some(value) = snapshot {
-            if let Ok(issuer) = serde_json::from_value(value) {
-                return Ok(issuer);
+            // PMS-1660 finding: a frozen snapshot that failed to
+            // decode used to fall through to live branding silently,
+            // so a sent invoice could reprint under a different
+            // identity than the one frozen at send time. The fallback
+            // to live stays (so the render does not 500 on an edited
+            // row), but WARN with the invoice id + decode error so
+            // the drift is findable.
+            match serde_json::from_value(value.clone()) {
+                Ok(issuer) => return Ok(issuer),
+                Err(e) => {
+                    tracing::warn!(
+                        tenant_id = %tenant_id,
+                        invoice_id = %invoice_id,
+                        error = %e,
+                        "invoice_issuer: frozen issuer_snapshot failed to decode; falling back to live branding"
+                    );
+                }
             }
         }
         let row: Option<(String, serde_json::Value)> =
@@ -5613,7 +5826,18 @@ impl BillingService {
                 .await?;
         let (name, branding) = row.ok_or_else(|| AppError::NotFound("Tenant".to_string()))?;
         let branding: mokosh_types::tenants::TenantBranding =
-            serde_json::from_value(branding).unwrap_or_default();
+            match serde_json::from_value(branding.clone()) {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::warn!(
+                        tenant_id = %tenant_id,
+                        invoice_id = %invoice_id,
+                        error = %e,
+                        "invoice_issuer: tenants.branding failed to decode; rendering with default"
+                    );
+                    Default::default()
+                }
+            };
         Ok(crate::modules::billing::issuer::resolve(&name, &branding))
     }
 
@@ -5624,6 +5848,7 @@ impl BillingService {
     /// when the document names one. A company that cannot be read resolves to
     /// "Customer" rather than failing the render, the way `company_name`
     /// already degrades to `None`.
+    // SPEC-13.134
     pub async fn bill_to(
         &self,
         tenant_id: TenantId,
@@ -5636,6 +5861,7 @@ impl BillingService {
 
     /// The same read, in a transaction the caller owns, for the documents
     /// rendered inside their issuing transaction (PMS-959).
+    // SPEC-13.134
     async fn bill_to_in_tx(
         tx: &mut crate::db::TenantTransaction<'_>,
         tenant_id: TenantId,
@@ -5730,6 +5956,7 @@ impl BillingService {
     /// `billing_contact_id` rather than from the company's current pointer, for
     /// the reason the invoice reads its own column: reassigning the billing
     /// role must not change who a document already issued says it went to.
+    // SPEC-13.134
     pub async fn credit_to(
         &self,
         tenant_id: TenantId,
@@ -5748,6 +5975,7 @@ impl BillingService {
     /// different person, and PMS-954 made it a read model that stores nothing,
     /// so it renders from today exactly as its issuer and its branding already
     /// do. There is no historical recipient for it to name.
+    // SPEC-13.134
     pub async fn statement_account(
         &self,
         tenant_id: TenantId,
@@ -5784,6 +6012,7 @@ impl BillingService {
 
     /// PMS-911: the tenant's identity as it stands now, for a document that is
     /// not snapshotted (the statement).
+    // SPEC-13.133
     pub async fn tenant_issuer(
         &self,
         tenant_id: TenantId,
@@ -5804,8 +6033,21 @@ impl BillingService {
                 .fetch_optional(&mut **tx)
                 .await?;
         let (name, branding) = row.ok_or_else(|| AppError::NotFound("Tenant".to_string()))?;
-        let branding: mokosh_types::tenants::TenantBranding =
-            serde_json::from_value(branding).unwrap_or_default();
+        // PMS-1660 finding: same shape as `invoice_issuer` above; a
+        // decode failure used to be silent. WARN with the tenant id.
+        let branding: mokosh_types::tenants::TenantBranding = match serde_json::from_value(
+            branding.clone(),
+        ) {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::warn!(
+                    tenant_id = %tenant_id,
+                    error = %e,
+                    "tenant_issuer_in_tx: tenants.branding failed to decode; rendering with default"
+                );
+                Default::default()
+            }
+        };
         Ok(crate::modules::billing::issuer::resolve(&name, &branding))
     }
 
@@ -5838,6 +6080,7 @@ impl BillingService {
     /// `postal` and `other` are available whenever the invoice's status
     /// allows sending (draft, approved). On a frozen invoice every method
     /// is unavailable with the reason the send would refuse with.
+    // SPEC-13.115
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id, invoice_id = %invoice_id))]
     pub async fn invoice_delivery_options(
         &self,
@@ -5893,6 +6136,7 @@ impl BillingService {
         })
     }
 
+    // SPEC-13.115
     async fn resolve_email_option(
         &self,
         tenant_id: TenantId,
@@ -5959,6 +6203,7 @@ impl BillingService {
     /// so the audit row survives the rollback of the one that just rolled
     /// back the send. Any failure here is logged and swallowed by the
     /// caller; the mail error itself is still what the caller returns.
+    // SPEC-13.108
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id, invoice_id = %invoice_id))]
     async fn record_invoice_send_failed(
         &self,
@@ -5991,6 +6236,7 @@ impl BillingService {
         Ok(())
     }
 
+    // SPEC-13.108, SPEC-13.110
     async fn email_invoice(
         &self,
         tenant_id: TenantId,
@@ -6081,6 +6327,7 @@ impl BillingService {
     /// `None`. The rows are the customer-safe subset (see
     /// [`InvoiceLedgerPayment`]); the staff `/payments` list keeps the
     /// notes and gateway columns.
+    // SPEC-13.6, SPEC-13.93
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id, invoice_id = %invoice_id))]
     pub async fn invoice_ledger(
         &self,
@@ -6138,6 +6385,7 @@ impl BillingService {
         })
     }
 
+    // SPEC-13.12
     pub async fn get_invoice(
         &self,
         tenant_id: TenantId,
@@ -6162,6 +6410,7 @@ impl BillingService {
     /// those past its date); refused with a 409 naming the status from `draft`
     /// (delete it), `paid`, `void` and `written_off`. No reversal in v1: if one
     /// is needed it is its own decision with its own audit shape.
+    // SPEC-13.17, SPEC-13.116
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn write_off_invoice(
         &self,
@@ -6183,7 +6432,12 @@ impl BillingService {
         let Some((invoice_number, status, balance_due)) = row else {
             return Err(AppError::NotFound("Invoice".to_string()));
         };
-        let status = InvoiceStatus::from_str(&status).unwrap_or(InvoiceStatus::Draft);
+        let status = parse_stored(
+            InvoiceStatus::from_str(&status),
+            "invoice status",
+            &status,
+            invoice_id,
+        )?;
         if !matches!(status, InvoiceStatus::Sent | InvoiceStatus::PartiallyPaid) {
             return Err(AppError::Conflict(format!(
                 "Invoice {invoice_number} cannot be written off in status '{}'",
@@ -6244,30 +6498,6 @@ impl BillingService {
         Ok(invoice)
     }
 
-    /// PMS-1333: void an invoice. The document never stood.
-    ///
-    /// The other half of the credit-note fix: `void` had no writer of its own,
-    /// only the arm in [`Self::recompute_invoice_balance`] that fired when
-    /// credits covered an invoice's total, and three comments (here, in
-    /// `update_invoice`, and in the refusal `update_invoice` returns) named a
-    /// `void_invoice` that did not exist. PMS-1227 then closed the one path a
-    /// client had, `PUT /invoices/{id}` with `{"status":"void"}`, so voiding a
-    /// draft answered 422 and pointed at this method. This is it.
-    ///
-    /// Allowed from `draft` and `pending` only, and that bound is the product
-    /// rule rather than a cautious default: once an invoice is `sent` the
-    /// customer holds a copy and can quote its number back, so it is frozen
-    /// (`InvoiceStatus::is_frozen`) and its correction is a credit note
-    /// (PMS-953), which is what `locked_invoice_note` on the client already
-    /// tells the operator. Refused with a 409 naming the status from
-    /// everything else.
-    ///
-    /// Unlike a write-off (PMS-1036) this freezes no amount. A write-off
-    /// forgives a debt that was genuinely owed, so the balance at that moment
-    /// is the number the books need; a void says nothing was ever owed, and an
-    /// invoice that never left `draft` or `pending` has no payments, no
-    /// credits and no statement line to reconcile against.
-    #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     /// PMS-1334: amend a sent invoice, which means replace it rather than edit
     /// it. Answers the new DRAFT.
     ///
@@ -6300,6 +6530,7 @@ impl BillingService {
     ///   Both keep the credit-note route, which is what they are for.
     /// * One draft amendment at a time, so "what replaces this invoice" has one
     ///   answer while the correction is being written.
+    // SPEC-13.118
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn amend_invoice(
         &self,
@@ -6325,7 +6556,12 @@ impl BillingService {
         let Some((number, status, paid, credited, company_id, payment_term_id)) = original else {
             return Err(AppError::NotFound("Invoice".to_string()));
         };
-        let status = InvoiceStatus::from_str(&status).unwrap_or(InvoiceStatus::Draft);
+        let status = parse_stored(
+            InvoiceStatus::from_str(&status),
+            "invoice status",
+            &status,
+            invoice_id,
+        )?;
 
         // PMS-977's rule for every refusal on this surface: say what to do
         // instead, because "cannot be amended" leaves the operator guessing.
@@ -6468,6 +6704,31 @@ impl BillingService {
         Ok(amendment)
     }
 
+    /// PMS-1333: void an invoice. The document never stood.
+    ///
+    /// The other half of the credit-note fix: `void` had no writer of its own,
+    /// only the arm in [`Self::recompute_invoice_balance`] that fired when
+    /// credits covered an invoice's total, and three comments (here, in
+    /// `update_invoice`, and in the refusal `update_invoice` returns) named a
+    /// `void_invoice` that did not exist. PMS-1227 then closed the one path a
+    /// client had, `PUT /invoices/{id}` with `{"status":"void"}`, so voiding a
+    /// draft answered 422 and pointed at this method. This is it.
+    ///
+    /// Allowed from `draft` and `pending` only, and that bound is the product
+    /// rule rather than a cautious default: once an invoice is `sent` the
+    /// customer holds a copy and can quote its number back, so it is frozen
+    /// (`InvoiceStatus::is_frozen`) and its correction is a credit note
+    /// (PMS-953), which is what `locked_invoice_note` on the client already
+    /// tells the operator. Refused with a 409 naming the status from
+    /// everything else.
+    ///
+    /// Unlike a write-off (PMS-1036) this freezes no amount. A write-off
+    /// forgives a debt that was genuinely owed, so the balance at that moment
+    /// is the number the books need; a void says nothing was ever owed, and an
+    /// invoice that never left `draft` or `pending` has no payments, no
+    /// credits and no statement line to reconcile against.
+    // SPEC-13.117
+    #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn void_invoice(
         &self,
         tenant_id: TenantId,
@@ -6488,7 +6749,12 @@ impl BillingService {
         let Some((invoice_number, status)) = row else {
             return Err(AppError::NotFound("Invoice".to_string()));
         };
-        let status = InvoiceStatus::from_str(&status).unwrap_or(InvoiceStatus::Draft);
+        let status = parse_stored(
+            InvoiceStatus::from_str(&status),
+            "invoice status",
+            &status,
+            invoice_id,
+        )?;
         if !matches!(status, InvoiceStatus::Draft | InvoiceStatus::Pending) {
             return Err(AppError::Conflict(format!(
                 "Invoice {invoice_number} cannot be voided in status '{}': the customer already \
@@ -6563,6 +6829,7 @@ impl BillingService {
     /// calling `enrich_invoices`, which opens its own transactions and cannot
     /// be reached from inside one. `enrich_invoices` stays for the list paths,
     /// where batching one query for many rows is the point.
+    // SPEC-13.11, SPEC-13.12, SPEC-13.13, SPEC-13.14
     async fn load_invoice(
         tx: &mut crate::db::TenantTransaction<'_>,
         tenant_id: TenantId,
@@ -6605,7 +6872,7 @@ impl BillingService {
         .fetch_all(&mut **tx)
         .await?;
 
-        let mut resp: InvoiceResponse = row.into();
+        let mut resp = InvoiceResponse::try_from(row)?;
         // PMS-1334: what replaced this invoice, derived rather than stored. The
         // newest amendment wins, because an amendment can itself be amended and
         // the question a reader is asking is "where did this end up".
@@ -6618,15 +6885,29 @@ impl BillingService {
         .bind(invoice_id)
         .fetch_optional(&mut **tx)
         .await?
-        .map(|(id, invoice_number, status)| AmendmentRef {
-            id,
-            invoice_number,
-            status: InvoiceStatus::from_str(&status).unwrap_or(InvoiceStatus::Draft),
-        });
+        .map(|(id, invoice_number, status)| {
+            parse_stored(
+                InvoiceStatus::from_str(&status),
+                "invoice status",
+                &status,
+                id,
+            )
+            .map(|status| AmendmentRef {
+                id,
+                invoice_number,
+                status,
+            })
+        })
+        .transpose()?;
         // PMS-1037: overdue is the tenant's day, not the reader's clock.
         let zone = read_tenant_zone(tx, tenant_id).await?;
         resp.mark_overdue(mokosh_types::datetime::user_local_date(Utc::now(), &zone));
-        resp.lines = Some(line_rows.into_iter().map(Into::into).collect());
+        resp.lines = Some(
+            line_rows
+                .into_iter()
+                .map(InvoiceLineResponse::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
+        );
         resp.company_name =
             sqlx::query_scalar("SELECT name FROM companies WHERE tenant_id = $1 AND id = $2")
                 .bind(tenant_id)
@@ -6723,6 +7004,7 @@ impl BillingService {
     // PMS-333 payment terms lookup (mirrors work_types; single default/tenant).
     // ========================================================================
 
+    // SPEC-13.56
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_payment_terms(
         &self,
@@ -6748,6 +7030,7 @@ impl BillingService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
+    // SPEC-13.57
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_payment_term(
         &self,
@@ -6805,14 +7088,23 @@ impl BillingService {
         })
     }
 
+    // SPEC-13.58
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn update_payment_term(
         &self,
         tenant_id: TenantId,
         id: Uuid,
         request: &UpsertPaymentTermRequest,
+        ctx: &AuditCtx,
     ) -> AppResult<PaymentTermResponse> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        let before: Option<serde_json::Value> = sqlx::query_scalar(
+            "SELECT to_jsonb(t) FROM payment_terms t WHERE tenant_id = $1 AND id = $2",
+        )
+        .bind(tenant_id)
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
         if request.is_default {
             sqlx::query("UPDATE payment_terms SET is_default = FALSE, updated_at = NOW() WHERE tenant_id = $1 AND is_default = TRUE AND id <> $2")
                 .bind(tenant_id)
@@ -6839,13 +7131,44 @@ impl BillingService {
         let Some(row) = row else {
             return Err(AppError::NotFound("Payment term".to_string()));
         };
+        let after: Option<serde_json::Value> = sqlx::query_scalar(
+            "SELECT to_jsonb(t) FROM payment_terms t WHERE tenant_id = $1 AND id = $2",
+        )
+        .bind(tenant_id)
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        audit_write(
+            &mut *tx,
+            tenant_id,
+            ctx,
+            AuditAction::Update,
+            "payment_terms",
+            Some(id),
+            before,
+            after,
+        )
+        .await?;
         tx.commit().await?;
         Ok(row.into())
     }
 
+    // SPEC-13.59
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
-    pub async fn delete_payment_term(&self, tenant_id: TenantId, id: Uuid) -> AppResult<()> {
+    pub async fn delete_payment_term(
+        &self,
+        tenant_id: TenantId,
+        id: Uuid,
+        ctx: &AuditCtx,
+    ) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        let before: Option<serde_json::Value> = sqlx::query_scalar(
+            "SELECT to_jsonb(t) FROM payment_terms t WHERE tenant_id = $1 AND id = $2",
+        )
+        .bind(tenant_id)
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
         let result = sqlx::query("DELETE FROM payment_terms WHERE tenant_id = $1 AND id = $2")
             .bind(tenant_id)
             .bind(id)
@@ -6867,6 +7190,17 @@ impl BillingService {
         if affected == 0 {
             return Err(AppError::NotFound("Payment term".to_string()));
         }
+        audit_write(
+            &mut *tx,
+            tenant_id,
+            ctx,
+            AuditAction::Delete,
+            "payment_terms",
+            Some(id),
+            before,
+            None,
+        )
+        .await?;
         tx.commit().await?;
         Ok(())
     }
@@ -6881,6 +7215,7 @@ impl BillingService {
     /// Same seed-or-bump as [`Self::next_invoice_number`] (PMS-194) against a
     /// separate sequence, because a credit note is a different document and an
     /// accountant reading `INV-000042` expects an invoice.
+    // SPEC-13.121
     async fn next_credit_note_number(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -6921,6 +7256,7 @@ impl BillingService {
     /// provider round trip. Re-reading rather than reusing the pre-pass's
     /// row is the point: a concurrent credit or payment that changed the
     /// invoice between the two transactions must not be missed.
+    // SPEC-13.120
     async fn lock_and_check_credit_note_invoice(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -6943,7 +7279,12 @@ impl BillingService {
         // A draft or pending invoice has no correction problem: it can still be
         // edited, and crediting one would leave a document correcting something
         // the customer was never sent.
-        let status = InvoiceStatus::from_str(&invoice.status).unwrap_or(InvoiceStatus::Draft);
+        let status = parse_stored(
+            InvoiceStatus::from_str(&invoice.status),
+            "invoice status",
+            &invoice.status,
+            invoice_id,
+        )?;
         if !status.is_frozen() {
             return Err(AppError::BadRequest(format!(
                 "Invoice in status '{}' can still be edited, so it does not need a credit note",
@@ -7011,6 +7352,7 @@ impl BillingService {
     /// The invoice row is locked FIRST and in the same order the payment paths
     /// take it (PMS-695), so a credit racing a payment on one invoice queues
     /// rather than losing one of the two writes.
+    // SPEC-13.119, SPEC-13.120, SPEC-13.121, SPEC-13.122
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_credit_note(
         &self,
@@ -7371,6 +7713,7 @@ impl BillingService {
     /// notes alone so the invoice walks back to whatever status it would have
     /// had. Without this the fix for a wrong invoice would itself be
     /// uncorrectable, which is the dead end this whole issue removes.
+    // SPEC-13.123
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn void_credit_note(
         &self,
@@ -7492,6 +7835,7 @@ impl BillingService {
     }
 
     /// PMS-953: one credit note with its lines.
+    // SPEC-13.124
     pub async fn get_credit_note(
         &self,
         tenant_id: TenantId,
@@ -7507,6 +7851,7 @@ impl BillingService {
     /// transaction renders the document from what is about to commit, and there
     /// is one assembly rather than two definitions of what a credit note
     /// contains.
+    // SPEC-13.124
     async fn load_credit_note(
         tx: &mut crate::db::TenantTransaction<'_>,
         tenant_id: TenantId,
@@ -7548,17 +7893,18 @@ impl BillingService {
         .fetch_all(&mut **tx)
         .await?;
 
-        let mut response = CreditNoteResponse::from(row);
+        let mut response = CreditNoteResponse::try_from(row)?;
         response.lines = Some(
             lines
                 .into_iter()
-                .map(CreditNoteLineResponse::from)
-                .collect(),
+                .map(CreditNoteLineResponse::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
         );
         Ok(response)
     }
 
     /// PMS-953: credit notes for the tenant, newest first.
+    // SPEC-13.124
     pub async fn list_credit_notes(
         &self,
         tenant_id: TenantId,
@@ -7612,7 +7958,9 @@ impl BillingService {
         .await?;
 
         Ok((
-            rows.into_iter().map(CreditNoteResponse::from).collect(),
+            rows.into_iter()
+                .map(CreditNoteResponse::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
             total.max(0) as u64,
         ))
     }
@@ -7643,6 +7991,7 @@ impl BillingService {
     /// on the same statement. Listing both would double the charge unless the
     /// voided one showed as zero, which is a change to what a statement line
     /// means and belongs to PMS-954's model rather than here.
+    // SPEC-13.127
     const STATEMENT_ISSUED_INVOICE: &'static str = "status NOT IN ('draft', 'pending', 'void')";
 
     /// PMS-954: a company's account over a period.
@@ -7657,6 +8006,7 @@ impl BillingService {
     /// closed last month must show what was outstanding then, and those columns
     /// have moved since. That is also why `closing_balance` is arithmetic over
     /// the four buckets rather than a sum of today's balances.
+    // SPEC-13.126, SPEC-13.127, SPEC-13.128
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn build_statement(
         &self,
@@ -7868,9 +8218,27 @@ impl BillingService {
         let total_paid: Decimal = payments.iter().map(|p| p.amount).sum();
         let total_refunded: Decimal = refunds.iter().map(|r| r.amount).sum();
         let total_credited: Decimal = credit_notes.iter().map(|c| c.total).sum();
+        // PMS-1660 finding: `write_off_invoice` always writes both
+        // `write_off_amount` and `write_off_reason`, so a NULL on
+        // either is a corrupt row (manual UPDATE or a partial-rollback
+        // artefact) rather than a legitimate shape. The old
+        // `.unwrap_or(Decimal::ZERO)` summed the row as 0 and the
+        // reason rendered as "" with no trace. Log at warn with the
+        // invoice id so a drift between the status column and the
+        // bucket columns is findable; keep the 0 fallback so the
+        // statement itself still renders (SPEC-13.140).
         let total_written_off: Decimal = write_offs
             .iter()
-            .map(|w| w.write_off_amount.unwrap_or(Decimal::ZERO))
+            .map(|w| match w.write_off_amount {
+                Some(v) => v,
+                None => {
+                    tracing::warn!(
+                        invoice_id = %w.id,
+                        "build_statement: write_off row has NULL write_off_amount; counting as 0"
+                    );
+                    Decimal::ZERO
+                }
+            })
             .sum();
 
         Ok(StatementResponse {
@@ -7879,8 +8247,14 @@ impl BillingService {
             period_start: query.period_start,
             period_end: query.period_end,
             opening_balance,
-            invoices: invoices.into_iter().map(Into::into).collect(),
-            payments: payments.into_iter().map(Into::into).collect(),
+            invoices: invoices
+                .into_iter()
+                .map(StatementInvoiceLine::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
+            payments: payments
+                .into_iter()
+                .map(StatementPaymentLine::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
             refunds: refunds.into_iter().map(Into::into).collect(),
             credit_notes: credit_notes.into_iter().map(Into::into).collect(),
             write_offs: write_offs.into_iter().map(Into::into).collect(),
@@ -7915,6 +8289,7 @@ impl BillingService {
     /// constraint and links silently. That is the PMS-333 hole for
     /// `payment_term_id` and the PMS-955 one for `product_id`; this is the
     /// same check for the company every billing document hangs off.
+    // SPEC-13.19
     async fn assert_company_in_tenant(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -7930,6 +8305,7 @@ impl BillingService {
             })
     }
 
+    // SPEC-13.19, SPEC-13.132
     async fn assert_product_sellable(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -7952,6 +8328,7 @@ impl BillingService {
         }
     }
 
+    // SPEC-13.130
     pub async fn list_products(
         &self,
         tenant_id: TenantId,
@@ -7959,13 +8336,19 @@ impl BillingService {
         pagination: &PaginationParams,
     ) -> AppResult<(Vec<ProductResponse>, u64)> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        let pattern = filter.q.as_ref().map(|q| format!("%{}%", q.trim()));
+        // PMS-1660: escape the `%` and `_` the caller typed so a literal
+        // metacharacter does not expand to a wildcard. `ESCAPE '\'` on the
+        // ILIKE keeps the pair in force across list + count.
+        let pattern = filter
+            .q
+            .as_ref()
+            .map(|q| format!("%{}%", crate::utils::text::escape_like_wildcards(q.trim())));
         let total: i64 = sqlx::query_scalar(
             r#"
             SELECT COUNT(*) FROM products
             WHERE tenant_id = $1
               AND ($2::bool IS NULL OR is_active = $2)
-              AND ($3::text IS NULL OR name ILIKE $3 OR sku ILIKE $3)
+              AND ($3::text IS NULL OR name ILIKE $3 ESCAPE '\' OR sku ILIKE $3 ESCAPE '\')
             "#,
         )
         .bind(tenant_id)
@@ -7980,7 +8363,7 @@ impl BillingService {
             FROM products p
             WHERE p.tenant_id = $1
               AND ($2::bool IS NULL OR p.is_active = $2)
-              AND ($3::text IS NULL OR p.name ILIKE $3 OR p.sku ILIKE $3)
+              AND ($3::text IS NULL OR p.name ILIKE $3 ESCAPE '\' OR p.sku ILIKE $3 ESCAPE '\')
             ORDER BY p.name
             LIMIT $4 OFFSET $5
             "#
@@ -8000,6 +8383,7 @@ impl BillingService {
         ))
     }
 
+    // SPEC-13.130
     pub async fn get_product(
         &self,
         tenant_id: TenantId,
@@ -8021,6 +8405,7 @@ impl BillingService {
             .ok_or_else(|| AppError::NotFound("Product".to_string()))
     }
 
+    // SPEC-13.130
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_product(
         &self,
@@ -8080,6 +8465,7 @@ impl BillingService {
         Ok(ProductResponse::from(row))
     }
 
+    // SPEC-13.130, SPEC-13.132
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn update_product(
         &self,
@@ -8160,6 +8546,7 @@ impl BillingService {
     /// turned into a 409 naming the alternative rather than a 500: retiring a
     /// product an MSP has sold is `is_active = false`, because the documents
     /// that sold it still name it.
+    // SPEC-13.131
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn delete_product(
         &self,
@@ -8211,6 +8598,7 @@ impl BillingService {
 
     /// Turn the two catalog uniqueness violations into a 409 that names which
     /// one was hit, rather than a 500 quoting an index name.
+    // SPEC-13.130
     fn product_conflict(e: sqlx::Error) -> AppError {
         if let sqlx::Error::Database(db) = &e {
             if db.code().as_deref() == Some("23505") {
@@ -8278,6 +8666,7 @@ struct RecurringItemRow {
 /// period per cycle (PMS-404).
 /// `pub(crate)` for `pms1572_period_agreement_tests` alone; every caller is
 /// in this file.
+// SPEC-13.35
 pub(crate) fn current_billing_period(
     billing_cycle: &str,
     start_date: NaiveDate,
@@ -8372,6 +8761,7 @@ impl UninvoiceableTime {
     ///
     /// Nothing logged at all means the original message, which is the one case
     /// it was ever true in.
+    // SPEC-13.29
     fn into_message(self) -> String {
         // Ordered by how much the reader needs it. An unarmed entry is the
         // surprising one and comes first; already-invoiced is the reassuring
@@ -8538,6 +8928,36 @@ struct TaxRateRow {
     is_active: bool,
 }
 
+/// What `record_gateway_payment` did, so a webhook can tell an idempotent
+/// redelivery from a payment it refused (SPEC-13.71).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GatewayPaymentOutcome {
+    /// A new payment row was written.
+    Recorded,
+    /// A prior delivery already recorded this provider reference.
+    AlreadyRecorded,
+    /// Not recorded: the invoice is gone, was never sent, or the amount
+    /// exceeds what is owed. A human has to look.
+    Refused,
+}
+
+/// Reads a stored enum value that must parse, naming the value and the row so
+/// an unreadable one is a loud error rather than a legitimate-looking default
+/// (SPEC-13.17).
+fn parse_stored<T>(
+    parsed: Option<T>,
+    kind: &str,
+    stored: &str,
+    row_id: impl std::fmt::Display,
+) -> AppResult<T> {
+    parsed.ok_or_else(|| {
+        tracing::error!(row_id = %row_id, stored = %stored, "stored {kind} is not a known value");
+        AppError::Internal(format!(
+            "stored {kind} '{stored}' on row {row_id} is not a known value"
+        ))
+    })
+}
+
 impl From<TaxRateRow> for TaxRateResponse {
     fn from(r: TaxRateRow) -> Self {
         Self {
@@ -8578,9 +8998,12 @@ struct PaymentRow {
     created_at: chrono::DateTime<Utc>,
 }
 
-impl From<PaymentRow> for PaymentResponse {
-    fn from(r: PaymentRow) -> Self {
-        Self {
+// SPEC-13.17
+impl TryFrom<PaymentRow> for PaymentResponse {
+    type Error = AppError;
+
+    fn try_from(r: PaymentRow) -> Result<Self, Self::Error> {
+        Ok(Self {
             id: r.id,
             tenant_id: r.tenant_id,
             invoice_id: r.invoice_id,
@@ -8589,13 +9012,17 @@ impl From<PaymentRow> for PaymentResponse {
             company_name: None,
             payment_date: r.payment_date,
             amount: r.amount,
-            payment_method: PaymentMethod::from_str(&r.payment_method)
-                .unwrap_or(PaymentMethod::Other),
+            payment_method: parse_stored(
+                PaymentMethod::from_str(&r.payment_method),
+                "payment method",
+                &r.payment_method,
+                r.id,
+            )?,
             reference_number: r.reference_number,
             gateway_transaction_id: r.gateway_transaction_id,
             notes: r.notes,
             created_at: r.created_at,
-        }
+        })
     }
 }
 
@@ -8614,12 +9041,20 @@ struct InvoiceLineRow {
     is_taxable: bool,
 }
 
-impl From<InvoiceLineRow> for InvoiceLineResponse {
-    fn from(r: InvoiceLineRow) -> Self {
-        Self {
+// SPEC-13.17
+impl TryFrom<InvoiceLineRow> for InvoiceLineResponse {
+    type Error = AppError;
+
+    fn try_from(r: InvoiceLineRow) -> Result<Self, Self::Error> {
+        Ok(Self {
             is_taxable: r.is_taxable,
             id: r.id,
-            line_type: InvoiceLineType::from_str(&r.line_type).unwrap_or(InvoiceLineType::Service),
+            line_type: parse_stored(
+                InvoiceLineType::from_str(&r.line_type),
+                "invoice line type",
+                &r.line_type,
+                r.id,
+            )?,
             description: r.description,
             quantity: r.quantity,
             unit_price: r.unit_price,
@@ -8628,7 +9063,7 @@ impl From<InvoiceLineRow> for InvoiceLineResponse {
             project_id: r.project_id,
             sort_order: r.sort_order,
             product_id: r.product_id,
-        }
+        })
     }
 }
 
@@ -8688,9 +9123,12 @@ struct InvoiceRow {
     external_number: Option<String>,
 }
 
-impl From<InvoiceRow> for InvoiceResponse {
-    fn from(r: InvoiceRow) -> Self {
-        Self {
+// SPEC-13.17
+impl TryFrom<InvoiceRow> for InvoiceResponse {
+    type Error = AppError;
+
+    fn try_from(r: InvoiceRow) -> Result<Self, Self::Error> {
+        Ok(Self {
             id: r.id,
             tenant_id: r.tenant_id,
             invoice_number: r.invoice_number,
@@ -8702,7 +9140,12 @@ impl From<InvoiceRow> for InvoiceResponse {
             // rather than once per row.
             billing_contact_name: None,
             contract_id: r.contract_id,
-            status: InvoiceStatus::from_str(&r.status).unwrap_or(InvoiceStatus::Draft),
+            status: parse_stored(
+                InvoiceStatus::from_str(&r.status),
+                "invoice status",
+                &r.status,
+                r.id,
+            )?,
             invoice_date: r.invoice_date,
             due_date: r.due_date,
             payment_terms: r.payment_terms,
@@ -8752,7 +9195,7 @@ impl From<InvoiceRow> for InvoiceResponse {
             external_provider: r.external_provider,
             external_invoice_id: r.external_invoice_id,
             external_number: r.external_number,
-        }
+        })
     }
 }
 
@@ -9089,9 +9532,12 @@ struct CreditNoteRow {
     external_number: Option<String>,
 }
 
-impl From<CreditNoteRow> for CreditNoteResponse {
-    fn from(r: CreditNoteRow) -> Self {
-        Self {
+// SPEC-13.17
+impl TryFrom<CreditNoteRow> for CreditNoteResponse {
+    type Error = AppError;
+
+    fn try_from(r: CreditNoteRow) -> Result<Self, Self::Error> {
+        Ok(Self {
             id: r.id,
             tenant_id: r.tenant_id,
             credit_note_number: r.credit_note_number,
@@ -9102,7 +9548,12 @@ impl From<CreditNoteRow> for CreditNoteResponse {
             // An unrecognised value can only come from a row this build did not
             // write, and reading it as `Issued` would count it against an
             // invoice. `Void` is the reading that cannot overstate a credit.
-            status: CreditNoteStatus::from_str(&r.status).unwrap_or(CreditNoteStatus::Void),
+            status: parse_stored(
+                CreditNoteStatus::from_str(&r.status),
+                "credit note status",
+                &r.status,
+                r.id,
+            )?,
             issue_date: r.issue_date,
             reason: r.reason,
             subtotal: r.subtotal,
@@ -9118,7 +9569,7 @@ impl From<CreditNoteRow> for CreditNoteResponse {
             external_provider: r.external_provider,
             external_credit_note_id: r.external_credit_note_id,
             external_number: r.external_number,
-        }
+        })
     }
 }
 
@@ -9134,18 +9585,26 @@ struct CreditNoteLineRow {
     sort_order: Option<i32>,
 }
 
-impl From<CreditNoteLineRow> for CreditNoteLineResponse {
-    fn from(r: CreditNoteLineRow) -> Self {
-        Self {
+// SPEC-13.17
+impl TryFrom<CreditNoteLineRow> for CreditNoteLineResponse {
+    type Error = AppError;
+
+    fn try_from(r: CreditNoteLineRow) -> Result<Self, Self::Error> {
+        Ok(Self {
             id: r.id,
-            line_type: InvoiceLineType::from_str(&r.line_type).unwrap_or(InvoiceLineType::Service),
+            line_type: parse_stored(
+                InvoiceLineType::from_str(&r.line_type),
+                "invoice line type",
+                &r.line_type,
+                r.id,
+            )?,
             product_id: r.product_id,
             description: r.description,
             quantity: r.quantity,
             unit_price: r.unit_price,
             total: r.total,
             sort_order: r.sort_order.unwrap_or(0),
-        }
+        })
     }
 }
 
@@ -9161,16 +9620,24 @@ struct StatementInvoiceRow {
     total: Decimal,
 }
 
-impl From<StatementInvoiceRow> for StatementInvoiceLine {
-    fn from(r: StatementInvoiceRow) -> Self {
-        Self {
+// SPEC-13.17
+impl TryFrom<StatementInvoiceRow> for StatementInvoiceLine {
+    type Error = AppError;
+
+    fn try_from(r: StatementInvoiceRow) -> Result<Self, Self::Error> {
+        Ok(Self {
             invoice_id: r.id,
             invoice_number: r.invoice_number,
             invoice_date: r.invoice_date,
             due_date: r.due_date,
-            status: InvoiceStatus::from_str(&r.status).unwrap_or(InvoiceStatus::Draft),
+            status: parse_stored(
+                InvoiceStatus::from_str(&r.status),
+                "invoice status",
+                &r.status,
+                r.id,
+            )?,
             total: r.total,
-        }
+        })
     }
 }
 
@@ -9184,17 +9651,24 @@ struct StatementPaymentRow {
     invoice_number: Option<String>,
 }
 
-impl From<StatementPaymentRow> for StatementPaymentLine {
-    fn from(r: StatementPaymentRow) -> Self {
-        Self {
+// SPEC-13.17
+impl TryFrom<StatementPaymentRow> for StatementPaymentLine {
+    type Error = AppError;
+
+    fn try_from(r: StatementPaymentRow) -> Result<Self, Self::Error> {
+        Ok(Self {
             payment_id: r.id,
             payment_date: r.payment_date,
             amount: r.amount,
-            payment_method: PaymentMethod::from_str(&r.payment_method)
-                .unwrap_or(PaymentMethod::Other),
+            payment_method: parse_stored(
+                PaymentMethod::from_str(&r.payment_method),
+                "payment method",
+                &r.payment_method,
+                r.id,
+            )?,
             reference_number: r.reference_number,
             invoice_number: r.invoice_number,
-        }
+        })
     }
 }
 
@@ -9227,8 +9701,21 @@ struct StatementWriteOffRow {
     write_off_reason: Option<String>,
 }
 
+// SPEC-13.140
 impl From<StatementWriteOffRow> for StatementWriteOffLine {
     fn from(r: StatementWriteOffRow) -> Self {
+        // `write_off_invoice` always writes both columns, so NULL here
+        // means a corrupt row. Log at warn with the invoice id so the
+        // 0 / "" fallback is at least traceable.
+        if r.write_off_amount.is_none() || r.write_off_reason.is_none() {
+            tracing::warn!(
+                invoice_id = %r.id,
+                invoice_number = %r.invoice_number,
+                has_amount = r.write_off_amount.is_some(),
+                has_reason = r.write_off_reason.is_some(),
+                "statement write-off row has NULL amount or reason; write_off_invoice always sets both"
+            );
+        }
         Self {
             invoice_id: r.id,
             invoice_number: r.invoice_number,
@@ -9275,6 +9762,7 @@ impl From<StatementCreditRow> for StatementCreditLine {
 /// `invoice_lines`), and a product can only be referenced from its own tenant
 /// (`assert_product_sellable`), so no tenant filter is repeated in the
 /// subselects.
+// SPEC-13.139
 const PRODUCT_COLUMNS: &str = "\
     p.id, p.sku, p.name, p.description, p.unit_price, p.unit, p.is_taxable, \
     p.is_active, p.created_at, p.updated_at, \
@@ -9296,6 +9784,7 @@ struct ProductRow {
     updated_at: chrono::DateTime<Utc>,
 }
 
+// SPEC-13.139
 impl From<ProductRow> for ProductResponse {
     fn from(r: ProductRow) -> Self {
         Self {
@@ -9619,5 +10108,195 @@ mod retired_gateway_flag {
              integrations.status through CONNECTED_GATEWAY_JOIN instead",
             offenders.join(", ")
         );
+    }
+}
+
+#[cfg(test)]
+mod unknown_stored_enum_reads {
+    use super::*;
+
+    fn day() -> chrono::NaiveDate {
+        chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap()
+    }
+
+    fn expect_internal<T: std::fmt::Debug>(result: AppResult<T>, id: Uuid, value: &str) {
+        match result {
+            Err(AppError::Internal(msg)) => {
+                assert!(msg.contains(&id.to_string()), "row id missing: {msg}");
+                assert!(msg.contains(value), "value missing: {msg}");
+            }
+            other => panic!("expected AppError::Internal, got {other:?}"),
+        }
+    }
+
+    fn invoice_row(id: Uuid, status: &str) -> InvoiceRow {
+        let now = Utc::now();
+        InvoiceRow {
+            id,
+            tenant_id: Uuid::new_v4(),
+            invoice_number: "INV-1".into(),
+            company_id: Uuid::new_v4(),
+            billing_contact_id: None,
+            contract_id: None,
+            status: status.into(),
+            invoice_date: day(),
+            due_date: day(),
+            payment_terms: None,
+            payment_term_id: None,
+            subtotal: Decimal::ZERO,
+            tax_amount: Decimal::ZERO,
+            tax_rate_id: None,
+            tax_rate: None,
+            discount_amount: Decimal::ZERO,
+            total: Decimal::ZERO,
+            amount_paid: Decimal::ZERO,
+            amount_credited: Decimal::ZERO,
+            balance_due: Decimal::ZERO,
+            currency: None,
+            notes: None,
+            po_number: None,
+            sent_at: None,
+            paid_at: None,
+            emailed_at: None,
+            emailed_to: None,
+            written_off_at: None,
+            written_off_by_id: None,
+            write_off_reason: None,
+            write_off_amount: None,
+            voided_at: None,
+            voided_by_id: None,
+            void_reason: None,
+            number_scheme: None,
+            amends_invoice_id: None,
+            created_at: now,
+            updated_at: now,
+            delivery_method: None,
+            delivery_note: None,
+            delivered_by_id: None,
+            external_provider: None,
+            external_invoice_id: None,
+            external_number: None,
+        }
+    }
+
+    #[test]
+    fn invoice_with_unknown_status_fails_the_read() {
+        let id = Uuid::new_v4();
+        expect_internal(
+            InvoiceResponse::try_from(invoice_row(id, "mystery")),
+            id,
+            "mystery",
+        );
+        assert!(InvoiceResponse::try_from(invoice_row(id, "draft")).is_ok());
+    }
+
+    #[test]
+    fn invoice_line_with_unknown_type_fails_the_read() {
+        let id = Uuid::new_v4();
+        let row = |line_type: &str| InvoiceLineRow {
+            id,
+            line_type: line_type.into(),
+            description: String::new(),
+            quantity: Decimal::ONE,
+            unit_price: Decimal::ONE,
+            total: Decimal::ONE,
+            ticket_id: None,
+            project_id: None,
+            sort_order: 0,
+            product_id: None,
+            is_taxable: false,
+        };
+        expect_internal(InvoiceLineResponse::try_from(row("mystery")), id, "mystery");
+        assert!(InvoiceLineResponse::try_from(row("service")).is_ok());
+    }
+
+    #[test]
+    fn payment_with_unknown_method_fails_the_read() {
+        let id = Uuid::new_v4();
+        let row = |method: &str| PaymentRow {
+            id,
+            tenant_id: Uuid::new_v4(),
+            invoice_id: None,
+            company_id: Uuid::new_v4(),
+            payment_date: day(),
+            amount: Decimal::ONE,
+            payment_method: method.into(),
+            reference_number: None,
+            gateway_transaction_id: None,
+            notes: None,
+            created_at: Utc::now(),
+        };
+        expect_internal(PaymentResponse::try_from(row("mystery")), id, "mystery");
+        assert!(PaymentResponse::try_from(row("other")).is_ok());
+    }
+
+    #[test]
+    fn credit_note_with_unknown_status_fails_the_read() {
+        let id = Uuid::new_v4();
+        let row = |status: &str| CreditNoteRow {
+            id,
+            tenant_id: Uuid::new_v4(),
+            credit_note_number: "CN-1".into(),
+            company_id: Uuid::new_v4(),
+            company_name: None,
+            invoice_id: Uuid::new_v4(),
+            invoice_number: None,
+            status: status.into(),
+            issue_date: day(),
+            reason: String::new(),
+            subtotal: Decimal::ZERO,
+            tax_amount: Decimal::ZERO,
+            total: Decimal::ZERO,
+            currency: None,
+            notes: None,
+            created_by_id: None,
+            voided_at: None,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+            external_provider: None,
+            external_credit_note_id: None,
+            external_number: None,
+        };
+        expect_internal(CreditNoteResponse::try_from(row("mystery")), id, "mystery");
+        assert!(CreditNoteResponse::try_from(row("issued")).is_ok());
+    }
+
+    #[test]
+    fn credit_note_line_with_unknown_type_fails_the_read() {
+        let id = Uuid::new_v4();
+        let row = CreditNoteLineRow {
+            id,
+            line_type: "mystery".into(),
+            product_id: None,
+            description: String::new(),
+            quantity: Decimal::ONE,
+            unit_price: Decimal::ONE,
+            total: Decimal::ONE,
+            sort_order: None,
+        };
+        expect_internal(CreditNoteLineResponse::try_from(row), id, "mystery");
+    }
+
+    #[test]
+    fn statement_rows_with_unknown_values_fail_the_read() {
+        let id = Uuid::new_v4();
+        let invoice = StatementInvoiceRow {
+            id,
+            invoice_number: "INV-1".into(),
+            invoice_date: day(),
+            due_date: day(),
+            status: "mystery".into(),
+            total: Decimal::ZERO,
+        };
+        expect_internal(StatementInvoiceLine::try_from(invoice), id, "mystery");
+        let payment = StatementPaymentRow {
+            id,
+            payment_date: day(),
+            amount: Decimal::ONE,
+            payment_method: "mystery".into(),
+            reference_number: None,
+            invoice_number: None,
+        };
+        expect_internal(StatementPaymentLine::try_from(payment), id, "mystery");
     }
 }

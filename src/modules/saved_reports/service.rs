@@ -83,6 +83,7 @@ impl SavedReportsService {
         Self { db }
     }
 
+    // SPEC-15.1607, SPEC-15.1608
     /// List reports visible to `user_id` under `scope`. Filters by
     /// `entity_type` when supplied so the entity-page sidebar can
     /// ask "what saved reports target this entity".
@@ -133,6 +134,7 @@ impl SavedReportsService {
         Ok(rows.into_iter().map(Into::into).collect())
     }
 
+    // SPEC-15.1609, SPEC-15.1608
     pub async fn get(
         &self,
         tenant_id: Uuid,
@@ -163,6 +165,7 @@ impl SavedReportsService {
         Ok(row.into())
     }
 
+    // SPEC-15.1610
     pub async fn create(
         &self,
         tenant_id: Uuid,
@@ -193,6 +196,7 @@ impl SavedReportsService {
         self.get(tenant_id, user_id, inserted).await
     }
 
+    // SPEC-15.1611
     /// PATCH a saved report. Only the author may mutate it; another
     /// viewer (who can see a shared report) gets 404 on attempt to
     /// keep the response shape uniform with absent rows.
@@ -219,7 +223,7 @@ impl SavedReportsService {
         sqlx::query(
             "UPDATE saved_reports SET \
                  name = COALESCE($4, name), \
-                 description = COALESCE($5, description), \
+                 description = CASE WHEN $11 THEN $5 ELSE description END, \
                  filters = COALESCE($6, filters), \
                  columns = COALESCE($7, columns), \
                  group_by = COALESCE($8, group_by), \
@@ -232,18 +236,20 @@ impl SavedReportsService {
         .bind(id)
         .bind(user_id)
         .bind(req.name)
-        .bind(req.description)
+        .bind(req.description.clone().flatten())
         .bind(req.filters)
         .bind(req.columns)
         .bind(req.group_by)
         .bind(req.sort)
         .bind(req.is_shared)
+        .bind(req.description.is_some())
         .execute(&mut *tx)
         .await?;
         tx.commit().await?;
         self.get(tenant_id, user_id, id).await
     }
 
+    // SPEC-15.1612
     pub async fn delete(&self, tenant_id: Uuid, user_id: Uuid, id: Uuid) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let rows = sqlx::query(
@@ -263,6 +269,7 @@ impl SavedReportsService {
         Ok(())
     }
 
+    // SPEC-15.1613, SPEC-15.1614, SPEC-15.1619, SPEC-15.1623
     /// PMS-477: execute a saved report. Loads the row (which already
     /// enforces the per-user visibility rule via `get`), compiles
     /// its definition through the per-entity compiler, runs the SELECT,
@@ -343,6 +350,7 @@ impl SavedReportsService {
     }
 }
 
+// SPEC-15.1613: page size cap
 /// Cap on `per_page` for report execution. Stricter than the
 /// existing 100-default pagination cap because a report is a
 /// CALLER-CHOSEN column subset across MANY joined tables; pulling
@@ -352,6 +360,7 @@ impl SavedReportsService {
 /// scheduled-delivery path (PMS-478) which streams to S3 / email.
 const MAX_REPORT_ROWS_PER_PAGE: u32 = 10_000;
 
+// SPEC-15.1619
 /// PMS-1238: two columns may share a display header; the second would
 /// overwrite the first when rows are keyed by header, so repeats get a
 /// numeric suffix (`Name`, `Name (2)`).
@@ -370,6 +379,7 @@ fn dedupe_headers(aliases: Vec<String>) -> Vec<String> {
     out
 }
 
+// SPEC-15.1619
 /// Re-key one `row_to_json` object from the compiler's SQL output
 /// names to the display headers, keeping the declared column order.
 /// A column the row does not carry lands as null.
@@ -411,6 +421,7 @@ where
         TextList(v) => q.bind(v.clone()),
         Int(i) => q.bind(*i),
         Bool(b) => q.bind(*b),
+        Timestamp(t) => q.bind(*t),
     }
 }
 
@@ -483,6 +494,7 @@ const SCHEDULE_SELECT: &str = "
 ";
 
 impl SavedReportsService {
+    // SPEC-15.1624, SPEC-15.1609
     /// PMS-478: create a schedule against a saved report. Reuses the
     /// `get` visibility rule (author OR shared) so a private report
     /// can only be scheduled by its owner. `next_run_at` is computed
@@ -518,9 +530,10 @@ impl SavedReportsService {
         .fetch_one(&mut *tx)
         .await?;
         tx.commit().await?;
-        self.schedule_get(tenant_id, id).await
+        self.schedule_get(tenant_id, user_id, id).await
     }
 
+    // SPEC-15.1626
     pub async fn schedule_list(
         &self,
         tenant_id: Uuid,
@@ -540,25 +553,32 @@ impl SavedReportsService {
         Ok(rows.into_iter().map(Into::into).collect())
     }
 
+    /// Owner-only, like `schedule_update` and `schedule_delete`: another
+    /// viewer of the parent report gets 404, not the schedule's recipient
+    /// address, cron and last_error.
+    // SPEC-15.1627
     pub async fn schedule_get(
         &self,
         tenant_id: Uuid,
+        user_id: Uuid,
         id: Uuid,
     ) -> AppResult<ScheduledReportResponse> {
         let sql = format!(
             "SELECT {SCHEDULE_SELECT} FROM scheduled_reports \
-             WHERE tenant_id = $1 AND id = $2",
+             WHERE tenant_id = $1 AND id = $2 AND user_id = $3",
         );
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let row = sqlx::query_as::<_, ScheduleRow>(&sql)
             .bind(tenant_id)
             .bind(id)
+            .bind(user_id)
             .fetch_optional(&mut *tx)
             .await?
             .ok_or(AppError::NotFound("Scheduled report".into()))?;
         Ok(row.into())
     }
 
+    // SPEC-15.1628
     /// PATCH a schedule. Only the owner may mutate it; another
     /// viewer (who can see the parent shared report) gets 404 - keeps
     /// the response shape uniform with `update` on the parent.
@@ -600,9 +620,10 @@ impl SavedReportsService {
         if rows == 0 {
             return Err(AppError::NotFound("Scheduled report".into()));
         }
-        self.schedule_get(tenant_id, id).await
+        self.schedule_get(tenant_id, user_id, id).await
     }
 
+    // SPEC-15.1628
     pub async fn schedule_delete(&self, tenant_id: Uuid, user_id: Uuid, id: Uuid) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let rows = sqlx::query(
@@ -623,6 +644,7 @@ impl SavedReportsService {
     }
 }
 
+// SPEC-15.1625
 /// PMS-478: parse + advance a cron expression. Returns the next
 /// firing instant strictly after `anchor`. Used both on create (anchor
 /// = NOW; the first firing happens at the next cron tick after creation)

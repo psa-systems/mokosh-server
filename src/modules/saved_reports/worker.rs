@@ -19,7 +19,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use sqlx::Row;
+use sqlx::{Acquire, Row};
 use uuid::Uuid;
 
 use crate::db::Database;
@@ -56,6 +56,7 @@ impl ScheduledReportsWorker {
         Self { db, reports }
     }
 
+    // SPEC-15.1629, SPEC-15.1632, SPEC-15.1633
     /// Process up to `limit` due schedules in a single transaction.
     /// Exposed publicly so the integration test can drive the worker
     /// deterministically (no sleep / no spawn).
@@ -68,7 +69,7 @@ impl ScheduledReportsWorker {
 
         let rows = sqlx::query(
             "SELECT id, tenant_id, saved_report_id, user_id, cron_expr, \
-                    recipient_email, last_run_at \
+                    recipient_email, format, last_run_at \
              FROM scheduled_reports \
              WHERE is_active = true AND next_run_at <= NOW() \
              ORDER BY next_run_at \
@@ -88,16 +89,33 @@ impl ScheduledReportsWorker {
             let user_id: Uuid = row.try_get("user_id")?;
             let cron_expr: String = row.try_get("cron_expr")?;
             let recipient_email: Option<String> = row.try_get("recipient_email")?;
+            let format: String = row.try_get("format")?;
 
-            let outcome = self
-                .materialise_and_enqueue(
-                    &mut tx,
-                    tenant_id,
-                    saved_report_id,
-                    user_id,
-                    recipient_email.as_deref(),
-                )
-                .await;
+            // A savepoint isolates each delivery: a failed notifications INSERT
+            // would otherwise abort the tick's tx and roll back every schedule.
+            let outcome = {
+                let mut inner = tx.begin().await?;
+                let result = self
+                    .materialise_and_enqueue(
+                        &mut inner,
+                        tenant_id,
+                        saved_report_id,
+                        user_id,
+                        recipient_email.as_deref(),
+                        &format,
+                    )
+                    .await;
+                match result {
+                    Ok(()) => {
+                        inner.commit().await?;
+                        Ok(())
+                    }
+                    Err(e) => {
+                        drop(inner);
+                        Err(e)
+                    }
+                }
+            };
 
             // Advance the schedule regardless of outcome. A failing
             // report should not stall its next cadence; the
@@ -156,6 +174,7 @@ impl ScheduledReportsWorker {
         Ok(stats)
     }
 
+    // SPEC-15.1630, SPEC-15.1631
     /// Run one schedule end-to-end: materialise via the executor,
     /// render to CSV, look up the recipient, and INSERT into
     /// `notifications` so the DispatcherWorker sends the email.
@@ -166,7 +185,15 @@ impl ScheduledReportsWorker {
         saved_report_id: Uuid,
         user_id: Uuid,
         recipient_override: Option<&str>,
+        format: &str,
     ) -> AppResult<()> {
+        // The column's CHECK admits only csv today; a future value the worker
+        // cannot render must fail the delivery visibly, not be sent as CSV.
+        if format != "csv" {
+            return Err(crate::utils::error::AppError::BadRequest(format!(
+                "The scheduled report format '{format}' is not supported; only csv is delivered."
+            )));
+        }
         // execute() runs against the service's own pool, not the
         // worker's tx. That's intentional: the row-fetch can be
         // multi-megabyte and we do NOT want it inside the FOR UPDATE
@@ -177,12 +204,21 @@ impl ScheduledReportsWorker {
             .execute(tenant_id, user_id, saved_report_id, 1, PER_PAGE)
             .await?;
         let csv = render_csv(&result.aliases, &result.rows);
-        let report_name = self
-            .reports
-            .get(tenant_id, user_id, saved_report_id)
-            .await
-            .map(|r| r.name)
-            .unwrap_or_else(|_| "Scheduled report".into());
+        // The delivery still goes out under a fallback title: the CSV body is
+        // worth sending, and failing would re-queue it.
+        let report_name = match self.reports.get(tenant_id, user_id, saved_report_id).await {
+            Ok(r) => r.name,
+            Err(e) => {
+                tracing::warn!(
+                    tenant_id = %tenant_id,
+                    user_id = %user_id,
+                    saved_report_id = %saved_report_id,
+                    error = ?e,
+                    "materialise_and_enqueue: saved_report name lookup failed after execute; using fallback title"
+                );
+                "Scheduled report".into()
+            }
+        };
 
         // Resolve recipient: explicit override > owner's users.email.
         let to: String = match recipient_override {
@@ -230,6 +266,7 @@ impl ScheduledReportsWorker {
 
 #[async_trait]
 impl Job for ScheduledReportsWorker {
+    // SPEC-15.1629: job name
     fn name(&self) -> &'static str {
         "scheduled_reports"
     }
@@ -242,6 +279,7 @@ impl Job for ScheduledReportsWorker {
     }
 }
 
+// SPEC-15.1630
 /// Render the executor's `(aliases, rows)` pair into a CSV string.
 /// Each row's JSON object is keyed by alias; missing keys land as
 /// empty cells. Values are stringified with `serde_json::to_string`
@@ -274,6 +312,7 @@ fn render_csv(aliases: &[String], rows: &[serde_json::Value]) -> String {
     out
 }
 
+// SPEC-15.1630
 /// Wrap a cell in CSV quotes when it contains a comma, quote, or
 /// newline. Doubles internal quotes per RFC 4180.
 fn csv_quote(s: &str) -> String {

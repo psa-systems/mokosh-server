@@ -1,13 +1,11 @@
-//! MAPPS-1100 scaffold: Rust types mirroring the `vendors`, `bills`,
-//! `expenses` tables from migration 279.
+//! Rust types mirroring the `vendors`, `expense_categories`, `bills`,
+//! `bill_lines`, `expenses` and `expense_lines` tables, plus the request,
+//! response and filter shapes of the bills and expenses endpoints.
 //!
-//! Pure data types. No service methods, no construction, no behavior.
-//! The next phase of MAPPS-1100 reads sqlx rows into these and writes
-//! them back out; the shapes here are the contract the first endpoint's
-//! request / response types derive from.
+//! The service reads sqlx rows into these and writes them back out.
 //!
 //! Money is minor units (cents) throughout, matching the schema and the
-//! existing `invoices.subtotal_minor` convention (PMS-1028).
+//! `invoices.subtotal_minor` convention.
 
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
@@ -127,6 +125,7 @@ pub struct BillLine {
 /// bills list needs and none it does not: `status` is one of the four the
 /// CHECK allows, and a value outside it answers an empty page rather than
 /// a 400, which is what `InvoiceFilter` does with an unknown status.
+// SPEC-14.68: status up to 20 characters and q up to 200.
 #[derive(Debug, Clone, Default, Deserialize, Validate)]
 pub struct BillFilter {
     #[validate(length(max = 20))]
@@ -137,6 +136,7 @@ pub struct BillFilter {
 
 /// What narrows `GET /expenses` (PMS-1539). The claims half of
 /// [`BillFilter`]; `status` is one of the five an expense moves through.
+// SPEC-14.76: status up to 20 characters and q up to 200.
 #[derive(Debug, Clone, Default, Deserialize, Validate)]
 pub struct ExpenseFilter {
     #[validate(length(max = 20))]

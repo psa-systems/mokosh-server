@@ -29,10 +29,16 @@ Configuration changes in the last 5 releases, newest first, rendered by `just co
 - [`BUNYIP_SECRETS_CLIENT_ID`](#var-bunyip-secrets-client-id) (Required: no) - Optional, and set together or not at all. A hosted deployment points these at bunyip's host-secrets route and the Google OAuth client pair (`GOOGLE_CONTACTS_CLIENT_ID` / `_SECRET`) is then read from there instead of from this deployment's own provider: an operator sets it once in bunyip under Admin > Mokosh. A URL with only one half of the credential refuses boot. Unset on a self-hosted deployment, where the pair stays where `APP_SECRET_BACKEND` says. (PMS-1537)
 - [`BUNYIP_SECRETS_CLIENT_SECRET`](#var-bunyip-secrets-client-secret) (Required: no) - Optional, and set together or not at all. A hosted deployment points these at bunyip's host-secrets route and the Google OAuth client pair (`GOOGLE_CONTACTS_CLIENT_ID` / `_SECRET`) is then read from there instead of from this deployment's own provider: an operator sets it once in bunyip under Admin > Mokosh. A URL with only one half of the credential refuses boot. Unset on a self-hosted deployment, where the pair stays where `APP_SECRET_BACKEND` says. (PMS-1537)
 - [`BUNYIP_SECRETS_URL`](#var-bunyip-secrets-url) (Required: no) - Optional, and set together or not at all. A hosted deployment points these at bunyip's host-secrets route and the Google OAuth client pair (`GOOGLE_CONTACTS_CLIENT_ID` / `_SECRET`) is then read from there instead of from this deployment's own provider: an operator sets it once in bunyip under Admin > Mokosh. A URL with only one half of the credential refuses boot. Unset on a self-hosted deployment, where the pair stays where `APP_SECRET_BACKEND` says. (PMS-1537)
+- [`CONTACT_LOGIN_IP_RATE_MAX`](#var-contact-login-ip-rate-max) (Required: no) - Optional. The per-IP attempt budget shared by contact-portal login and magic-link redeem; defaults to 10 attempts per 60 seconds, then 429 with Retry-After.
+- [`CONTACT_LOGIN_IP_RATE_WINDOW_SECS`](#var-contact-login-ip-rate-window-secs) (Required: no) - Optional. The per-IP attempt budget shared by contact-portal login and magic-link redeem; defaults to 10 attempts per 60 seconds, then 429 with Retry-After.
+
+#### Removed
+
+- **Breaking: won't start:** [`ORGANIZATIONS_ENABLED`](#var-organizations-enabled) (Required: no) - Retired with no replacement: the flag never changed any behavior. The server now refuses to boot while it is set to a non-blank value; delete it from your compose file or `.env`. (PMS-1578)
 
 <a id="release-v0-17-0"></a>
 
-### Unreleased (v0.17.0)
+### v0.17.0
 
 #### Added
 
@@ -47,7 +53,7 @@ Configuration changes in the last 5 releases, newest first, rendered by `just co
 
 <a id="release-v0-16-0"></a>
 
-### Unreleased (v0.16.0)
+### v0.16.0
 
 #### Added
 
@@ -68,34 +74,34 @@ Configuration changes in the last 5 releases, newest first, rendered by `just co
 
 <a id="release-v0-15-0"></a>
 
-### Unreleased (v0.15.0)
+### v0.15.0
 
 #### Added
 
 - [`OIDC_BACKCHANNEL_CLIENT_ID`](#var-oidc-backchannel-client-id) (Required: no) - Optional. Set it to the OIDC client id Bunyip addresses back-channel logout tokens to; unset refuses every logout token. (PMS-998)
-- [`STORAGE_PROVIDER`](#var-storage-provider) (Required: no) - Optional. The new name for a storage setting; the old name keeps working, so rename at your next compose edit. (PMS-1317)
-- [`STORAGE_ROOT`](#var-storage-root) (Required: no) - Optional. The new name for a storage setting; the old name keeps working, so rename at your next compose edit. (PMS-1317)
-- [`STORAGE_S3_ACCESS_KEY_ID`](#var-storage-s3-access-key-id) (Required: no) - Optional. The new name for a storage setting; the old name keeps working, so rename at your next compose edit. (PMS-1317)
-- [`STORAGE_S3_BUCKET`](#var-storage-s3-bucket) (Required: no) - Optional. The new name for a storage setting; the old name keeps working, so rename at your next compose edit. (PMS-1317)
-- [`STORAGE_S3_ENDPOINT`](#var-storage-s3-endpoint) (Required: no) - Optional. The new name for a storage setting; the old name keeps working, so rename at your next compose edit. (PMS-1317)
-- [`STORAGE_S3_PATH_STYLE`](#var-storage-s3-path-style) (Required: no) - Optional. The new name for a storage setting; the old name keeps working, so rename at your next compose edit. (PMS-1317)
-- [`STORAGE_S3_REGION`](#var-storage-s3-region) (Required: no) - Optional. The new name for a storage setting; the old name keeps working, so rename at your next compose edit. (PMS-1317)
-- [`STORAGE_S3_SECRET_ACCESS_KEY`](#var-storage-s3-secret-access-key) (Required: no) - Optional. The new name for a storage setting; the old name keeps working, so rename at your next compose edit. (PMS-1317)
+- [`STORAGE_PROVIDER`](#var-storage-provider) (Required: no) - Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit (PMS-1443). (PMS-1317)
+- [`STORAGE_ROOT`](#var-storage-root) (Required: no) - Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit (PMS-1443). (PMS-1317)
+- [`STORAGE_S3_ACCESS_KEY_ID`](#var-storage-s3-access-key-id) (Required: no) - Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit (PMS-1443). (PMS-1317)
+- [`STORAGE_S3_BUCKET`](#var-storage-s3-bucket) (Required: no) - Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit (PMS-1443). (PMS-1317)
+- [`STORAGE_S3_ENDPOINT`](#var-storage-s3-endpoint) (Required: no) - Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit (PMS-1443). (PMS-1317)
+- [`STORAGE_S3_PATH_STYLE`](#var-storage-s3-path-style) (Required: no) - Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit (PMS-1443). (PMS-1317)
+- [`STORAGE_S3_REGION`](#var-storage-s3-region) (Required: no) - Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit (PMS-1443). (PMS-1317)
+- [`STORAGE_S3_SECRET_ACCESS_KEY`](#var-storage-s3-secret-access-key) (Required: no) - Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit (PMS-1443). (PMS-1317)
 
 #### Deprecated
 
-- [`ATTACHMENT_DIR`](#var-attachment-dir) (Required: no) - Renamed to `STORAGE_ROOT`. The old name still works and logs a warning naming the new one; rename it at your next compose edit. (PMS-1317)
-- [`S3_ACCESS_KEY_ID`](#var-s3-access-key-id) (Required: no) - Renamed to `STORAGE_S3_ACCESS_KEY_ID`. The old name still works and logs a warning naming the new one; rename it at your next compose edit. (PMS-1317)
-- [`S3_BUCKET`](#var-s3-bucket) (Required: no) - Renamed to `STORAGE_S3_BUCKET`. The old name still works and logs a warning naming the new one; rename it at your next compose edit. (PMS-1317)
-- [`S3_ENDPOINT`](#var-s3-endpoint) (Required: no) - Renamed to `STORAGE_S3_ENDPOINT`. The old name still works and logs a warning naming the new one; rename it at your next compose edit. (PMS-1317)
-- [`S3_PATH_STYLE`](#var-s3-path-style) (Required: no) - Renamed to `STORAGE_S3_PATH_STYLE`. The old name still works and logs a warning naming the new one; rename it at your next compose edit. (PMS-1317)
-- [`S3_REGION`](#var-s3-region) (Required: no) - Renamed to `STORAGE_S3_REGION`. The old name still works and logs a warning naming the new one; rename it at your next compose edit. (PMS-1317)
-- [`S3_SECRET_ACCESS_KEY`](#var-s3-secret-access-key) (Required: no) - Renamed to `STORAGE_S3_SECRET_ACCESS_KEY`. The old name still works and logs a warning naming the new one; rename it at your next compose edit. (PMS-1317)
-- [`STORAGE_BACKEND`](#var-storage-backend) (Required: no) - Renamed to `STORAGE_PROVIDER`. The old name still works and logs a warning naming the new one; rename it at your next compose edit. (PMS-1317)
+- [`ATTACHMENT_DIR`](#var-attachment-dir) (Required: no) - Renamed to `STORAGE_ROOT`. The old name no longer works: the server refuses to boot when it is set (PMS-1443); rename it in your compose file. (PMS-1317)
+- [`S3_ACCESS_KEY_ID`](#var-s3-access-key-id) (Required: no) - Renamed to `STORAGE_S3_ACCESS_KEY_ID`. The old name no longer works: the server refuses to boot when it is set (PMS-1443); rename it in your compose file. (PMS-1317)
+- [`S3_BUCKET`](#var-s3-bucket) (Required: no) - Renamed to `STORAGE_S3_BUCKET`. The old name no longer works: the server refuses to boot when it is set (PMS-1443); rename it in your compose file. (PMS-1317)
+- [`S3_ENDPOINT`](#var-s3-endpoint) (Required: no) - Renamed to `STORAGE_S3_ENDPOINT`. The old name no longer works: the server refuses to boot when it is set (PMS-1443); rename it in your compose file. (PMS-1317)
+- [`S3_PATH_STYLE`](#var-s3-path-style) (Required: no) - Renamed to `STORAGE_S3_PATH_STYLE`. The old name no longer works: the server refuses to boot when it is set (PMS-1443); rename it in your compose file. (PMS-1317)
+- [`S3_REGION`](#var-s3-region) (Required: no) - Renamed to `STORAGE_S3_REGION`. The old name no longer works: the server refuses to boot when it is set (PMS-1443); rename it in your compose file. (PMS-1317)
+- [`S3_SECRET_ACCESS_KEY`](#var-s3-secret-access-key) (Required: no) - Renamed to `STORAGE_S3_SECRET_ACCESS_KEY`. The old name no longer works: the server refuses to boot when it is set (PMS-1443); rename it in your compose file. (PMS-1317)
+- [`STORAGE_BACKEND`](#var-storage-backend) (Required: no) - Renamed to `STORAGE_PROVIDER`. The old name no longer works: the server refuses to boot when it is set (PMS-1443); rename it in your compose file. (PMS-1317)
 
 <a id="release-v0-14-0"></a>
 
-### Unreleased (v0.14.0)
+### v0.14.0
 
 #### Added
 
@@ -146,132 +152,11 @@ Configuration changes in the last 5 releases, newest first, rendered by `just co
 - [`GOOGLE_OAUTH_REDIRECT_URI`](#var-google-oauth-redirect-uri) (Required: no) - No action needed: the server ignores it. Cleanup: delete it from the compose variables; the Google sign-in routes it served are gone. (PMS-837)
 - [`OAUTH_SUPER_ADMIN_EMAILS`](#var-oauth-super-admin-emails) (Required: no) - No action needed: the server ignores it. Cleanup: delete it from the compose variables; only the removed Google sign-in path read it. (PMS-837)
 
-<a id="release-v0-12-0"></a>
+<a id="release-v0-13-0"></a>
 
-### Unreleased (v0.12.0)
+### v0.13.0
 
-#### Added
-
-- [`ABUSE_CONTACT_EMAIL`](#var-abuse-contact-email) (Required: no) - Optional. Unset drops the public logo URL or the abuse line from client-facing surfaces. (PMS-748)
-- [`INFISICAL_ADDRESS`](#var-infisical-address) (Required: no) - Optional. Blank reports Infisical as skipped in the readiness probe. (GOV-50)
-- [`PUBLIC_API_BASE_URL`](#var-public-api-base-url) (Required: no) - Optional. Unset drops the public logo URL or the abuse line from client-facing surfaces. (PMS-748)
-- [`SPA_BASE_URL`](#var-spa-base-url) (Required: no) - Optional at the time (required since v0.14.0). Set it to the mokosh-apps origin so SPA-only email links land there. (MAPPS-425)
-- [`TENANT_LOGO_MAX_BYTES`](#var-tenant-logo-max-bytes) (Required: no) - Optional. Leave it unset to keep the default.
-
-<a id="release-v0-11-0"></a>
-
-### Unreleased (v0.11.0)
-
-#### Added
-
-- [`IP2PROXY_DB_PATH`](#var-ip2proxy-db-path) (Required: no) - Optional. Leave it unset to keep the default.
-
-<a id="release-v0-10-0"></a>
-
-### Unreleased (v0.10.0)
-
-#### Added
-
-- [`STRIPE_API_BASE`](#var-stripe-api-base) (Required: no) - Optional. Leave it unset to keep the default.
-
-<a id="release-v0-8-0"></a>
-
-### Unreleased (v0.8.0)
-
-#### Added
-
-- [`LOGIN_APPROVAL_ENABLED`](#var-login-approval-enabled) (Required: no) - Optional. Leave it unset to keep the default.
-
-<a id="release-v0-7-0"></a>
-
-### Unreleased (v0.7.0)
-
-#### Added
-
-- [`IP2LOCATION_DB_PATH`](#var-ip2location-db-path) (Required: no) - Optional. Leave it unset to keep the default.
-- [`TRUSTED_PROXY_CIDR`](#var-trusted-proxy-cidr) (Required: no) - Optional. Leave it unset to keep the default.
-
-<a id="release-v0-6-0"></a>
-
-### Unreleased (v0.6.0)
-
-#### Added
-
-- **Breaking: won't start:** [`BUNYIP_WEBHOOK_SECRET`](#var-bunyip-webhook-secret) (Required: yes) - Set it to bunyip-api's `BUNYIP_WEBHOOK_SIGNING_SECRET` before restarting; boot refuses without it outside dev/test. (PMS-591)
-
-<a id="release-v0-4-0"></a>
-
-### Unreleased (v0.4.0)
-
-#### Added
-
-- [`ATTACHMENT_DIR`](#var-attachment-dir) (Required: no) - Optional. Leave it unset to keep the default.
-- [`ATTACHMENT_MAX_BYTES`](#var-attachment-max-bytes) (Required: no) - Optional. Leave it unset to keep the default.
-- [`MOKOSH_ADMIN_DATABASE_URL`](#var-mokosh-admin-database-url) (Required: no) - Optional. Leave it unset to keep the default.
-
-#### Changed
-
-- **Breaking: won't start:** [`ENCRYPTION_KEY`](#var-encryption-key) (Required: yes) - Now required outside dev/test: boot refuses an unset value or the built-in dev value. Set a real secret before restarting. (PMS-499)
-- **Breaking: won't start:** [`JWT_SECRET`](#var-jwt-secret) (Required: yes) - Now required outside dev/test: boot refuses an unset value or the built-in dev value. Set a real secret before restarting. (PMS-499)
-
-<a id="release-v0-3-0"></a>
-
-### Unreleased (v0.3.0)
-
-#### Added
-
-- [`MOKOSH_APP_DATABASE_URL`](#var-mokosh-app-database-url) (Required: no) - Optional. Leave it unset to keep the default.
-- [`MOKOSH_APP_PASSWORD`](#var-mokosh-app-password) (Required: no) - Optional. Leave it unset to keep the default.
-- [`MOKOSH_DEMO_SEED`](#var-mokosh-demo-seed) (Required: no) - Optional. Leave it unset to keep the default.
-- [`MOKOSH_MIGRATOR_PASSWORD`](#var-mokosh-migrator-password) (Required: no) - Optional. Leave it unset to keep the default.
-- [`MOKOSH_SEED_TENANT_ID`](#var-mokosh-seed-tenant-id) (Required: no) - Optional. Leave it unset to keep the default.
-- [`MOKOSH_UPDATE_CHECK_URL`](#var-mokosh-update-check-url) (Required: no) - Optional. Leave it unset to keep the default.
-- [`OAUTH_SUPER_ADMIN_EMAILS`](#var-oauth-super-admin-emails) (Required: no) - Optional. Leave it unset to keep the default.
-- [`OIDC_AUDIENCE`](#var-oidc-audience) (Required: no) - Optional. Leave it unset to keep the default.
-- [`OIDC_DEFAULT_TENANT_ID`](#var-oidc-default-tenant-id) (Required: no) - Optional. Leave it unset to keep the default.
-- [`OIDC_ISSUER`](#var-oidc-issuer) (Required: no) - Optional. Leave it unset to keep the default.
-- [`OIDC_JWKS_CACHE_TTL_SECS`](#var-oidc-jwks-cache-ttl-secs) (Required: no) - Optional. Leave it unset to keep the default.
-- [`OIDC_LEEWAY_SECONDS`](#var-oidc-leeway-seconds) (Required: no) - Optional. Leave it unset to keep the default.
-
-<a id="release-v0-2-0"></a>
-
-### Unreleased (v0.2.0)
-
-#### Added
-
-- [`CLIENT_ORIGIN`](#var-client-origin) (Required: no) - Optional. Leave it unset to keep the default.
-- [`CORS_ORIGIN`](#var-cors-origin) (Required: no) - Optional. Leave it unset to keep the default.
-- [`GOOGLE_OAUTH_CLIENT_ID`](#var-google-oauth-client-id) (Required: no) - Optional. Leave it unset to keep the default.
-- [`GOOGLE_OAUTH_CLIENT_SECRET`](#var-google-oauth-client-secret) (Required: no) - Optional. Leave it unset to keep the default.
-- [`GOOGLE_OAUTH_REDIRECT_URI`](#var-google-oauth-redirect-uri) (Required: no) - Optional. Leave it unset to keep the default.
-- [`SMTP_FROM`](#var-smtp-from) (Required: no) - Optional. Leave it unset to keep the default.
-- [`SMTP_HOST`](#var-smtp-host) (Required: no) - Optional. Leave it unset to keep the default.
-- [`SMTP_PASSWORD`](#var-smtp-password) (Required: no) - Optional. Leave it unset to keep the default.
-- [`SMTP_PORT`](#var-smtp-port) (Required: no) - Optional. Leave it unset to keep the default.
-- [`SMTP_TLS`](#var-smtp-tls) (Required: no) - Optional. Leave it unset to keep the default.
-- [`SMTP_USERNAME`](#var-smtp-username) (Required: no) - Optional. Leave it unset to keep the default.
-
-<a id="release-v0-1-0"></a>
-
-### Unreleased (v0.1.0)
-
-#### Added
-
-- [`DATABASE_URL`](#var-database-url) (Required: yes) - Required: set it before the server starts.
-- [`ADMIN_EMAIL`](#var-admin-email) (Required: no) - Optional. Leave it unset to keep the default.
-- [`ADMIN_PASSWORD`](#var-admin-password) (Required: no) - Optional. Leave it unset to keep the default.
-- [`BASE_URL`](#var-base-url) (Required: no) - Optional. Leave it unset to keep the default.
-- [`ENCRYPTION_KEY`](#var-encryption-key) (Required: no) - Optional. Leave it unset to keep the default.
-- [`ENVIRONMENT`](#var-environment) (Required: no) - Optional. Leave it unset to keep the default.
-- [`HOST`](#var-host) (Required: no) - Optional. Leave it unset to keep the default.
-- [`INFISICAL_CLIENT_ID`](#var-infisical-client-id) (Required: no) - Optional. Leave it unset to keep the default.
-- [`INFISICAL_CLIENT_SECRET`](#var-infisical-client-secret) (Required: no) - Optional. Leave it unset to keep the default.
-- [`INFISICAL_ENVIRONMENT`](#var-infisical-environment) (Required: no) - Optional. Leave it unset to keep the default.
-- [`INFISICAL_PROJECT_ID`](#var-infisical-project-id) (Required: no) - Optional. Leave it unset to keep the default.
-- [`JWT_SECRET`](#var-jwt-secret) (Required: no) - Optional. Leave it unset to keep the default.
-- [`PORT`](#var-port) (Required: no) - Optional. Leave it unset to keep the default.
-- [`RUN_MIGRATIONS`](#var-run-migrations) (Required: no) - Optional. Leave it unset to keep the default.
-- [`RUST_LOG`](#var-rust-log) (Required: no) - Optional. Leave it unset to keep the default.
+No configuration changes.
 
 <!-- END GENERATED: recently-added -->
 
@@ -365,7 +250,7 @@ Configuration changes in the last 5 releases, newest first, rendered by `just co
 | <a id="var-allow-uninvited-bunyip-signup"></a>`ALLOW_UNINVITED_BUNYIP_SIGNUP` | no, default off | v0.16.0 | `.env` | Lets a Bunyip identity with a verified email provision a personal tenant on first sight. Production stays invitation-only; staging turns it on (PMS-1457). |
 | <a id="var-bunyip-status-client-id"></a>`BUNYIP_STATUS_CLIENT_ID` | no, unset gates provider status on `RequireAdmin` alone | v0.14.0 | `.env` | Machine credential Bunyip's provider-status aggregator presents as HTTP Basic (PMS-1193). Set together with the secret below. |
 | <a id="var-bunyip-status-client-secret"></a>`BUNYIP_STATUS_CLIENT_SECRET` | no, unset gates provider status on `RequireAdmin` alone | v0.14.0 | `.env` | The secret half, compared in constant time. |
-| <a id="var-admin-email"></a>`ADMIN_EMAIL` | no, unset skips the first-run admin | v0.1.0 | `.env` | Optional first-run super-admin, development only; see [`first-run-onboarding.md`](first-run-onboarding.md). |
+| <a id="var-admin-email"></a>`ADMIN_EMAIL` | no, unset skips the first-run admin | v0.1.0 | `.env` | Optional first-run super-admin, development only; see [`public/operations/first-run-onboarding.md`](public/operations/first-run-onboarding.md). |
 | <a id="var-admin-password"></a>`ADMIN_PASSWORD` | no, unset skips the first-run admin | v0.1.0 | `.env` | Password for the first-run admin above. |
 | <a id="var-login-approval-enabled"></a>`LOGIN_APPROVAL_ENABLED` | no, default off | v0.8.0 | `.env` | The suspicious-login notify-and-approve gate (PMS-658), off by default because it can withhold a login. Unset or blank keeps the default; set to a value that is not a recognized boolean spelling fails startup naming the flag and the value (PMS-1577). |
 
@@ -373,7 +258,6 @@ Configuration changes in the last 5 releases, newest first, rendered by `just co
 
 | Variable | Required | Added in | Where set | Purpose |
 | --- | --- | --- | --- | --- |
-| <a id="var-organizations-enabled"></a>`ORGANIZATIONS_ENABLED` | no, default the hosting profile's (off self-hosted, on saas) | v0.14.0 | `.env` | The organizations feature flag (PMS-983). |
 | <a id="var-ip2location-db-path"></a>`IP2LOCATION_DB_PATH` | no, unset turns country lookup off | v0.7.0 | `.env` | IP2Location database path inside the container, for login-location alerts (PMS-657). |
 | <a id="var-ip2proxy-db-path"></a>`IP2PROXY_DB_PATH` | no, unset turns ASN and VPN enrichment off | v0.11.0 | `.env` | IP2Proxy database path inside the container (BUNYIP-475). |
 | <a id="var-trusted-proxy-cidr"></a>`TRUSTED_PROXY_CIDR` | no, default loopback plus private ranges | v0.7.0 | `.env` | CIDRs whose `X-Forwarded-For` is trusted for the client IP (PMS-587). Tighten it to the proxy subnet in production. |
@@ -395,14 +279,14 @@ Configuration changes in the last 5 releases, newest first, rendered by `just co
 | <a id="var-storage-s3-path-style"></a>`STORAGE_S3_PATH_STYLE` | no, default `true` | v0.15.0 | `compose.dev.yml` | Path-style addressing, which every non-AWS store serves; `false` selects virtual-hosted. |
 | <a id="var-storage-s3-access-key-id"></a>`STORAGE_S3_ACCESS_KEY_ID` | no, needed when `STORAGE_PROVIDER=s3` | v0.15.0 | `compose.dev.yml` | Access key id. |
 | <a id="var-storage-s3-secret-access-key"></a>`STORAGE_S3_SECRET_ACCESS_KEY` | no, needed when `STORAGE_PROVIDER=s3` | v0.15.0 | `compose.dev.yml` | Secret access key. |
-| <a id="var-storage-backend"></a>`STORAGE_BACKEND` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_PROVIDER` | `compose.dev.yml` | Deprecated alias, honoured only when the new name is unset; using it logs a line naming the replacement, and `mokosh-server provider-status` reports which name supplied each setting. Removal is PMS-1443. |
-| <a id="var-attachment-dir"></a>`ATTACHMENT_DIR` | no | v0.4.0; deprecated in v0.15.0, use `STORAGE_ROOT` | `compose.dev.yml` | Deprecated alias, as above. |
-| <a id="var-s3-endpoint"></a>`S3_ENDPOINT` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_S3_ENDPOINT` | `compose.dev.yml` | Deprecated alias, as above. |
-| <a id="var-s3-bucket"></a>`S3_BUCKET` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_S3_BUCKET` | `compose.dev.yml` | Deprecated alias, as above. |
-| <a id="var-s3-region"></a>`S3_REGION` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_S3_REGION` | `compose.dev.yml` | Deprecated alias, as above. |
-| <a id="var-s3-path-style"></a>`S3_PATH_STYLE` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_S3_PATH_STYLE` | `compose.dev.yml` | Deprecated alias, as above. |
-| <a id="var-s3-access-key-id"></a>`S3_ACCESS_KEY_ID` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_S3_ACCESS_KEY_ID` | `compose.dev.yml` | Deprecated alias, as above. |
-| <a id="var-s3-secret-access-key"></a>`S3_SECRET_ACCESS_KEY` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_S3_SECRET_ACCESS_KEY` | `compose.dev.yml` | Deprecated alias, as above. |
+| <a id="var-storage-backend"></a>`STORAGE_BACKEND` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_PROVIDER` | `compose.dev.yml` | Retired by PMS-1443: setting it refuses boot and the error names the replacement. Edit your compose file to use the new name. |
+| <a id="var-attachment-dir"></a>`ATTACHMENT_DIR` | no | v0.4.0; deprecated in v0.15.0, use `STORAGE_ROOT` | `compose.dev.yml` | Retired, as above. |
+| <a id="var-s3-endpoint"></a>`S3_ENDPOINT` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_S3_ENDPOINT` | `compose.dev.yml` | Retired, as above. |
+| <a id="var-s3-bucket"></a>`S3_BUCKET` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_S3_BUCKET` | `compose.dev.yml` | Retired, as above. |
+| <a id="var-s3-region"></a>`S3_REGION` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_S3_REGION` | `compose.dev.yml` | Retired, as above. |
+| <a id="var-s3-path-style"></a>`S3_PATH_STYLE` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_S3_PATH_STYLE` | `compose.dev.yml` | Retired, as above. |
+| <a id="var-s3-access-key-id"></a>`S3_ACCESS_KEY_ID` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_S3_ACCESS_KEY_ID` | `compose.dev.yml` | Retired, as above. |
+| <a id="var-s3-secret-access-key"></a>`S3_SECRET_ACCESS_KEY` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_S3_SECRET_ACCESS_KEY` | `compose.dev.yml` | Retired, as above. |
 | <a id="var-attachment-max-bytes"></a>`ATTACHMENT_MAX_BYTES` | no, default 25 MiB | v0.4.0 | `.env` | Per-attachment size cap in bytes. Unset keeps the default; set to a non-numeric or non-positive value fails startup naming the variable and the value (PMS-1577). |
 | <a id="var-kb-attachment-max-bytes"></a>`KB_ATTACHMENT_MAX_BYTES` | no, default 5 MiB | v0.14.0 | `.env` | Cap on an image embedded in a knowledge base article (PMS-923). Unset keeps the default; set to a non-numeric or non-positive value fails startup naming the variable and the value (PMS-1577). |
 | <a id="var-tenant-logo-max-bytes"></a>`TENANT_LOGO_MAX_BYTES` | no, default 1 MiB | v0.12.0 | `.env` | Cap on an uploaded tenant logo. Unset keeps the default; set to a non-numeric or non-positive value fails startup naming the variable and the value (PMS-1577). |
@@ -422,6 +306,7 @@ Kept so an old compose file can still be read against this page. The server igno
 | <a id="var-google-oauth-client-secret"></a>`GOOGLE_OAUTH_CLIENT_SECRET` | no | v0.2.0; removed in v0.14.0 | nowhere | Client secret of the retired Google sign-in routes (PMS-837). |
 | <a id="var-google-oauth-redirect-uri"></a>`GOOGLE_OAUTH_REDIRECT_URI` | no | v0.2.0; removed in v0.14.0 | nowhere | Redirect URI of the retired Google sign-in routes (PMS-837). |
 | <a id="var-oauth-super-admin-emails"></a>`OAUTH_SUPER_ADMIN_EMAILS` | no | v0.3.0; removed in v0.14.0 | nowhere | Super-admin allowlist only the retired Google sign-in read (PMS-837). |
+| <a id="var-organizations-enabled"></a>`ORGANIZATIONS_ENABLED` | no | v0.14.0; removed in v0.18.0 | nowhere | Retired. The flag never had an effect; setting it to a non-blank value now refuses boot. Delete it from your compose file or `.env`. |
 | <a id="var-bunyip-api-base-url"></a>`BUNYIP_API_BASE_URL` | no | v0.16.0 | `.env` | Base URL of the Bunyip API this deployment federates with in SaaS mode; used to call `GET /v1/users/lookup?email=` before creating a pending grant invitation. Unset in standalone mode. |
 | <a id="var-bunyip-directory-client-id"></a>`BUNYIP_DIRECTORY_CLIENT_ID` | no | v0.16.0 | `.env` | Machine-credential client id this deployment presents to Bunyip's `/v1/users/lookup` endpoint, as HTTP Basic. All three (`BUNYIP_API_BASE_URL` + this pair) must be set together or left unset. |
 | <a id="var-bunyip-directory-client-secret"></a>`BUNYIP_DIRECTORY_CLIENT_SECRET` | no | v0.16.0 | `.env` | Machine-credential client secret this deployment presents to Bunyip's `/v1/users/lookup` endpoint, as HTTP Basic. All three (`BUNYIP_API_BASE_URL` + this pair) must be set together or left unset. |
@@ -440,6 +325,8 @@ Kept so an old compose file can still be read against this page. The server igno
 | <a id="var-bunyip-secrets-url"></a>`BUNYIP_SECRETS_URL` | no | v0.18.0 | `.env` | Base URL of bunyip's host-secrets route. On a hosted deployment, set together with the client id/secret below, the Google OAuth client pair (`GOOGLE_CONTACTS_CLIENT_ID` / `_SECRET`) is read from there instead of from this deployment's own `APP_SECRET_BACKEND` provider; an operator sets it once in bunyip under Admin > Mokosh. Setting only one of the three refuses boot. Unset on a self-hosted deployment, where the pair stays where `APP_SECRET_BACKEND` says. (PMS-1537) |
 | <a id="var-bunyip-secrets-client-id"></a>`BUNYIP_SECRETS_CLIENT_ID` | no | v0.18.0 | `.env` | Machine-credential client id this deployment presents to bunyip's host-secrets route, as HTTP Basic, alongside `BUNYIP_SECRETS_URL`. All three must be set together or left unset. (PMS-1537) |
 | <a id="var-bunyip-secrets-client-secret"></a>`BUNYIP_SECRETS_CLIENT_SECRET` | no | v0.18.0 | `.env` | Machine-credential client secret this deployment presents to bunyip's host-secrets route, as HTTP Basic, alongside `BUNYIP_SECRETS_URL`. All three must be set together or left unset. (PMS-1537) |
+| <a id="var-contact-login-ip-rate-max"></a>`CONTACT_LOGIN_IP_RATE_MAX` | no | v0.18.0 | `.env` | Attempts one client IP may make per window across contact-portal login and magic-link redeem before a 429. Unset or blank keeps the default of 10; a non-positive or non-numeric value fails startup naming the variable. |
+| <a id="var-contact-login-ip-rate-window-secs"></a>`CONTACT_LOGIN_IP_RATE_WINDOW_SECS` | no | v0.18.0 | `.env` | Length in seconds of the window `CONTACT_LOGIN_IP_RATE_MAX` counts within. Unset or blank keeps the default of 60; a non-positive or non-numeric value fails startup naming the variable. |
 
 ## Development stack variables
 

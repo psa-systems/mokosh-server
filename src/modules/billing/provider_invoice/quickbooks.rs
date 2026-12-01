@@ -31,7 +31,9 @@
 use std::time::Duration;
 
 use chrono::{DateTime, NaiveDate, Utc};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
+use std::str::FromStr;
 
 use crate::modules::billing::invoice_issuer::{
     decimal_string_to_minor, ExternalBillRef, ExternalCreditNoteRef, ExternalExpenseRef,
@@ -50,6 +52,7 @@ use crate::utils::error::{AppError, AppResult};
 /// Intuit's identity host for OAuth 2.0 token refresh. Overridable
 /// through `QuickBooksClient::with_identity_base` so a test can point
 /// at a local stub without touching Intuit's live host.
+// SPEC-13.786
 fn default_identity_base() -> String {
     "https://oauth.platform.intuit.com".to_string()
 }
@@ -66,12 +69,14 @@ fn default_api_base() -> String {
 /// shape stable across Intuit's minor-version bumps the way Stripe's
 /// `Stripe-Version` header does. Bump when the client is explicitly
 /// tested against a newer minor.
+// SPEC-13.786
 const MINOR_VERSION: &str = "70";
 
 /// How many times a 429 is retried before giving up. QBO's throttle is
 /// 500 requests/minute per realm; three retries sleeping the exact
 /// `Retry-After` covers a short burst over the per-minute cap without
 /// turning a hard quota breach into a very long synchronous wait.
+// SPEC-13.787
 const MAX_RETRIES: u32 = 3;
 
 /// A single QBO connection, built once per tenant and reused for the
@@ -154,6 +159,32 @@ pub enum QuickBooksInvoiceStatus {
 /// QBO's single-invoice envelope. `invoice.Line` carries the lines; we
 /// pick the fields the dispatcher cares about so a new QBO field does
 /// not break the parse.
+/// Reads a QuickBooks money field into a `Decimal` through its decimal text,
+/// never an `f64`: a JSON number is taken at the text serde_json gives it and a
+/// string is parsed as is. Absent or null stays `None`.
+fn money_decimal<'de, D>(deserializer: D) -> Result<Option<Decimal>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error;
+    let value = Option::<serde_json::Value>::deserialize(deserializer)?;
+    let text = match value {
+        None | Some(serde_json::Value::Null) => return Ok(None),
+        Some(serde_json::Value::Number(n)) => n.to_string(),
+        Some(serde_json::Value::String(s)) => s,
+        Some(other) => {
+            return Err(D::Error::custom(format!(
+                "money field is not a number: {other}"
+            )))
+        }
+    };
+    let trimmed = text.trim();
+    Decimal::from_str(trimmed)
+        .or_else(|_| Decimal::from_scientific(trimmed))
+        .map(Some)
+        .map_err(|e| D::Error::custom(format!("money field {text:?} is not a decimal: {e}")))
+}
+
 #[derive(Debug, Deserialize)]
 struct QuickBooksInvoiceEnvelope {
     #[serde(rename = "Invoice")]
@@ -168,10 +199,10 @@ struct QuickBooksInvoiceDto {
     sync_token: Option<String>,
     #[serde(rename = "DocNumber", default)]
     doc_number: Option<String>,
-    #[serde(rename = "TotalAmt", default)]
-    total_amt: Option<f64>,
-    #[serde(rename = "Balance", default)]
-    balance: Option<f64>,
+    #[serde(rename = "TotalAmt", default, deserialize_with = "money_decimal")]
+    total_amt: Option<Decimal>,
+    #[serde(rename = "Balance", default, deserialize_with = "money_decimal")]
+    balance: Option<Decimal>,
     #[serde(rename = "PrivateNote", default)]
     private_note: Option<String>,
 }
@@ -185,10 +216,10 @@ struct QuickBooksBillSettlementEnvelope {
 
 #[derive(Debug, Deserialize)]
 struct QuickBooksBillSettlementDto {
-    #[serde(rename = "TotalAmt", default)]
-    total_amt: Option<f64>,
-    #[serde(rename = "Balance", default)]
-    balance: Option<f64>,
+    #[serde(rename = "TotalAmt", default, deserialize_with = "money_decimal")]
+    total_amt: Option<Decimal>,
+    #[serde(rename = "Balance", default, deserialize_with = "money_decimal")]
+    balance: Option<Decimal>,
 }
 
 #[derive(Debug, Serialize)]
@@ -528,6 +559,7 @@ impl Default for QuickBooksClient {
 }
 
 impl QuickBooksClient {
+    // SPEC-13.786
     pub fn new() -> Self {
         Self {
             http: reqwest::Client::builder()
@@ -569,6 +601,7 @@ impl QuickBooksClient {
     ///
     /// Returns the provider's payment id, which is what a reconciliation
     /// reads back.
+    // SPEC-13.798
     pub async fn pay_bill(
         &self,
         creds: &QuickBooksCredentials,
@@ -610,6 +643,7 @@ impl QuickBooksClient {
         Ok(envelope.bill_payment.id)
     }
 
+    // SPEC-13.797
     pub async fn record_spend(
         &self,
         creds: &QuickBooksCredentials,
@@ -667,6 +701,7 @@ impl QuickBooksClient {
     /// `/bill` rather than `/invoice`, with a `VendorRef` and
     /// account-based lines. The token refresh, the retry policy and the
     /// credentials are the ones MAPPS-1099 already built.
+    // SPEC-13.796
     pub async fn create_bill(
         &self,
         creds: &QuickBooksCredentials,
@@ -722,6 +757,7 @@ impl QuickBooksClient {
     /// authorized: the callback carries `realmId` itself, which is why
     /// this returns the token response alone where Xero's exchange is
     /// followed by `list_connections`.
+    // SPEC-13.790
     pub async fn exchange_code(
         &self,
         client_id: &str,
@@ -763,6 +799,7 @@ impl QuickBooksClient {
     /// writes the pair back into the secret store before the next
     /// invoice call. A terminal failure (`invalid_grant`) surfaces as
     /// `AppError::Unauthorized` so the handler shows reconnect copy.
+    // SPEC-13.789
     pub async fn refresh_access_token(
         &self,
         creds: &QuickBooksCredentials,
@@ -798,6 +835,7 @@ impl QuickBooksClient {
     /// Issue an invoice on behalf of the tenant. Returns the QBO id and
     /// its `DocNumber` (what the customer sees) for the caller to
     /// persist as `external_invoice_id` + `external_number`.
+    // SPEC-13.791
     pub async fn issue_invoice(
         &self,
         creds: &QuickBooksCredentials,
@@ -840,10 +878,21 @@ impl QuickBooksClient {
                     .json(&body)
             })
             .await?;
+        // PMS-1660 finding: same as the Xero twin. An absent DocNumber
+        // from QBO used to be stored as empty silently; log so the
+        // operator can tell apart "QBO did not assign a number" from
+        // "we never saw a number".
+        let external_number = envelope.invoice.doc_number.unwrap_or_else(|| {
+            tracing::warn!(
+                invoice_id = %envelope.invoice.id,
+                "QuickBooks issue_invoice returned no DocNumber; storing empty external_number"
+            );
+            String::new()
+        });
         Ok(ExternalInvoiceRef {
             provider: InvoiceProviderKind::Quickbooks,
             external_invoice_id: envelope.invoice.id,
-            external_number: envelope.invoice.doc_number.unwrap_or_default(),
+            external_number,
         })
     }
 
@@ -866,6 +915,7 @@ impl QuickBooksClient {
     /// `None` for an id this company file does not hold, which is an
     /// answer and not a failure: an invoice deleted over there is already
     /// in the state a void is asking for.
+    // SPEC-13.794
     pub async fn fetch_invoice_void_target(
         &self,
         creds: &QuickBooksCredentials,
@@ -892,9 +942,24 @@ impl QuickBooksClient {
         // The same classifier the status read uses, so a void decision and
         // a status read can never disagree about the same invoice.
         let status = classify_status(&dto);
-        Ok(Some((status, dto.sync_token.clone().unwrap_or_default())))
+        // PMS-1660 finding: an absent `SyncToken` used to collapse to
+        // an empty string here, which the subsequent void request would
+        // then send and QBO would reject as a stale-object conflict. A
+        // missing token is a shape problem (QBO always writes one), not
+        // a stale-token problem, so fail the read naming the invoice
+        // id so an operator sees the real cause.
+        let Some(sync_token) = dto.sync_token.clone() else {
+            return Err(AppError::external_service(
+                "quickbooks",
+                format!(
+                    "QuickBooks invoice {external_invoice_id} returned no SyncToken; cannot void"
+                ),
+            ));
+        };
+        Ok(Some((status, sync_token)))
     }
 
+    // SPEC-13.795
     pub async fn void_invoice(
         &self,
         creds: &QuickBooksCredentials,
@@ -929,6 +994,7 @@ impl QuickBooksClient {
     /// discount on what is still owed, and the two land in different
     /// places in the customer's ledger. The lines are sales lines like an
     /// invoice's, so every one needs its mapped `ItemRef`.
+    // SPEC-13.799
     pub async fn issue_credit_memo(
         &self,
         creds: &QuickBooksCredentials,
@@ -970,10 +1036,18 @@ impl QuickBooksClient {
                     .json(&body)
             })
             .await?;
+        // PMS-1660 finding: same log shape as the issue_invoice site.
+        let external_number = envelope.credit_memo.doc_number.unwrap_or_else(|| {
+            tracing::warn!(
+                credit_memo_id = %envelope.credit_memo.id,
+                "QuickBooks issue_credit_memo returned no DocNumber; storing empty external_number"
+            );
+            String::new()
+        });
         Ok(ExternalCreditNoteRef {
             provider: InvoiceProviderKind::Quickbooks,
             external_credit_note_id: envelope.credit_memo.id,
-            external_number: envelope.credit_memo.doc_number.unwrap_or_default(),
+            external_number,
         })
     }
 
@@ -989,6 +1063,7 @@ impl QuickBooksClient {
     /// Returns the payment's id, which is what somebody reconciling the
     /// two ledgers has to look for: the application is its own document
     /// over there, not a field on either half.
+    // SPEC-13.800
     pub async fn apply_credit_memo(
         &self,
         creds: &QuickBooksCredentials,
@@ -1045,6 +1120,7 @@ impl QuickBooksClient {
     ///
     /// `None` for an id this company file does not hold, which is already
     /// the state a void is asking for.
+    // SPEC-13.801
     pub async fn fetch_credit_memo_void_target(
         &self,
         creds: &QuickBooksCredentials,
@@ -1072,7 +1148,19 @@ impl QuickBooksClient {
             .private_note
             .as_deref()
             .is_some_and(|note| note.to_ascii_lowercase().contains("voided"));
-        Ok(Some((voided, dto.sync_token.clone().unwrap_or_default())))
+        // PMS-1660 finding: same as the invoice twin - a missing
+        // `SyncToken` would otherwise be silently sent as "" and the
+        // void would fail as a stale-token conflict the operator could
+        // not distinguish from an actual stale write.
+        let Some(sync_token) = dto.sync_token.clone() else {
+            return Err(AppError::external_service(
+                "quickbooks",
+                format!(
+                    "QuickBooks credit memo {external_credit_memo_id} returned no SyncToken; cannot void"
+                ),
+            ));
+        };
+        Ok(Some((voided, sync_token)))
     }
 
     /// Void a credit memo in QuickBooks (PMS-1546).
@@ -1081,6 +1169,7 @@ impl QuickBooksClient {
     /// memo's collection URL: the row stays and its amounts go to zero,
     /// and QuickBooks unapplies the payment that linked it to the
     /// invoice, which is what puts the invoice's balance back.
+    // SPEC-13.802
     pub async fn void_credit_memo(
         &self,
         creds: &QuickBooksCredentials,
@@ -1125,6 +1214,7 @@ impl QuickBooksClient {
     /// the two documents on separate resources, so an id that is not a
     /// bill answers 404 and the caller sees `None` rather than reading a
     /// customer's invoice as the MSP's bill.
+    // SPEC-13.803
     pub async fn fetch_bill_settlement(
         &self,
         creds: &QuickBooksCredentials,
@@ -1152,8 +1242,8 @@ impl QuickBooksClient {
             Err(e) => return Err(e),
         };
         let bill = envelope.bill;
-        let total_minor = decimal_string_to_minor(&format!("{:.2}", bill.total_amt.unwrap_or(0.0)));
-        let balance_minor = decimal_string_to_minor(&format!("{:.2}", bill.balance.unwrap_or(0.0)));
+        let total_minor = decimal_string_to_minor(&bill.total_amt.unwrap_or_default().to_string())?;
+        let balance_minor = decimal_string_to_minor(&bill.balance.unwrap_or_default().to_string())?;
         Ok(Some(ExternalSettlement {
             paid_minor: total_minor.saturating_sub(balance_minor),
             total_minor,
@@ -1164,6 +1254,7 @@ impl QuickBooksClient {
         }))
     }
 
+    // SPEC-13.793
     pub async fn fetch_invoice_status(
         &self,
         creds: &QuickBooksCredentials,
@@ -1184,6 +1275,7 @@ impl QuickBooksClient {
         Ok(classify_status(&envelope.invoice))
     }
 
+    // SPEC-13.787, SPEC-13.788
     async fn call_with_retry<T>(
         &self,
         mut build: impl FnMut() -> reqwest::RequestBuilder,
@@ -1212,7 +1304,11 @@ impl QuickBooksClient {
                 return Err(AppError::Unauthorized);
             }
             if status == reqwest::StatusCode::NOT_FOUND {
-                return Err(AppError::NotFound("QuickBooks invoice".to_string()));
+                // PMS-1660: this `call_with_retry` wraps every QBO
+                // resource (invoices, credit memos, bills, connections,
+                // vendor payments, ...), not just invoices. Say
+                // "resource" instead of lying about what was not found.
+                return Err(AppError::NotFound("QuickBooks resource".to_string()));
             }
             if !status.is_success() {
                 let body = resp.text().await.unwrap_or_default();
@@ -1242,15 +1338,20 @@ impl QuickBooksClient {
 /// `TotalAmt > 0` is paid, `Balance == TotalAmt` is unpaid, in
 /// between is partially paid, a `Voided` marker on `PrivateNote` is
 /// voided, and a `TotalAmt` of zero without that marker is a draft.
+// SPEC-13.792
 fn classify_status(invoice: &QuickBooksInvoiceDto) -> QuickBooksInvoiceStatus {
-    let total = invoice.total_amt.unwrap_or(0.0);
+    let total = invoice.total_amt.unwrap_or(Decimal::ZERO);
     let balance = invoice.balance.unwrap_or(total);
+    // PMS-1660 finding: the invoice-void marker was matched case
+    // sensitively (`Voided`) while the credit memo marker below (line
+    // ~1074) is case-insensitive. Normalise to the lowercase match so
+    // a hand-edited private note casing cannot flip the classification.
     let voided_marker = invoice
         .private_note
         .as_deref()
-        .map(|note| note.contains("Voided"))
+        .map(|note| note.to_ascii_lowercase().contains("voided"))
         .unwrap_or(false);
-    if voided_marker || (total == 0.0 && invoice.sync_token.is_some() && balance == 0.0) {
+    if voided_marker || (total.is_zero() && invoice.sync_token.is_some() && balance.is_zero()) {
         if voided_marker {
             return QuickBooksInvoiceStatus::Voided;
         }
@@ -1259,11 +1360,11 @@ fn classify_status(invoice: &QuickBooksInvoiceDto) -> QuickBooksInvoiceStatus {
         // does not report "paid in full" for a $0 placeholder.
         return QuickBooksInvoiceStatus::Draft;
     }
-    if balance == 0.0 && total > 0.0 {
+    if balance.is_zero() && total > Decimal::ZERO {
         QuickBooksInvoiceStatus::Paid
-    } else if balance < total && balance > 0.0 {
+    } else if balance < total && balance > Decimal::ZERO {
         QuickBooksInvoiceStatus::PartiallyPaid
-    } else if balance >= total && total > 0.0 {
+    } else if balance >= total && total > Decimal::ZERO {
         QuickBooksInvoiceStatus::Sent
     } else {
         QuickBooksInvoiceStatus::Draft
@@ -1287,6 +1388,7 @@ fn retry_after_from_headers(headers: &reqwest::header::HeaderMap) -> Duration {
 /// decimal string with the requested fraction width. QBO takes
 /// `Amount` as a decimal number; serialising as a string here keeps
 /// `f64` off the wire.
+// SPEC-13.804
 fn minor_to_decimal(minor: i64, places: u32) -> String {
     let scale: u64 = 10_u64.pow(places);
     let sign = if minor < 0 { "-" } else { "" };
@@ -1302,6 +1404,7 @@ fn minor_to_decimal(minor: i64, places: u32) -> String {
 /// Whether an access token is close enough to expiry that the caller
 /// should refresh before using it. 60s skew covers clock drift between
 /// Mokosh and Intuit plus the round-trip of the invoice call itself.
+// SPEC-13.770
 pub fn access_token_near_expiry(expires_at: DateTime<Utc>, now: DateTime<Utc>) -> bool {
     expires_at <= now + chrono::Duration::seconds(60)
 }
@@ -1320,10 +1423,27 @@ mod tests {
             id: "1".to_string(),
             sync_token: sync_token.map(|s| s.to_string()),
             doc_number: None,
-            total_amt: total,
-            balance,
+            total_amt: total.map(|v| Decimal::from_str(&v.to_string()).unwrap()),
+            balance: balance.map(|v| Decimal::from_str(&v.to_string()).unwrap()),
             private_note: private_note.map(|s| s.to_string()),
         }
+    }
+
+    #[test]
+    fn money_reads_through_decimal_text_not_a_float() {
+        let dto: QuickBooksBillSettlementDto =
+            serde_json::from_str(r#"{"TotalAmt": 1234567.89, "Balance": "0.10"}"#).unwrap();
+        assert_eq!(
+            dto.total_amt,
+            Some(Decimal::from_str("1234567.89").unwrap())
+        );
+        assert_eq!(dto.balance, Some(Decimal::from_str("0.10").unwrap()));
+        let none: QuickBooksBillSettlementDto =
+            serde_json::from_str(r#"{"Balance": null}"#).unwrap();
+        assert_eq!((none.total_amt, none.balance), (None, None));
+        assert!(
+            serde_json::from_str::<QuickBooksBillSettlementDto>(r#"{"TotalAmt": true}"#).is_err()
+        );
     }
 
     #[test]

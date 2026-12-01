@@ -65,7 +65,16 @@ async fn create_list_revoke_roundtrip(pool: PgPool) {
     assert_eq!(total, 1);
     assert_eq!(items.len(), 1);
 
-    s.revoke(tenant, inv.id).await.expect("revoke");
+    s.revoke(tenant, inv.id, &actx()).await.expect("revoke");
+    let audited: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM audit_log WHERE entity_type = 'tenant_invitations' \
+         AND entity_id = $1 AND action = 'update'",
+    )
+    .bind(inv.id)
+    .fetch_one(&pool)
+    .await
+    .expect("count audit rows");
+    assert_eq!(audited, 1, "revoke writes an audit row");
     let (_items, total) = s
         .list_pending(tenant, &page())
         .await
@@ -73,7 +82,7 @@ async fn create_list_revoke_roundtrip(pool: PgPool) {
     assert_eq!(total, 0, "revoked invite no longer pending");
 
     // Revoking again 404s (no live invite).
-    assert!(s.revoke(tenant, inv.id).await.is_err());
+    assert!(s.revoke(tenant, inv.id, &actx()).await.is_err());
 }
 
 #[mokosh_test]
@@ -267,4 +276,48 @@ async fn first_invite_promotes_personal_tenant_to_org(pool: PgPool) {
         .await
         .expect("read kind");
     assert_eq!(kind, "org", "inviting promotes a personal tenant to org");
+}
+
+/// PMS-1659: a failed invite mail dispatch was only a WARN log; the create
+/// response was a plain success with no field saying the mail did not go.
+/// The response now carries `mail_sent` on the create path: `None` when no
+/// dispatcher is configured (nothing to try), `Some(true)` on a clean send,
+/// `Some(false)` when dispatch was attempted and failed. The admin sees the
+/// failure in the same interaction instead of having to page through logs.
+///
+/// This case covers the "no dispatcher configured" shape: the pure
+/// `InvitationsService::new(db)` path has no notifier, so `mail_sent` must
+/// be absent on the response.
+#[mokosh_test]
+async fn create_without_a_notifier_omits_mail_sent(pool: PgPool) {
+    let (admin_id, _email, _password) = common::seed_admin(&pool).await;
+    let svc = svc(&pool);
+    let req = CreateInvitationRequest {
+        email: "pms1659-no-notifier@example.com".to_string(),
+        role: "technician".to_string(),
+        team_id: None,
+    };
+
+    let invite = svc
+        .create(
+            TenantId::from_trusted(common::DEFAULT_TENANT_ID),
+            admin_id,
+            &req,
+            &actx(),
+        )
+        .await
+        .expect("create invite");
+
+    assert!(
+        invite.mail_sent.is_none(),
+        "with no dispatcher configured, create must leave mail_sent absent; got {:?}",
+        invite.mail_sent
+    );
+
+    // Confirm the field serialises as absent, not as explicit null.
+    let body = serde_json::to_value(&invite).expect("serialize invite");
+    assert!(
+        body.get("mail_sent").is_none(),
+        "mail_sent must omit when None, not render as null: {body}"
+    );
 }

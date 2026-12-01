@@ -18,6 +18,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+// SPEC-4.204, SPEC-4.205, SPEC-4.206: kind-tagged union; placed_by_grant_id omitted when None.
 /// One row in the merged members list.
 ///
 /// `#[serde(tag = "kind")]` so the SPA can key off a single discriminant;
@@ -41,8 +42,9 @@ pub enum MemberRow {
         team_memberships: Vec<TeamChip>,
         /// `Some(grant_id)` when this users row was placed by a grant
         /// (BUNYIP-674 option B). The row is a native user AND has a
-        /// grant; the SPA renders "Guest" beside the name and reads
-        /// role from the grant, not the user.
+        /// grant; the SPA renders "Guest" beside the name. `role` is
+        /// still the user's own `users.role` (what `?role=` filters on); only
+        /// an `UnplacedGuest` takes its role from the grant.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         placed_by_grant_id: Option<String>,
     },
@@ -58,6 +60,7 @@ pub enum MemberRow {
     },
 }
 
+// SPEC-4.207: chip fields for the members list.
 /// A team the user belongs to, kept to the fields the row chip renders.
 /// Pulled from `teams` + `team_members` in one batched query, not one per
 /// row.
@@ -68,6 +71,7 @@ pub struct TeamChip {
     pub color: Option<String>,
 }
 
+// SPEC-4.207: members envelope.
 /// Envelope for `GET /api/v1/members`. `bunyip_reachable` lets the SPA
 /// surface a "guest list unavailable" banner when the fan-out failed;
 /// standalone mode (no cross-process call) always sets it `true` because

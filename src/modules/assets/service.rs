@@ -4,7 +4,7 @@
 //!
 //! `credential_vault` stores encrypted credential secrets locally. Every
 //! plaintext read runs through the audited reveal endpoint at
-//! `POST /assets/{asset_id}/credentials/{id}/reveal`, which writes an
+//! `GET /api/v1/assets/credentials/{id}`, which writes an
 //! `asset_audit_log` row per read. This is deliberate: the per-client
 //! documentation surface is here so a technician working a ticket does
 //! not have to hop between systems, and referencing an external vault
@@ -71,6 +71,7 @@ impl AssetsService {
     // PMS-188: the zero-key `new()` constructor was removed. Every asset
     // secret (credential_vault, configuration_item) must be encrypted under
     // the configured key, so the only constructor takes that key explicitly.
+    // SPEC-15.1078: the only constructor takes the key
     pub fn with_encryption_key(db: Database, encryption_key: [u8; 32]) -> Self {
         Self { db, encryption_key }
     }
@@ -85,6 +86,7 @@ impl AssetsService {
     }
 
     // PMS-73 asset types ------------------------------------------------------
+    // SPEC-15.1022, SPEC-15.1081, SPEC-15.1079
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_asset_types(
         &self,
@@ -111,6 +113,7 @@ impl AssetsService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
+    // SPEC-15.1023
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_asset_type(
         &self,
@@ -120,6 +123,7 @@ impl AssetsService {
     ) -> AppResult<AssetTypeResponse> {
         let id = Uuid::new_v4();
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        assert_parent_type_valid(&mut tx, tenant_id, id, request.parent_type_id).await?;
         sqlx::query(
             r#"INSERT INTO asset_types
                    (id, tenant_id, name, icon, parent_type_id, is_active, itil_category)
@@ -163,14 +167,27 @@ impl AssetsService {
         })
     }
 
+    // SPEC-15.1024
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn update_asset_type(
         &self,
         tenant_id: TenantId,
         id: Uuid,
         request: &UpsertAssetTypeRequest,
+        ctx: &AuditCtx,
     ) -> AppResult<AssetTypeResponse> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        let before: Option<serde_json::Value> = sqlx::query_scalar(
+            "SELECT to_jsonb(t) FROM asset_types t WHERE tenant_id = $1 AND id = $2",
+        )
+        .bind(tenant_id)
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if before.is_none() {
+            return Err(AppError::NotFound("Asset type".to_string()));
+        }
+        assert_parent_type_valid(&mut tx, tenant_id, id, request.parent_type_id).await?;
         let n = sqlx::query(
             r#"UPDATE asset_types SET name = $3, icon = $4, parent_type_id = $5,
                    is_active = $6, itil_category = $7, updated_at = NOW()
@@ -189,6 +206,24 @@ impl AssetsService {
         if n == 0 {
             return Err(AppError::NotFound("Asset type".to_string()));
         }
+        let after: Option<serde_json::Value> = sqlx::query_scalar(
+            "SELECT to_jsonb(t) FROM asset_types t WHERE tenant_id = $1 AND id = $2",
+        )
+        .bind(tenant_id)
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        audit_write(
+            &mut *tx,
+            tenant_id,
+            ctx,
+            AuditAction::Update,
+            "asset_types",
+            Some(id),
+            before,
+            after,
+        )
+        .await?;
         tx.commit().await?;
         Ok(AssetTypeResponse {
             id,
@@ -200,9 +235,22 @@ impl AssetsService {
         })
     }
 
+    // SPEC-15.1025
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
-    pub async fn delete_asset_type(&self, tenant_id: TenantId, id: Uuid) -> AppResult<()> {
+    pub async fn delete_asset_type(
+        &self,
+        tenant_id: TenantId,
+        id: Uuid,
+        ctx: &AuditCtx,
+    ) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        let before: Option<serde_json::Value> = sqlx::query_scalar(
+            "SELECT to_jsonb(t) FROM asset_types t WHERE tenant_id = $1 AND id = $2",
+        )
+        .bind(tenant_id)
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
         let n = sqlx::query("DELETE FROM asset_types WHERE tenant_id = $1 AND id = $2")
             .bind(tenant_id)
             .bind(id)
@@ -212,6 +260,17 @@ impl AssetsService {
         if n == 0 {
             return Err(AppError::NotFound("Asset type".to_string()));
         }
+        audit_write(
+            &mut *tx,
+            tenant_id,
+            ctx,
+            AuditAction::Delete,
+            "asset_types",
+            Some(id),
+            before,
+            None,
+        )
+        .await?;
         tx.commit().await?;
         Ok(())
     }
@@ -222,6 +281,7 @@ impl AssetsService {
     /// vendors vary); the returned strings preserve the request's casing by
     /// mapping through a lowercase lookup set and keeping first-occurrence
     /// order. The caller already enforced the 500-item cap at the validator.
+    // SPEC-15.1063
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn assets_exists(
         &self,
@@ -276,6 +336,7 @@ impl AssetsService {
     }
 
     // PMS-74 assets CRUD ------------------------------------------------------
+    // SPEC-15.1027, SPEC-15.1028, SPEC-15.1079
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_assets(
         &self,
@@ -361,7 +422,10 @@ impl AssetsService {
         }
         let where_clause = conditions.join(" AND ");
 
-        let q_pattern = filter.q.as_ref().map(|s| format!("%{s}%"));
+        let q_pattern = filter
+            .q
+            .as_ref()
+            .map(|s| format!("%{}%", crate::utils::text::escape_like_wildcards(s)));
 
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let count_query = format!("SELECT COUNT(*) FROM assets a WHERE {where_clause}");
@@ -490,6 +554,7 @@ impl AssetsService {
     /// turns an unexpected pair into a 500 at the SQL layer rather than
     /// a 422. The handler calls `AssetSearchRequest::validate_shape`
     /// first.
+    // SPEC-15.1060, SPEC-15.1028
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn search_assets(
         &self,
@@ -504,7 +569,10 @@ impl AssetsService {
         // time because the facets below usually pare the set first.
         if let Some(q) = req.q.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             wb.push_clause("a.search_haystack ILIKE ");
-            wb.push_bind_json(serde_json::Value::String(format!("%{}%", q.to_lowercase())));
+            wb.push_bind_json(serde_json::Value::String(format!(
+                "%{}%",
+                crate::utils::text::escape_like_wildcards(&q.to_lowercase())
+            )));
         }
         for filter in &req.filters {
             wb.apply_filter(filter);
@@ -583,6 +651,7 @@ impl AssetsService {
     /// second round trip per facet. The named canned-view counts
     /// (`warranty_expiring_in_30_days`, `end_of_life_passed`) ride on
     /// the same request.
+    // SPEC-15.1061
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn asset_facets(
         &self,
@@ -594,7 +663,10 @@ impl AssetsService {
             wb.push_bind_tenant(tenant_id);
             if let Some(q) = req.q.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
                 wb.push_clause("a.search_haystack ILIKE ");
-                wb.push_bind_json(serde_json::Value::String(format!("%{}%", q.to_lowercase())));
+                wb.push_bind_json(serde_json::Value::String(format!(
+                    "%{}%",
+                    crate::utils::text::escape_like_wildcards(&q.to_lowercase())
+                )));
             }
             for filter in &req.filters {
                 wb.apply_filter(filter);
@@ -670,6 +742,7 @@ impl AssetsService {
         })
     }
 
+    // SPEC-15.1031, SPEC-15.1032, SPEC-15.1033, SPEC-15.1034
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_asset(
         &self,
@@ -782,6 +855,8 @@ impl AssetsService {
     ///    tenant; `company_id` + `site_id` + `assigned_user_id` must
     ///    exist in-tenant. A missing model is a 422, not a 404, because
     ///    the SPA treats both as "fix your form".
+    // SPEC-15.1065, SPEC-15.1066, SPEC-15.1067, SPEC-15.1068, SPEC-15.1069, SPEC-15.1070, SPEC-15.1071,
+    // SPEC-15.1072, SPEC-15.1073
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id, count = request.serials.len()))]
     pub async fn bulk_create_assets(
         &self,
@@ -992,20 +1067,23 @@ impl AssetsService {
             .execute(&mut *tx)
             .await;
             if let Err(e) = insert {
-                // Map the two most common failure modes to a field-
-                // scoped 422 naming the row that failed so the SPA
-                // can anchor the hint to the right line.
+                // The only tenant-scoped UNIQUE on `assets` is the
+                // case-insensitive asset tag (migration 275). Serial
+                // uniqueness is NOT a database invariant: it is the
+                // per-company `assets_exists` pre-flight read. Route a
+                // tag collision to a field-scoped 422 naming the row and
+                // let any other 23505 propagate as the normal error.
                 if let Some(dbe) = e.as_database_error() {
-                    if let Some(code) = dbe.code() {
-                        if code == "23505" {
-                            return Err(AppError::validation_field(
-                                format!("serials[{idx}].serial_number"),
-                                format!(
-                                    "serial `{}` is already assigned to an asset in this tenant",
-                                    s.serial_number
-                                ),
-                            ));
-                        }
+                    if dbe.code().as_deref() == Some("23505")
+                        && dbe.constraint() == Some("uq_assets_tenant_asset_tag_ci")
+                    {
+                        return Err(AppError::validation_field(
+                            format!("serials[{idx}].asset_tag"),
+                            format!(
+                                "asset tag `{}` is already assigned to an asset in this tenant",
+                                asset_tags[idx]
+                            ),
+                        ));
                     }
                 }
                 return Err(e.into());
@@ -1112,6 +1190,7 @@ impl AssetsService {
         Ok(created)
     }
 
+    // SPEC-15.1029, SPEC-15.1030, SPEC-15.1028
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn get_asset(&self, tenant_id: TenantId, id: Uuid) -> AppResult<AssetResponse> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -1150,6 +1229,7 @@ impl AssetsService {
         Ok(row.into())
     }
 
+    // SPEC-15.1035, SPEC-15.1036, SPEC-15.1037
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn update_asset(
         &self,
@@ -1205,7 +1285,10 @@ impl AssetsService {
                 contact_id = COALESCE($7, contact_id),
                 status = COALESCE(
                     $8,
-                    CASE WHEN $23 = 'retired' THEN 'retired' ELSE status END
+                    -- PMS-1664: PATCH compares case-insensitively below;
+                    -- the PUT branch does the same so a stage of "Retired"
+                    -- or "RETIRED" implies retired status consistently.
+                    CASE WHEN lower($23) = 'retired' THEN 'retired' ELSE status END
                 ),
                 manufacturer = COALESCE($9, manufacturer),
                 model = COALESCE($10, model),
@@ -1273,8 +1356,23 @@ impl AssetsService {
         };
         // Persist the before -> after diff as a JSON array of {field, old, new}
         // so the asset detail page can show the actual content of the edit.
-        let changes = serde_json::to_value(crate::modules::audit::field_changes(&before, &after))
-            .unwrap_or(serde_json::Value::Null);
+        //
+        // PMS-1664 finding: a serialize failure used to store Null with no
+        // trace, so the asset detail page would show "no changes" for an
+        // edit that did happen. Keep the Null fallback (the audit row
+        // itself must still write) but WARN with the asset id + error.
+        let changes =
+            match serde_json::to_value(crate::modules::audit::field_changes(&before, &after)) {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::warn!(
+                        asset_id = %id,
+                        error = %e,
+                        "asset_audit_log: field_changes failed to serialize; writing Null"
+                    );
+                    serde_json::Value::Null
+                }
+            };
         sqlx::query(
             r#"INSERT INTO asset_audit_log (tenant_id, asset_id, action, performed_by_id, changes)
                VALUES ($1, $2, $3, $4, $5)"#,
@@ -1301,6 +1399,7 @@ impl AssetsService {
     /// entry carrying the full before -> after diff, matching the
     /// shape `update_asset` emits so the audit panel renders both
     /// surfaces uniformly.
+    // SPEC-15.1038, SPEC-15.1039, SPEC-15.1040, SPEC-15.1041
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn patch_asset(
         &self,
@@ -1504,8 +1603,20 @@ impl AssetsService {
         } else {
             "updated"
         };
-        let changes = serde_json::to_value(crate::modules::audit::field_changes(&before, &after))
-            .unwrap_or(serde_json::Value::Null);
+        // Same shape as the matching audit log in `update_asset`: WARN
+        // on a serialize failure, keep the Null fallback (PMS-1664).
+        let changes =
+            match serde_json::to_value(crate::modules::audit::field_changes(&before, &after)) {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::warn!(
+                        asset_id = %id,
+                        error = %e,
+                        "asset_audit_log: field_changes failed to serialize; writing Null"
+                    );
+                    serde_json::Value::Null
+                }
+            };
         sqlx::query(
             r#"INSERT INTO asset_audit_log (tenant_id, asset_id, action, performed_by_id, changes)
                VALUES ($1, $2, $3, $4, $5)"#,
@@ -1521,6 +1632,7 @@ impl AssetsService {
         self.get_asset(tenant_id, id).await
     }
 
+    // SPEC-15.1042
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn delete_asset(
         &self,
@@ -1556,6 +1668,7 @@ impl AssetsService {
     }
 
     // PMS-75 relationships ----------------------------------------------------
+    // SPEC-15.1043
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_asset_relationships(
         &self,
@@ -1573,10 +1686,16 @@ impl AssetsService {
         .fetch_one(&mut *tx)
         .await?;
 
+        // PMS-1664: without ORDER BY, LIMIT/OFFSET paged against whatever
+        // physical order Postgres returned, so two calls with the same
+        // `(page, per_page)` could serve different rows and a given edge
+        // could appear on two pages or none. Order by id for a stable key
+        // that is already indexed through the primary key.
         let rows = sqlx::query_as::<_, RelRow>(
             r#"SELECT id, parent_asset_id, child_asset_id, relationship_type
                FROM asset_relationships
                WHERE tenant_id = $1 AND (parent_asset_id = $2 OR child_asset_id = $2)
+               ORDER BY id
                LIMIT $3 OFFSET $4"#,
         )
         .bind(tenant_id)
@@ -1588,6 +1707,7 @@ impl AssetsService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
+    // SPEC-15.1044
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_asset_relationship(
         &self,
@@ -1596,8 +1716,47 @@ impl AssetsService {
         request: &CreateAssetRelationshipRequest,
         ctx: &AuditCtx,
     ) -> AppResult<AssetRelationshipResponse> {
-        let id = Uuid::new_v4();
+        // PMS-1664: the bare INSERT used to accept any UUID the caller
+        // supplied, so a parent or child id naming a foreign-tenant row
+        // either silently linked across tenants (if the FK resolved) or
+        // raised 23503 as a 500. The same INSERT also accepted any string
+        // as relationship_type, where the models.rs doc names a closed set
+        // ("contains" | "connected_to" | "depends_on" | "hosts"), and did
+        // not refuse a self-edge where parent == child. All four checks
+        // now run before the INSERT.
+        if parent_id == request.child_asset_id {
+            return Err(AppError::BadRequest(
+                "An asset cannot be related to itself".to_string(),
+            ));
+        }
+        if !ASSET_RELATIONSHIP_TYPES.contains(&request.relationship_type.as_str()) {
+            return Err(AppError::BadRequest(format!(
+                "relationship_type must be one of {}",
+                ASSET_RELATIONSHIP_TYPES.join(", ")
+            )));
+        }
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        let parent_exists: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM assets WHERE id = $1 AND tenant_id = $2)",
+        )
+        .bind(parent_id)
+        .bind(tenant_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if !parent_exists {
+            return Err(AppError::NotFound("Asset".to_string()));
+        }
+        let child_exists: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM assets WHERE id = $1 AND tenant_id = $2)",
+        )
+        .bind(request.child_asset_id)
+        .bind(tenant_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if !child_exists {
+            return Err(AppError::NotFound("Asset".to_string()));
+        }
+        let id = Uuid::new_v4();
         sqlx::query(
             r#"INSERT INTO asset_relationships
                (id, tenant_id, parent_asset_id, child_asset_id, relationship_type)
@@ -1648,6 +1807,7 @@ impl AssetsService {
     /// the CTE visits each (asset_id, edge) pair up to `depth` times,
     /// which is acceptable for the modest CMDB sizes this surface
     /// targets.
+    // SPEC-15.1046, SPEC-15.1047
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id, asset_id = %asset_id))]
     pub async fn compute_impact_graph(
         &self,
@@ -1706,6 +1866,7 @@ impl AssetsService {
         Ok((depth, nodes))
     }
 
+    // SPEC-15.1045
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn delete_asset_relationship(&self, tenant_id: TenantId, id: Uuid) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -1723,6 +1884,7 @@ impl AssetsService {
     }
 
     // PMS-76 configuration items ---------------------------------------------
+    // SPEC-15.1048
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     /// List configuration items WITHOUT decrypting their values. The
     /// encrypted secret never appears in a list; callers reveal a single
@@ -1771,6 +1933,7 @@ impl AssetsService {
     /// Reveal a single configuration item's decrypted value. Authz is
     /// enforced at the route (`RequireAssets`); the reveal is recorded in
     /// `asset_audit_log` so every decryption is traceable.
+    // SPEC-15.1049
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn reveal_configuration_item(
         &self,
@@ -1810,6 +1973,7 @@ impl AssetsService {
         })
     }
 
+    // SPEC-15.1050
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn upsert_configuration_item(
         &self,
@@ -1821,6 +1985,19 @@ impl AssetsService {
         let encrypted = crate::utils::crypto::encrypt(&request.value, &self.encryption_key)?;
         let id = Uuid::new_v4();
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        // PMS-1664: a bare INSERT used to fall through to a 23503 (500) on an
+        // unknown asset, which the caller had to tell apart from a real 500.
+        // Refuse with a named 404 after the tenant-scoped existence check.
+        let exists: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM assets WHERE id = $1 AND tenant_id = $2)",
+        )
+        .bind(asset_id)
+        .bind(tenant_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if !exists {
+            return Err(AppError::NotFound("Asset".to_string()));
+        }
         sqlx::query(
             r#"INSERT INTO configuration_items
                (id, tenant_id, asset_id, name, category, value_encrypted, notes)
@@ -1866,6 +2043,7 @@ impl AssetsService {
         })
     }
 
+    // SPEC-15.1051
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn delete_configuration_item(&self, tenant_id: TenantId, id: Uuid) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -1883,6 +2061,7 @@ impl AssetsService {
     }
 
     // PMS-77 credential vault ------------------------------------------------
+    // SPEC-15.1052
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     /// List vault credentials WITHOUT decrypting secrets. Username,
     /// password, and notes never appear in a list; callers reveal a single
@@ -1938,6 +2117,7 @@ impl AssetsService {
     /// `CredentialSummary` shape as `list_credentials` with no secret
     /// material; reveals still go through the audited single-credential
     /// endpoint.
+    // SPEC-15.1053
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id, company_id = %company_id))]
     pub async fn list_credentials_for_company(
         &self,
@@ -1975,6 +2155,7 @@ impl AssetsService {
     /// Reveal a single credential's decrypted secrets. Authz is enforced
     /// at the route (`RequireAssets`); the reveal is recorded in
     /// `asset_audit_log` so every decryption is traceable.
+    // SPEC-15.1054
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn reveal_credential(
         &self,
@@ -2027,6 +2208,7 @@ impl AssetsService {
         })
     }
 
+    // SPEC-15.1055
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_credential(
         &self,
@@ -2043,13 +2225,20 @@ impl AssetsService {
             None => None,
         };
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // Fetch company_id from the asset for the credential row.
-        let company_id: Option<Uuid> =
-            sqlx::query_scalar("SELECT company_id FROM assets WHERE id = $1 AND tenant_id = $2")
-                .bind(asset_id)
-                .bind(tenant_id)
-                .fetch_optional(&mut *tx)
-                .await?;
+        // PMS-1664: a `fetch_optional` that returned None used to flow straight
+        // into the INSERT with company_id NULL, and the outcome then depended
+        // on whether the FK resolved against a foreign-tenant row (silent
+        // cross-tenant link) or a missing one (500 at commit). Fetch the row
+        // itself and refuse with a named 404 when it is not there; keep the
+        // nullable column as the credential's company.
+        let company_id: Option<Uuid> = sqlx::query_scalar::<_, Option<Uuid>>(
+            "SELECT company_id FROM assets WHERE id = $1 AND tenant_id = $2",
+        )
+        .bind(asset_id)
+        .bind(tenant_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::NotFound("Asset".to_string()))?;
         let id = Uuid::new_v4();
         sqlx::query(
             r#"INSERT INTO credential_vault
@@ -2122,6 +2311,7 @@ impl AssetsService {
         })
     }
 
+    // SPEC-15.1056
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn delete_credential(
         &self,
@@ -2177,6 +2367,7 @@ impl AssetsService {
     // the full history page by page; that is the explicit point of an
     // audit log read endpoint, so the enumeration cost is intentional
     // (and rate-limited via the per-page clamp).
+    // SPEC-15.1057
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_asset_audit_log(
         &self,
@@ -2526,6 +2717,7 @@ impl SearchWhereBuilder {
         }
     }
 
+    // SPEC-15.1062
     fn push_bind_tenant(&mut self, tenant_id: TenantId) {
         self.tenant_id = Some(*tenant_id);
         let idx = self.binds.len() + 1;
@@ -2535,14 +2727,11 @@ impl SearchWhereBuilder {
     }
 
     fn push_clause(&mut self, prefix: &str) {
+        // PMS-1664 F16: the previous `if let Some(last) = ...` +
+        // `let _ = last;` carried no logic - the comment itself
+        // notes "Simpler: just push a new clause string". Drop the
+        // dead branch.
         let idx = self.binds.len() + 1;
-        if let Some(last) = self.clauses.last_mut() {
-            // The prefix already carries the field + operator (e.g.
-            // "a.status = "), so we append its $N anchor to the previous
-            // clause only when the caller is extending a composite.
-            // Simpler: just push a new clause string with the slot.
-            let _ = last;
-        }
         self.clauses.push(format!("{prefix}${idx}"));
     }
 
@@ -2550,6 +2739,7 @@ impl SearchWhereBuilder {
         self.binds.push(value);
     }
 
+    // SPEC-15.1060
     fn apply_filter(&mut self, filter: &FacetFilter) {
         let column = column_for(filter.field);
         match filter.op {
@@ -2656,6 +2846,7 @@ impl SearchWhereBuilder {
 /// Map an `AssetField` to the aliased column reference the WHERE clause
 /// uses. Every variant has to appear here; a missing arm is a compile
 /// error, which is what makes the enum the allowlist.
+// SPEC-15.1060: the AssetField enum is the sort/filter column allowlist
 fn column_for(field: AssetField) -> &'static str {
     match field {
         AssetField::AssetType => "a.asset_type_id",
@@ -2680,6 +2871,7 @@ fn column_for(field: AssetField) -> &'static str {
 /// count. The IS NOT NULL filter keeps the facet focused on values an
 /// operator can meaningfully pick; absence lives in a separate `IsNull`
 /// pill the SPA offers from the sidebar.
+// SPEC-15.1061
 async fn facet_text_counts(
     conn: &mut sqlx::PgConnection,
     base: &SearchWhereBuilder,
@@ -2712,6 +2904,7 @@ async fn facet_text_counts(
 /// `label_expr` is a SELECT fragment that resolves to the human label
 /// (company name, user full name, asset type name) under the LEFT JOIN
 /// `join_clause` adds.
+// SPEC-15.1061
 async fn facet_uuid_counts(
     conn: &mut sqlx::PgConnection,
     base: &SearchWhereBuilder,
@@ -2748,6 +2941,12 @@ async fn facet_uuid_counts(
 /// Default `AST-NNN` prefix. Hard-coded for now; a tenant-level override
 /// (per PMS-1496's "configurable prefix" note) can land as a follow-up
 /// once a tenant setting is wired - the single call site here contains it.
+/// PMS-1664: the closed set of relationship types `create_asset_relationship`
+/// accepts. The models.rs doc comment on `CreateAssetRelationshipRequest`
+/// already names this set; the service now refuses anything else with a 400
+/// instead of writing a free-text value the DB happens to accept.
+const ASSET_RELATIONSHIP_TYPES: &[&str] = &["contains", "connected_to", "depends_on", "hosts"];
+
 const ASSET_TAG_PREFIX: &str = "AST-";
 
 /// Minimum numeric width in the formatted tag ("AST-001"); larger values
@@ -2760,6 +2959,65 @@ const ASSET_TAG_WIDTH: usize = 3;
 /// counter from the maximum numeric suffix already present in the
 /// tenant's `assets.asset_tag` so an export/import round-trip keeps
 /// issuing non-colliding tags.
+// SPEC-15.1032
+/// SPEC-15.1023, SPEC-15.1024: a parent type must belong to the caller's
+/// tenant, must not be the type itself, and must not be one of the type's own
+/// descendants (which would close a cycle). The FK only proves the parent row
+/// exists somewhere.
+async fn assert_parent_type_valid(
+    tx: &mut sqlx::PgConnection,
+    tenant_id: TenantId,
+    type_id: Uuid,
+    parent_type_id: Option<Uuid>,
+) -> AppResult<()> {
+    let Some(parent_id) = parent_type_id else {
+        return Ok(());
+    };
+    if parent_id == type_id {
+        return Err(AppError::validation_field(
+            "parent_type_id",
+            "an asset type cannot be its own parent",
+        ));
+    }
+    let found: Option<Uuid> =
+        sqlx::query_scalar("SELECT id FROM asset_types WHERE tenant_id = $1 AND id = $2")
+            .bind(tenant_id)
+            .bind(parent_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    if found.is_none() {
+        return Err(AppError::validation_field(
+            "parent_type_id",
+            "parent asset type does not exist in this tenant",
+        ));
+    }
+    // Walk the proposed parent's ancestors; reaching `type_id` means the new
+    // edge would make the type its own ancestor.
+    let cycle: bool = sqlx::query_scalar(
+        r#"WITH RECURSIVE ancestors(id, parent_type_id) AS (
+               SELECT id, parent_type_id FROM asset_types
+                WHERE tenant_id = $1 AND id = $2
+               UNION
+               SELECT t.id, t.parent_type_id FROM asset_types t
+                 JOIN ancestors a ON t.id = a.parent_type_id
+                WHERE t.tenant_id = $1
+           )
+           SELECT EXISTS(SELECT 1 FROM ancestors WHERE id = $3)"#,
+    )
+    .bind(tenant_id)
+    .bind(parent_id)
+    .bind(type_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    if cycle {
+        return Err(AppError::validation_field(
+            "parent_type_id",
+            "parent asset type would create a cycle",
+        ));
+    }
+    Ok(())
+}
+
 async fn reserve_asset_tags(
     conn: &mut sqlx::PgConnection,
     tenant_id: TenantId,

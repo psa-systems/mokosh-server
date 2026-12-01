@@ -84,6 +84,24 @@ use super::mapping::{map_contact, MappedContact};
 use super::matching::{decide, IncomingKeys, LocalContact, MatchDecision};
 use super::normalize::{name_key, phone_key};
 use super::provider::{ContactSyncProvider, SourceContact, SourceEmail, SourceError};
+
+/// PMS-1663 finding: three sites in this file mapped an unknown stored
+/// phone_type to the enum default silently. The call sites are inside
+/// `map/collect` closures where propagation would reshape the chain,
+/// and PhoneType::Other is a safe default (the number is still
+/// recorded). Log once when parse fails so the drift is findable.
+fn phone_type_or_default(stored: &str) -> PhoneType {
+    match PhoneType::from_str(stored) {
+        Some(v) => v,
+        None => {
+            tracing::warn!(
+                stored = stored,
+                "contact_sync: phone_type is not one of the known values; reading as default"
+            );
+            PhoneType::default()
+        }
+    }
+}
 use crate::db::Database;
 use crate::modules::audit::{audit_write, AuditAction, AuditCtx};
 use crate::modules::auth::TenantId;
@@ -104,6 +122,7 @@ pub mod fields {
     /// PMS-1288: the canonical `note` (vCard `NOTE`).
     pub const NOTES: &str = "notes";
 
+    // SPEC-15.560
     pub const ALL: &[&str] = &[
         FIRST_NAME,
         LAST_NAME,
@@ -158,6 +177,7 @@ pub struct RecordFailure {
 
 /// Enough to see the shape of a failure without letting one broken import
 /// grow a run row without bound. `failed` still counts every one.
+// SPEC-15.569
 pub const MAX_RECORDED_FAILURES: usize = 50;
 
 /// PMS-1303: how many records share one `begin_with_tenant` transaction in
@@ -169,11 +189,13 @@ pub const MAX_RECORDED_FAILURES: usize = 50;
 /// cancel-detection latency (every 25 records at worst) while dropping
 /// the begin/commit pair count 25x: a run of 500 records opens 20
 /// instead of 500.
+// SPEC-15.569
 const CHUNK_SIZE: usize = 25;
 
 impl SyncReport {
     /// Records that were read and deliberately not imported: outside the
     /// selection, unlinked or removed, or already answered by a reviewer.
+    // SPEC-15.588
     pub fn skipped(&self) -> u32 {
         self.not_selected + self.excluded + self.already_reviewed
     }
@@ -313,6 +335,7 @@ enum Plan<'a> {
     Create(Option<Uuid>),
 }
 
+// SPEC-15.561 to 15.565
 fn plan<'a>(
     record: &SourceContact,
     selected: &BTreeSet<String>,
@@ -493,6 +516,7 @@ impl LinkOrigin {
 
 /// How a removed record is recognised without being named
 /// (`contact_sync_suppressions.external_id_sha256`, migration 228).
+// SPEC-15.586
 pub fn external_id_digest(external_id: &str) -> String {
     format!("{:x}", Sha256::digest(external_id.as_bytes()))
 }
@@ -540,6 +564,7 @@ impl ContactSyncEngine {
     /// [`Self::run`], writing progress to `contact_sync_runs` row `run_id`
     /// every [`CHUNK_SIZE`] records and stopping at the first checkpoint
     /// after a cancel was requested (PMS-1215).
+    // SPEC-15.566 to 15.572
     pub async fn run_tracked(
         &self,
         tenant_id: TenantId,
@@ -560,11 +585,27 @@ impl ContactSyncEngine {
                 "This contact sync connection is not active.".to_string(),
             ));
         }
-        let selected: BTreeSet<String> =
-            serde_json::from_value::<Vec<String>>(connection.selected_groups.clone())
-                .unwrap_or_default()
-                .into_iter()
-                .collect();
+        // PMS-1663 F: a corrupt stored `selected_groups` used to decode
+        // to an empty set and the next condition fired "Choose at least
+        // one group" - a misleading 409 that pointed the admin at the
+        // settings page while the real problem was the stored value.
+        // Fail the run naming the connection so the admin sees the real
+        // cause instead.
+        let selected: BTreeSet<String> = match serde_json::from_value::<Vec<String>>(
+            connection.selected_groups.clone(),
+        ) {
+            Ok(v) => v.into_iter().collect(),
+            Err(e) => {
+                tracing::warn!(
+                    connection_id = %connection_id,
+                    error = %e,
+                    "contact_sync run: selected_groups failed to decode; refusing the run"
+                );
+                return Err(AppError::Conflict(
+                    "This connection's selected groups are stored in a shape this server cannot read; reconnect the source to fix it.".to_string(),
+                ));
+            }
+        };
         // An empty selection is "not chosen yet", never "everything" (PSA-70 E).
         if selected.is_empty() {
             // PMS-1409: the provider's own word for a group. An address book is
@@ -655,10 +696,10 @@ impl ContactSyncEngine {
         // per chunk, with a SAVEPOINT around each record so a single bad
         // record does not poison the chunk (which would silently fail every
         // later record in the chunk and change `report.failed` from an
-        // accurate count into "chunk size minus one"). A chunk of 100 drops
+        // accurate count into "chunk size minus one"). A chunk of 25 drops
         // the begin/commit cost from one pair per record to one pair per
-        // 100, and a run of 500 records falls from 500 begin+commit pairs
-        // to 5 while every per-record outcome keeps the exact shape it had
+        // 25, and a run of 500 records falls from 500 begin+commit pairs
+        // to 20 while every per-record outcome keeps the exact shape it had
         // before (SAVEPOINT isolation and the error branch below).
         //
         // Checkpoints run between chunks so the long-lived chunk tx does
@@ -837,6 +878,7 @@ impl ContactSyncEngine {
     /// A reviewer linked a queued record to a contact (PMS-1215), on the
     /// caller's transaction. The same first-link rule the sync uses: only
     /// empty fields are filled, from the snapshot the reviewer compared.
+    // SPEC-15.585
     #[allow(clippy::too_many_arguments)]
     pub(crate) async fn link_reviewed(
         &self,
@@ -880,6 +922,7 @@ impl ContactSyncEngine {
 
     /// A reviewer decided a queued record is nobody Mokosh holds (PMS-1215):
     /// create it exactly as the sync would have.
+    // SPEC-15.585
     #[allow(clippy::too_many_arguments)]
     pub(crate) async fn create_reviewed(
         &self,
@@ -951,6 +994,7 @@ impl ContactSyncEngine {
     }
 
     /// Write progress onto the run. Returns whether a cancel was requested.
+    // SPEC-15.570
     async fn checkpoint(
         &self,
         tenant_id: TenantId,
@@ -979,11 +1023,42 @@ impl ContactSyncEngine {
         .bind(report.skipped() as i32)
         .bind(report.deleted_in_source as i32)
         .bind(report.failed as i32)
-        .bind(serde_json::to_value(&report.failures).unwrap_or_default())
+        .bind(match serde_json::to_value(&report.failures) {
+            Ok(v) => v,
+            Err(e) => {
+                // PMS-1663 F: a serialize failure here used to default
+                // to `Value::Null` with no trace, dropping every
+                // failure record from the run. Log at warn with the
+                // run id so the drift is findable; write `[]` so the
+                // run page still renders a valid array.
+                tracing::warn!(
+                    run_id = %run_id,
+                    error = %e,
+                    "contact_sync checkpoint: failures failed to serialize; writing []"
+                );
+                serde_json::json!([])
+            }
+        })
         .fetch_optional(&mut *tx)
         .await?;
         tx.commit().await?;
-        Ok(cancel.unwrap_or(false))
+        match cancel {
+            Some(v) => Ok(v),
+            None => {
+                // PMS-1663 F: the RETURNING with fetch_optional yields
+                // None when the run row vanished (operator cleared it
+                // mid-sync). The old `.unwrap_or(false)` read that as
+                // "not cancelled" and the sync pressed on against a
+                // ghost run id. Fail with a specific error so the
+                // next tick sees a real signal, not a silent fall-
+                // through.
+                tracing::warn!(
+                    run_id = %run_id,
+                    "contact_sync checkpoint: run row has vanished mid-sync"
+                );
+                Err(AppError::NotFound("Contact sync run".to_string()))
+            }
+        }
     }
 
     async fn load_connection(
@@ -1003,6 +1078,7 @@ impl ContactSyncEngine {
         .ok_or_else(|| AppError::NotFound("contact sync connection".to_string()))
     }
 
+    // SPEC-15.573
     async fn set_status(
         &self,
         tenant_id: TenantId,
@@ -1027,6 +1103,7 @@ impl ContactSyncEngine {
         Ok(())
     }
 
+    // SPEC-15.572
     async fn finish(
         &self,
         tenant_id: TenantId,
@@ -1049,6 +1126,7 @@ impl ContactSyncEngine {
         Ok(())
     }
 
+    // SPEC-15.574
     async fn snapshot(
         &self,
         tenant_id: TenantId,
@@ -1177,6 +1255,7 @@ impl ContactSyncEngine {
     /// Any `begin_with_tenant` previously opened inside `flag_deleted` is now
     /// `flag_deleted_in` taking the external connection, so this function
     /// opens no transaction of its own and performs no commits.
+    // SPEC-15.575 to 15.577
     #[allow(clippy::too_many_arguments)]
     async fn apply_record_in_tx(
         &self,
@@ -1340,6 +1419,7 @@ impl ContactSyncEngine {
     /// labels, which is what makes its totals exact for that selection. `None`
     /// simulates every record carrying ANY offered label, so a client can show
     /// per-label figures from one read.
+    // SPEC-15.578
     pub async fn preview(
         &self,
         tenant_id: TenantId,
@@ -1434,6 +1514,7 @@ impl ContactSyncEngine {
         })
     }
 
+    // SPEC-15.579
     #[allow(clippy::too_many_arguments)]
     async fn insert_link(
         &self,
@@ -1487,6 +1568,7 @@ impl ContactSyncEngine {
         Ok(link)
     }
 
+    // SPEC-15.580
     async fn flag_deleted_in(
         &self,
         conn: &mut sqlx::PgConnection,
@@ -1526,6 +1608,7 @@ impl ContactSyncEngine {
 
     /// Apply the field rules in the module doc. Returns whether anything was
     /// written.
+    // SPEC-15.581 to 15.584
     #[allow(clippy::too_many_arguments)]
     async fn apply_fields(
         &self,
@@ -1723,13 +1806,13 @@ impl ContactSyncEngine {
             let entries: Vec<ContactPhoneInput> = existing_phones
                 .iter()
                 .map(|p| ContactPhoneInput {
-                    phone_type: PhoneType::from_str(&p.phone_type).unwrap_or_default(),
+                    phone_type: phone_type_or_default(&p.phone_type),
                     number: Some(p.number.clone()),
                     extension: p.extension.clone(),
                     is_primary: p.is_primary,
                 })
                 .chain(added.iter().map(|p| ContactPhoneInput {
-                    phone_type: PhoneType::from_str(p.phone_type.as_str()).unwrap_or_default(),
+                    phone_type: phone_type_or_default(p.phone_type.as_str()),
                     number: Some(p.number.clone()),
                     extension: None,
                     // The contact's existing primary stays primary.
@@ -1770,6 +1853,7 @@ impl ContactSyncEngine {
 impl Snapshot {
     /// A contact this pass created is a match target for the records after
     /// it, so two source records for one person do not create two contacts.
+    // SPEC-15.575
     fn remember(&mut self, contact_id: Uuid, record: &SourceContact, link: LinkRow) {
         let mapped = map_contact(record);
         self.locals.push(LocalContact::from_values(
@@ -1820,7 +1904,7 @@ fn create_request(mapped: &MappedContact, labels: &[String]) -> CreateContactReq
                 .phones
                 .iter()
                 .map(|p| ContactPhoneInput {
-                    phone_type: PhoneType::from_str(p.phone_type.as_str()).unwrap_or_default(),
+                    phone_type: phone_type_or_default(p.phone_type.as_str()),
                     number: Some(p.number.clone()),
                     extension: None,
                     is_primary: p.is_primary,
@@ -1834,6 +1918,7 @@ fn create_request(mapped: &MappedContact, labels: &[String]) -> CreateContactReq
 /// The record a reviewer saw, rebuilt from its [`source_snapshot`]. Only
 /// what the snapshot holds: enough to apply the same mapping the sync would,
 /// never a second read of the source.
+// SPEC-15.587
 fn from_snapshot(
     external_id: &str,
     etag: Option<&str>,
@@ -1866,8 +1951,15 @@ fn from_snapshot(
             items
                 .iter()
                 .filter_map(|p| {
+                    let Some(number) = p.get("number").and_then(|n| n.as_str()) else {
+                        tracing::warn!(
+                            external_id,
+                            "a stored snapshot phone has no readable number and was dropped"
+                        );
+                        return None;
+                    };
                     Some(super::mapping::MappedPhone {
-                        number: p.get("number")?.as_str()?.to_string(),
+                        number: number.to_string(),
                         phone_type: super::mapping::MappedPhoneType::from_label(
                             p.get("phone_type").and_then(|t| t.as_str()),
                         ),
@@ -1880,6 +1972,12 @@ fn from_snapshot(
                 .collect()
         })
         .unwrap_or_default();
+    if text("first_name").is_none() {
+        tracing::warn!(
+            external_id,
+            "a stored snapshot has no first_name; importing it as '(no name)'"
+        );
+    }
     let mapped = MappedContact {
         first_name: text("first_name").unwrap_or_else(|| "(no name)".to_string()),
         last_name: text("last_name").unwrap_or_default(),
@@ -1915,6 +2013,7 @@ fn from_snapshot(
 }
 
 /// The incoming record as the review queue's side-by-side renders it.
+// SPEC-15.587
 fn source_snapshot(
     record: &SourceContact,
     mapped: &MappedContact,

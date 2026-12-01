@@ -13,6 +13,7 @@ use crate::utils::pagination::PaginationParams;
 use super::models::*;
 use mokosh_types::tickets::BillingStatus;
 
+// SPEC-14.1: every method opens a tenant-scoped transaction.
 #[derive(Clone)]
 pub struct TimeTrackingService {
     /// Shared with `work_day.rs`, the PMS-950 half of this service.
@@ -28,6 +29,7 @@ impl TimeTrackingService {
     // PMS-50 work types
     // ========================================================================
 
+    // SPEC-14.1, SPEC-14.3: tenant-scoped list ordered by sort_order then name.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_work_types(
         &self,
@@ -58,6 +60,7 @@ impl TimeTrackingService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
+    // SPEC-14.4, SPEC-14.5: insert plus audit row in one transaction.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_work_type(
         &self,
@@ -114,14 +117,17 @@ impl TimeTrackingService {
         })
     }
 
+    // SPEC-14.5: full replacement with an audit row in the same transaction; 404 when the id is not in the tenant.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn update_work_type(
         &self,
         tenant_id: TenantId,
         id: Uuid,
         request: &UpsertWorkTypeRequest,
+        ctx: &AuditCtx,
     ) -> AppResult<WorkTypeResponse> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        let before = audit_snapshot(&mut tx, "work_types", tenant_id, id).await?;
         let affected = sqlx::query(
             r#"
             UPDATE work_types SET
@@ -145,6 +151,18 @@ impl TimeTrackingService {
         if affected == 0 {
             return Err(AppError::NotFound("Work type".to_string()));
         }
+        let after = audit_snapshot(&mut tx, "work_types", tenant_id, id).await?;
+        audit_write(
+            &mut *tx,
+            tenant_id,
+            ctx,
+            AuditAction::Update,
+            "work_types",
+            Some(id),
+            before,
+            after,
+        )
+        .await?;
         tx.commit().await?;
         Ok(WorkTypeResponse {
             id,
@@ -157,9 +175,16 @@ impl TimeTrackingService {
         })
     }
 
+    // SPEC-14.5: audit row in the same transaction; 404 when the id is not in the tenant.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
-    pub async fn delete_work_type(&self, tenant_id: TenantId, id: Uuid) -> AppResult<()> {
+    pub async fn delete_work_type(
+        &self,
+        tenant_id: TenantId,
+        id: Uuid,
+        ctx: &AuditCtx,
+    ) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        let before = audit_snapshot(&mut tx, "work_types", tenant_id, id).await?;
         let affected = sqlx::query("DELETE FROM work_types WHERE tenant_id = $1 AND id = $2")
             .bind(tenant_id)
             .bind(id)
@@ -169,6 +194,17 @@ impl TimeTrackingService {
         if affected == 0 {
             return Err(AppError::NotFound("Work type".to_string()));
         }
+        audit_write(
+            &mut *tx,
+            tenant_id,
+            ctx,
+            AuditAction::Delete,
+            "work_types",
+            Some(id),
+            before,
+            None,
+        )
+        .await?;
         tx.commit().await?;
         Ok(())
     }
@@ -180,6 +216,7 @@ impl TimeTrackingService {
     /// Compute the worked minutes for an entry. Precedence (PMS-395):
     /// explicit `worked_minutes` > `duration_minutes` > derived from
     /// (start, end). This is the actual time spent and is never rounded.
+    // SPEC-14.8: worked minutes precedence and its two 400 errors.
     fn compute_minutes(request: &CreateTimeEntryRequest) -> AppResult<i32> {
         if let Some(m) = request.worked_minutes {
             return Ok(m);
@@ -201,6 +238,7 @@ impl TimeTrackingService {
         ))
     }
 
+    // SPEC-14.28: filtered page and a count over the same filter.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_time_entries(
         &self,
@@ -317,6 +355,7 @@ impl TimeTrackingService {
     /// Rejected entries are excluded for the same reason the project/task
     /// `actual_hours` roll-ups exclude them (PMS-944): a rejected entry is
     /// not time worked.
+    // SPEC-14.29: rejected entries are excluded; empty sum is 0.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn sum_time_entry_minutes(
         &self,
@@ -373,6 +412,8 @@ impl TimeTrackingService {
         Ok(minutes)
     }
 
+    // SPEC-14.9, SPEC-14.14, SPEC-14.16, SPEC-14.17, SPEC-14.18, SPEC-14.19, SPEC-14.20: checks, pricing,
+    // day cap, contract link and the post-commit hour draw.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_time_entry(
         &self,
@@ -390,6 +431,17 @@ impl TimeTrackingService {
         }
         if let Some(ticket_id) = request.ticket_id {
             assert_ticket_in_tenant(&mut *tx, tenant_id, ticket_id).await?;
+        }
+        // PMS-1662: the project / task FKs are plain REFERENCES (no
+        // composite with tenant_id), so without this check a request
+        // body could attach an entry to another tenant's project or
+        // task. Mirror the ticket / company / work-type pattern above
+        // so cross-tenant ids 404 rather than being written.
+        if let Some(project_id) = request.project_id {
+            assert_project_in_tenant(&mut *tx, tenant_id, project_id).await?;
+        }
+        if let Some(task_id) = request.task_id {
+            assert_task_in_tenant(&mut *tx, tenant_id, task_id).await?;
         }
         // PMS-942: whose time this is, settled before anything is priced. It
         // decides whether the entry can be billed at all, so resolving it after
@@ -525,6 +577,7 @@ impl TimeTrackingService {
         self.get_time_entry(tenant_id, id).await
     }
 
+    // SPEC-14.22, SPEC-14.27: 404 "Time entry" when absent.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn get_time_entry(
         &self,
@@ -561,12 +614,15 @@ impl TimeTrackingService {
         Ok(row.into())
     }
 
+    // SPEC-14.9, SPEC-14.16, SPEC-14.18, SPEC-14.23, SPEC-14.24, SPEC-14.25: the UPDATE binds ticket_id and
+    // project_id as given (null when omitted); release and re-draw after commit.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn update_time_entry(
         &self,
         tenant_id: TenantId,
         id: Uuid,
         request: &UpdateTimeEntryRequest,
+        ctx: &AuditCtx,
     ) -> AppResult<TimeEntryResponse> {
         let current = self.get_time_entry(tenant_id, id).await?;
         let start = request.start_time.or(current.start_time);
@@ -602,13 +658,19 @@ impl TimeTrackingService {
         if let Some(ticket_id) = request.ticket_id {
             assert_ticket_in_tenant(&mut *tx, tenant_id, ticket_id).await?;
         }
-        // The UPDATE binds ticket_id / project_id straight from the request, so
-        // re-derive work_category from those same post-update values (PMS-394).
-        let work_category = derive_work_category(
-            request.work_category.as_deref(),
-            request.ticket_id,
-            request.project_id,
-        )?;
+        // PMS-1662: the same hole as create for project_id / task_id.
+        if let Some(project_id) = request.project_id {
+            assert_project_in_tenant(&mut *tx, tenant_id, project_id).await?;
+        }
+        if let Some(task_id) = request.task_id {
+            assert_task_in_tenant(&mut *tx, tenant_id, task_id).await?;
+        }
+        // The UPDATE keeps the stored ticket_id / project_id when omitted, so
+        // re-derive work_category from the resulting values.
+        let ticket_id = request.ticket_id.or(current.ticket_id);
+        let project_id = request.project_id.or(current.project_id);
+        let work_category =
+            derive_work_category(request.work_category.as_deref(), ticket_id, project_id)?;
         // PMS-942: the kind is set once, at create, and an update cannot change
         // it - there is no `entry_kind` or `company_id` on the update request,
         // so an entry cannot be moved between the MSP's books and a client's by
@@ -619,8 +681,8 @@ impl TimeTrackingService {
             requested: Some(&current.entry_kind),
             company_id: current.company_id,
             own_company_id: None,
-            ticket_id: request.ticket_id,
-            project_id: request.project_id,
+            ticket_id,
+            project_id,
             task_id: request.task_id,
             contract_id: None,
             is_billable,
@@ -675,6 +737,7 @@ impl TimeTrackingService {
             is_billable,
         )
         .await?;
+        let before = audit_snapshot(&mut tx, "time_entries", tenant_id, id).await?;
         let affected = sqlx::query(
             r#"
             UPDATE time_entries SET
@@ -685,8 +748,8 @@ impl TimeTrackingService {
                 worked_minutes    = $16,
                 billable_minutes  = $17,
                 work_type_id      = COALESCE($7, work_type_id),
-                ticket_id         = $8,
-                project_id        = $9,
+                ticket_id         = COALESCE($8, ticket_id),
+                project_id        = COALESCE($9, project_id),
                 notes             = COALESCE($10, notes),
                 is_billable       = $11,
                 hourly_rate       = $12,
@@ -732,6 +795,18 @@ impl TimeTrackingService {
         if affected == 0 {
             return Err(AppError::NotFound("Time entry".to_string()));
         }
+        let after = audit_snapshot(&mut tx, "time_entries", tenant_id, id).await?;
+        audit_write(
+            &mut *tx,
+            tenant_id,
+            ctx,
+            AuditAction::Update,
+            "time_entries",
+            Some(id),
+            before,
+            after,
+        )
+        .await?;
         tx.commit().await?;
         // PMS-951: an edit re-draws from scratch rather than adjusting. Give
         // back exactly what this entry took, from the period it took it from,
@@ -746,13 +821,20 @@ impl TimeTrackingService {
         self.get_time_entry(tenant_id, id).await
     }
 
+    // SPEC-14.26: release the draw before the row goes.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
-    pub async fn delete_time_entry(&self, tenant_id: TenantId, id: Uuid) -> AppResult<()> {
+    pub async fn delete_time_entry(
+        &self,
+        tenant_id: TenantId,
+        id: Uuid,
+        ctx: &AuditCtx,
+    ) -> AppResult<()> {
         // PMS-951: before the row goes, because the row is where the record of
         // what it drew lives. Deleting first would leave the contract short by
         // hours nothing can account for any more.
         self.release_for_entry(tenant_id, id).await?;
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        let before = audit_snapshot(&mut tx, "time_entries", tenant_id, id).await?;
         let affected = sqlx::query("DELETE FROM time_entries WHERE tenant_id = $1 AND id = $2")
             .bind(tenant_id)
             .bind(id)
@@ -762,6 +844,17 @@ impl TimeTrackingService {
         if affected == 0 {
             return Err(AppError::NotFound("Time entry".to_string()));
         }
+        audit_write(
+            &mut *tx,
+            tenant_id,
+            ctx,
+            AuditAction::Delete,
+            "time_entries",
+            Some(id),
+            before,
+            None,
+        )
+        .await?;
         tx.commit().await?;
         Ok(())
     }
@@ -770,6 +863,7 @@ impl TimeTrackingService {
     // PMS-46 timesheets (aggregate over time_entries)
     // ========================================================================
 
+    // SPEC-14.30, SPEC-14.31: status filter, 26-week span cap, weekly rollup.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_timesheets(
         &self,
@@ -960,6 +1054,7 @@ impl TimeTrackingService {
     /// `timesheet_id` is interpreted as a `(user_id, week_start)` pair
     /// composite via two query params; for the path-based endpoint the
     /// route handler unpacks `user_id_week-anchor` into the pair.
+    // SPEC-14.32: every non-approved entry of the week becomes pending.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn submit_timesheet(
         &self,
@@ -1002,6 +1097,7 @@ impl TimeTrackingService {
     /// any entry in the week has been approved (PMS-183) - an approved week is
     /// past the point of withdrawal, because a manager has signed it off.
     /// Owner-only is enforced at the route.
+    // SPEC-14.33: refused with 409 once any entry of the week is approved.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn withdraw_timesheet(
         &self,
@@ -1059,6 +1155,7 @@ impl TimeTrackingService {
     /// Approve every pending entry in the user's week. Manager+ only
     /// (enforced at the route). Idempotent: re-approving an approved week is
     /// a no-op that returns the same summary.
+    // SPEC-14.34: only pending entries move; no billing or hour-draw side effects.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn approve_timesheet(
         &self,
@@ -1070,11 +1167,11 @@ impl TimeTrackingService {
         let anchor = monday_anchor(week_start);
         let week_end = anchor + chrono::Duration::days(7);
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // RETURNING the rows that actually transitioned (approval_status was
-        // 'pending') gives us exactly the set to consume hours for, and the
-        // `pending` guard makes re-approval idempotent: a second call returns
-        // no rows, so consume_hours is not double-counted (PMS-405).
-        let approved: Vec<(Uuid,)> = sqlx::query_as(
+        // The `pending` guard makes re-approval idempotent: a second call
+        // affects no rows. The RETURNING/row collection that used to feed
+        // consume_hours is gone (consumption moved to creation per
+        // PMS-944), so the query runs as a plain `execute`.
+        sqlx::query(
             r#"
             UPDATE time_entries
             SET approval_status = 'approved',
@@ -1091,7 +1188,6 @@ impl TimeTrackingService {
               AND date     >= $3
               AND date      < $4
               AND approval_status = 'pending'
-            RETURNING id
             "#,
         )
         .bind(tenant_id)
@@ -1099,11 +1195,10 @@ impl TimeTrackingService {
         .bind(anchor)
         .bind(week_end)
         .bind(approver_id)
-        .fetch_all(&mut *tx)
+        .execute(&mut *tx)
         .await?;
         tx.commit().await?;
 
-        let _ = approved.len();
         // PMS-951: approval is NOT the consumption point any more, and must not
         // draw a second time. PMS-405 put it here because approval was then the
         // moment an entry became real; PMS-944 moved that to creation, and
@@ -1137,6 +1232,7 @@ impl TimeTrackingService {
     /// stamp: it resumes only after the first call has committed or rolled
     /// back, and by then `hours_consumed IS NULL` is no longer true, so it
     /// draws nothing.
+    // SPEC-14.20, SPEC-14.21: one locked transaction claims, draws and stamps.
     async fn consume_for_entry(&self, tenant_id: TenantId, id: Uuid) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let row: Option<ConsumeCandidateRow> = sqlx::query_as(
@@ -1232,6 +1328,7 @@ impl TimeTrackingService {
     /// old figure standing against the contract. Exact, because the entry
     /// recorded the applied hours and the balance row rather than leaving them
     /// to be re-derived from a duration that has since changed.
+    // SPEC-14.25, SPEC-14.26: gives back the exact applied hours to the recorded balance row.
     async fn release_for_entry(&self, tenant_id: TenantId, id: Uuid) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         // The old values come from a sub-select, not from `RETURNING`: in
@@ -1289,6 +1386,7 @@ impl TimeTrackingService {
 
     /// Reject every pending entry in the user's week with a reason. Manager+
     /// only (enforced at the route).
+    // SPEC-14.35: only pending entries move to rejected.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn reject_timesheet(
         &self,
@@ -1335,6 +1433,7 @@ impl TimeTrackingService {
     /// Current week summary for a user, or a zeroed `pending` summary when the
     /// week has no entries. Keeps submit/approve/reject responses consistent
     /// on empty weeks (no 404s).
+    // SPEC-14.32: an empty week answers a zeroed summary with status draft.
     async fn week_summary(
         &self,
         tenant_id: TenantId,
@@ -1374,6 +1473,7 @@ impl TimeTrackingService {
     // PMS-48 active timers
     // ========================================================================
 
+    // SPEC-14.36: newest timer first.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_active_timers(
         &self,
@@ -1414,6 +1514,7 @@ impl TimeTrackingService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
+    // SPEC-14.9, SPEC-14.37: 409 on an existing timer or a lost unique-constraint race.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn start_timer(
         &self,
@@ -1448,6 +1549,11 @@ impl TimeTrackingService {
         }
         if let Some(work_type_id) = request.work_type_id {
             fetch_work_type_defaults(&mut *tx, tenant_id, work_type_id).await?;
+        }
+        // PMS-1662: see create_time_entry; project / task FKs are plain
+        // REFERENCES on active_timers.
+        if let Some(project_id) = request.project_id {
+            assert_project_in_tenant(&mut *tx, tenant_id, project_id).await?;
         }
 
         let id = Uuid::new_v4();
@@ -1498,6 +1604,7 @@ impl TimeTrackingService {
 
     /// Stop a timer: removes the `active_timers` row and creates a
     /// `time_entries` row covering the elapsed window.
+    // SPEC-14.17, SPEC-14.18, SPEC-14.19, SPEC-14.20, SPEC-14.38, SPEC-14.39: timer becomes a priced entry.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn stop_timer(
         &self,
@@ -1527,12 +1634,27 @@ impl TimeTrackingService {
         // hours. The owner's zone rather than the caller's, because the entry
         // is theirs.
         let owner_tz: String =
-            sqlx::query_scalar("SELECT timezone FROM users WHERE id = $1 AND tenant_id = $2")
+            match sqlx::query_scalar("SELECT timezone FROM users WHERE id = $1 AND tenant_id = $2")
                 .bind(timer.user_id)
                 .bind(tenant_id)
                 .fetch_optional(&mut *tx)
                 .await?
-                .unwrap_or_else(|| "UTC".to_string());
+            {
+                Some(tz) => tz,
+                None => {
+                    // PMS-1662 F3: an unreadable or missing zone used to
+                    // silently become UTC and a timer stopped from, say, PST
+                    // at 9pm would record a `date` in tomorrow's PST day.
+                    // Keep the UTC fallback (stopping a timer with no zone
+                    // row is better than refusing) but log the offending
+                    // user so a drift to the wrong day is findable.
+                    tracing::warn!(
+                        user_id = %timer.user_id,
+                        "stop_timer: no timezone row for the timer owner; falling back to UTC"
+                    );
+                    "UTC".to_string()
+                }
+            };
         let today = mokosh_types::datetime::user_today(now, &owner_tz);
 
         // Active timer might not carry work_type_id / company_id; the
@@ -1594,9 +1716,28 @@ impl TimeTrackingService {
             contract_id: None,
             is_billable: defaults.default_billable,
         })?;
-        let duration = match default_rounding_rule(&mut *tx, tenant_id).await? {
-            Some(rule) => apply_rounding(raw, &rule),
+        let rounding_rule = default_rounding_rule(&mut *tx, tenant_id).await?;
+        let duration = match rounding_rule.as_ref() {
+            Some(rule) => apply_rounding(raw, rule),
             None => raw,
+        };
+        // PMS-1662 F: a stopped timer is time that was worked, so it
+        // follows the same shape as `create_time_entry`:
+        //   - worked_minutes = the unrounded elapsed figure (PMS-395)
+        //   - billable_minutes = derived from worked when billable;
+        //     None when not (PMS-944)
+        // The INSERT below used to leave both NULL, so a stopped timer
+        // reported no worked total and the day cap (PMS-396) never saw
+        // the time.
+        let worked_minutes = raw;
+        let billable_minutes = if kind.billable {
+            Some(derive_billable_minutes(
+                worked_minutes,
+                true,
+                rounding_rule.as_ref(),
+            ))
+        } else {
+            None
         };
         let (hourly_rate, total) = resolve_billing(None, kind.billable, &defaults, duration);
         // PMS-951: a stopped timer draws on the same terms as time typed in.
@@ -1610,16 +1751,30 @@ impl TimeTrackingService {
         )
         .await?;
 
+        // PMS-1662 F: start/end used to be the UTC clock times while
+        // `date` was the owner's local day, so a timer run across
+        // midnight in the owner's zone had its segment split land on
+        // the "wrong" side. Convert to the owner's zone so the time
+        // triple agrees.
+        let (start_time_local, end_time_local) = match owner_tz.parse::<chrono_tz::Tz>() {
+            Ok(tz) => (
+                timer.started_at.with_timezone(&tz).naive_local().time(),
+                now.with_timezone(&tz).naive_local().time(),
+            ),
+            Err(_) => (timer.started_at.time(), now.time()),
+        };
+
         let entry_id = Uuid::new_v4();
         sqlx::query(
             r#"
             INSERT INTO time_entries (
                 id, tenant_id, user_id, date, start_time, end_time,
-                duration_minutes, work_type_id, ticket_id, project_id,
+                duration_minutes, worked_minutes, billable_minutes,
+                work_type_id, ticket_id, project_id,
                 company_id, notes, is_billable, hourly_rate, total_amount,
                 entry_kind, billing_status, contract_id
             ) VALUES (
-                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
             )
             "#,
         )
@@ -1627,9 +1782,11 @@ impl TimeTrackingService {
         .bind(tenant_id)
         .bind(timer.user_id)
         .bind(today)
-        .bind(timer.started_at.time())
-        .bind(now.time())
+        .bind(start_time_local)
+        .bind(end_time_local)
         .bind(duration)
+        .bind(worked_minutes)
+        .bind(billable_minutes)
         .bind(work_type_id)
         .bind(timer.ticket_id)
         .bind(timer.project_id)
@@ -1660,6 +1817,7 @@ impl TimeTrackingService {
     // PMS-49 time rounding rules
     // ========================================================================
 
+    // SPEC-14.40: default rule first, then by name.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_rounding_rules(
         &self,
@@ -1690,6 +1848,7 @@ impl TimeTrackingService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
+    // SPEC-14.40, SPEC-14.41: clears other defaults, audits the create.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_rounding_rule(
         &self,
@@ -1751,15 +1910,18 @@ impl TimeTrackingService {
         })
     }
 
+    // SPEC-14.41: clears other defaults, audit row in the same transaction; 404 "Time rounding rule".
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn update_rounding_rule(
         &self,
         tenant_id: TenantId,
         id: Uuid,
         request: &UpsertTimeRoundingRuleRequest,
+        ctx: &AuditCtx,
     ) -> AppResult<TimeRoundingRuleResponse> {
         Self::validate_rounding_method(&request.rounding_method)?;
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        let before = audit_snapshot(&mut tx, "time_rounding_rules", tenant_id, id).await?;
         if request.is_default {
             sqlx::query(
                 "UPDATE time_rounding_rules SET is_default = FALSE WHERE tenant_id = $1 AND id <> $2",
@@ -1790,6 +1952,18 @@ impl TimeTrackingService {
         if affected == 0 {
             return Err(AppError::NotFound("Time rounding rule".to_string()));
         }
+        let after = audit_snapshot(&mut tx, "time_rounding_rules", tenant_id, id).await?;
+        audit_write(
+            &mut *tx,
+            tenant_id,
+            ctx,
+            AuditAction::Update,
+            "time_rounding_rules",
+            Some(id),
+            before,
+            after,
+        )
+        .await?;
         tx.commit().await?;
         Ok(TimeRoundingRuleResponse {
             id,
@@ -1801,9 +1975,16 @@ impl TimeTrackingService {
         })
     }
 
+    // SPEC-14.41: audit row in the same transaction; 404 "Time rounding rule".
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
-    pub async fn delete_rounding_rule(&self, tenant_id: TenantId, id: Uuid) -> AppResult<()> {
+    pub async fn delete_rounding_rule(
+        &self,
+        tenant_id: TenantId,
+        id: Uuid,
+        ctx: &AuditCtx,
+    ) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        let before = audit_snapshot(&mut tx, "time_rounding_rules", tenant_id, id).await?;
         let affected =
             sqlx::query("DELETE FROM time_rounding_rules WHERE tenant_id = $1 AND id = $2")
                 .bind(tenant_id)
@@ -1814,10 +1995,22 @@ impl TimeTrackingService {
         if affected == 0 {
             return Err(AppError::NotFound("Time rounding rule".to_string()));
         }
+        audit_write(
+            &mut *tx,
+            tenant_id,
+            ctx,
+            AuditAction::Delete,
+            "time_rounding_rules",
+            Some(id),
+            before,
+            None,
+        )
+        .await?;
         tx.commit().await?;
         Ok(())
     }
 
+    // SPEC-14.41: closed set of rounding methods.
     fn validate_rounding_method(method: &str) -> AppResult<()> {
         match method {
             "up" | "down" | "nearest" => Ok(()),
@@ -1832,6 +2025,21 @@ impl TimeTrackingService {
 // Shared resolve helpers (tenant validation + billing derivation + rounding)
 // ============================================================================
 
+/// Row snapshot for an audit row; `table` is always a literal at the call site.
+async fn audit_snapshot(
+    conn: &mut sqlx::PgConnection,
+    table: &'static str,
+    tenant_id: TenantId,
+    id: Uuid,
+) -> AppResult<Option<serde_json::Value>> {
+    let sql = format!("SELECT to_jsonb(t) FROM {table} t WHERE tenant_id = $1 AND id = $2");
+    Ok(sqlx::query_scalar(&sql)
+        .bind(tenant_id)
+        .bind(id)
+        .fetch_optional(conn)
+        .await?)
+}
+
 struct WorkTypeDefaults {
     default_rate: Option<Decimal>,
     default_billable: bool,
@@ -1841,6 +2049,7 @@ struct WorkTypeDefaults {
 /// when the work type does not belong to `tenant_id` - this doubles as
 /// write-side tenant validation, closing the cross-tenant attach vector
 /// (FKs check existence, not ownership).
+// SPEC-14.9: 404 "Work type" for a work type outside the tenant.
 async fn fetch_work_type_defaults<'e, E>(
     exec: E,
     tenant_id: TenantId,
@@ -1870,6 +2079,7 @@ where
 
 /// Assert a ticket belongs to the tenant; return its `company_id` so the
 /// caller can both validate and infer company. `NotFound` cross-tenant.
+// SPEC-14.9: 404 "Ticket" for a ticket outside the tenant.
 async fn assert_ticket_in_tenant<'e, E>(
     exec: E,
     tenant_id: TenantId,
@@ -1886,7 +2096,52 @@ where
         .ok_or_else(|| AppError::NotFound("Ticket".to_string()))
 }
 
+/// PMS-1662: `time_entries.project_id` and `.task_id` are plain `UUID`
+/// columns with NO foreign-key constraint (migration 006), so they are
+/// soft pointers: an id that resolves to nothing is accepted, matching
+/// the historical behaviour the integration tests rely on, but an id
+/// that resolves on `projects` / `tasks` in a different tenant 404s
+/// to close the cross-tenant leak PMS-1662 names.
+pub(crate) async fn assert_project_in_tenant<'e, E>(
+    exec: E,
+    tenant_id: TenantId,
+    project_id: Uuid,
+) -> AppResult<()>
+where
+    E: sqlx::PgExecutor<'e>,
+{
+    let owner: Option<Uuid> = sqlx::query_scalar("SELECT tenant_id FROM projects WHERE id = $1")
+        .bind(project_id)
+        .fetch_optional(exec)
+        .await?;
+    match owner {
+        None => Ok(()),
+        Some(owner_tenant) if owner_tenant == *tenant_id => Ok(()),
+        Some(_) => Err(AppError::NotFound("Project".to_string())),
+    }
+}
+
+pub(crate) async fn assert_task_in_tenant<'e, E>(
+    exec: E,
+    tenant_id: TenantId,
+    task_id: Uuid,
+) -> AppResult<()>
+where
+    E: sqlx::PgExecutor<'e>,
+{
+    let owner: Option<Uuid> = sqlx::query_scalar("SELECT tenant_id FROM tasks WHERE id = $1")
+        .bind(task_id)
+        .fetch_optional(exec)
+        .await?;
+    match owner {
+        None => Ok(()),
+        Some(owner_tenant) if owner_tenant == *tenant_id => Ok(()),
+        Some(_) => Err(AppError::NotFound("Task".to_string())),
+    }
+}
+
 /// Assert a company belongs to the tenant. `NotFound` cross-tenant.
+// SPEC-14.9: 404 "Company" for a company outside the tenant.
 async fn assert_company_in_tenant<'e, E>(
     exec: E,
     tenant_id: TenantId,
@@ -1950,6 +2205,7 @@ pub(crate) struct EntryKindInput<'a> {
     pub is_billable: bool,
 }
 
+// SPEC-14.10, SPEC-14.11, SPEC-14.12: kind derivation, its 400 refusals, and billable forced off for employee.
 pub(crate) fn resolve_entry_kind(input: EntryKindInput<'_>) -> AppResult<ResolvedKind> {
     let EntryKindInput {
         requested,
@@ -2015,6 +2271,7 @@ pub(crate) fn resolve_entry_kind(input: EntryKindInput<'_>) -> AppResult<Resolve
 /// The date matters: an entry logged against last quarter draws from the
 /// contract that was live then, so an expired contract still covers time worked
 /// while it ran.
+// SPEC-14.19: newest covering block-hours contract, id as tiebreak.
 async fn block_hours_contract_for(
     tx: &mut sqlx::PgConnection,
     tenant_id: TenantId,
@@ -2070,6 +2327,7 @@ struct ConsumeCandidateRow {
 /// through weekly timesheet approval, which is the gate this issue removes. An
 /// entry that is already `billed` keeps that status whatever else changes,
 /// because its invoice line exists and re-arming the row would bill it twice.
+// SPEC-14.18: billed stays billed; otherwise billability decides.
 pub(crate) fn resolve_billing_status(
     is_billable: bool,
     current: Option<BillingStatus>,
@@ -2111,6 +2369,7 @@ where
 /// overhead, no work item). When the client supplies it, accept any value in
 /// the taxonomy but reject the contradiction of `ticketed` with no ticket so a
 /// mislabelled entry never persists.
+// SPEC-14.13: derived category and the two 400 refusals.
 fn derive_work_category(
     requested: Option<&str>,
     ticket_id: Option<Uuid>,
@@ -2145,6 +2404,7 @@ fn derive_work_category(
 /// excluding a single entry (the row being edited). The SUM is read through the
 /// caller's tenant-scoped executor so it stays consistent with the INSERT/UPDATE
 /// in the same transaction (PMS-396). `exclude_id` of `None` matches every row.
+// SPEC-14.16: the user's existing minutes for the date, optionally excluding the edited row.
 async fn day_minutes_excluding<'e, E>(
     exec: E,
     tenant_id: TenantId,
@@ -2175,6 +2435,7 @@ where
 /// Reject when adding `new_minutes` to a day that already holds `existing` would
 /// exceed the per-day `cap_minutes` (PMS-396). The error names the cap in hours
 /// and the minutes still available for the day before this entry.
+// SPEC-14.16: 400 with the cap and the minutes left.
 fn enforce_day_cap(existing: i64, new_minutes: i32, cap_minutes: i32) -> AppResult<()> {
     let total = existing + new_minutes as i64;
     if total > cap_minutes as i64 {
@@ -2213,6 +2474,7 @@ struct RoundingParams {
 ///
 /// Tie-break: an exact midpoint rounds UP (bill-favorable, MSP convention).
 /// `increment_minutes <= 0` is treated as no increment rounding (floor only).
+// SPEC-14.15: floor to the minimum first, then round to the increment.
 fn apply_rounding(raw_minutes: i32, rule: &RoundingParams) -> i32 {
     let floored = raw_minutes.max(rule.minimum_minutes);
     let inc = rule.increment_minutes;
@@ -2244,6 +2506,7 @@ fn apply_rounding(raw_minutes: i32, rule: &RoundingParams) -> i32 {
 /// them (PMS-395). Preserves the pre-change behavior: a billable entry bills
 /// the rounded worked time, a non-billable entry bills 0. Rounding only ever
 /// touches this figure now, never the stored worked minutes.
+// SPEC-14.14: rounded worked time for billable entries, 0 otherwise.
 fn derive_billable_minutes(
     worked_minutes: i32,
     is_billable: bool,
@@ -2261,6 +2524,7 @@ fn derive_billable_minutes(
 /// Tenant default rounding rule, if one is configured. `None` => identity
 /// (raw minutes, no rounding). Missing-rule = identity is a deliberate M1
 /// choice; tracked as debt, not a silent gap.
+// SPEC-14.14: no default rule means no rounding.
 async fn default_rounding_rule<'e, E>(
     exec: E,
     tenant_id: TenantId,
@@ -2294,6 +2558,7 @@ where
 /// overwritten by the derive step):
 ///   explicit request hourly_rate  >  work_type.default_rate  >  None
 /// `total_amount` is computed only when the entry is billable.
+// SPEC-14.17: explicit rate, then work type default; total only when billable.
 fn resolve_billing(
     explicit_rate: Option<Decimal>,
     is_billable: bool,
@@ -2367,8 +2632,44 @@ struct TimeEntryRow {
     task_title: Option<String>,
 }
 
+// SPEC-14.27: worked_minutes falls back to duration_minutes.
 impl From<TimeEntryRow> for TimeEntryResponse {
     fn from(r: TimeEntryRow) -> Self {
+        // PMS-1662 F5: an unparseable `billing_status` or `approval_status`
+        // used to map to the enum default via `unwrap_or_default()` with no
+        // trace, so corrupt data read as a valid pending/ready-to-bill
+        // state. Keep the default fallback (a From impl cannot propagate),
+        // but WARN with the offending value so a drift is findable.
+        let billing_status = r
+            .billing_status
+            .as_deref()
+            .and_then(|s| {
+                let parsed = BillingStatus::from_str(s);
+                if parsed.is_none() {
+                    tracing::warn!(
+                        entry_id = %r.id,
+                        stored = %s,
+                        "time_entries.billing_status is not one of the known values; reading as default"
+                    );
+                }
+                parsed
+            })
+            .unwrap_or_default();
+        let approval_status = r
+            .approval_status
+            .as_deref()
+            .and_then(|s| {
+                let parsed = ApprovalStatus::from_str(s);
+                if parsed.is_none() {
+                    tracing::warn!(
+                        entry_id = %r.id,
+                        stored = %s,
+                        "time_entries.approval_status is not one of the known values; reading as default"
+                    );
+                }
+                parsed
+            })
+            .unwrap_or_default();
         Self {
             id: r.id,
             user_id: r.user_id,
@@ -2396,18 +2697,10 @@ impl From<TimeEntryRow> for TimeEntryResponse {
                 .unwrap_or_else(|| ENTRY_KIND_CLIENT.to_string()),
             notes: r.notes,
             is_billable: r.is_billable.unwrap_or(true),
-            billing_status: r
-                .billing_status
-                .as_deref()
-                .and_then(BillingStatus::from_str)
-                .unwrap_or_default(),
+            billing_status,
             hourly_rate: r.hourly_rate,
             total_amount: r.total_amount,
-            approval_status: r
-                .approval_status
-                .as_deref()
-                .and_then(ApprovalStatus::from_str)
-                .unwrap_or_default(),
+            approval_status,
             work_category: r.work_category,
             created_at: r.created_at,
             updated_at: r.updated_at,

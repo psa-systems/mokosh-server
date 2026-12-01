@@ -47,6 +47,7 @@ use uuid::Uuid;
 use crate::modules::auth::tenant::TenantId;
 use crate::utils::error::{AppError, AppResult};
 
+// SPEC-13.432: alphabet and length of a company prefix.
 /// Unambiguous when read aloud or written by hand: no I, L, O, 0 or 1.
 pub const PREFIX_ALPHABET: &[u8] = b"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
@@ -81,15 +82,26 @@ impl NumberScheme {
     /// value on the way in (`validate_setting_value`), so a value outside the
     /// set can only be a hand-edited row, and refusing every invoice would be
     /// a worse answer to it than numbering one the old way.
+    // SPEC-13.433: only the exact value `company_prefix` opts in.
     pub fn from_setting(value: Option<&str>) -> Self {
         match value {
             Some("company_prefix") => Self::CompanyPrefix,
-            _ => Self::TenantSequence,
+            None | Some("tenant_sequence") => Self::TenantSequence,
+            Some(other) => {
+                // An MSP whose chosen scheme never applies has no breadcrumb
+                // without this line; `resolve_template` logs a sibling warn.
+                tracing::warn!(
+                    stored = %other,
+                    "invoice numbering scheme setting is not a known value; reading as tenant_sequence"
+                );
+                Self::TenantSequence
+            }
         }
     }
 }
 
 /// One random prefix. Uniqueness is the index's job, not this function's.
+// SPEC-13.432: a random draw, never derived from the company name.
 pub fn generate_prefix() -> String {
     use rand::Rng;
     let mut rng = rand::rng();
@@ -108,6 +120,7 @@ pub fn generate_prefix() -> String {
 /// invoices for one company cannot overwrite each other: the loser reads back
 /// what the winner installed. A unique violation means two DIFFERENT companies
 /// drew the same prefix, which retries with a fresh draw.
+// SPEC-13.435, SPEC-13.436, SPEC-13.437: existing prefix, null-guarded assign, bounded retry.
 pub async fn ensure_company_prefix(
     tx: &mut sqlx::PgConnection,
     tenant_id: TenantId,
@@ -141,16 +154,23 @@ pub async fn ensure_company_prefix(
             Ok(result) if result.rows_affected() == 1 => return Ok(candidate),
             // Nobody updated: another writer assigned one first. Read theirs.
             Ok(_) => {
-                let theirs: Option<String> = sqlx::query_scalar(
+                let theirs: Option<Option<String>> = sqlx::query_scalar(
                     "SELECT invoice_prefix FROM companies WHERE id = $1 AND tenant_id = $2",
                 )
                 .bind(company_id)
                 .bind(tenant_id)
                 .fetch_optional(&mut *tx)
-                .await?
-                .flatten();
-                if let Some(prefix) = theirs {
-                    return Ok(prefix);
+                .await?;
+                match theirs {
+                    Some(Some(prefix)) => return Ok(prefix),
+                    // The row is gone, so no draw can ever land: say so rather
+                    // than ending in the "several attempts" error below.
+                    None => {
+                        return Err(AppError::internal(format!(
+                            "company {company_id} no longer exists, so no invoice prefix can be assigned"
+                        )));
+                    }
+                    Some(None) => {}
                 }
             }
             // A unique violation is another company holding this draw.
@@ -168,6 +188,7 @@ pub async fn ensure_company_prefix(
 /// Gap-free by construction: the row is updated inside the caller's
 /// transaction, so a create that rolls back gives the number back, and a
 /// concurrent create blocks on the row rather than reading a stale counter.
+// SPEC-13.438, SPEC-13.439: row-based counter on the caller's transaction, gap-free.
 pub async fn next_company_number(
     tx: &mut sqlx::PgConnection,
     tenant_id: TenantId,
@@ -211,12 +232,14 @@ pub async fn next_company_number(
 }
 
 /// Format a number under the per-customer scheme.
+// SPEC-13.440: six-digit zero padding, wider numbers grow.
 pub fn format_company_number(prefix: &str, sequence: i32) -> String {
     format!("{prefix}-{sequence:06}")
 }
 
 /// Read the tenant's chosen scheme. Runs on the caller's tenant-GUC
 /// connection because `tenant_settings` is RLS-covered.
+// SPEC-13.434: tenant setting billing_prefs/invoice_numbering.
 pub async fn read_scheme(
     tx: &mut sqlx::PgConnection,
     tenant_id: TenantId,

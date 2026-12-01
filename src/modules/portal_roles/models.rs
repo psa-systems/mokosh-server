@@ -30,13 +30,14 @@ pub struct PortalRole {
 
 /// POST body. The name length cap mirrors `portal_roles.name`
 /// (VARCHAR(80)); 64 stays safely under it and matches the SPA's input
-/// hint. Empty `capabilities` is allowed at create so the operator can
-/// name a shell and fill it in.
+/// hint. `capabilities` defaults to empty on the wire, but create refuses
+/// an empty list with 400; a role must carry at least one capability.
 ///
 /// PMS-929 (prompt 012): `company_id` is optional; `None` mints a
 /// tenant-wide role (existing shape), `Some(id)` mints a role scoped to
 /// that Company. Validated server-side that the Company belongs to the
 /// caller's tenant.
+// SPEC-5.407
 #[derive(Debug, Clone, Deserialize, Validate)]
 pub struct CreatePortalRoleRequest {
     #[validate(length(min = 1, max = 64))]
@@ -56,6 +57,7 @@ pub struct CreatePortalRoleRequest {
 /// A DTO-level omission means a request body carrying that field
 /// silently drops it at deserialization; the service also never touches
 /// `company_id` on the UPDATE.
+// SPEC-5.412, SPEC-5.413
 #[derive(Debug, Clone, Deserialize, Validate)]
 pub struct UpdatePortalRoleRequest {
     #[validate(length(min = 1, max = 64))]

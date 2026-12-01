@@ -73,6 +73,7 @@ const EVENT_ACCOUNT_DELETED: &str = "account_deleted";
 const SIGNATURE_HEADER: &str = "X-Webhook-Signature";
 const TOMBSTONE_EMAIL_DOMAIN: &str = "@deleted.local";
 
+// SPEC-5.207, SPEC-5.209, SPEC-5.210: pre-auth route, HMAC only
 /// Handler for `POST /api/v1/bunyip/webhooks/account-deleted`.
 pub async fn account_deleted(
     State(state): State<Arc<BunyipWebhookState>>,
@@ -114,6 +115,7 @@ pub async fn account_deleted(
     ))
 }
 
+// SPEC-5.208
 /// Verify `expected_hex == hex(hmac_sha256(body, secret))` in constant time.
 /// Returns `Unauthorized` on any mismatch or malformed input.
 fn verify_signature(secret: &[u8], body: &[u8], expected_hex: &str) -> AppResult<()> {
@@ -138,6 +140,7 @@ fn hex_encode(bytes: &[u8]) -> String {
     out
 }
 
+// SPEC-5.210, SPEC-5.211
 /// Soft-delete a user by id. No-op if the row is missing or already tombstoned.
 ///
 /// Runs on the migrator pool (BYPASSRLS) because the webhook has no tenant
@@ -174,14 +177,27 @@ async fn soft_delete(pool: &PgPool, user_id: Uuid) -> AppResult<()> {
     // Tombstone: mark deleted, rewrite email so a future signup can reuse
     // the address without hitting UNIQUE(tenant_id, email).
     let tombstone_email = format!("deleted-{user_id}{TOMBSTONE_EMAIL_DOMAIN}");
-    sqlx::query(
+    let tombstoned = sqlx::query(
         "UPDATE users SET deleted_at = NOW(), email = $2 WHERE id = $1 AND deleted_at IS NULL",
     )
     .bind(user_id)
     .bind(&tombstone_email)
     .execute(&mut *tx)
     .await
-    .map_err(|e| AppError::Database(e.to_string()))?;
+    .map_err(|e| AppError::Database(e.to_string()))?
+    .rows_affected();
+
+    // The pre-tx existence read is advisory: two concurrent deliveries can
+    // both see `deleted_at IS NULL` there, race into `BEGIN`, and one loses
+    // the guarded UPDATE above. The loser must not write a duplicate audit
+    // row or redundantly DELETE artefacts that are already gone, so bail
+    // early when the UPDATE matched nothing.
+    if tombstoned == 0 {
+        tx.commit()
+            .await
+            .map_err(|e| AppError::Database(e.to_string()))?;
+        return Ok(());
+    }
 
     // Revoke every live artefact that could re-authenticate this user.
     for stmt in [
@@ -254,6 +270,7 @@ struct MokoshGrantChangedPayload {
     at: chrono::DateTime<chrono::Utc>,
 }
 
+// SPEC-5.207, SPEC-5.208, SPEC-5.212, SPEC-5.213, SPEC-5.214, SPEC-5.215
 /// Handler for `POST /api/v1/bunyip/webhooks/mokosh-grant-changed`.
 ///
 /// Same signature-then-parse ordering as `account_deleted`: an
@@ -288,10 +305,16 @@ pub async fn mokosh_grant_changed(
 
     let revoked_at = match payload.state.as_str() {
         "granted" => {
-            if payload.role.is_none() {
+            let Some(role) = payload.role.as_deref() else {
                 return Err(AppError::BadRequest(
                     "A granted event must carry a role.".to_string(),
                 ));
+            };
+            // Refuse at ingest so an unknown role never reaches the mirror, where map_grant_role consumers would fail later.
+            if super::mokosh_bunyip_grants::map_grant_role(role).is_none() {
+                return Err(AppError::BadRequest(format!(
+                    "Unknown grant role `{role}`."
+                )));
             }
             None
         }
@@ -309,7 +332,7 @@ pub async fn mokosh_grant_changed(
         ));
     }
 
-    let changed = MokoshBunyipGrantService::upsert(
+    MokoshBunyipGrantService::upsert(
         &state.pool,
         payload.grant_id,
         payload.owner_bunyip_user_id,
@@ -339,10 +362,12 @@ pub async fn mokosh_grant_changed(
     // by design: the placement row is JIT-provisioned on the
     // grantee's first request (there is no email or name in the
     // webhook payload to seed the row with).
-    if changed && payload.state == "revoked" {
+    // SPEC-5.216: best-effort tombstone, warn on failure
+    // Runs on every revoked delivery, not only when the mirror row changed: a redelivery sees changed=false, so gating on it left a failed tombstone unhealable.
+    if payload.state == "revoked" {
         if let Err(e) = sqlx::query(
-            "UPDATE users SET deleted_at = COALESCE(deleted_at, NOW()), updated_at = NOW() \
-             WHERE bunyip_user_id = $1 \
+            "UPDATE users SET deleted_at = NOW(), updated_at = NOW() \
+             WHERE bunyip_user_id = $1 AND deleted_at IS NULL \
                AND tenant_id = (SELECT id FROM tenants WHERE slug = $2)",
         )
         .bind(payload.grantee_bunyip_user_id)

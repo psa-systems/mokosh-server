@@ -27,7 +27,6 @@ use crate::modules::contact_portal::capabilities as caps;
 use crate::utils::error::{rate_limited_response, AppError, AppResult};
 
 const REFRESH_COOKIE_NAME: &str = "mokosh:contact_token";
-const REFRESH_COOKIE_MAX_AGE_SECS: i64 = 30 * 24 * 60 * 60; // 30 days
 
 #[derive(Clone)]
 pub struct ContactRouterState {
@@ -48,31 +47,74 @@ pub struct ContactRouterState {
     /// per-(IP, slug+email) budget that fronted `forgot-password` went with
     /// that endpoint.
     pub set_password_limiter: Arc<crate::modules::auth::rate_limit::AuthRateLimiter>,
+    /// Per-IP budget shared by `POST /auth/login` and
+    /// `POST /auth/login-link/redeem`, spent before any email or token lookup.
+    pub login_ip_limiter: Arc<super::limiter::ContactLoginLimiter>,
 }
 
-/// Build the `/api/v1/contact/*` sub-router. Layered with
-/// `portal_contact_middleware` so every request through this tree
-/// decodes the Bearer / cookie into a `ContactAuthState` extension
-/// (default when absent); downstream extractors then 401 as needed.
+/// 429 with the wait when `ip` has spent its login budget. Runs before any
+/// lookup so a refusal says nothing about whether an email exists.
+// SPEC-5.444
+fn login_ip_throttle(
+    state: &ContactRouterState,
+    addr: SocketAddr,
+    headers: &HeaderMap,
+) -> Option<Response> {
+    let ip = reauth_client_ip(addr, headers);
+    state.login_ip_limiter.check(ip).err().map(|retry_after| {
+        tracing::info!(%ip, retry_after, "contact login rate limited by IP");
+        rate_limited_response(
+            retry_after,
+            "Too many sign-in attempts, please try again later",
+        )
+    })
+}
+
+/// Layer the `portal_contact_middleware` on a composed `/api/v1/contact/*`
+/// router. Every request through this tree decodes the Bearer / cookie
+/// into a `ContactAuthState` extension (default when absent); downstream
+/// extractors then 401 as needed.
+///
+/// PMS-1656 finding 1: `.layer(...)` only covers routes present on the
+/// router at the time of the call, so a caller that merges more
+/// contact routes AFTER `contact_routes` applied the layer leaves the
+/// newly-merged routes without the extension (every signed-in call then
+/// 401s). The layer is applied here so the caller can merge first and
+/// layer last.
+pub fn apply_contact_auth_layer(router: Router, service: Arc<ContactAuthService>) -> Router {
+    let mw = ContactAuthMiddleware { service };
+    router.layer(middleware::from_fn_with_state(
+        mw,
+        portal_contact_middleware,
+    ))
+}
+
+/// Build the `/api/v1/contact/*` sub-router. The returned router does
+/// NOT carry `portal_contact_middleware`; apply it with
+/// `apply_contact_auth_layer` AFTER merging every other contact-plane
+/// router (branding, ...) so the layer covers them too.
 pub fn contact_routes(
     service: ContactAuthService,
     payment_methods: Arc<super::payment_methods::PaymentMethodsService>,
 ) -> Router {
     let service_arc = Arc::new(service);
-    let mw = ContactAuthMiddleware {
-        service: service_arc.clone(),
-    };
+    // SPEC-5.457, SPEC-5.476
     let state = ContactRouterState {
         service: service_arc,
         reauth_limiter: crate::modules::auth::rate_limit::ReauthRateLimiter::new(10, 5),
         payment_methods,
         set_password_limiter: crate::modules::auth::rate_limit::AuthRateLimiter::new(10, 3),
+        login_ip_limiter: super::limiter::ContactLoginLimiter::from_config()
+            .unwrap_or_else(|e| panic!("contact login IP budget invalid: {e}")),
     };
     Router::new()
+        // SPEC-5.440
         .route("/auth/login", post(login))
         .route("/auth/refresh", post(refresh))
         .route("/auth/logout", post(logout))
+        // SPEC-5.457
         .route("/auth/set-password", post(set_password))
+        // SPEC-5.462
         // PMS-1343: `/auth/reset-password` and `/auth/forgot-password` are
         // gone. The MSP owns the client relationship and therefore owns the
         // reset: a portal user asks their provider, who reissues the link from
@@ -82,7 +124,9 @@ pub fn contact_routes(
         // invalidated every outstanding token on the way past (PMS-1297), so a
         // customer clicking "forgot password" silently killed the link their
         // MSP had just sent them.
+        // SPEC-5.463
         .route("/auth/login-link", post(request_login_link))
+        // SPEC-5.467
         .route("/auth/login-link/redeem", post(redeem_login_link))
         // MAPPS-637: `/auth/login-link/select` retired. The
         // multi-candidate picker + its "one selection token → any of
@@ -154,10 +198,6 @@ pub fn contact_routes(
             put(set_default_payment_method),
         )
         .with_state(state)
-        .layer(middleware::from_fn_with_state(
-            mw,
-            portal_contact_middleware,
-        ))
 }
 
 // ============================================================================
@@ -170,6 +210,7 @@ pub fn contact_routes(
 /// area is validated against the closed set and refused if the caller can
 /// already reach it; a second request for the same area answers the first one
 /// rather than opening another.
+// SPEC-5.485, SPEC-5.486
 async fn request_access(
     State(state): State<ContactRouterState>,
     RequireContactAuth(session): RequireContactAuth,
@@ -183,6 +224,7 @@ async fn request_access(
     Ok(Json(response))
 }
 
+// SPEC-5.440, SPEC-5.449
 async fn login(
     State(state): State<ContactRouterState>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
@@ -190,6 +232,9 @@ async fn login(
     Json(request): Json<ContactLoginRequest>,
 ) -> Result<Response, AppError> {
     request.validate()?;
+    if let Some(resp) = login_ip_throttle(&state, addr, &headers) {
+        return Ok(resp);
+    }
     let ua = headers
         .get("User-Agent")
         .and_then(|v| v.to_str().ok())
@@ -222,12 +267,10 @@ async fn login(
             Some(addr.ip()),
         )
         .await?;
-    Ok(with_refresh_cookie(
-        &resp,
-        Json(resp.clone()).into_response(),
-    ))
+    Ok(Json(resp).into_response())
 }
 
+// SPEC-5.450, SPEC-5.454
 async fn refresh(
     State(state): State<ContactRouterState>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
@@ -243,12 +286,10 @@ async fn refresh(
         .service
         .refresh(&request.refresh_token, ua.as_deref(), Some(addr.ip()))
         .await?;
-    Ok(with_refresh_cookie(
-        &resp,
-        Json(resp.clone()).into_response(),
-    ))
+    Ok(Json(resp).into_response())
 }
 
+// SPEC-5.455
 async fn logout(
     State(state): State<ContactRouterState>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
@@ -272,6 +313,7 @@ async fn logout(
 /// PMS-1297: spend the shared token-redemption budget for `token`. The
 /// account key is the contact id the token names; an unparseable token
 /// spends only the IP bucket.
+// SPEC-5.457
 fn redeem_throttle(
     state: &ContactRouterState,
     addr: SocketAddr,
@@ -298,6 +340,7 @@ fn redeem_throttle(
         })
 }
 
+// SPEC-5.457, SPEC-5.461
 async fn set_password(
     State(state): State<ContactRouterState>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
@@ -318,6 +361,7 @@ async fn set_password(
 /// mokosh-contact-login prompt 010 (PMS-918): POST /auth/login-link.
 /// Always returns 204 whether the (slug, email) matches a portal
 /// contact or not. Enumeration-resistant by construction.
+// SPEC-5.463
 async fn request_login_link(
     State(state): State<ContactRouterState>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
@@ -346,6 +390,7 @@ async fn request_login_link(
 /// Returns a `LoginLinkRedeemOutcome` JSON envelope. On the
 /// single-match auto path, also sets the refresh cookie so the SPA
 /// survives a hard-refresh cold-load.
+// SPEC-5.467, SPEC-5.469
 async fn redeem_login_link(
     State(state): State<ContactRouterState>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
@@ -353,6 +398,9 @@ async fn redeem_login_link(
     Json(request): Json<ContactRedeemLoginLinkRequest>,
 ) -> Result<Response, AppError> {
     request.validate()?;
+    if let Some(resp) = login_ip_throttle(&state, addr, &headers) {
+        return Ok(resp);
+    }
     let ua = headers
         .get("User-Agent")
         .and_then(|v| v.to_str().ok())
@@ -367,18 +415,7 @@ async fn redeem_login_link(
             Some(addr.ip()),
         )
         .await?;
-    // Attach the refresh cookie only on the auto-mint path where a
-    // real session was minted (mfa_required = false + tokens set).
-    let cookie = outcome
-        .auto
-        .as_ref()
-        .filter(|r| !r.mfa_required && !r.refresh_token.is_empty())
-        .map(|r| build_refresh_cookie(&r.refresh_token));
-    let mut resp = Json(outcome).into_response();
-    if let Some(c) = cookie {
-        add_cookie(resp.headers_mut(), &c);
-    }
-    Ok(resp)
+    Ok(Json(outcome).into_response())
 }
 
 // MAPPS-637: `select_login_candidate` handler retired alongside the
@@ -386,6 +423,7 @@ async fn redeem_login_link(
 // selection-token machinery are gone; a caller who probes the URL
 // gets 404 from axum's route matcher.
 
+// SPEC-5.471
 async fn me(
     State(state): State<ContactRouterState>,
     RequireContactAuth(session): RequireContactAuth,
@@ -397,6 +435,7 @@ async fn me(
 /// PMS-1063: start MFA enrolment. Mints a fresh TOTP secret onto the
 /// contact row without flipping `portal_mfa_enabled`; the response
 /// carries the base32 secret and the `otpauth://` URI for a QR code.
+// SPEC-5.476, SPEC-5.478
 async fn mfa_setup(
     State(state): State<ContactRouterState>,
     RequireContactAuth(session): RequireContactAuth,
@@ -421,6 +460,7 @@ async fn mfa_setup(
 /// PMS-1063: finish MFA enrolment. Verifies one live code against the
 /// staged secret, flips `portal_mfa_enabled`, and returns the recovery
 /// codes once.
+// SPEC-5.476, SPEC-5.479
 async fn mfa_enable(
     State(state): State<ContactRouterState>,
     RequireContactAuth(session): RequireContactAuth,
@@ -447,6 +487,7 @@ async fn mfa_enable(
 
 /// PMS-1063: remove MFA. Needs the current password and a live code
 /// or a recovery code; clears the secret and the recovery codes.
+// SPEC-5.476, SPEC-5.480
 async fn mfa_disable(
     State(state): State<ContactRouterState>,
     RequireContactAuth(session): RequireContactAuth,
@@ -475,6 +516,7 @@ async fn mfa_disable(
 /// re-auth shares the failure budget with `mfa_disable` (PMS-881), so a
 /// stolen access token cannot grind the password at full rate through
 /// either route; a correct password never spends any.
+// SPEC-5.475, SPEC-5.476
 async fn change_password(
     State(state): State<ContactRouterState>,
     RequireContactAuth(session): RequireContactAuth,
@@ -512,6 +554,7 @@ fn reauth_client_ip(addr: SocketAddr, headers: &HeaderMap) -> std::net::IpAddr {
 
 /// 429 with the wait when either re-auth bucket is spent, BEFORE the
 /// credential is compared.
+// SPEC-5.476
 fn check_reauth_budget(
     state: &ContactRouterState,
     ip: std::net::IpAddr,
@@ -525,6 +568,7 @@ fn check_reauth_budget(
 
 /// Only a rejected re-auth (the service's 401) spends budget: a weak
 /// new password or a database error is not a credential guess.
+// SPEC-5.476
 fn spend_reauth_budget_on_refusal<T>(
     state: &ContactRouterState,
     ip: std::net::IpAddr,
@@ -538,6 +582,7 @@ fn spend_reauth_budget_on_refusal<T>(
 
 /// PMS-1085: the caller's live sessions, one per rotation family,
 /// with `current` on the one this access token belongs to.
+// SPEC-5.481
 async fn list_sessions(
     State(state): State<ContactRouterState>,
     RequireContactAuth(session): RequireContactAuth,
@@ -552,6 +597,7 @@ async fn list_sessions(
 /// PMS-1085: end one of the caller's other sessions. The caller's own
 /// is a 400 pointing at `/auth/logout`; an id that is not the caller's
 /// is a silent 204.
+// SPEC-5.482
 async fn revoke_session(
     State(state): State<ContactRouterState>,
     RequireContactAuth(session): RequireContactAuth,
@@ -584,6 +630,7 @@ async fn revoke_session(
 /// CRM owns portal identity and portals cannot self-serve an email
 /// change. Fields left as `None` are unchanged on the underlying
 /// contact row.
+// SPEC-5.473
 async fn update_me(
     State(state): State<ContactRouterState>,
     RequireContactAuth(session): RequireContactAuth,
@@ -611,6 +658,7 @@ async fn update_me(
 /// `settings:manage_company_branding` (a contact who cannot edit
 /// brand also does not need the raw tenant side; the merged
 /// `effective_branding` is already on `ContactMe` for painting).
+// SPEC-5.483
 async fn get_own_company_branding(
     State(state): State<ContactRouterState>,
     RequireContactAuth(session): RequireContactAuth,
@@ -631,6 +679,7 @@ async fn get_own_company_branding(
 /// (PMS-758). Server derives the target Company from the session
 /// (`companies/self`) so the caller can only ever paint their own
 /// Company. Gated on `settings:manage_company_branding`.
+// SPEC-5.484
 async fn update_own_company_branding(
     State(state): State<ContactRouterState>,
     RequireContactAuth(session): RequireContactAuth,
@@ -658,6 +707,7 @@ async fn update_own_company_branding(
 /// can see the underlying tickets / invoices / quotes / contracts
 /// via their own list endpoints, they can already count them
 /// themselves.
+// SPEC-5.488
 async fn dashboard_summary(
     State(state): State<ContactRouterState>,
     RequireContactAuth(session): RequireContactAuth,
@@ -675,6 +725,7 @@ async fn dashboard_summary(
     Ok(Json(summary))
 }
 
+// SPEC-5.490
 async fn portal_host(
     State(state): State<ContactRouterState>,
     Path(handle): Path<String>,
@@ -704,6 +755,7 @@ async fn portal_host(
 ///
 /// Enumeration-resistant by construction: an unknown slug and a
 /// known-slug-without-a-portal_id both return the same 404 shape.
+// SPEC-5.491
 async fn resolve_slug_to_portal_id(
     State(state): State<ContactRouterState>,
     Path(slug): Path<String>,
@@ -720,29 +772,9 @@ async fn resolve_slug_to_portal_id(
 // COOKIE HELPERS
 // ============================================================================
 
-/// mokosh-contact-login prompt 004: attach a `mokosh:contact_token`
-/// cookie carrying the refresh token to a login / refresh response,
-/// so the SPA can survive a hard-refresh cold-load (learns from
-/// MAPPS-564 pain).
-///
-/// HttpOnly = JS cannot read it (XSS-resistant). Secure = TLS-only
-/// (dev over http will still function because most browsers relax
-/// Secure on localhost; production always has TLS). SameSite=Lax =
-/// cross-site GET/POST cannot forge it. Path scoped so the cookie
-/// only travels on `/api/v1/contact/auth/*` where the refresh
-/// endpoint lives.
-fn with_refresh_cookie(resp: &ContactLoginResponse, mut into: Response) -> Response {
-    add_cookie(
-        into.headers_mut(),
-        &build_refresh_cookie(&resp.refresh_token),
-    );
-    into
-}
-
-fn build_refresh_cookie(refresh_token: &str) -> String {
-    build_refresh_cookie_with_domain(refresh_token, portal_cookie_domain().as_deref())
-}
-
+/// The portal no longer sets `mokosh:contact_token`: the SPA keeps its
+/// refresh token itself and nothing read the cookie. Logout still clears it
+/// so a browser holding one from an earlier release drops it.
 fn clear_refresh_cookie() -> String {
     build_clear_cookie_with_domain(portal_cookie_domain().as_deref())
 }
@@ -756,25 +788,10 @@ fn portal_cookie_domain() -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-/// Pure cookie-builder; `domain` is the `Domain=` attribute to append (or
-/// `None` to omit it). Split out of `build_refresh_cookie` so unit tests can
-/// pin the attribute shape without initialising the config stack.
-fn build_refresh_cookie_with_domain(refresh_token: &str, domain: Option<&str>) -> String {
-    let base = format!(
-        "{name}={value}; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/contact/auth; Max-Age={max_age}",
-        name = REFRESH_COOKIE_NAME,
-        value = refresh_token,
-        max_age = REFRESH_COOKIE_MAX_AGE_SECS,
-    );
-    match domain {
-        Some(d) if !d.is_empty() => format!("{base}; Domain={d}"),
-        _ => base,
-    }
-}
-
 /// Pure clear-cookie builder; shape mirrors `build_refresh_cookie_with_domain`
 /// so the browser matches the Set-Cookie against the earlier value and
 /// actually evicts it.
+// SPEC-5.455
 fn build_clear_cookie_with_domain(domain: Option<&str>) -> String {
     let base = format!(
         "{name}=; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/contact/auth; Max-Age=0",
@@ -787,8 +804,19 @@ fn build_clear_cookie_with_domain(domain: Option<&str>) -> String {
 }
 
 fn add_cookie(headers: &mut HeaderMap, cookie: &str) {
-    if let Ok(v) = HeaderValue::from_str(cookie) {
-        headers.append(header::SET_COOKIE, v);
+    // PMS-1659 finding: a cookie that failed `HeaderValue::from_str`
+    // used to be silently not set, so a login would succeed with no
+    // refresh cookie and no trace for the operator. Log at error so
+    // a cookie string that carries an invalid byte is findable (the
+    // `cookie` value itself is not logged because it may carry the
+    // session or refresh token).
+    match HeaderValue::from_str(cookie) {
+        Ok(v) => {
+            headers.append(header::SET_COOKIE, v);
+        }
+        Err(e) => {
+            tracing::error!(error = %e, "add_cookie: cookie string contained a byte HeaderValue refused; Set-Cookie NOT emitted");
+        }
     }
 }
 
@@ -827,6 +855,7 @@ struct StartAddPaymentMethodResponse {
 /// and is already 401 at the middleware. PMS-1199: this is a thin wrapper
 /// over `CallerContext::require_capability` (the one place the 403 message
 /// is built) rather than its own hand-rolled load-and-check.
+// SPEC-5.492
 async fn require_manage_own(
     state: &ContactRouterState,
     session: &super::models::ContactSession,
@@ -836,6 +865,7 @@ async fn require_manage_own(
         .await
 }
 
+// SPEC-5.492, SPEC-5.494
 async fn list_payment_methods(
     State(state): State<ContactRouterState>,
     RequireContactAuth(session): RequireContactAuth,
@@ -846,6 +876,7 @@ async fn list_payment_methods(
     Ok(Json(list))
 }
 
+// SPEC-5.492, SPEC-5.493
 async fn start_add_payment_method(
     State(state): State<ContactRouterState>,
     RequireContactAuth(session): RequireContactAuth,
@@ -855,16 +886,24 @@ async fn start_add_payment_method(
     // Minimal validation: a non-URL success/cancel would be refused by the
     // provider anyway, but we refuse here so the SPA sees the 400 without
     // an extra round trip.
-    if url::Url::parse(&body.success_url).is_err() {
-        return Err(AppError::BadRequest(
-            "success_url must be a valid URL.".to_string(),
-        ));
-    }
-    if url::Url::parse(&body.cancel_url).is_err() {
-        return Err(AppError::BadRequest(
-            "cancel_url must be a valid URL.".to_string(),
-        ));
-    }
+    //
+    // PMS-1659 F10: also pin the scheme to http/https. A
+    // `javascript:` / `data:` / `vbscript:` URL parses cleanly and
+    // would otherwise be forwarded to Stripe + echoed into the SPA's
+    // browsing context on completion. The provider's contract is HTTP
+    // in both directions, so a non-http(s) scheme is always a defect.
+    let check_http_scheme = |raw: &str, field: &str| -> AppResult<()> {
+        let parsed = url::Url::parse(raw)
+            .map_err(|_| AppError::BadRequest(format!("{field} must be a valid URL.")))?;
+        if !matches!(parsed.scheme(), "http" | "https") {
+            return Err(AppError::BadRequest(format!(
+                "{field} must use the http or https scheme."
+            )));
+        }
+        Ok(())
+    };
+    check_http_scheme(&body.success_url, "success_url")?;
+    check_http_scheme(&body.cancel_url, "cancel_url")?;
     let tenant = crate::modules::auth::TenantId::from_trusted(session.tenant_id);
     let session_out = state
         .payment_methods
@@ -881,6 +920,7 @@ async fn start_add_payment_method(
     }))
 }
 
+// SPEC-5.492, SPEC-5.495
 async fn remove_payment_method(
     State(state): State<ContactRouterState>,
     RequireContactAuth(session): RequireContactAuth,
@@ -892,6 +932,7 @@ async fn remove_payment_method(
     Ok(StatusCode::NO_CONTENT)
 }
 
+// SPEC-5.492, SPEC-5.496
 async fn set_default_payment_method(
     State(state): State<ContactRouterState>,
     RequireContactAuth(session): RequireContactAuth,
@@ -908,44 +949,13 @@ async fn set_default_payment_method(
 
 #[cfg(test)]
 mod tests {
-    use super::{build_clear_cookie_with_domain, build_refresh_cookie_with_domain};
+    use super::build_clear_cookie_with_domain;
 
-    /// Without a Domain the cookie stays host-scoped (dev / same-origin
-    /// deployments). The attribute set stays HttpOnly;Secure;SameSite=Lax so
-    /// a dependency compromise on the SPA cannot read the token out, and the
-    /// Max-Age matches the refresh-token lifetime (30 days).
-    #[test]
-    fn refresh_cookie_has_no_domain_when_config_unset() {
-        let cookie = build_refresh_cookie_with_domain("tok-abc", None);
-        assert!(cookie.starts_with("mokosh:contact_token=tok-abc; "));
-        assert!(cookie.contains("HttpOnly"));
-        assert!(cookie.contains("Secure"));
-        assert!(cookie.contains("SameSite=Lax"));
-        assert!(cookie.contains("Path=/api/v1/contact/auth"));
-        assert!(cookie.contains("Max-Age=2592000"));
-        assert!(
-            !cookie.contains("Domain="),
-            "no Domain attribute when PORTAL_COOKIE_DOMAIN unset: {cookie}"
-        );
-    }
-
-    /// With `PORTAL_COOKIE_DOMAIN=.a8n.run` the cookie carries `Domain=.a8n.run`
-    /// so the SPA on `tenant-*.a8n.run` sends it to the API host on the same
-    /// apex. Browsers require this attribute to cross a subdomain boundary.
-    #[test]
-    fn refresh_cookie_appends_domain_when_set() {
-        let cookie = build_refresh_cookie_with_domain("tok-abc", Some(".a8n.run"));
-        assert!(
-            cookie.contains("; Domain=.a8n.run"),
-            "Domain=.a8n.run appended: {cookie}"
-        );
-    }
-
-    /// The clear-cookie shape must match the set-cookie's attributes
+    /// The clear cookie must keep the attributes an earlier release set
     /// (Path and Domain in particular), or the browser treats the clear as a
-    /// different cookie and the stored one lingers until Max-Age expires.
+    /// different cookie and the stored one lingers until its Max-Age expires.
     #[test]
-    fn clear_cookie_mirrors_the_set_shape() {
+    fn clear_cookie_matches_the_legacy_cookie_shape() {
         let cleared = build_clear_cookie_with_domain(Some(".a8n.run"));
         assert!(cleared.contains("mokosh:contact_token=;"));
         assert!(cleared.contains("Path=/api/v1/contact/auth"));
@@ -954,11 +964,10 @@ mod tests {
     }
 
     /// An empty Domain string reads the same as unset: a bare `Domain=` would
-    /// render as a syntactic cookie attribute with no value, which some
-    /// browsers reject and others treat as host-scoped. Fall back cleanly.
+    /// render as a cookie attribute with no value.
     #[test]
     fn empty_domain_is_treated_as_unset() {
-        let cookie = build_refresh_cookie_with_domain("tok", Some(""));
-        assert!(!cookie.contains("Domain="));
+        let cleared = build_clear_cookie_with_domain(Some(""));
+        assert!(!cleared.contains("Domain="));
     }
 }

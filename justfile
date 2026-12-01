@@ -31,33 +31,27 @@ app := "mokosh-server"
 # SPEC-10.107
 compose_service := "server"
 
-# `--workspace`, and deliberately NOT common's default `--all-features`: the
-# crate is feature-gated (`multi-tenant`, `server`) and check.yml compiles the
-# default set, so `--all-features` would have the hook and CI disagree.
-# SPEC-10.108
-clippy_args := "--workspace --all-targets -- -D warnings"
-
-# The forked recipe ran `cargo check`, not `cargo build`: this crate's binaries
-# are expensive to link and check.yml's compile step is a check too.
-# SPEC-10.109
-compile_step := "check"
-compile_args := "--workspace --all-targets"
-
-# `--workspace --lib` is what the forked recipe ran for unit tests. Its SECOND
-# test step, `cargo test --workspace --doc`, has no expression here: common's
-# full suite (`just pre-push` under the default `hook_layout`) runs exactly one
-# `cargo test {{ test_args }}`, and cargo refuses `--lib --doc` in one
-# invocation. Doc tests therefore run in CI (check.yml's `Doc tests` step) and
-# no longer in the hook; PC-70 asks common for the second invocation, and this
-# line goes back to carrying both when it lands.
-# SPEC-10.110
-test_args := "--workspace --lib"
+# common's hook rework retired the compiling steps from pre-push, so the
+# variables that drove them (clippy_args, compile_step, compile_args,
+# test_args) are no longer read; CI's check.yml invokes its own cargo steps.
+# SPEC-10.108, SPEC-10.109, SPEC-10.110 are retired alongside those variables
+# (see docs/specification.md).
 
 # `dev_extra_volumes` is deliberately unset: it configures common's `dev-clean`,
-# and this repo keeps its own (it removes five named volumes and prints a
+# and this repo keeps its own (it removes four named volumes and prints a
 # per-volume line). A value here would be read by nothing.
 
-# The local `default`, `dev-clean`, `ensure-env`, `check-docker`, `build-docker`
+# Kingfisher has no ignore-file mechanism of its own, so it does not read
+# `.noseyparker-ignore.txt`; these mirror that file's own `.forgejo/workflows/`
+# entry (the CI service postgres default superuser login against a
+# container-scoped database that lives only for the duration of the job) and
+# `justfile` entry (the DB-URL strings are Nushell variable templates that
+# resolve to generated values at run time, never shipped as literals) so
+# kingfisher does not flag the same already-reviewed false positives.
+secrets_kingfisher_excludes := ".forgejo/workflows/ justfile"
+
+# The local `build`, `build-docker`, `check`, `check-clippy`, `check-docker`,
+# `check-fmt`, `default`, `dev-clean`, `dev-clean-all`, `ensure-env`, `fmt`
 # and `test` below intentionally shadow common's; last definition wins.
 # SPEC-10.53
 set allow-duplicate-recipes := true
@@ -88,7 +82,7 @@ default:
 # SPEC-10.55
 [doc("Run every check.yml gate except its cargo test steps: the repo guards plus compile, clippy and fmt.")]
 [group: 'check']
-check: check-compile check-clippy check-fmt check-migrations check-migration-immutability check-migration-versions-against-base check-guarded-content-migrations check-pool-safety check-validate-parity check-route-consumers check-mail-copy check-rate-limit-helper check-runner-labels check-oci-cache check-oci-publish-tags check-workspace-deps check-unused-deps check-env-example check-build-target-storage check-doc-recipes check-config-doc-paths check-config-docs check-doc-links check-claude-md
+check: check-compile check-clippy check-fmt check-migrations check-migration-immutability check-migration-versions-against-base check-guarded-content-migrations check-pool-safety check-validate-parity check-route-consumers check-mail-copy check-rate-limit-helper check-runner-labels check-oci-cache check-oci-publish-tags check-develop-model check-workspace-deps check-unused-deps check-env-example check-build-target-storage check-doc-recipes check-config-doc-paths check-config-docs check-doc-links check-claude-md
 
 # Keep docs/configuration.md's Required / Added in facts and changelog true to
 # the registry and src/config/variables.toml (PMS-1442).
@@ -323,6 +317,16 @@ check-oci-cache:
 check-oci-publish-tags:
     nu scripts/check-oci-publish-tags.nu
 
+# Guard the develop branch model shape across check.yml, build-oci-image.yml,
+# integration.yml, cache-warm.yml, e2e.yml, publish-docs.yml,
+# post-merge-guards.yml and oci-build/get-tags.nu (SPEC-10.49.13).
+# SPEC-10.49.13
+[doc("Fail if any workflow drifts from the develop branch model shape (SPEC-10.49).")]
+[group: 'check']
+check-develop-model:
+    nu scripts/check-develop-model.nu --self-test
+    nu scripts/check-develop-model.nu
+
 # Keep [workspace.dependencies] describing what the workspace shares (PMS-785).
 # Fails if an entry is inherited by no member, or if a member re-pins a crate
 # the workspace table already pins.
@@ -366,6 +370,7 @@ check-clippy:
 check-fmt:
     cargo fmt --all --check
 
+# SPEC-10.387
 # Format code
 [group: 'format']
 fmt:
@@ -511,6 +516,7 @@ test-e2e *args:
 build:
     cargo build --release --bins
 
+# SPEC-10.391
 # SPEC-10.79
 # Build OCI image for validation (builder stage)
 [group: 'check']
@@ -518,9 +524,10 @@ check-docker:
     #!/usr/bin/env nu
     let git_hash = (^git rev-parse --short=12 HEAD | str trim)
     let git_describe = (^git describe --tags --always --dirty | str trim)
-    let build_date = (date now | format date '%Y-%m-%dT%H:%M:%SZ')
+    let build_date = (date now | date to-timezone utc | format date '%Y-%m-%dT%H:%M:%SZ')
     docker buildx build --target builder --build-arg $"MOKOSH_GIT_HASH=($git_hash)" --build-arg $"MOKOSH_GIT_DESCRIBE=($git_describe)" --build-arg $"MOKOSH_BUILD_DATE=($build_date)" --tag mokosh-server:check --file oci-build/Dockerfile .
 
+# SPEC-10.390
 # Create .env from the committed .env.example if missing, generating a strong
 # random value for every self-owned secret so a generic password never lands in
 # .env (PMS-490). Only the create path generates; an existing .env is left
@@ -588,6 +595,7 @@ ensure-env:
     $"($rendered)\n" | save .env
     print "ensure-env: created .env with freshly generated self-owned secrets"
 
+# SPEC-10.388: .env replaced via .env.new
 # Bring up the Traefik-routed dev stack (mokosh-server + Postgres + mailpit; no Infisical, use just dev-infisical). Routed at https://{USER}-mokosh-api.a8n.run. Trailing args go to `docker compose up` (e.g. --build --detach).
 # SPEC-10.81
 [doc("Start the Traefik-routed dev stack in Docker. Trailing args go to `docker compose up` (e.g. --build --detach).")]
@@ -618,6 +626,7 @@ dev *args: ensure-env
     mv .env.new .env
     docker compose --file {{ compose_file }} up {{ args }}
 
+# SPEC-10.388
 # Start only Infisical + its Postgres (opt-in; not started by `just dev`).
 # SPEC-10.82
 [doc("Start Infisical and its Postgres sidecar (compose profile: infisical)")]
@@ -639,6 +648,7 @@ dev-infisical *args: ensure-env
     mv .env.new .env
     docker compose --file {{ compose_file }} --profile infisical up {{ args }} infisical infisical-postgres
 
+# SPEC-10.388 SPEC-10.389
 # Start only MinIO (opt-in; not started by `just dev`). PMS-958.
 # SPEC-10.83
 [doc("Start a MinIO object store and point the blank STORAGE_S3_* keys in .env at it (compose profile: s3)")]
@@ -726,6 +736,7 @@ infisical-bootstrap: ensure-env
 dev-seed-portal: ensure-env
     docker compose --file {{ compose_file }} run --rm --no-deps -e SQLX_OFFLINE=true server sh -c 'DATABASE_URL="$MOKOSH_ADMIN_DATABASE_URL" cargo run --quiet --bin mokosh-bootstrap -- dev-seed-portal'
 
+# SPEC-10.391
 # SPEC-10.103: same build args as check-docker (SPEC-10.79), computed identically
 # Build OCI image
 [group: 'build']
@@ -733,7 +744,7 @@ build-docker:
     #!/usr/bin/env nu
     let git_hash = (^git rev-parse --short=12 HEAD | str trim)
     let git_describe = (^git describe --tags --always --dirty | str trim)
-    let build_date = (date now | format date '%Y-%m-%dT%H:%M:%SZ')
+    let build_date = (date now | date to-timezone utc | format date '%Y-%m-%dT%H:%M:%SZ')
     docker buildx build --build-arg $"MOKOSH_GIT_HASH=($git_hash)" --build-arg $"MOKOSH_GIT_DESCRIBE=($git_describe)" --build-arg $"MOKOSH_BUILD_DATE=($build_date)" --tag mokosh-server:local --file oci-build/Dockerfile .
 
 # SPEC-10.104
