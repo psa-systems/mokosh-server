@@ -1,50 +1,50 @@
 ---
 
-# Fast gate on every pull request against develop or main, full gate on every
-# push to develop or main. The Postgres-backed integration suite lives in a
-# separate workflow (integration.yml) so this one stays fast (PMS-267).
+# Fast gate on every pull request against develop, heavy gate on every pull
+# request into main. The Postgres-backed integration suite lives in a separate
+# workflow (integration.yml) and gates the same develop -> main promotion
+# (PMS-267).
 #
 # SPEC-10.49 supersedes the old no-push stance for long-lived publishing
-# branches. The previous stance (preserved below for the reasoning that still
-# applies to short-lived branches):
+# branches. Two earlier shapes are kept here for context:
 #
-#   DEV-612: `main` was deliberately NOT in the push filter. That run fired
-#   after the merge had already landed, so it gated nothing, and on 28 of the
-#   last 50 merges it recompiled a tree byte-identical to the one the
-#   pull-request run had just compiled: 189s of runner time per merge for a
-#   known answer. PMS-825: an allow-listed publishing branch is long-lived, so
-#   no pull_request into main ever covers it; without a `push:` entry staging
-#   would pull an image whose commit never ran fmt/clippy/tests. No branch was
-#   allow-listed then, so there was no `push:` trigger.
+#   DEV-612 / PMS-825: `main` was deliberately NOT in the push filter. A run
+#   firing after merge gated nothing, and for most merges recompiled a tree
+#   byte-identical to the one the pull-request run had just compiled.
 #
-# The develop model changes exactly that assumption: `develop` is now a
-# long-lived publishing branch that owns `mokosh-server:latest`, so its push
-# gate MUST exist. `main` joins the push trigger too, because a push to main
-# still arrives (via the develop -> main merge) and still exercises the full
-# suite the gate pins, even though build-oci-image.yml dry-runs on main (the
-# image tag `:latest` has one owner, develop).
+#   PMS-1726 initial rollout added `main` to the push filter so a long-lived
+#   publishing branch's commits were still gated by the full suite. PMS-1730
+#   trimmed that back: the main-side push kept only `classify`, `guards` and
+#   `secrets`, and the heavy jobs gated themselves to develop.
 #
-# PMS-1252: `cache-warm.yml` continues to fill the shared build cache after a
-# push, now on push to both develop and main (that workflow's own branches
-# list is updated in step with this file). It compiles what `check-full`
+# This revision moves the heavy gates one step further: they now run on a
+# pull request TARGETING main, not on a push to develop. Rationale:
+#
+#   - Merging to develop is deliberately fast (fmt + clippy + classify +
+#     guards + secrets + dependency-scan). Development velocity is the goal.
+#   - Merging to main runs the heavy suite (check-full, integration, e2e)
+#     BLOCKING the promotion. Branch protection on main requires the pull_request
+#     statuses, so a failing check-full stops develop -> main until it is
+#     green. The post-merge push-side run that used to carry those jobs would
+#     have observed a failure after the merge had already landed.
+#   - dependency-scan runs on every pull_request event, regardless of target,
+#     so a vulnerability shows up on the develop PR that introduced it.
+#
+# Jobs and triggers:
+#
+#   - `classify`: every pull_request + every push. Shared classify-diff action.
+#   - `check`: pull_request only, gated by classify (`result != 'non-code'`).
+#     Fmt + clippy via `check-rust` with fmt_and_clippy_only: "true" (SPEC-8.5.11).
+#   - `check-full`: pull_request into main only. Full suite via `check-rust`.
+#   - `dependency-scan`: every pull_request. cargo-audit against Cargo.lock.
+#   - `guards`: every trigger. Nu-script checks, migrations, env parity,
+#     docs, route consumers.
+#   - `secrets`: every trigger. Secret scanners against the working tree.
+#
+# PMS-1252: `cache-warm.yml` continues to fill the shared build cache after
+# a push, on push to both develop and main. It compiles what `check-full`
 # compiles and runs nothing, so the "same tree twice" trap the deleted
 # `check-single-build.nu` existed to catch does not fire for the warm run.
-#
-# PMS-1640: the work splits across parallel jobs. `check` and `check-full` use
-# the shared `check-rust` composite action from `common`, which carries the
-# fmt_and_clippy_only input (SPEC-8.5.11) that makes a PR gate minimal. The
-# push-only `check-full` runs the full suite. `guards` runs on base-medium
-# for every nu-script check, migrations, env parity, docs and route
-# consumers. `secrets` keeps its own base-medium job unchanged. The new
-# push-only `dependency-scan` runs cargo-audit against Cargo.lock.
-#
-# PMS-1652: `classify` calls the shared `classify-diff` composite action from
-# `common` (PC-134, STD-3.1/STD-3.2). `check`'s run gate is `result !=
-# 'non-code'` (so fmt still runs on comments-only), matching the old `cargo`
-# job's shape. `check-full` runs unconditionally on push because a long-lived
-# branch's post-merge commit must always exercise the full suite. `guards` and
-# `secrets` stay ungated: several guards exist to run on doc changes (see
-# integration.yml's own comment on this).
 name: Check
 
 on:
@@ -121,11 +121,13 @@ jobs:
         with:
           fmt_and_clippy_only: "true"
 
-  # SPEC-10.49.2: push-only full suite. The same `check-rust` action and the
+  # SPEC-10.49.2: develop-only full suite. The same `check-rust` action and the
   # same workflow-level profile env as `check` above, so the two cache keys
-  # match and the push-run entry is what a later PR check restores.
+  # match and the push-run entry is what a later PR check restores. The ref
+  # guard trims push-to-main from this job: a develop -> main merge carries
+  # commits that already passed this gate on develop's push (PMS-1730).
   check-full:
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}
     name: fmt + clippy + build + tests
     # Dev label: native compile of the full workspace.
     # SPEC-10.1 SPEC-10.304: push on develop/main, heavy label
@@ -509,16 +511,19 @@ jobs:
           kingfisher_skip_regex: "postgres://(postgres:postgres|unused:unused|user:(pass|p=ssw=rd)|infisical:\\(\\$infisical_pg_password\\)|[^@:]+:\\(\\$[a-z_]+\\))@|(client|secret|refresh|access)-(abc|qbo)"
           noseyparker_ignore_file: .noseyparker-ignore.txt
 
-  # SPEC-10.49.6: push-only. Blocking: a known advisory against Cargo.lock
+  # SPEC-10.49.6: develop-only. Blocking: a known advisory against Cargo.lock
   # fails the push and holds :latest off develop. The weekly Audit workflow
   # (integration-unsupported.yml carries other scheduled checks; cargo-audit
   # against the lock does not run on cron there) remains the backstop for
   # advisories published against an unchanged Cargo.lock; this per-push scan
   # catches one that lands between weekly runs. No npm audit: no root
-  # package.json in this repo.
+  # package.json in this repo. PMS-1730 trimmed the main-side push: the gate
+  # already ran on the develop push whose commits main is promoting.
+  # SPEC-10.49.6: every PR runs dependency-scan so a vulnerability shows up on
+  # the develop PR that introduces it, not on the eventual develop -> main PR.
   dependency-scan:
     name: Dependency scan
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'pull_request' }}
     # Medium label: this job downloads a static binary and compiles nothing.
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
     timeout-minutes: 20

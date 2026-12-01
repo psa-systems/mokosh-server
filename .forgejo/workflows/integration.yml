@@ -79,7 +79,7 @@
 
 name: Integration
 
-# SPEC-10.12, SPEC-10.49.8: pull_request + push against develop and main; three jobs (build, test, summary)
+# SPEC-10.12, SPEC-10.49.8: PRs against develop or main; heavy build/test/summary jobs run only when the PR targets main (via `base_ref` guard). Push triggers are gone: the suite gates the develop -> main promotion, not a post-merge state.
 on:
   # PMS-1652: integration tests read no Markdown and no `docs/` file, so a
   # pull request touching only those paths (or only comments/whitespace in a
@@ -91,14 +91,6 @@ on:
   # doc changes.
   # SPEC-10.327, SPEC-10.49.8
   pull_request:
-    branches:
-      - develop
-      - main
-  # SPEC-10.49.8: a push to develop is what publishes mokosh-server:latest
-  # (via build-oci-image.yml), so the Postgres suite must re-run against
-  # the merged tree before the image moves. A push to main runs the same
-  # gate for parity; the image publisher dry-runs on main.
-  push:
     branches:
       - develop
       - main
@@ -129,7 +121,10 @@ jobs:
     # PMS-1652: the suite reads no docs and `comments-only` cannot change
     # what it proves, so only `code` runs it. `test` (needs: build) and
     # `summary` (needs: test) cascade to skipped automatically.
-    if: needs.classify.outputs.result == 'code'
+    # SPEC-10.49.8: the heavy legs run only on a pull request TARGETING main.
+    # A PR into develop keeps merging fast; the develop -> main promotion
+    # pays the full Postgres suite once before main moves.
+    if: needs.classify.outputs.result == 'code' && github.base_ref == 'main'
     name: build nextest archive
     # Dev label: `cargo nextest archive` compiles natively on the runner, and
     # only the dev image ships the C toolchain + OpenSSL headers that needs
@@ -296,6 +291,10 @@ jobs:
   test:
     name: integration tests (shard ${{ matrix.shard }}/3)
     needs: build
+    # SPEC-10.49.8: PR-into-main only. `needs: build` already cascades a skip
+    # when build did not run, but the explicit gate makes the base_ref rule
+    # local to every heavy job rather than relying on upstream to short-circuit.
+    if: github.base_ref == 'main'
     # Dev label: the shard runs `cargo nextest run` against the archive, so
     # the dev image's C toolchain and OpenSSL headers are available even
     # though no compile happens here (PMS-705). A fallback compile from a
@@ -497,8 +496,11 @@ jobs:
     # Always runs so a cancelled or failed shard still produces the one
     # name branch protection reads. `needs: test` makes it wait on every
     # shard; `if: always()` makes it fire whether they passed or not.
+    # SPEC-10.49.8: scoped to PR-into-main to match the heavy legs; a PR
+    # into develop skips the summary too, so there is nothing for branch
+    # protection on develop to wait on.
     needs: test
-    if: always()
+    if: always() && github.base_ref == 'main'
     # Dev label: this job only reads shard outcomes and never compiles,
     # so the dev image's C toolchain is strictly unneeded. The runner
     # label stays uniform across this file for the file-wide
