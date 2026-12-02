@@ -855,7 +855,7 @@ pub fn try_refresh(request: RefreshRequest) -> RefreshOutcome {
         };
     }
 
-    // Rule 4: atomic swap under the write lock.
+    // Rule 4: swap under the write lock we already hold.
     let installed = Arc::new(candidate);
     let actor = request.actor;
     *slot = installed.clone();
