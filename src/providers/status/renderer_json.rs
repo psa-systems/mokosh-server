@@ -1,6 +1,6 @@
 //! JSON renderer for [`super::ProviderStatusReport`].
 //!
-//! Pure function of the report. PMS-1014 moved the envelope shape into the
+//! Pure function of the report. The envelope shape moved into the
 //! shared [`dunite_provider_status`] crate; this module keeps the public
 //! entry point so the route mount site is unchanged, and delegates to
 //! [`envelope::envelope`] for the byte-identical

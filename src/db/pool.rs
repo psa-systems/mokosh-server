@@ -7,7 +7,7 @@ use crate::utils::error::{AppError, AppResult};
 
 /// Database connection pool wrapper.
 ///
-/// PMS-285: the application runs two connections with different RLS
+/// The application runs two connections with different RLS
 /// postures so the request-serving connection can no longer bypass the
 /// fail-closed `tenant_isolation` policy:
 ///
@@ -167,7 +167,7 @@ impl Database {
     /// unset GUC matches no rows and a write whose `tenant_id` does not equal
     /// the GUC is rejected (WITH CHECK), with `FORCE ROW LEVEL SECURITY` so the
     /// owner is not exempt. This bites only for connections whose role lacks
-    /// BYPASSRLS. As of PMS-285 the request-serving connection (`app_pool`)
+    /// BYPASSRLS. The request-serving connection (`app_pool`)
     /// runs as the unprivileged `mokosh_app` (NOBYPASSRLS) role, so a serving
     /// query that does NOT go through this helper fail-closes to zero rows.
     /// Transactions opened here set the tenant GUC and so satisfy the policy.

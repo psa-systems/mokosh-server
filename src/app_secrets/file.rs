@@ -85,7 +85,7 @@ impl AppSecretProvider for FileProvider {
         }
     }
 
-    /// PMS-1012: write the value to the per-secret file inside the root.
+    /// Write the value to the per-secret file inside the root.
     ///
     /// The root is trusted as configured: [`FileProvider::new`] is only
     /// called when `APP_SECRETS_DIR` is set. `write` creates the file if it
@@ -103,7 +103,7 @@ impl AppSecretProvider for FileProvider {
         })
     }
 
-    /// PMS-1012: remove the per-secret file. A file that is already gone is
+    /// Remove the per-secret file. A file that is already gone is
     /// not an error, matching the tenant-tier delete contract and the
     /// interlock in `provider-purge`.
     async fn delete(&self, secret: GovernedSecret) -> AppResult<()> {
