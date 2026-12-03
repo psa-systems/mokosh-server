@@ -1,4 +1,4 @@
-//! PMS-478: scheduled report delivery worker.
+//! Scheduled report delivery worker.
 //!
 //! Ticks the `scheduled_reports` queue: picks `is_active = true` rows
 //! whose `next_run_at <= NOW()`, materialises the report via the
