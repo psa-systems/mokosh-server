@@ -1,4 +1,4 @@
-//! PMS-1398: recompile this crate when a migration is added or changed.
+//! Recompile this crate when a migration is added or changed.
 //!
 //! `sqlx::migrate!` embeds `migrations/` at compile time, but on stable it
 //! registers nothing as a build dependency (`proc_macro::tracked_path` is
