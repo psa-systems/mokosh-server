@@ -1,7 +1,7 @@
 //! `GET /api/v1/members` surface.
 //!
 //! Gated on `RequireManager` so the read matches `list_users`' auth posture
-//! (MAPPS-877 phase 1); the merged list exposes everything an admin or
+//! (phase-1 merged-list); the merged list exposes everything an admin or
 //! manager already sees across two separate endpoints, so a role that
 //! could not read either should not reach the unified reader either.
 
@@ -43,7 +43,7 @@ async fn list_members(
 ) -> AppResult<Json<MembersResponse>> {
     filter.validate()?;
     filter.validate_enums()?;
-    // PMS-1194: the service's union exposes `sort_last`/`sort_first`/
+    // The service's union exposes `sort_last`/`sort_first`/
     // `sort_email`/`sort_id` so the caller can `ORDER BY` the union in
     // SQL; `?sort=` is still refused here when it names a column the
     // union does not expose, rather than being silently ignored.
