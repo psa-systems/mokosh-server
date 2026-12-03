@@ -866,7 +866,7 @@ where
 /// handler. The audit (PMS-23, cross-cutting #8) called out that every
 /// service method takes `tenant_id: Uuid`, but until now there was
 /// nothing in the route signature making it obvious where that id
-/// comes from — handlers were copying `user.tenant_id` by hand, and a
+/// comes from - handlers were copying `user.tenant_id` by hand, and a
 /// new handler that forgot would have leaked across tenants.
 ///
 /// Use it like `RequireAuth`:
@@ -2292,7 +2292,7 @@ async fn place_bunyip_caller(
 /// `RequirePlatformAdmin` (a `/platform/login` bearer). This mapping
 /// used to promote a bunyip `admin` to `UserRole::SuperAdmin` on the
 /// tenant plane, which would silently re-create a super_admin `users`
-/// row on the next bunyip JIT — reopening the shared-identity data
+/// row on the next bunyip JIT - reopening the shared-identity data
 /// surface that migration 133 just closed if that bunyip admin shared
 /// an email with an existing tenant admin. The mapping now flattens to
 /// `Admin`: being a bunyip admin still owns the tenant, but no longer

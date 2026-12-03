@@ -2280,7 +2280,7 @@ impl AuthService {
     /// Begin MFA enrollment. Generates a fresh TOTP secret, persists it
     /// on `users.mfa_secret`, and returns the base32 secret plus the
     /// `otpauth://` provisioning URI. `mfa_enabled` is NOT flipped here
-    /// — the caller must complete enrollment by submitting a valid code
+    /// - the caller must complete enrollment by submitting a valid code
     /// via [`AuthService::enable_mfa`]. Refusing partial enrollment
     /// guarantees that an authenticator that was misconfigured (wrong
     /// time, wrong algorithm) cannot lock the user out.

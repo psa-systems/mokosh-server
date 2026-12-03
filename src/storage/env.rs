@@ -6,7 +6,7 @@
 //! compose file lived in another repository could migrate independently.
 //!
 //! PMS-1443: the alias grace is over. Setting an old name no longer silently
-//! supplies a value — the server refuses to boot and the error names the
+//! supplies a value - the server refuses to boot and the error names the
 //! replacement so the operator can edit the compose file. The `deprecated`
 //! field on [`StorageVar`] is kept because `check_boot_env` reads it to
 //! build the refusal message; `resolve` only ever consults `var.name`.
@@ -122,7 +122,7 @@ pub enum SuppliedBy {
 /// value is trimmed before it is judged.
 ///
 /// Takes a lookup rather than reading the process environment, so the rule
-/// can be tested under a concurrent runner without `set_var` — the shape
+/// can be tested under a concurrent runner without `set_var` - the shape
 /// `S3Config::parse` already uses, and the reason both of them are testable
 /// at all.
 // SPEC-3.1024: a setting reads from its STORAGE_ variable only, trimmed; blank is unset.
