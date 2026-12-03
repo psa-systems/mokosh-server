@@ -1,4 +1,4 @@
-//! PMS-1213 (PSA-70 D): whether an incoming record is somebody Mokosh already
+//! Whether an incoming record is somebody Mokosh already
 //! holds.
 //!
 //! A pure decision over match keys ([`super::normalize`]), so every rule is

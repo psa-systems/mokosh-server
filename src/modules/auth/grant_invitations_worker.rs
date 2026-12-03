@@ -1,4 +1,4 @@
-//! PMS-1208: hourly expiry sweep for the grant-invitations table.
+//! Hourly expiry sweep for the grant-invitations table.
 //!
 //! Every tick moves pending rows past their `expires_at` to the
 //! `expired` state. The service also lazily checks expiry on every

@@ -64,7 +64,7 @@ pub fn asset_catalog_routes(service: AssetCatalogService, features: FeatureSnaps
             "/asset-models",
             get(list_asset_models).post(create_asset_model),
         )
-        // PMS-1492 MR3: signature-detector read. Must be registered
+        // Signature-detector read. Must be registered
         // BEFORE the `/asset-models/{id}` route or Axum's path matcher
         // would treat "signature-detector" as a UUID candidate and
         // return 400.

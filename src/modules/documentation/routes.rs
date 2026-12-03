@@ -1,4 +1,4 @@
-//! PMS-800: `GET /api/v1/companies/{company_id}/documentation` returns
+//! `GET /api/v1/companies/{company_id}/documentation` returns
 //! the aggregate view of a client's documentation. Gated by
 //! `RequireAssets` so a non-admin technician working a ticket can read
 //! it (same posture as the asset list and credential summary the
