@@ -1,4 +1,4 @@
-//! Asset catalog (PMS-1492): the device-catalog + bulk-order half of
+//! Asset catalog: the device-catalog + bulk-order half of
 //! the asset-tracking redesign (phase 3; design doc at
 //! `docs/mokosh-assets/04-templates-and-bulk-order.md`).
 //!
