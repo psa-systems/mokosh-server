@@ -36,7 +36,7 @@ pub fn login_location_decision(previous: Option<&str>, current: &str) -> LoginLo
     }
 }
 
-// PMS-805 makes `crate::utils::net::is_non_public_ip` the sole definition
+// `crate::utils::net::is_non_public_ip` is the sole definition
 // (its `exactly_one_definition_in_the_crate` test enforces this). Callers on
 // the contact-login branch that used this module's copy should import from
 // `crate::utils::net` directly.
@@ -70,5 +70,5 @@ mod tests {
     }
 
     // is_non_public_ip tests moved to `crate::utils::net` alongside its
-    // sole definition (PMS-805).
+    // sole definition in `crate::utils::net`.
 }
