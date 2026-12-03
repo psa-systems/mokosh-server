@@ -1,4 +1,4 @@
-//! PMS-448 AC4: ticket-template DTOs.
+//! Ticket-template DTOs.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
