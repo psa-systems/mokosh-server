@@ -1,4 +1,4 @@
-//! One `Content-Disposition` builder for every download response (PMS-1205).
+//! One `Content-Disposition` builder for every download response.
 //!
 //! Five call sites each built this header with their own local logic before
 //! this existed (`tickets::attachments::attachment_response`, `billing`'s
@@ -53,7 +53,7 @@ mod tests {
         );
     }
 
-    /// PMS-1205's acceptance criterion, made concrete: a filename with a
+    /// Acceptance criterion made concrete: a filename with a
     /// non-ASCII character and one with a quote character encode the same
     /// way regardless of which of the five call sites hands it in. Since
     /// `every_download_response_builds_through_the_shared_helper` below
