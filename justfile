@@ -41,6 +41,13 @@ compose_service := "server"
 # and this repo keeps its own (it removes four named volumes and prints a
 # per-volume line). A value here would be read by nothing.
 
+# `check-em-dash` scans the whole tree by default. The two immutable
+# migrations below were landed before the em-dash ban and cannot be
+# edited on main; exempt them so `just pre-push` stops failing a clean
+# checkout. Every other em-dash was swept this pass. New migrations
+# must not include em-dashes.
+em_dash_exempt := "migrations/162_retire_super_admin_users.sql migrations/183_contacts_email_unique_per_company.sql"
+
 # Kingfisher has no ignore-file mechanism of its own, so it does not read
 # `.noseyparker-ignore.txt`; these mirror that file's own `.forgejo/workflows/`
 # entry (the CI service postgres default superuser login against a

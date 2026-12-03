@@ -287,7 +287,7 @@ async fn create_tenant(
 /// identity_token in the body IS the authentication.
 ///
 /// Refuses when the caller already holds at least one active membership
-/// (they should use the in-app "Create org" button instead — that lands
+/// (they should use the in-app "Create org" button instead - that lands
 /// in phase 5 as part of the switcher work).
 // SPEC-5.337, SPEC-5.338
 async fn self_serve_tenant(

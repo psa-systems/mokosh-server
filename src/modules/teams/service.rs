@@ -5,7 +5,7 @@
 //! ticket). Migrations 126 + 127 add the case-insensitive name uniqueness
 //! index and the `updated_at` column + trigger.
 //!
-//! Security-critical checks — every one has a named test in
+//! Security-critical checks - every one has a named test in
 //! `tests/suites/teams.rs`:
 //!
 //! - Cross-tenant `user_id` in `add_member` rejected (F1).
@@ -36,7 +36,7 @@ use crate::utils::pagination::PaginationParams;
 
 use super::models::*;
 
-/// `^#[0-9A-Fa-f]{6}$` — enforced at the service layer rather than as a
+/// `^#[0-9A-Fa-f]{6}$` - enforced at the service layer rather than as a
 /// `validator` regex derive so mokosh-types does not need a `regex`
 /// dependency (see security review F5).
 // SPEC-5.556: three distinct 422 messages on field `color`.

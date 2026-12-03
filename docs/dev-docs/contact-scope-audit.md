@@ -4,14 +4,14 @@ Every HTTP handler a portal contact (JWT `typ: "contact"`) can reach
 must scope its response to the caller's own `session.company_id`.
 Two existing regression suites already lock this promise:
 
-- [`tests/suites/contact_scope.rs`](../../tests/suites/contact_scope.rs) — tickets
+- [`tests/suites/contact_scope.rs`](../../tests/suites/contact_scope.rs) - tickets
   (create / list / detail-foreign / add-note redaction), invoices
   (list scoped, detail cross-tenant 404, staff non-finance still
   403), quotes (accept flips, accept-foreign 404, without-cap 403,
   staff-accept-endpoint 403), the CRM blocks (staff-only 401 for
   contact bearers), plus a stale-JWT cap re-check.
 - [`tests/suites/contact_scope_expanded.rs`](../../tests/suites/contact_scope_expanded.rs)
-  — contracts, assets, projects, dashboard summary, PUT /auth/me.
+  - contracts, assets, projects, dashboard summary, PUT /auth/me.
 
 The audit that produced this doc walked every handler enumerated
 below and confirmed those two files cover every mutating + reading
@@ -131,7 +131,7 @@ recording so the concern retires cleanly:
   session-carryover fix).
 - **Ticket assignment**: an MSP admin who creates a ticket and pins
   its `company_id` to Company A never surfaces that ticket to a
-  Company B contact — `list_tickets`, `get_ticket`, and every
+  Company B contact - `list_tickets`, `get_ticket`, and every
   ticket-scoped mutation all refuse cross-Company access at the
   handler layer.
 
