@@ -1,4 +1,4 @@
-//! Contract lifecycle worker (PMS-64).
+//! Contract lifecycle worker.
 //!
 //! Sweeps `active` contracts whose `end_date` has passed and either
 //! renews them (when `auto_renew`) or marks them `expired`, by delegating
