@@ -1,4 +1,4 @@
-//! `@handle` in a KB comment, resolved to a colleague (PMS-1129).
+//! `@handle` in a KB comment, resolved to a colleague.
 //!
 //! The client (`mokosh-apps` `utils::mentions`) decides what a mention LOOKS
 //! like and which handles a person answers to, so a chip in the rendered
@@ -9,7 +9,7 @@
 //!   alphanumerics, `.`, `_` and `-`, with trailing punctuation dropped
 //!   (`@long.` at the end of a sentence names `long`).
 //! - A person answers to the directory handle (the local part of their
-//!   email, `PMS-921`), their first name, and their full name joined with a
+//!   email), their first name, and their full name joined with a
 //!   `.` and with nothing; the last name alone is deliberately absent. A
 //!   token that names two people names nobody: ambiguity resolves to nothing
 //!   rather than to a guess, because a wrong notification is worse than none.
