@@ -1,4 +1,4 @@
-//! PMS-800 / PSA-13: one surface that answers "what do we have for this
+//! One surface that answers "what do we have for this
 //! client". Composition over `AssetsService`, `KbService` and the asset
 //! credential vault; no new store, no secrets on the wire, no second
 //! source of truth for any of the three.
@@ -14,7 +14,7 @@
 //!     in the server-side filter the KB service already owns).
 //!
 //! Scope: this ships the aggregate endpoint. The client-scoped search +
-//! "client-specific records outrank generic" ranking (also in PMS-800)
+//! "client-specific records outrank generic" ranking
 //! lands in a follow-up PR on this ticket so the aggregate's shape can
 //! stabilise before search picks over it.
 //!
