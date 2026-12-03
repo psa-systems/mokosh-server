@@ -1,4 +1,4 @@
-//! MAPPS-513: `/api/v1/platform` routes.
+//! `/api/v1/platform` routes.
 //!
 //! - `POST /platform/login` - issue a platform-admin session.
 //! - `PUT /platform/me/password` - change platform-admin password.
@@ -33,7 +33,7 @@ use crate::utils::error::{rate_limited_response, AppError, AppResult};
 #[derive(Clone)]
 pub struct PlatformRouterState {
     pub platform_service: Arc<PlatformAdminService>,
-    /// PMS-1293: its own instance, so platform traffic never spends the staff
+    /// Its own instance, so platform traffic never spends the staff
     /// login budget. Same numbers as staff: 20/min per IP, 5/min per email.
     pub login_limiter: Arc<AuthRateLimiter>,
 }
