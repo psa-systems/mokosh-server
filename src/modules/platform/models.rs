@@ -1,4 +1,4 @@
-//! MAPPS-513: request/response types for `/api/v1/platform` endpoints.
+//! Request/response types for `/api/v1/platform` endpoints.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};

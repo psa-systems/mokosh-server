@@ -1,4 +1,4 @@
 //! Re-export of the shared teams DTOs from `mokosh-types`.
-//! See [`mokosh_types`] and PMS-791 / MAPPS-461.
+//! See [`mokosh_types`].
 
 pub use mokosh_types::teams::*;
