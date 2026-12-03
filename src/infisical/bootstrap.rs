@@ -365,9 +365,9 @@ impl BootstrapClient {
         {
             Ok(_) => Ok(()),
             Err(e) => {
-                // PMS-1657: `msg.contains("409")` could match "line 409"
-                // or a value that happens to contain the digits. Narrow
-                // to the status prefix the HTTP client renders ("status 409",
+                // A plain `msg.contains("409")` would match "line 409" or
+                // any value that happens to contain the digits. Narrow to
+                // the status prefix the HTTP client renders ("status 409",
                 // "HTTP 409", "status: 409"), the server's own
                 // "AlreadyExists" error code string and the English
                 // "already exists" fallback. A real error that uses
