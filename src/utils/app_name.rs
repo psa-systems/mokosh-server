@@ -1,4 +1,4 @@
-//! The deployment's product name (PMS-789).
+//! The deployment's product name.
 //!
 //! One value for the whole process, not one per tenant: it answers "which
 //! deployment is this" (psa.systems vs staging), which is the same answer for
@@ -14,8 +14,8 @@
 //! take a second pool connection to read a display string. A synchronous read
 //! of an in-memory value serves both.
 //!
-//! There is deliberately no `APP_NAME` environment variable. PMS-789 exists to
-//! stop carrying this value in the environment, and `scripts/check-env-example.nu`
+//! There is deliberately no `APP_NAME` environment variable. The design goal
+//! is to stop carrying this value in the environment, and `scripts/check-env-example.nu`
 //! would then require it in `.env.example` and `compose.dev.yml` too - three
 //! more places naming a string an admin can already edit.
 

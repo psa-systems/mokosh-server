@@ -1,4 +1,4 @@
-//! Recurring-invoicing worker (PMS-64 AC5).
+//! Recurring-invoicing worker.
 //!
 //! Each tick turns every active, recurring (non-`one_time`) contract that
 //! is due for its current billing period into a draft invoice built from
@@ -55,7 +55,7 @@ impl Job for RecurringInvoicingWorker {
     }
 }
 
-/// PMS-1037: mail the customer about overdue invoices on the tenant's
+/// Mail the customer about overdue invoices on the tenant's
 /// schedule. Hourly, so each tenant's local sending hour is hit once a day;
 /// `invoice_reminders` keeps a second run in the same hour from sending
 /// twice.

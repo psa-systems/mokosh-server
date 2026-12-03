@@ -1,5 +1,5 @@
-//! MAPPS-513 (MAPPS-474 stage A follow-up): read + write helpers for
-//! `platform_admins`. The platform super-admin persona lives outside
+//! Read + write helpers for `platform_admins`. The platform super-admin
+//! persona lives outside
 //! the tenant identity model (`users` / `identities` /
 //! `tenant_memberships`) so its credential lifecycle does not
 //! intersect with any tenant admin's identity.
