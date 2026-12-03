@@ -1,4 +1,4 @@
-//! Appointment-reminder worker (PMS-58 follow-up).
+//! Appointment-reminder worker.
 //!
 //! Each tick enumerates appointment occurrences whose reminder fire-time
 //! has arrived (see [`CalendarService::due_reminders`]) and, for each
