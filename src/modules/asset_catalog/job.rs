@@ -1,5 +1,4 @@
-//! The 60s REFRESH job for `asset_signature_candidates_mv` (PMS-1492
-//! phase 3 MR3).
+//! The 60s REFRESH job for `asset_signature_candidates_mv`.
 //!
 //! Shape copied from `features/job.rs`: a `Job` on the existing
 //! scheduler so a single registry owns "run this on an interval",

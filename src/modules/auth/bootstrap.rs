@@ -27,10 +27,10 @@ pub async fn maybe_bootstrap_admin(db: &Database) -> AppResult<()> {
         _ => return Ok(()),
     };
 
-    // MAPPS-518 (MAPPS-513 stage B): bootstrap now seeds `platform_admins`
-    // (the source of truth for the platform super-admin persona post stage B),
-    // so the gate flips to counting THAT table. Also runs on the migrator
-    // pool; `platform_admins` is RLS-exempt, but keeping consistency.
+    // Bootstrap seeds `platform_admins` (the source of truth for the
+    // platform super-admin persona), so the gate counts THAT table. Also
+    // runs on the migrator pool; `platform_admins` is RLS-exempt, but
+    // keeping consistency.
     let platform_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM platform_admins")
         .fetch_one(db.migrator_pool())
         .await?;
@@ -44,7 +44,7 @@ pub async fn maybe_bootstrap_admin(db: &Database) -> AppResult<()> {
         return Ok(());
     }
 
-    // MAPPS-518 (MAPPS-513 stage B): the platform super-admin persona
+    // The platform super-admin persona
     // no longer lives in `users`. First-run bootstrap creates a
     // `platform_admins` row instead. Sign in at `/platform/login`
     // with these credentials; the tenant identity plane
