@@ -6,7 +6,7 @@
 //! match; a bare `/{id}` would swallow it as a Uuid deserialisation
 //! attempt and 400.
 //!
-//! PMS-929 (prompt 012): list accepts an optional `?company_id={uuid}`
+//! List accepts an optional `?company_id={uuid}`
 //! query param so the Settings > Contact Roles UI (omitted, tenant-wide
 //! only) and the Company detail page (supplied, tenant-wide union
 //! Company-scoped) share this endpoint. The nested Company-scoped
@@ -36,7 +36,7 @@ pub struct PortalRoleRouterState {
     pub service: Arc<PortalRoleService>,
 }
 
-/// PMS-929: query params for the tenant-wide list endpoint. `company_id`
+/// Query params for the tenant-wide list endpoint. `company_id`
 /// switches the response from tenant-wide-only to the tenant-wide plus
 /// this Company's scoped-roles union. Omitted keeps the prompt-007 wire.
 #[derive(Debug, Deserialize)]
