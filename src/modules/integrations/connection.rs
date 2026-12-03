@@ -1,4 +1,4 @@
-//! PMS-1312: the one writer of whether a payment provider is connected, and the
+//! The one writer of whether a payment provider is connected, and the
 //! one definition of what "connected" selects.
 //!
 //! Before this, `payment_gateway_configs.is_active` was that fact, and

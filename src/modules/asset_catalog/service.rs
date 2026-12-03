@@ -42,7 +42,7 @@ impl AssetCatalogService {
             .map(|s| s.to_lowercase());
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let rows: Vec<AssetModelResponse> = if let Some(needle) = needle {
-            // PMS-1664: escape `%` and `_` in the user-typed needle so a
+            // Escape `%` and `_` in the user-typed needle so a
             // literal `100%` or `a_b` search does not expand to match any
             // row. `ESCAPE '\'` is Postgres' default escape character but
             // naming it explicitly keeps the behaviour on an older server
