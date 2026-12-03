@@ -1,4 +1,4 @@
-//! Teams module (PMS-791 / MAPPS-461).
+//! Teams module.
 //!
 //! Team CRUD + membership on top of the pre-existing `teams` and
 //! `team_members` tables (migration 003_auth.sql, unused until this
