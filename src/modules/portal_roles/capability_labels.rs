@@ -4,7 +4,7 @@
 //! this file pins the two lists together so a new capability is a
 //! compile-time flag rather than a silent UI gap.
 //!
-//! PMS-1199: every `description` is written in second person, addressed
+//! Every `description` is written in second person, addressed
 //! to the contact reading their own role ("You can ..."), not third
 //! person ("the contact's ...") and not a subject-less imperative
 //! ("Create a new ticket ..."). `descriptions_are_second_person` (below)
@@ -214,7 +214,7 @@ mod tests {
         }
     }
 
-    /// PMS-1199: the registry must read as one document in one
+    /// The registry must read as one document in one
     /// grammatical person. Every descriptor's `description` is written
     /// second person, addressed to the contact reading their own role:
     /// it must say "you" or "your" somewhere, must not say "the
