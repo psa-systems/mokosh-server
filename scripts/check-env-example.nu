@@ -62,6 +62,8 @@ const CODE_NOT_IN_TEMPLATE = {
     INFISICAL_IDENTITY_NAME: "host-side bootstrap CLI; lives in .env.infisical"
     INFISICAL_PROJECT_NAME: "host-side bootstrap CLI; lives in .env.infisical"
     INFISICAL_ADDRESS: "container-side name; .env carries it as MOKOSH_SERVER_INFISICAL_ADDRESS so the host-side and in-network URLs stay separate (PMS-707)"
+    NEXTEST_RUN_ID: "nextest sets this on every test process it spawns; the MOKOSH_TEST_POOL_DIAG hook reads it to tag pool-exhaustion log lines (PMS-1735). Never a runtime server setting."
+    NEXTEST_TEST_GROUP: "nextest sets this when a test group is configured; the MOKOSH_TEST_POOL_DIAG hook reads it to tag pool-exhaustion log lines (PMS-1735). Never a runtime server setting."
     OIDC_ISSUER: "dev value is derived from ${USER} in compose.dev.yml so it always matches the Traefik route; compose does not interpolate a .env override, so a key here would be inert. Both names and the reason are documented in the .env.example prose block above OIDC_DEFAULT_TENANT_ID (PMS-853)"
     OIDC_AUDIENCE: "dev value is derived from ${USER} in compose.dev.yml so it always matches the Traefik route; compose does not interpolate a .env override, so a key here would be inert. Both names and the reason are documented in the .env.example prose block above OIDC_DEFAULT_TENANT_ID (PMS-853)"
 }
