@@ -14,7 +14,7 @@
 //! No fabricated writes, no test messages sent onward: the storage seam
 //! reports what `storage::init_from_env` did, the app-tier secret survey
 //! reports what `app_secrets::init_from_env` saw, and the mailer verify
-//! rides on lettre's `NOOP` request (`SmtpMailer::verify`, PMS-1013), so a
+//! rides on lettre's `NOOP` request (`SmtpMailer::verify`), so a
 //! `verify-providers` run is safe to schedule and produces no side effects.
 //!
 //! Output is a table by default and a JSON envelope with `--json` for CI.

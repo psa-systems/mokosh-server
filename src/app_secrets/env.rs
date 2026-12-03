@@ -94,10 +94,10 @@ mod tests {
             .unwrap_or_else(|e| e.into_inner())
     }
 
-    /// PMS-988: the provider reads `{NAME}_FILE` ONLY. A plain `SMTP_PASSWORD`
-    /// left in the environment for the tenant tier or a manual test must not
-    /// register as held here, because the `docker inspect` exposure this
-    /// avoidance closes only applies to the plain form.
+    /// The provider reads `{NAME}_FILE` ONLY. A plain `SMTP_PASSWORD` left in
+    /// the environment for the tenant tier or a manual test must not register
+    /// as held here, because the `docker inspect` exposure this avoidance
+    /// closes only applies to the plain form.
     #[test]
     fn plain_variable_alone_returns_none() {
         let _guard = env_lock();
