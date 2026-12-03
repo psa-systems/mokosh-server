@@ -1,4 +1,4 @@
-//! The process environment as a configuration provider (PMS-982).
+//! The process environment as a configuration provider.
 //!
 //! The first and default provider, and deliberately the dullest one: it reads
 //! exactly what every call site read before the seam existed, so a deployment
