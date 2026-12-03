@@ -1,11 +1,11 @@
 //! MAPPS-513: `/api/v1/platform` routes.
 //!
-//! - `POST /platform/login` — issue a platform-admin session.
-//! - `PUT /platform/me/password` — change platform-admin password.
+//! - `POST /platform/login` - issue a platform-admin session.
+//! - `PUT /platform/me/password` - change platform-admin password.
 //!
 //! `RequirePlatformAdmin` extractor reads the bearer, decodes it as a
 //! `typ="platform"` JWT, resolves the admin id + email. Distinct code
-//! path from the tenant `auth_middleware` — a platform bearer is
+//! path from the tenant `auth_middleware` - a platform bearer is
 //! never treated as a tenant user (or vice versa).
 
 use crate::utils::json::Json;

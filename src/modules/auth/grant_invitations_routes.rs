@@ -824,7 +824,7 @@ async fn decline_invitation(
 /// PMS-1500: id-scoped accept for an authenticated grantee acting on an
 /// inbox row. The service's `find_by_id_for_grantee` scopes to the
 /// caller, so a foreign id answers 404 (same shape the by-token path
-/// uses for an unknown token — the invitation's existence is not
+/// uses for an unknown token - the invitation's existence is not
 /// information the caller is entitled to).
 /// Resolve the caller's Bunyip sub from their `users` row. The id-scoped
 /// grantee endpoints address an invitation by its `invitee_bunyip_user_id`,
