@@ -64,6 +64,7 @@ const CODE_NOT_IN_TEMPLATE = {
     INFISICAL_ADDRESS: "container-side name; .env carries it as MOKOSH_SERVER_INFISICAL_ADDRESS so the host-side and in-network URLs stay separate (PMS-707)"
     NEXTEST_RUN_ID: "nextest sets this on every test process it spawns; the MOKOSH_TEST_POOL_DIAG hook reads it to tag pool-exhaustion log lines (PMS-1735). Never a runtime server setting."
     NEXTEST_TEST_GROUP: "nextest sets this when a test group is configured; the MOKOSH_TEST_POOL_DIAG hook reads it to tag pool-exhaustion log lines (PMS-1735). Never a runtime server setting."
+    MOKOSH_TEST_POOL_DIAG: "opt-in flag the mokosh-test pool-exhaustion diagnostic reads (PMS-1735). The diagnostic fires inside the test harness, not the server, so there is no .env.example key to set; set it from the integration-shard job when a repro is needed. Never a runtime server setting."
     OIDC_ISSUER: "dev value is derived from ${USER} in compose.dev.yml so it always matches the Traefik route; compose does not interpolate a .env override, so a key here would be inert. Both names and the reason are documented in the .env.example prose block above OIDC_DEFAULT_TENANT_ID (PMS-853)"
     OIDC_AUDIENCE: "dev value is derived from ${USER} in compose.dev.yml so it always matches the Traefik route; compose does not interpolate a .env override, so a key here would be inert. Both names and the reason are documented in the .env.example prose block above OIDC_DEFAULT_TENANT_ID (PMS-853)"
 }
@@ -87,6 +88,7 @@ const CODE_NOT_IN_COMPOSE = {
     INFISICAL_PROJECT_NAME: "host-side bootstrap CLI runs on the host"
     NEXTEST_RUN_ID: "nextest sets this on every test process it spawns; the MOKOSH_TEST_POOL_DIAG hook reads it to tag pool-exhaustion log lines (PMS-1735). Never a runtime server setting."
     NEXTEST_TEST_GROUP: "nextest sets this when a test group is configured; the MOKOSH_TEST_POOL_DIAG hook reads it to tag pool-exhaustion log lines (PMS-1735). Never a runtime server setting."
+    MOKOSH_TEST_POOL_DIAG: "opt-in flag the mokosh-test pool-exhaustion diagnostic reads (PMS-1735). Setting it in dev is pointless because the diagnostic fires inside the test harness, not the server; set it from the integration-shard job when a repro is needed. Never a runtime server setting."
 }
 
 # Keys in TEMPLATE that no Rust file and no compose.dev.yml interpolation reads.
