@@ -1,6 +1,6 @@
 //! Calendar / scheduling module.
 //!
-//! The PMS-58 story provides:
+//! Provides:
 //! - appointments CRUD (`/appointments`) with in-memory RFC 5545
 //!   recurrence expansion on the bounded range query
 //! - user availability windows (`/users/:id/availability`)
@@ -9,7 +9,7 @@
 //! - aggregated dispatch board (`/dispatch`) combining all of the above
 //!   for a date range
 //!
-//! Appointment reminders worker (PMS-58 follow-up). The two blockers
+//! Appointment reminders worker (follow-up). The two blockers
 //! the original deferral noted are both resolved here:
 //! 1. [`CalendarService::with_dispatcher`] threads an optional
 //!    `NotificationsService` (same pattern as `AuthService`), wired in
