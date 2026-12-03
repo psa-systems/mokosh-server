@@ -1,4 +1,4 @@
-//! PMS-448 AC4: ticket templates.
+//! Ticket templates.
 //!
 //! Named, tenant-scoped pre-fills for the new-ticket form. An admin
 //! authors a template ("Server is down") that seeds a ticket's

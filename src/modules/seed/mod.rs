@@ -1,4 +1,4 @@
-//! New-account demo-data seeding (PMS-157).
+//! New-account demo-data seeding.
 //!
 //! See [`service::SeedService`] for the trigger model and guards.
 
