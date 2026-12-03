@@ -8,7 +8,7 @@
 //!   `AllowOrigin::list(...)` this replaced.
 //! - **Scheme-locked wildcard** (`https://*.client.a8n.systems`): matches
 //!   any `Origin` whose scheme matches and whose host ends with the
-//!   trailing suffix (dot included). Introduced by PMS-729 so per-tenant
+//!   trailing suffix (dot included). Supports per-tenant
 //!   portal origins do not each need an explicit CORS_ORIGIN entry.
 //!
 //! The wildcard is scheme-locked on purpose (`http://*.` and `https://*.`

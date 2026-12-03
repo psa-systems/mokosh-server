@@ -1,4 +1,4 @@
-//! PMS-1213 (PSA-70 D): how two records are compared.
+//! How two records are compared.
 //!
 //! These functions decide whether a Google contact is the same person as a
 //! Mokosh contact, so every rule is stated here once and pinned by a test.

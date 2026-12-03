@@ -1,4 +1,4 @@
-//! Invitations HTTP routes (PMS-244). Admin-only, tenant-scoped.
+//! Invitations HTTP routes. Admin-only, tenant-scoped.
 
 use std::sync::Arc;
 
