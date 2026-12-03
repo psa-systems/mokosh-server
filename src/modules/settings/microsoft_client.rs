@@ -1,4 +1,4 @@
-//! MAPPS-1101: the host's Microsoft 365 Entra OAuth client, set from the
+//! The host's Microsoft 365 Entra OAuth client, set from the
 //! product.
 //!
 //! Deployment-wide, like [`super::google_client`] and [`super::email`]: one
