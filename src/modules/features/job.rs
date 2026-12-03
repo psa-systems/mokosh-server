@@ -1,7 +1,7 @@
-//! The 60-second refresh (PMS-1414).
+//! The 60-second refresh.
 //!
 //! A `Job` on the existing scheduler rather than a bespoke loop, because
-//! PMS-135 already owns "run this on an interval" and a second mechanism for it
+//! the scheduler already owns "run this on an interval" and a second mechanism for it
 //! would be a second thing to reason about when a tick stops happening. The
 //! scheduler also fires every registered job once immediately at startup, which
 //! is how the snapshot gets its first real value without a separate boot read.
