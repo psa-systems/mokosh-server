@@ -1,4 +1,4 @@
-//! PMS-998: OIDC Back-Channel Logout receiver.
+//! OIDC Back-Channel Logout receiver.
 //!
 //! mokosh-server is a Resource Server on the bunyip-as-OP path: it verifies
 //! `at+jwt` bearers against bunyip's JWKS and holds no session state of its
@@ -244,7 +244,7 @@ impl BackchannelLogoutLimiter {
         match self.by_ip.check_key(&ip) {
             Ok(()) => Ok(()),
             Err(not_until) => {
-                // PMS-1658: `.as_secs()` floors the wait, so a 0.9s wait
+                // `.as_secs()` floors the wait, so a 0.9s wait
                 // becomes 0 and then the `.max(1)` rounds it up to 1s
                 // anyway, but a 1.4s wait becomes 1 (under-report by
                 // 0.4s). The sibling limiters round up with
