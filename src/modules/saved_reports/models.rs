@@ -1,4 +1,4 @@
-//! PMS-457: saved-report DTOs.
+//! Saved-report DTOs.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -82,7 +82,7 @@ fn default_empty_array() -> serde_json::Value {
     serde_json::json!([])
 }
 
-/// PMS-478: one scheduled delivery for a saved report. The owner
+/// One scheduled delivery for a saved report. The owner
 /// (`user_id`) is the visibility identity for the execute call (so a
 /// schedule against a private report only the owner can see does NOT
 /// silently grant the worker more access than the SPA would), and
