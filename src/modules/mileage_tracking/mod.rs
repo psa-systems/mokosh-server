@@ -1,4 +1,4 @@
-//! Mileage tracking module (PMS-315): mileage entries logged from the Log
+//! Mileage tracking module: mileage entries logged from the Log
 //! Time form's "Mileage" mode. Schema lives in `051_mileage_entries.sql`.
 //!
 //! Shared module: the client (mokosh-apps) carries the model types via

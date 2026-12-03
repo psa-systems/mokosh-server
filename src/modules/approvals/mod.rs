@@ -1,4 +1,4 @@
-//! PMS-451 phase 1: ticket approval requests.
+//! Ticket approval requests.
 //!
 //! A reusable approval-request primitive scoped to tickets in phase 1.
 //! An agent on a ticket can `request_approval` (assign-by-user or
