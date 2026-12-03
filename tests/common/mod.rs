@@ -998,7 +998,7 @@ pub async fn seed_ticket_for_team(
     ticket_id
 }
 
-/// PMS-791 / MAPPS-461: shorthand for the common test setup — an admin
+/// PMS-791 / MAPPS-461: shorthand for the common test setup - an admin
 /// (via `seed_admin`) + a team + the admin as leader. Returns
 /// `(admin_id, admin_email, admin_password, team_id)`.
 #[allow(dead_code)]

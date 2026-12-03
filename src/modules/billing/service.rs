@@ -1018,7 +1018,7 @@ impl BillingService {
     }
 
     /// PMS-35: paginated + filterable invoice list. `lines` is left
-    /// `None` on list rollups — the customer-facing UI fetches lines
+    /// `None` on list rollups - the customer-facing UI fetches lines
     /// only when expanding a row.
     // SPEC-13.7, SPEC-13.10, SPEC-13.11, SPEC-13.15
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]

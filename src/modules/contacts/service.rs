@@ -4926,7 +4926,7 @@ struct CompanyRow {
     // MAPPS-635 B: expose the assigned Portal ID + legacy slug so
     // the Portal Access card can render "Portal ID: X" + a copy-link
     // affordance without hitting a fresh grant mutation to see them.
-    // Both are `Option` — they land only after a grant is issued.
+    // Both are `Option` - they land only after a grant is issued.
     portal_id: Option<i64>,
     portal_slug: Option<String>,
     // MAPPS-617: per-Company branding overrides. `serde_json::Value` on
