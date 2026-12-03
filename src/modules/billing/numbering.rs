@@ -1,4 +1,4 @@
-//! PMS-979: what an invoice number is, and who it belongs to.
+//! What an invoice number is, and who it belongs to.
 //!
 //! Every invoice in a tenant used to draw from one counter, so a number was
 //! `INV-000042`: it said nothing about whose invoice it was, and it told every
@@ -63,7 +63,7 @@ const PREFIX_ATTEMPTS: usize = 5;
 /// a switch rather than a renumbering (`invoices.number_scheme`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NumberScheme {
-    /// The pre-PMS-979 shape: one counter per tenant, `INV-000042`.
+    /// Legacy shape: one counter per tenant, `INV-000042`.
     TenantSequence,
     /// Per-customer prefix and counter, `A7QF-000001`.
     CompanyPrefix,
@@ -112,7 +112,7 @@ pub fn generate_prefix() -> String {
 
 /// The company's prefix, assigning one if it has none.
 ///
-/// Lazy rather than backfilled, the `ensure_portal_id` shape (PMS-928): a
+/// Lazy rather than backfilled, the `ensure_portal_id` shape: a
 /// company that is never invoiced never needs one, and an existing tenant
 /// does not have to be migrated before it can issue an invoice.
 ///
