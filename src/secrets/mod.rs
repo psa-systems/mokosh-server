@@ -1,22 +1,22 @@
-//! PMS-967: where a tenant's secret lives, decided once.
+//! Where a tenant's secret lives, decided once.
 //!
 //! Every tenant-supplied secret today is AES-256-GCM ciphertext in a column on
 //! the feature's own table. `payment_gateway_configs.config_encrypted` is the
 //! one that matters: encrypted with the host `ENCRYPTION_KEY`, decrypted
-//! strictly server-side, never returned to a client (PMS-342). That works. What
-//! it does not do is let an operator decide WHERE the secret lives, and PMS-912
-//! asks for MSP-supplied integration credentials to be in Infisical. With a
+//! strictly server-side, never returned to a client. That works. What it does
+//! not do is let an operator decide WHERE the secret lives, which is what
+//! MSP-supplied integration credentials in Infisical ask for. With a
 //! per-feature column the only way there is to teach each feature about
 //! Infisical separately.
 //!
-//! So this is the same shape [`crate::storage`] took for files (PMS-910): a
+//! So this is the same shape [`crate::storage`] took for files: a
 //! trait, a key a caller cannot forge a path out of, the existing behaviour as
 //! the default provider, and a second provider selected by configuration that
 //! no caller can distinguish. Local storage stayed the default there and the
 //! database stays the default here, for the same reason: self-hosting must not
 //! acquire a dependency to keep working.
 //!
-//! PMS-1010 settled the word: a selectable implementation of a capability is a
+//! A selectable implementation of a capability is a
 //! PROVIDER, here as in [`crate::storage`] and as
 //! [`crate::modules::billing::provider::PaymentProvider`] already was. The
 //! operator-facing variable is still `SECRET_BACKEND` and deliberately so:
@@ -83,7 +83,7 @@ pub enum SecretKind {
     /// A tenant's payment-provider credentials, keyed by the discriminator
     /// stored in `payment_gateway_configs.provider` (PMS-966).
     PaymentGateway { provider: String },
-    /// PMS-1211: a contact-sync connection's OAuth refresh token, keyed by the
+    /// A contact-sync connection's OAuth refresh token, keyed by the
     /// provider and the connection it belongs to.
     ///
     /// The connection id is part of the key rather than the value because a
@@ -94,11 +94,11 @@ pub enum SecretKind {
         provider: String,
         connection_id: Uuid,
     },
-    /// PMS-1264: the deployment's own OAuth client secret for a provider, set
+    /// The deployment's own OAuth client secret for a provider, set
     /// in the app rather than in operator env. Held under the system tenant,
     /// because there is one per deployment and not one per organisation.
     OauthClient { provider: String },
-    /// PMS-1310: an installed integration's credential, keyed by the
+    /// An installed integration's credential, keyed by the
     /// `integrations.provider` discriminator.
     ///
     /// Keyed by the provider and not by the row id, unlike
@@ -159,7 +159,7 @@ impl SecretKey {
     // SPEC-3.18: a ContactSync discriminator is
     // {provider}_{connection_id.simple()}, so two connections for the same
     // provider under the same tenant never share a secret name.
-    /// PMS-1211: a contact-sync connection's refresh token.
+    /// A contact-sync connection's refresh token.
     pub fn contact_sync(tenant_id: Uuid, provider: impl Into<String>, connection_id: Uuid) -> Self {
         Self {
             tenant_id,
@@ -170,7 +170,7 @@ impl SecretKey {
         }
     }
 
-    /// PMS-1264: the deployment's OAuth client secret for `provider`, under the
+    /// The deployment's OAuth client secret for `provider`, under the
     /// system tenant that holds deployment-wide configuration.
     pub fn oauth_client(system_tenant: Uuid, provider: impl Into<String>) -> Self {
         Self {
@@ -181,7 +181,7 @@ impl SecretKey {
         }
     }
 
-    /// PMS-1310: an installed integration's credential.
+    /// An installed integration's credential.
     pub fn integration(tenant_id: Uuid, provider: impl Into<String>) -> Self {
         Self {
             tenant_id,
@@ -388,7 +388,7 @@ impl SecretProviderKind {
 #[derive(Clone, Copy, Debug)]
 pub struct SecretsConfig {
     pub provider: SecretProviderKind,
-    /// PMS-1011: whether the hosting profile's default stands or the operator
+    /// Whether the hosting profile's default stands or the operator
     /// overrode it. Reported in the boot record, so a provider nobody chose is
     /// visible rather than assumed.
     pub source: EnablementSource,
@@ -485,7 +485,7 @@ pub fn provider_from_env(
 #[cfg(test)]
 mod tests {
 
-    /// PMS-1211: a contact-sync token is addressed by its CONNECTION, not just
+    /// A contact-sync token is addressed by its CONNECTION, not just
     /// its provider.
     ///
     /// A tenant can disconnect and reconnect, and the new grant must not be
@@ -606,7 +606,7 @@ mod tests {
         );
     }
 
-    /// PMS-1011: the default the startup wiring hands in stands when nothing
+    /// The default the startup wiring hands in stands when nothing
     /// is set, an explicit value overrides it, and the resolution says which
     /// happened. The default arrives as a NAME, so this module is testable
     /// without the deployment shape; which name each profile supplies is
