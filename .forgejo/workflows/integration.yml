@@ -346,11 +346,15 @@ jobs:
     # SPEC-10.333
     env:
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/postgres
-      # Job-level rather than step-level (PMS-1177): the template-build step
-      # and the test step must see the identical environment, otherwise a
-      # dirty cargo fingerprint makes the test step recompile the binaries
-      # the archive built - which the archive flow forbids.
+      # Job-level rather than step-level: the template-build step and the
+      # test step must see the identical environment, otherwise a dirty
+      # cargo fingerprint makes the test step recompile the binaries the
+      # archive built, which the archive flow forbids.
       RUST_BACKTRACE: 1
+      # Opt-in pool-exhaustion diagnostics: logs connect events and emits
+      # pg_stat_activity snapshots so a shard-flaky run surfaces the
+      # concurrent-backend count at the moment of failure.
+      MOKOSH_TEST_POOL_DIAG: "1"
 
     steps:
       - name: Clone the repository
