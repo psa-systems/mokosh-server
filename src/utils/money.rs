@@ -1,4 +1,4 @@
-//! PMS-1200: the one money formatter every rendered surface (a PDF cell, a
+//! The one money formatter every rendered surface (a PDF cell, a
 //! JSON `_display` field) calls, promoted out of `billing::documents` so
 //! `reports::routes` and `billing::routes` can reach it too. `documents.rs`
 //! kept its own copy and a JSON field grew a second, narrower one
