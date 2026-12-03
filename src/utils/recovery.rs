@@ -11,9 +11,9 @@ pub const RECOVERY_CODE_BYTES: usize = 10;
 
 /// Generate one code. 10 random bytes => 16 base32 chars (80 bits exactly,
 /// no padding); we keep all 16 and split 8-8 for readability. Retaining the
-/// full 16 chars preserves the 80 bits of entropy (PMS-188: the previous
-/// code kept only the first 10 chars, delivering just 50 bits despite the
-/// 80-bit comment).
+/// full 16 chars preserves the 80 bits of entropy (a prior version kept
+/// only the first 10 chars, delivering just 50 bits despite the 80-bit
+/// comment).
 // SPEC-4.21: 16 base32 chars kept (80 bits), formatted XXXXXXXX-XXXXXXXX.
 pub fn generate_code() -> String {
     let mut bytes = [0u8; RECOVERY_CODE_BYTES];
@@ -49,9 +49,8 @@ pub fn hash_code(code: &str) -> [u8; 32] {
 }
 
 /// [`hash_code`] as lowercase hex, the form both `users` and `contacts`
-/// keep in their `TEXT[]` recovery-code columns (PMS-1063: one
-/// definition, so the staff and contact planes cannot drift on how a
-/// code is stored).
+/// keep in their `TEXT[]` recovery-code columns. One definition, so the
+/// staff and contact planes cannot drift on how a code is stored.
 pub fn hash_code_hex(code: &str) -> String {
     let raw = hash_code(code);
     let mut out = String::with_capacity(raw.len() * 2);

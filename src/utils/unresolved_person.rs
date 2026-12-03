@@ -1,4 +1,4 @@
-//! PMS-1477: the one place a server response logs that it could not resolve a
+//! The one place a server response logs that it could not resolve a
 //! person's name for an id it was asked to resolve.
 //!
 //! A row whose id is `None` has nothing to resolve and is not logged; a row
