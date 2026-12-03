@@ -1,7 +1,7 @@
-//! PMS-453: saved dashboards + scheduled delivery.
+//! Saved dashboards + scheduled delivery.
 //!
 //! Phase 1 shipped per-user dashboard definitions (`saved_dashboards`).
-//! Phase 2b (PMS-471) adds the scheduled-delivery surface: a user can
+//! Phase 2b adds the scheduled-delivery surface: a user can
 //! mark a saved dashboard "deliver this weekly to my email" and a
 //! background worker materialises a snapshot at the cron tick,
 //! handing an `email` row to the existing notifications
