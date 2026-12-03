@@ -1,4 +1,4 @@
-//! PMS-1144: HTTP route for the outward provider-configuration summary.
+//! HTTP route for the outward provider-configuration summary.
 //!
 //! `GET /api/v1/providers` returns the [`super::public_summary::PublicProviderSummary`]
 //! envelope. UNAUTHENTICATED by design: BUNYIP-634's aggregator reaches
