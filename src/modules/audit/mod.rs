@@ -1,13 +1,13 @@
-//! Audit log module: in-transaction `audit_write` path (PMS-117) for entity
+//! Audit log module: in-transaction `audit_write` path for entity
 //! mutations, plus the admin read endpoint.
 //!
-//! The coarse per-request middleware (PMS-119) was removed in PMS-275: it ran
-//! post-response with only the HTTP method + URL, so it could never record the
-//! `entity_id` or old/new value payload, and the nested router stripped the
-//! `/api/v1` prefix before it ran, tagging every row entity_type "unknown".
+//! A prior coarse per-request middleware ran post-response with only the
+//! HTTP method + URL, so it could never record the `entity_id` or old/new
+//! value payload, and the nested router stripped the `/api/v1` prefix
+//! before it ran, tagging every row entity_type "unknown". It was removed;
 //! `audit_write` is now the sole writer.
 //!
-//! # Immutability and retention (PMS-117 AC4)
+//! # Immutability and retention
 //!
 //! The audit trail is **append-only via the API**: the read route
 //! ([`routes::audit_routes`]) exposes only `GET /api/v1/audit-log`; there is no
