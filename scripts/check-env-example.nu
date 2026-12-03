@@ -83,6 +83,8 @@ const CODE_NOT_IN_COMPOSE = {
     INFISICAL_ADMIN_LAST_NAME: "host-side bootstrap CLI runs on the host"
     INFISICAL_IDENTITY_NAME: "host-side bootstrap CLI runs on the host"
     INFISICAL_PROJECT_NAME: "host-side bootstrap CLI runs on the host"
+    NEXTEST_RUN_ID: "nextest sets this on every test process it spawns; the MOKOSH_TEST_POOL_DIAG hook reads it to tag pool-exhaustion log lines (PMS-1735). Never a runtime server setting."
+    NEXTEST_TEST_GROUP: "nextest sets this when a test group is configured; the MOKOSH_TEST_POOL_DIAG hook reads it to tag pool-exhaustion log lines (PMS-1735). Never a runtime server setting."
 }
 
 # Keys in TEMPLATE that no Rust file and no compose.dev.yml interpolation reads.
