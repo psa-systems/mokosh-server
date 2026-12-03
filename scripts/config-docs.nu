@@ -34,6 +34,9 @@ const NOT_SERVER_CONFIG = {
     INFISICAL_ADMIN_LAST_NAME: "host-side bootstrap CLI"
     INFISICAL_IDENTITY_NAME: "host-side bootstrap CLI"
     INFISICAL_PROJECT_NAME: "host-side bootstrap CLI"
+    NEXTEST_RUN_ID: "nextest sets this on every test process it spawns; read by the MOKOSH_TEST_POOL_DIAG hook to tag pool-exhaustion log lines (PMS-1735). Not server configuration."
+    NEXTEST_TEST_GROUP: "nextest sets this when a test group is configured; read by the MOKOSH_TEST_POOL_DIAG hook to tag pool-exhaustion log lines (PMS-1735). Not server configuration."
+    MOKOSH_TEST_POOL_DIAG: "opt-in flag the mokosh-test pool-exhaustion diagnostic reads (PMS-1735). The diagnostic fires inside the test harness. Not server configuration."
 }
 
 # -- Versions -------------------------------------------------------------------
