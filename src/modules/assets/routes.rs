@@ -27,13 +27,13 @@ use crate::utils::pagination::{PaginatedResponse, PaginationParams};
 #[derive(Clone)]
 pub struct AssetsRouterState {
     pub service: Arc<AssetsService>,
-    /// PMS-936: the `POST /assets/{id}/report-issue` endpoint creates a
+    /// The `POST /assets/{id}/report-issue` endpoint creates a
     /// ticket linked to the asset, so the router needs a
     /// `TicketService` clone alongside the assets one. Optional to
     /// keep call sites that only exercise the assets surface (unit
     /// tests, seed) trivially constructible.
     pub ticket_service: Option<Arc<TicketService>>,
-    /// PMS-1486: the feature-toggle snapshot gates the new search
+    /// The feature-toggle snapshot gates the new search
     /// routes. The handler reads `assets_search_v2`; off => 404
     /// before any DB round trip. Optional so test-rig call sites that
     /// do not exercise the search can leave it `None` (snapshot
@@ -52,7 +52,7 @@ pub fn assets_routes(
         features: Some(features),
     };
     Router::new()
-        // PMS-73 asset types
+        // Asset types
         .route(
             "/asset-types",
             get(list_asset_types).post(create_asset_type),
@@ -61,9 +61,9 @@ pub fn assets_routes(
             "/asset-types/{id}",
             put(update_asset_type).delete(delete_asset_type),
         )
-        // PMS-74 assets
+        // Assets
         .route("/assets", get(list_assets).post(create_asset))
-        // PMS-1486: structured-filter search + the sidebar facet counts.
+        // Structured-filter search + the sidebar facet counts.
         // Both gated on the `assets_search_v2` feature toggle; off => 404.
         // The POST body carries the filter shape rather than the query
         // string so the SPA's pill set can grow without a URL-length cap.
@@ -75,13 +75,13 @@ pub fn assets_routes(
             "/assets/search/facets",
             axum::routing::post(asset_facets_structured),
         )
-        // PMS-1492 phase 3 MR1: fan-out create. Gated on
+        // Fan-out create. Gated on
         // `Feature::AssetsCatalog`; off => 404 without touching the DB.
         .route(
             "/assets/bulk-create",
             axum::routing::post(bulk_create_assets_handler),
         )
-        // PMS-1490: pre-flight collision check for the bulk-create modal.
+        // Pre-flight collision check for the bulk-create modal.
         // Given a company and a list of serials, returns which already
         // belong to an asset at that company so the SPA can trim or
         // warn before firing a bulk-create whose unique constraint would
@@ -94,7 +94,7 @@ pub fn assets_routes(
                 .patch(patch_asset)
                 .delete(delete_asset),
         )
-        // PMS-75 relationships
+        // Relationships
         .route(
             "/assets/{id}/relationships",
             get(list_asset_relationships).post(create_asset_relationship),
@@ -103,11 +103,11 @@ pub fn assets_routes(
             "/asset-relationships/{id}",
             axum::routing::delete(delete_asset_relationship),
         )
-        // PMS-475: CI impact graph traversal. Walks asset_relationships
+        // CI impact graph traversal. Walks asset_relationships
         // recursively to answer "if I retire this database, what
         // services break?" - the SPA's CI Map tab consumes it.
         .route("/assets/{id}/impact", get(get_asset_impact))
-        // PMS-936: contact-plane (or staff) opens a ticket linked to a
+        // Contact-plane (or staff) opens a ticket linked to a
         // specific asset. Gated on `assets:report_issue` for contacts;
         // creates a `source = portal` ticket with `asset_id` set on
         // the row so the report is discoverable from the asset detail.
@@ -115,7 +115,7 @@ pub fn assets_routes(
             "/assets/{id}/report-issue",
             axum::routing::post(report_asset_issue),
         )
-        // PMS-76 configuration items
+        // Configuration items
         .route(
             "/assets/{id}/configuration-items",
             get(list_configuration_items).post(create_configuration_item),
@@ -124,7 +124,7 @@ pub fn assets_routes(
             "/configuration-items/{id}",
             get(reveal_configuration_item).delete(delete_configuration_item),
         )
-        // PMS-77 credential vault
+        // Credential vault
         .route(
             "/assets/{id}/credentials",
             get(list_credentials).post(create_credential),
@@ -133,7 +133,7 @@ pub fn assets_routes(
             "/credentials/{id}",
             get(reveal_credential).delete(delete_credential),
         )
-        // PMS-78 audit log
+        // Audit log
         .route("/assets/{id}/audit-log", get(list_asset_audit_log))
         .with_state(state)
 }
@@ -206,13 +206,13 @@ async fn list_assets(
     pagination.reject_unsupported_sort()?;
     use axum::response::IntoResponse;
     f.validate()?;
-    // PMS-935: dual-plane sweep. Contact callers must hold
+    // Dual-plane sweep. Contact callers must hold
     // `assets:read` (DB-loaded per request; JWT `caps` is UI-only)
     // and get their listing scoped to their own Company so a spoofed
     // `company_id` query param cannot widen visibility. Staff callers
     // keep the pre-sweep RequireAssets module-gate + auth surface via
     // `assert_staff_authenticated` (staff role beyond auth is not
-    // required for asset reads). PMS-1061: the contact arm answers with
+    // required for asset reads). The contact arm answers with
     // `ContactAssetResponse`, the customer's projection, never the staff
     // type.
     let tenant = caller.tenant();
@@ -261,8 +261,8 @@ async fn get_asset(
     Path(id): Path<Uuid>,
 ) -> AppResult<axum::response::Response> {
     use axum::response::IntoResponse;
-    // PMS-935: contact-plane callers 404 (not 403) on a foreign
-    // Company's asset so a probe cannot confirm existence. PMS-1061: a
+    // Contact-plane callers 404 (not 403) on a foreign
+    // Company's asset so a probe cannot confirm existence. A
     // contact gets `ContactAssetResponse`, never the staff type.
     let tenant = caller.tenant();
     match &caller {
@@ -284,7 +284,7 @@ async fn get_asset(
 }
 
 // SPEC-15.1026, SPEC-15.1029: staff must carry an authenticated user
-/// PMS-935: baseline "must be authenticated staff" check inlined
+/// Baseline "must be authenticated staff" check inlined
 /// alongside the dual-plane read handlers. Reads used to sit behind
 /// `RequireAssets` (module gate + auth) with no additional role
 /// requirement; the sweep drops the module-gate piece so contact
@@ -313,7 +313,7 @@ async fn update_asset(
 }
 
 // SPEC-15.1038
-/// PMS-1487: partial update sibling of `PUT /assets/{id}`.
+/// Partial update sibling of `PUT /assets/{id}`.
 ///
 /// The SPA's inline-edit drawer PATCHes one field at a time on blur;
 /// the body is the subset of `AssetResponse` keys the operator changed.
@@ -386,7 +386,7 @@ async fn delete_asset_relationship(
     s.service.delete_asset_relationship(u.tenant(), id).await
 }
 
-/// PMS-475: query string for `GET /assets/{id}/impact`. Both fields
+/// Query string for `GET /assets/{id}/impact`. Both fields
 /// are optional; `direction` defaults to `both` and `depth` defaults
 /// to the per-tenant `ci/impact_max_depth` setting (which the service
 /// reads). The service clamps `depth` against that setting and the
@@ -583,7 +583,7 @@ async fn list_asset_audit_log(
     )))
 }
 
-/// PMS-936: body for `POST /assets/{id}/report-issue`. Kept minimal
+/// Body for `POST /assets/{id}/report-issue`. Kept minimal
 /// (summary + description) so the contact-plane form matches the SPA's
 /// smallest possible "raise a ticket about this asset" affordance;
 /// deeper fields (priority, category) live on the standard
@@ -597,7 +597,7 @@ struct ReportAssetIssueBody {
 }
 
 // SPEC-15.1074, SPEC-15.1075, SPEC-15.1076, SPEC-15.1077
-/// PMS-936: create a ticket linked to a specific asset.
+/// Create a ticket linked to a specific asset.
 ///
 /// Contact caller: gated on `assets:report_issue`, scoped to the
 /// caller's Company (a foreign-Company asset 404s). The created ticket
@@ -692,7 +692,7 @@ async fn report_asset_issue(
         // us skip the follow-up UPDATE. Attribute the create to the
         // caller's user id.
         //
-        // PMS-1664 F9: the previous `unwrap_or_default` / `Uuid::nil()`
+        // The previous `unwrap_or_default` / `Uuid::nil()`
         // fallbacks silently attributed the ticket to the nil user
         // when the Staff auth carried no user or the arm was somehow
         // reached with a Contact caller. `use_portal_path` is only
@@ -726,7 +726,7 @@ async fn report_asset_issue(
     }
 }
 
-// -- PMS-1486 search handlers ---------------------------------------------
+// -- search handlers ------------------------------------------------------
 
 // SPEC-15.1059
 /// Validate every (field, op, values) triple against the vocab in
