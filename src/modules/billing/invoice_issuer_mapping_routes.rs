@@ -1,5 +1,4 @@
-//! MAPPS-1099 Phase 2c: HTTP surface for the invoice-issuer mapping
-//! tables.
+//! HTTP surface for the invoice-issuer mapping tables.
 //!
 //! Four admin-only routes behind `Feature::DelegatedInvoiceIssuer`: a
 //! `PUT` on `/api/v1/invoice-issuer-mappings/companies/{provider}/{company_id}`
@@ -8,18 +7,17 @@
 //! probe of a deployment that has not opted into the flag cannot tell the
 //! mappings table exists at all. On: the `RequireAdmin` +
 //! `RequireFinance` pair of today's billing surface applies; the service
-//! layer PR 2b-rest shipped carries the write itself.
+//! layer carries the write itself.
 //!
-//! MAPPS-1155 added the bill half, four more routes on the same prefix:
-//! vendors (which vendor a bill is raised against over there) and
-//! expense accounts (which ledger account a category's lines post to),
-//! called by the same Mappings page since MAPPS-1156.
+//! The bill half added four more routes on the same prefix: vendors (which
+//! vendor a bill is raised against over there) and expense accounts (which
+//! ledger account a category's lines post to), called by the same Mappings
+//! page.
 //!
-//! PMS-1541 added the people half, two more: which contact a member of
-//! the tenant is in the provider, which a reimbursement names. Xero
-//! refuses a bank transaction without one, where QuickBooks sends it as
-//! an optional `EntityRef`; the Mappings page has said which is which
-//! since MAPPS-1168.
+//! The people half added two more: which contact a member of the tenant
+//! is in the provider, which a reimbursement names. Xero refuses a bank
+//! transaction without one, where QuickBooks sends it as an optional
+//! `EntityRef`; the Mappings page says which is which.
 //! Those four read `Feature::DelegatedBills`, not
 //! `Feature::DelegatedInvoiceIssuer`, because they serve a different
 //! switch: a deployment can delegate bills without delegating invoices,
@@ -28,19 +26,18 @@
 //!
 //! There is no DELETE. This header claimed one from the start and none
 //! was ever mounted; a mapping is overwritten rather than removed, and
-//! unmapping a company is a bigger decision than clearing a text field
-//! (MAPPS-1146).
+//! unmapping a company is a bigger decision than clearing a text field.
 //!
 //! The dispatch that READS these mappings in `BillingService::create_invoice`
-//! is Phase 2d; this PR gives operations the surface to populate the
-//! tables so a Phase 2d flip-the-switch run has something to resolve.
+//! is a later phase; these routes give operations the surface to populate
+//! the tables so a later flip-the-switch run has something to resolve.
 //!
-//! MAPPS-1146 retired the parity exemption these routes carried rather
-//! than re-dating it: Settings > Integrations > {Xero,QuickBooks} >
-//! Mappings calls all four. The record pointed the next reader at
-//! MAPPS-1172 for the surface that would call them, and no such issue
-//! exists; a reference to nothing is worse than no reference, which is
-//! why the replacement is a caller and not a newer date.
+//! A parity-exemption marker these routes once carried was retired rather
+//! than re-dated: Settings > Integrations > {Xero,QuickBooks} > Mappings
+//! calls all four. The record pointed the next reader at a sibling issue
+//! for the surface that would call them, and no such issue exists; a
+//! reference to nothing is worse than no reference, which is why the
+//! replacement is a caller and not a newer date.
 
 use std::sync::Arc;
 
@@ -186,9 +183,9 @@ fn require_delegated_issuer(state: &InvoiceIssuerMappingRouterState) -> AppResul
 }
 
 // SPEC-13.1079
-/// Flag check for the bill half (MAPPS-1155): 404 when
-/// `Feature::DelegatedBills` is off, same posture and same reason as
-/// [`require_delegated_issuer`], a different switch.
+/// Flag check for the bill half: 404 when `Feature::DelegatedBills` is
+/// off, same posture and same reason as [`require_delegated_issuer`], a
+/// different switch.
 fn require_delegated_bills(state: &InvoiceIssuerMappingRouterState) -> AppResult<()> {
     if state
         .features
