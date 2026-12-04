@@ -605,7 +605,7 @@ impl ContactSyncService {
         // Same refusal for consumed, expired and wrong-secret: a caller
         // probing state ids learns nothing from the difference.
         let not_consumed_and_fresh = consumed_at.is_none() && expires_at > Utc::now();
-        // PMS-1577: a verification error (corrupt stored hash, Argon2
+        // A verification error (corrupt stored hash, Argon2
         // failure) is not the same answer as a genuine wrong secret, so it
         // is logged distinctly before falling through to the same refusal.
         let usable = not_consumed_and_fresh
@@ -700,10 +700,10 @@ impl ContactSyncService {
         ))
     }
 
-    /// MAPPS-1101: refuse a Microsoft 365 sync when the tenant has not
+    /// Refuse a Microsoft 365 sync when the tenant has not
     /// delegated the `Contacts` capability on the integrations row.
     ///
-    /// This is the capability-gate half of the MAPPS-1101 wiring: the
+    /// This is the capability-gate half of the Microsoft provider wiring: the
     /// connection and the delegation are two different facts (one on
     /// `contact_sync_connections`, one on `integrations.enabled_capabilities`),
     /// and sync should only fire when BOTH are present. A tenant that
@@ -749,7 +749,7 @@ impl ContactSyncService {
         }
     }
 
-    /// MAPPS-1101: Microsoft 365 counterpart to [`Self::begin_connect`].
+    /// Microsoft 365 counterpart to [`Self::begin_connect`].
     ///
     /// Writes a `contact_sync_oauth_states` row with provider = microsoft
     /// and returns the Entra authorization URL. A tenant without the
@@ -793,7 +793,7 @@ impl ContactSyncService {
         ))
     }
 
-    /// MAPPS-1101: Microsoft 365 counterpart to [`Self::complete_connect`].
+    /// Microsoft 365 counterpart to [`Self::complete_connect`].
     ///
     /// SAFETY (PMS-285): runs with no session, so the tenant comes from the
     /// state row the caller proved possession of. Every write is scoped to
@@ -832,7 +832,7 @@ impl ContactSyncService {
             ));
         };
         let not_consumed_and_fresh = consumed_at.is_none() && expires_at > Utc::now();
-        // PMS-1577: a verification error (corrupt stored hash, Argon2
+        // A verification error (corrupt stored hash, Argon2
         // failure) is not the same answer as a genuine wrong secret, so it
         // is logged distinctly before falling through to the same refusal.
         let usable = not_consumed_and_fresh
@@ -922,8 +922,8 @@ impl ContactSyncService {
     }
 
     /// The half of a connect that follows Google's answer: store the grant
-    /// and the connection row (PMS-1212), or, when the tenant already has a
-    /// live connection to the SAME account, replace its grant (PMS-1241).
+    /// and the connection row, or, when the tenant already has a
+    /// live connection to the SAME account, replace its grant.
     ///
     /// Reconnecting is the only way out of `reconnect_required` (PSA-70 J), and
     /// it must keep the connection: its links, runs, selection and review
@@ -937,7 +937,7 @@ impl ContactSyncService {
     /// production callers are [`Self::complete_connect`] and
     /// [`Self::connect_icloud`], each after its own credential was verified.
     ///
-    /// By provider since PMS-1409. The rules above are the same for both and the
+    /// By provider rather than Google-specific. The rules above are the same for both and the
     /// credential is opaque here - a Google refresh token or an Apple
     /// app-specific password - so what differs is which row is looked for and
     /// which words a refusal uses. A second copy of this for iCloud would have
@@ -1001,7 +1001,7 @@ impl ContactSyncService {
         }
 
         // The id is minted here so the secret can be stored BEFORE the row
-        // exists (PMS-968's ordering): an orphaned secret is harmless, while a
+        // exists (store-before-row ordering): an orphaned secret is harmless, while a
         // row claiming a credential the store never received is an integration
         // that cannot sync and cannot say why.
         let connection_id = Uuid::new_v4();
@@ -1056,8 +1056,7 @@ impl ContactSyncService {
         Ok(ConnectOutcome::Connected(connection_id))
     }
 
-    /// Connect an iCloud account with an Apple ID and an app-specific password
-    /// (PMS-1409).
+    /// Connect an iCloud account with an Apple ID and an app-specific password.
     ///
     /// No redirect and no state row, because there is no consent screen: Apple
     /// publishes no OAuth scope for contacts, so the credential arrives in one
@@ -1132,8 +1131,8 @@ impl ContactSyncService {
         )
     }
 
-    /// Everything the Settings card needs before it can decide what to draw
-    /// (PMS-1241): whether the tenant allows the integration, whether this
+    /// Everything the Settings card needs before it can decide what to draw:
+    /// whether the tenant allows the integration, whether this
     /// deployment can connect at all, and the connection if there is one.
     // SPEC-15.532
     pub async fn overview(&self, tenant_id: TenantId) -> AppResult<ContactSyncOverview> {
@@ -1156,7 +1155,7 @@ impl ContactSyncService {
         })
     }
 
-    /// The host's Google OAuth client, resolved once at boot (PMS-1430).
+    /// The host's Google OAuth client, resolved once at boot.
     ///
     /// `None` on a deployment whose host has not configured one, which the
     /// Settings card renders as unavailable. There is no per-tenant or
@@ -1164,7 +1163,7 @@ impl ContactSyncService {
     /// installation authenticates as is a property of the deployment, and a
     /// customer never sees a client id. The value is read through
     /// [`OauthClient::from_app_secrets`] by the startup wiring and handed here
-    /// behind a handle the deployment-wide write path can swap (PMS-1444), so
+    /// behind a handle the deployment-wide write path can swap, so
     /// this is read per call rather than cached in the caller.
     pub fn oauth_client(&self) -> Option<OauthClient> {
         self.host_client.current()
@@ -1184,7 +1183,7 @@ impl ContactSyncService {
         })
     }
 
-    /// MAPPS-1101: the deployment's Microsoft 365 Entra client, as of now.
+    /// The deployment's Microsoft 365 Entra client, as of now.
     /// `None` when the deployment holds no Microsoft pair; the Settings card
     /// reads that as "not available on this deployment".
     pub fn microsoft_oauth_client(&self) -> Option<super::microsoft_oauth::OauthClient> {
@@ -1202,7 +1201,7 @@ impl ContactSyncService {
         })
     }
 
-    /// MAPPS-1101: fresh access token for a Microsoft 365 contact-sync
+    /// Fresh access token for a Microsoft 365 contact-sync
     /// connection. Parallel to [`Self::access_token`] (Google), with the two
     /// providers' refresh paths kept separate because the OAuth clients and
     /// endpoints differ. `GrantRevoked` is handled identically: the
@@ -1245,12 +1244,12 @@ impl ContactSyncService {
     /// state is what stands in the way.
     // SPEC-15.533
     pub async fn assert_enabled(&self, tenant_id: TenantId, provider: &str) -> AppResult<()> {
-        // PMS-1409: each integration has its own switch (PMS-1341), so this asks
-        // the one the caller is actually using. Reading Google's flag for an
-        // iCloud request would have made one integration turn the other off;
-        // PMS-1512 gives Microsoft the same treatment.
+        // Each integration has its own switch, so this asks the one the
+        // caller is actually using. Reading Google's flag for an iCloud
+        // request would have made one integration turn the other off;
+        // Microsoft gets the same treatment.
         //
-        // PMS-1524 moved the selection to `switch::contacts_enabled`, because
+        // The selection moved to `switch::contacts_enabled`, because
         // the same three-way choice is made again before a queued run executes
         // and that copy had not been given Microsoft's key.
         let on = super::switch::contacts_enabled(&self.db, tenant_id, provider).await?;
@@ -1266,9 +1265,9 @@ impl ContactSyncService {
 
     /// The tenant's live connection to one provider, if any.
     ///
-    /// By provider and not "the connection": since PMS-1290 a tenant also has a
+    /// By provider and not "the connection": a tenant also has a
     /// `vcard` source row for uploaded files, which none of these callers mean,
-    /// and since PMS-1341 it can hold an iCloud account as well as a Google one.
+    /// and can hold an iCloud account as well as a Google one.
     /// The schema has allowed that since migration 220 - `idx_contact_sync_
     /// connections_live` is unique on `(tenant_id, provider)` - and this method
     /// filtering on `google` was the only reason a tenant could not.
