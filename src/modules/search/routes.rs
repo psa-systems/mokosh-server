@@ -1,4 +1,4 @@
-//! MAPPS-298: HTTP route for cross-entity search.
+//! HTTP route for cross-entity search.
 
 use std::sync::Arc;
 
