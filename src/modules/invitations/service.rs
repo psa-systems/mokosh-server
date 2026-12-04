@@ -1,4 +1,4 @@
-//! Invitations service (PMS-244).
+//! Invitations service.
 
 use chrono::{Duration, Utc};
 use uuid::Uuid;
@@ -20,12 +20,12 @@ const INVITE_TTL_DAYS: i64 = 14;
 pub struct InvitationsService {
     db: Database,
     /// Base URL the invitee follows to accept (the SPA origin). When set, a
-    /// `POST /invitations` dispatches an email with this link (PMS-246);
+    /// `POST /invitations` dispatches an email with this link;
     /// when `None` (tests / no SPA configured) no email is sent.
     app_url: Option<String>,
     /// Dispatcher used to send the invite mail. When set, the service
     /// routes through `invitations.created` so the SPA preview button
-    /// shows what the recipient will actually read (PMS-1378). When `None`
+    /// shows what the recipient will actually read. When `None`
     /// the invite still writes to the DB; only the email is skipped.
     notifications: Option<NotificationsService>,
 }
@@ -41,7 +41,7 @@ impl InvitationsService {
 
     /// Set the accept-link base (the SPA origin) so created invites email the
     /// invitee. Acceptance is login-driven: the link points at the Mokosh login,
-    /// and the PMS-244 resolution places the invitee on their next sign-in.
+    /// and the invitation-acceptance resolution places the invitee on their next sign-in.
     pub fn with_app_url(mut self, app_url: String) -> Self {
         self.app_url = Some(app_url);
         self
@@ -49,7 +49,7 @@ impl InvitationsService {
 
     /// Attach the shared notifications dispatcher so the invite mail flows
     /// through `invitations.created` and the SPA preview matches what gets
-    /// sent (PMS-1378).
+    /// sent.
     pub fn with_notifications(mut self, notifications: NotificationsService) -> Self {
         self.notifications = Some(notifications);
         self
@@ -80,7 +80,7 @@ impl InvitationsService {
 
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
 
-        // PMS-1161: an invite may name a team the invitee should join on
+        // An invite may name a team the invitee should join on
         // accept. Verify the team belongs to THIS tenant before writing the
         // row; foreign-tenant team is a 422 with `field: "team_id"` so the
         // invite cannot silently drop its team association. Filtered
@@ -137,7 +137,7 @@ impl InvitationsService {
             .await?
             .rows_affected();
 
-        // PMS-943: and that is the moment timesheets start to mean something.
+        // And that is the moment timesheets start to mean something.
         // The flag's starting value is read off `kind`, so a tenant promoted
         // out of `personal` would otherwise keep the answer it was given when
         // it was one person - an employer with staff and no timesheets, until
@@ -156,7 +156,7 @@ impl InvitationsService {
             .await?;
         }
 
-        // PMS-1378: resolve the tenant name while the tenant tx is open; the
+        // Resolve the tenant name while the tenant tx is open; the
         // dispatcher call below opens its own transaction, so we fetch what
         // the template context needs before committing.
         let tenant_name: Option<String> = if self.app_url.is_some() && self.notifications.is_some()
@@ -193,7 +193,7 @@ impl InvitationsService {
 
         tx.commit().await?;
 
-        // PMS-1378: dispatch the invite mail through `invitations.created`
+        // Dispatch the invite mail through `invitations.created`
         // so the SPA preview button at `POST /notifications/preview` renders
         // what the recipient will actually read. The dispatch runs AFTER the
         // tenant tx commits because the dispatcher opens its own transaction;
@@ -204,7 +204,7 @@ impl InvitationsService {
         // notifications` after the row landed).
         // SPEC-5.546: dispatch failure is a WARN, not a request failure.
         //
-        // PMS-1659: track whether the dispatch succeeded so the create
+        // Track whether the dispatch succeeded so the create
         // response can tell the admin, instead of the WARN log being the
         // only trace. `None` when there is no dispatcher configured at all
         // (standalone mode without a mailer); `Some(false)` when dispatch
@@ -281,10 +281,10 @@ impl InvitationsService {
     }
 
     /// The newest live (pending, unexpired) invite for `email`, across tenants.
-    /// The login path uses this to place an invited user (PMS-244). Most-recent
+    /// The login path uses this to place an invited user. Most-recent
     /// wins if an email has several pending invites.
     ///
-    /// PMS-260: this query is deliberately NOT tenant-scoped - finding which
+    /// This query is deliberately NOT tenant-scoped - finding which
     /// tenant invited an email is its whole job, so it must read across tenants.
     /// That is only safe because its sole caller is the pre-session bunyip
     /// login/invite-acceptance path (`middleware::place_bunyip_user`), gated on a
@@ -320,7 +320,7 @@ impl InvitationsService {
     }
 
     /// Mark the invite accepted by `accepted_by`, and, when the invite named
-    /// a team (PMS-1161), add the newly-placed user to it in the same
+    /// a team, add the newly-placed user to it in the same
     /// transaction. Best-effort: no-op if the invite is no longer pending (a
     /// concurrent login already claimed it) or if the team was soft-deleted
     /// between create and accept.
@@ -361,7 +361,7 @@ impl InvitationsService {
             return Ok(());
         }
 
-        // PMS-1161: enrol the new user in the invite's team. `ON CONFLICT
+        // Enrol the new user in the invite's team. `ON CONFLICT
         // DO NOTHING` because a concurrent path could have added them
         // already (e.g. an operator manually added the user to the team
         // between create and accept). A team that was soft-deleted after
@@ -384,7 +384,7 @@ impl InvitationsService {
             .bind(accepted_by)
             .execute(&mut *tx)
             .await?;
-            // PMS-1659 F3: the INSERT guarded on `is_active = TRUE` quietly
+            // The INSERT guarded on `is_active = TRUE` quietly
             // matches zero rows when the team has been archived or deleted
             // between create and accept, and the invite still accepts
             // cleanly (SPEC-5.550). That is intentional, but an operator
