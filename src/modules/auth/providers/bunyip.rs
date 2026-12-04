@@ -1,4 +1,4 @@
-//! Bunyip Resource-Server auth provider adapter (PMS-981).
+//! Bunyip Resource-Server auth provider adapter.
 //!
 //! An adapter over [`crate::modules::auth::oidc_rs`]. Holds two booleans
 //! and NOTHING ELSE from the request-authentication path: the bearer
