@@ -1,5 +1,4 @@
-//! MAPPS-1099 Phase 2d: OAuth 2.0 credential blobs for the delegated
-//! invoice-issuer path.
+//! OAuth 2.0 credential blobs for the delegated invoice-issuer path.
 //!
 //! Each `SecretKind::Integration { provider }` row holds a JSON blob
 //! carrying the OAuth 2.0 state a Phase 1b/1c client needs: the client
@@ -80,7 +79,7 @@ pub struct QuickbooksBlob {
 
 // SPEC-13.1018: host half and tenant half
 /// The credentials a client call takes: the deployment's application plus
-/// this tenant's tokens (MAPPS-1139).
+/// this tenant's tokens.
 ///
 /// A free function rather than a `From`, because there are two inputs and
 /// they come from two tiers. The host half is a governed application-tier
@@ -124,14 +123,14 @@ pub fn parse_blob(
     let raw = match stored {
         Some(r) => r,
         None => {
-            // PMS-1660 finding: the missing-blob branch used to return
-            // 401 with no log, so an operator debugging "reconnect" on
-            // a tenant whose row survived while the blob was purged
-            // (or never written) had nothing to grep. Pair with the
-            // malformed and wrong-provider warns below.
+            // The missing-blob branch used to return 401 with no log, so
+            // an operator debugging "reconnect" on a tenant whose row
+            // survived while the blob was purged (or never written) had
+            // nothing to grep. Pair with the malformed and wrong-provider
+            // warns below.
             tracing::warn!(
                 provider = %expected.as_str(),
-                "MAPPS-1099: stored integration credential blob is missing; treating as unauthorized"
+                "stored integration credential blob is missing; treating as unauthorized"
             );
             return Err(AppError::Unauthorized);
         }
@@ -139,7 +138,7 @@ pub fn parse_blob(
     let blob: IntegrationCredentialBlob = serde_json::from_str(raw).map_err(|_| {
         tracing::warn!(
             provider = %expected.as_str(),
-            "MAPPS-1099: stored integration credential did not parse; treating as unauthorized"
+            "stored integration credential did not parse; treating as unauthorized"
         );
         AppError::Unauthorized
     })?;
@@ -149,7 +148,7 @@ pub fn parse_blob(
         _ => {
             tracing::warn!(
                 provider = %expected.as_str(),
-                "MAPPS-1099: stored credential names a different provider than this call expects; \
+                "stored credential names a different provider than this call expects; \
                  the admin reconnected with the wrong integration"
             );
             Err(AppError::Unauthorized)
@@ -313,9 +312,9 @@ mod tests {
         }
     }
 
-    /// MAPPS-1139: the credentials a call takes are the deployment's
-    /// application joined to the tenant's tokens, and each half comes from
-    /// its own side.
+    /// The credentials a call takes are the deployment's application
+    /// joined to the tenant's tokens, and each half comes from its own
+    /// side.
     ///
     /// Asserted as a join rather than as a copy, because the bug this
     /// prevents is a caller taking the client id from the tenant's blob -
