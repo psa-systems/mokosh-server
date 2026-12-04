@@ -1,4 +1,4 @@
-//! PMS-911: an invoice and a statement as documents a client receives.
+//! An invoice and a statement as documents a client receives.
 //!
 //! Everything here turns billing data plus an [`Issuer`] into a
 //! [`crate::pdf::Document`]. No layout: the generator owns that, and these
@@ -6,13 +6,13 @@
 //!
 //! ## Why an invoice and a statement are built differently
 //!
-//! An invoice renders from its FROZEN issuer (PMS-911) because a client holds a
-//! copy of the one they were sent, and PMS-953 already says an issued invoice
-//! cannot change. A statement renders from the CURRENT issuer, because PMS-954
+//! An invoice renders from its FROZEN issuer because a client holds a
+//! copy of the one they were sent, and an issued invoice
+//! cannot change. A statement renders from the CURRENT issuer, because the statement
 //! deliberately made it a read model that writes and stores nothing: there is no
 //! statement row for a snapshot to hang off, and adding one would be inventing
 //! an entity to hold a copy of something reproducible. The artefact that was
-//! actually SENT to a client becomes a stored PDF under PMS-959; until then a
+//! actually SENT to a client becomes a stored PDF; until then a
 //! statement is a report, and reports render from today.
 
 use rust_decimal::Decimal;
@@ -26,7 +26,7 @@ use crate::utils::money::money;
 use super::issuer::Issuer;
 use super::models::{CreditNoteResponse, InvoiceResponse, StatementResponse};
 
-/// PMS-1004: who a document is addressed to.
+/// Who a document is addressed to.
 ///
 /// Before this a document said only the company's name under "Bill to", with
 /// no address and no contact, although `companies` carries a billing address
@@ -34,10 +34,10 @@ use super::models::{CreditNoteResponse, InvoiceResponse, StatementResponse};
 /// issuer (`BillingService::bill_to`) and handed in, so this module keeps
 /// composing rather than reading.
 ///
-/// Not frozen. The issuer is (PMS-911) because a rebrand must not rewrite a
-/// sent invoice; the customer's address needs no such guard, because PMS-959
-/// keeps the bytes that were sent and a live render only ever serves a draft
-/// or a document issued before PMS-959, which is the fallback rule already in
+/// Not frozen. The issuer is, because a rebrand must not rewrite a
+/// sent invoice; the customer's address needs no such guard, because the
+/// stored PDF keeps the bytes that were sent and a live render only ever serves a draft
+/// or a document issued before the stored-PDF policy, which is the fallback rule already in
 /// force for the issuer.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BillTo {
@@ -135,7 +135,7 @@ fn logo(bytes: Option<Vec<u8>>) -> Option<Logo> {
     })
 }
 
-/// PMS-1006: the layout the issuer resolved, applied to a document.
+/// The layout the issuer resolved, applied to a document.
 ///
 /// One function, so the invoice, the credit note and the statement cannot come
 /// to disagree about where the template comes from. What the template MEANS is
@@ -147,7 +147,7 @@ fn styled(document: Document, issuer: &Issuer) -> Document {
         .accent(issuer.accent_color.clone())
 }
 
-/// PMS-1006: the closing lines a template with a footer prints.
+/// The closing lines a template with a footer prints.
 ///
 /// The payment terms and how to reach the issuer, which is what a reader
 /// looking at the bottom of an invoice wants. Carried by the document whatever
@@ -222,7 +222,7 @@ pub fn invoice(
             ("Bill to".to_string(), bill_to.lines()),
         ]);
 
-    // No status line (PMS-990). The document is stored at the first send and
+    // No status line. The document is stored at the first send and
     // served unchanged after, so a status printed on it would read `sent`
     // forever, whatever the invoice later became; and a draft preview that
     // printed `draft` would differ from the stored bytes by that one word,
@@ -233,7 +233,7 @@ pub fn invoice(
         ("Due date".to_string(), invoice.due_date.to_string()),
     ];
     // The lookup name if there is one, the legacy free-text terms otherwise
-    // (PMS-333), and no line at all when there is neither.
+    // (legacy free-text terms), and no line at all when there is neither.
     if let Some(terms) = terms {
         details.push(("Payment terms".to_string(), terms));
     }
@@ -266,7 +266,7 @@ pub fn invoice(
         );
     }
 
-    // PMS-1029: the rate the tax was derived from, when the invoice carries
+    // The rate the tax was derived from, when the invoice carries
     // one; a supplied amount has no rate to print.
     let tax_label = match invoice.tax_rate {
         Some(rate) if !rate.is_zero() => format!("Tax ({}%)", rate.normalize()),
@@ -375,7 +375,7 @@ pub fn credit_note(
     document
 }
 
-/// PMS-959: keep the document that was issued.
+/// Keep the document that was issued.
 ///
 /// Written inside the transaction that freezes the invoice or creates the
 /// credit note, so a document cannot be issued without one, and the ledger row
@@ -436,11 +436,11 @@ fn document_file_id(document_id: Uuid) -> Uuid {
 
 /// The stored document, if one was kept.
 ///
-/// `None` for a draft, and for anything issued before PMS-959; the caller
+/// `None` for a draft, and for anything issued before the stored-PDF policy; the caller
 /// renders live in that case, which is what those documents always did.
 // SPEC-13.431: None means the caller renders live.
 pub async fn read_issued(tenant_id: Uuid, document_id: Uuid) -> Option<Vec<u8>> {
-    // PMS-1660 finding: `.ok()` used to discard every storage error
+    // `.ok()` used to discard every storage error
     // including I/O, permission and corrupt-backend faults, so a
     // read failure was indistinguishable from "no stored copy" and
     // the caller fell back to a live render - for a sent invoice
@@ -595,7 +595,7 @@ pub fn statement(
         );
     }
 
-    // PMS-1036: its own table, the way credits have theirs; the books treat
+    // Its own table, the way credits have theirs; the books treat
     // the two differently and so does the reader.
     if !statement.write_offs.is_empty() {
         document = document.table_aligned(
@@ -695,7 +695,7 @@ mod tests {
         );
     }
 
-    /// PMS-1004: the customer's block has its address and its contact, and a
+    /// The customer's block has its address and its contact, and a
     /// column that is blank leaves no empty line or stray comma behind.
     #[test]
     fn a_bill_to_block_has_the_address_and_the_contact() {
