@@ -1,4 +1,4 @@
-//! PMS-451 phase 1 + PMS-470 phase 2 + PMS-484: HTTP routes for approvals.
+//! HTTP routes for approvals.
 //!
 //! parity record 2026-09-22: `/change-requests/{entity_id}/approvals` has
 //! no SPA caller. The routes mount the same handler shape ticket and
@@ -7,12 +7,12 @@
 //! covers ONLY the change-request approval routes.
 //!
 //! Phase 1 mounted `/tickets/{ticket_id}/approvals`. Phase 2 added
-//! `/time-entries/{entity_id}/approvals`. PMS-484 fleshes out the
+//! `/time-entries/{entity_id}/approvals`. A later phase fleshes out the
 //! remaining two prefixes - `/change-requests/...` and `/quotes/...` -
 //! now that migration 078 ships the minimal `change_requests` and
 //! `quotes` parent tables `assert_parent_exists` needs.
 //!
-//! PMS-944 draws a line through the four targets. A `change_request` and a
+//! The timesheets gate draws a line through the four targets. A `change_request` and a
 //! `quote` approve a DECISION, and a client asking for sign-off on a quote has
 //! nothing to do with employment, so those are untouched. A `time_entry`
 //! approves a unit of WORK, which is the employee-facing control David asked to
@@ -59,11 +59,11 @@ pub fn approval_routes(service: ApprovalsService) -> Router {
             "/tickets/{ticket_id}/approvals",
             get(list_for_ticket).post(create_for_ticket),
         )
-        // PMS-470 + PMS-484: polymorphic per-entity prefixes. The
+        // Polymorphic per-entity prefixes. The
         // handler resolves the prefix into an `ApprovalTarget` and
         // funnels into the same service surface. All four parent
         // tables (tickets, time_entries, change_requests, quotes) are
-        // live as of PMS-484 migration 078.
+        // live as of migration 078.
         .route(
             "/time-entries/{entity_id}/approvals",
             get(list_for_time_entry).post(create_for_time_entry),
@@ -76,7 +76,7 @@ pub fn approval_routes(service: ApprovalsService) -> Router {
             "/quotes/{entity_id}/approvals",
             get(list_for_quote).post(create_for_quote),
         )
-        // Caller's pending decision queue. PMS-470 widens it to span
+        // Caller's pending decision queue, widened to span
         // every target; the response carries `target` + `entity_id`
         // so the SPA can render an entity link per row.
         .route("/approvals/pending", get(pending_for_caller))
@@ -115,13 +115,13 @@ async fn create_for_ticket(
     Ok(Json(row))
 }
 
-/// PMS-470: list approvals on a time_entry. Tenant-scoped via the
+/// List approvals on a time_entry. Tenant-scoped via the
 /// `time_entries` lookup so a guessed UUID returns 404 instead of an
 /// empty 200 (mirrors the ticket-route posture).
 ///
-/// PMS-944: behind `RequireTimesheets`. Approving a unit of work is an
+/// Behind `RequireTimesheets`. Approving a unit of work is an
 /// employee-facing control, so it exists where timesheets do and nowhere else.
-/// A one-person MSP has the flag off (PMS-943) and gets a 404 here, which is
+/// A one-person MSP has the flag off and gets a 404 here, which is
 /// what "no approval step exists at all" has to mean for a route: not an empty
 /// list, which would read as a feature that is present and unused.
 // SPEC-7.516: reachable only when RequireTimesheets succeeds; a disabled tenant sees
@@ -140,7 +140,7 @@ async fn list_for_time_entry(
     Ok(Json(rows))
 }
 
-/// PMS-944: behind `RequireTimesheets`, for the reason on `list_for_time_entry`.
+/// Behind `RequireTimesheets`, for the reason on `list_for_time_entry`.
 /// This is the one that matters, because it is the only way a time-entry
 /// approval can come into existence.
 async fn create_for_time_entry(
@@ -159,7 +159,7 @@ async fn create_for_time_entry(
     Ok(Json(row))
 }
 
-/// PMS-484: list approvals on a change_request. Tenant-scoped via the
+/// List approvals on a change_request. Tenant-scoped via the
 /// `change_requests` lookup so a guessed UUID returns 404 instead of
 /// an empty 200 (mirrors the ticket / time_entry route posture).
 async fn list_for_change_request(
@@ -210,7 +210,7 @@ async fn create_for_change_request(
     Ok(Json(row))
 }
 
-/// PMS-484: list approvals on a quote. Same posture as change_request.
+/// List approvals on a quote. Same posture as change_request.
 async fn list_for_quote(
     State(s): State<ApprovalsRouterState>,
     RequireAuth(u): RequireAuth,
@@ -239,7 +239,7 @@ async fn create_for_quote(
     Ok(Json(row))
 }
 
-/// PMS-1084: dual-plane. A staff user gets the queue addressed to it
+/// Dual-plane. A staff user gets the queue addressed to it
 /// by id or by role, as before; a contact holding `approvals:decide`
 /// (DB-loaded per request) gets the pending rows addressed to it by
 /// `approver_contact_id`. Same shape on both arms, so the SPA's one
@@ -307,14 +307,14 @@ async fn pending_count_for_caller(
     Ok(Json(ApprovalCountResponse { count }))
 }
 
-/// PMS-1084: dual-plane, the same split as `pending_for_caller`. The
+/// Dual-plane, the same split as `pending_for_caller`. The
 /// contact arm decides only a row addressed to the contact; anything
 /// else is a 404.
 async fn decide(
     State(s): State<ApprovalsRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
-    // PMS-1624: a staff decision on a quote can move the quote's status, and
+    // A staff decision on a quote can move the quote's status, and
     // that write is audited like any other change to a quote.
     ctx: crate::modules::audit::AuditCtx,
     Path(id): Path<Uuid>,
@@ -364,7 +364,7 @@ async fn cancel(
     Ok(Json(serde_json::json!({ "cancelled": true })))
 }
 
-/// PMS-470: tenant-scoped existence check on a parent table.
+/// Tenant-scoped existence check on a parent table.
 /// Surfaces 404 when the row is absent in the caller's tenant so a
 /// guessed UUID never leaks "I have an approval against an id you
 /// can't see" via a 200 with empty body.
@@ -377,7 +377,7 @@ async fn assert_parent_exists(
     tenant_id: Uuid,
     entity_id: Uuid,
 ) -> AppResult<()> {
-    // PMS-683: run the parent-existence check inside a tenant-GUC transaction
+    // Run the parent-existence check inside a tenant-GUC transaction
     // so it stays correct now that the checked tables (`time_entries`,
     // `change_requests`, `quotes`) are under fail-closed RLS. A raw-pool read
     // would match no rows once RLS is enabled.
@@ -391,7 +391,7 @@ async fn assert_parent_exists(
     .await?;
     if exists.is_none() {
         // The message names the human noun, not `table`: the raw table name
-        // reached the client as `time_entries not found ...` (PMS-775).
+        // reached the client as `time_entries not found ...` in the past.
         return Err(AppError::NotFound(noun.to_string()));
     }
     Ok(())
