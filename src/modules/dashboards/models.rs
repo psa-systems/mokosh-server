@@ -1,4 +1,4 @@
-//! PMS-453: saved dashboards DTOs.
+//! Saved dashboards DTOs.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -53,7 +53,7 @@ pub struct UpdateSavedDashboardRequest {
 }
 
 // SPEC-15.1645
-/// PMS-471: one scheduled delivery for a saved dashboard. The owner
+/// One scheduled delivery for a saved dashboard. The owner
 /// (`user_id`) is the visibility identity for the materialise call,
 /// and the default recipient when `recipient_email` is null.
 #[derive(Debug, Clone, Serialize)]
