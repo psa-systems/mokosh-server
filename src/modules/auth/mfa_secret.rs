@@ -1,11 +1,11 @@
-//! PMS-871: at-rest encryption for the legacy-path TOTP shared secret.
+//! At-rest encryption for the legacy-path TOTP shared secret.
 //!
 //! `users.mfa_secret` used to hold the raw base32 secret, so anyone who could
 //! read the table (a `pg_dump`, a logical backup, a replica, a SQL read
 //! primitive) could mint valid second factors for every user in every tenant.
 //! The column now holds the AES-256-GCM ciphertext produced by
 //! [`crate::utils::crypto::encrypt`] under the same `ENCRYPTION_KEY` the
-//! payment-gateway configs use (PMS-40 / PMS-342) - it is a shared secret, so
+//! payment-gateway configs use - it is a shared secret, so
 //! it must be recoverable and cannot be hashed the way the password is.
 //!
 //! Rows enrolled before the change are still plaintext and no SQL migration
@@ -30,9 +30,9 @@ const MAX_PLAINTEXT_LEN: usize = 32;
 /// an in-place upgrade.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum StoredMfaSecret {
-    /// PMS-871 ciphertext, already decrypted to the base32 secret.
+    /// Encrypted stored value, already decrypted to the base32 secret.
     Encrypted(String),
-    /// Pre-PMS-871 plaintext, to be rewritten encrypted by the caller once the
+    /// Legacy plaintext, to be rewritten encrypted by the caller once the
     /// code it presented has verified.
     LegacyPlaintext(String),
 }
@@ -79,7 +79,7 @@ pub(crate) fn open(stored: &str, key: &[u8; 32]) -> AppResult<StoredMfaSecret> {
     Ok(StoredMfaSecret::Encrypted(secret_b32))
 }
 
-/// Whether a stored value is a pre-PMS-871 plaintext base32 secret: short
+/// Whether a stored value is a legacy plaintext base32 secret: short
 /// enough that no ciphertext could be that length, and drawn only from the
 /// RFC 4648 base32 alphabet `base32_decode` accepts.
 fn is_plaintext_shape(stored: &str) -> bool {
