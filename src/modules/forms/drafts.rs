@@ -1,6 +1,6 @@
-//! PMS-759: server-side drafts for the request-form builder.
+//! Server-side drafts for the request-form builder.
 //!
-//! The builder already autosaves to `localStorage` on every change (PMS-754).
+//! The builder already autosaves to `localStorage` on every change.
 //! This is the tier that follows the user to another machine: a snapshot of
 //! the editor, owned by one user, upserted on a debounce while they type.
 //!

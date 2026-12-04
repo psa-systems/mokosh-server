@@ -1,4 +1,4 @@
-//! PMS-730: the unauthenticated client-facing surface for request forms.
+//! Unauthenticated client-facing surface for request forms.
 //!
 //! Mounted OUTSIDE `AuthMiddleware` and outside the portal tree: the caller is
 //! a client with no session at all, and the only identity they present is the
@@ -101,11 +101,11 @@ fn client_ip(addr: SocketAddr, headers: &HeaderMap) -> IpAddr {
     extract_client_ip(addr.ip(), headers, trusted_proxies())
 }
 
-/// PMS-773: the limiter already computed the wait, so it reaches the client in
-/// the shared 429 (a `Retry-After` header plus `retry_after_seconds`) instead
-/// of being logged and dropped. This surface is the least tolerant of a bare
-/// refusal: the caller is an external client mid-form with no account, and
-/// several of them can share one NAT address.
+/// The limiter already computed the wait, so it reaches the client in
+/// the shared 429 (a `Retry-After` header plus `retry_after_seconds`)
+/// instead of being logged and dropped. This surface is the least
+/// tolerant of a bare refusal: the caller is an external client mid-form
+/// with no account, and several of them can share one NAT address.
 fn rate_limited(retry_after: u64) -> Response {
     // SPEC-7.1024: shared 429 with Retry-After, logged as a warning.
     tracing::warn!(retry_after, "public request-form surface rate limited");
