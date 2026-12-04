@@ -1,4 +1,4 @@
-//! PMS-1186: designating a billing contact also lets them see the invoice.
+//! Designating a billing contact also lets them see the invoice.
 //!
 //! Two unrelated things were both called "the billing contact" and nothing
 //! kept them in step. `companies.default_billing_contact_id`, and
@@ -19,9 +19,9 @@
 //! asked of them.
 //!
 //! The connection used to exist. The retired `/portal/*` router gated invoices
-//! on `default_billing_contact_id` itself (PMS-993), so the two notions were
-//! one thing; PMS-1064 retired that router, capabilities became the only gate,
-//! and the column quietly kept its other job.
+//! on `default_billing_contact_id` itself, so the two notions were one
+//! thing; a later rework retired that router, capabilities became the
+//! only gate, and the column quietly kept its other job.
 
 use uuid::Uuid;
 
@@ -39,7 +39,7 @@ use crate::utils::error::AppResult;
 /// 1. A contact who is not a portal user is left alone. A role granted to
 ///    somebody who cannot sign in changes nothing, and flipping
 ///    `is_portal_user` here would invite a person to a portal without anyone
-///    deciding to - the invitation is the MSP's to make (PMS-1187).
+///    deciding to - the invitation is the MSP's to make.
 /// 2. A contact whose effective capabilities already include `invoices:read`
 ///    is left alone, so nothing is added to somebody who can already do the
 ///    thing, whichever role gave it to them.
