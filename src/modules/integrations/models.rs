@@ -1,4 +1,4 @@
-//! DTOs for the integrations surface (PMS-1310).
+//! DTOs for the integrations surface.
 //!
 //! The vocabulary itself ([`Capability`], [`IntegrationProvider`],
 //! [`IntegrationStatus`]) comes from `mokosh-types`, so the client renders the
@@ -51,15 +51,14 @@ pub struct ManagedElsewhereResponse {
     pub configured_at: String,
 }
 
-/// Where a provider's credential is entered, when it is not entered here
-/// (PMS-1447).
+/// Where a provider's credential is entered, when it is not entered here.
 ///
 /// Served rather than inferred, for the same reason
 /// [`ManagedElsewhereResponse`] is: a client cannot tell whether to render a
 /// credential field without this, and the alternative is a provider-to-surface
-/// table in the client that the server already owns. PMS-1312 is why that would
-/// not survive: it moved the payment providers' CONNECTION into `integrations`
-/// while leaving their CREDENTIAL on the payments surface, so any client-side
+/// table in the client that the server already owns. Moving the payment
+/// providers' CONNECTION into `integrations` while leaving their CREDENTIAL
+/// on the payments surface is why that would not survive: any client-side
 /// copy of this mapping was wrong the day it shipped.
 ///
 /// `kind` is for a client that branches, `entered_at` is for one that has to
@@ -92,20 +91,20 @@ pub struct IntegrationResponse {
     pub enabled_capabilities: Vec<String>,
     pub status: IntegrationStatus,
     /// The settings surface that owns this provider's setup, and the one
-    /// action the panel offers (MAPPS-1122). `None` for a provider with
+    /// action the panel offers. `None` for a provider with
     /// nowhere to send an operator yet.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub setup: Option<SetupSurfaceResponse>,
     /// Whether this provider's lifecycle can be CHANGED through this surface
-    /// (MAPPS-1129).
     ///
-    /// `false` for every provider since PMS-1571, which took the four
+    ///
+    /// `false` for every provider since the credential flip, which took the four
     /// per-provider routes out: there was nothing left for them to serve, so
     /// the panel's whole job here is to say what a tenant is connected to and
     /// link to the surface in `setup`.
     ///
     /// Served rather than derived, for the reason `available` and
-    /// `credential_elsewhere` are (PMS-1447): a client cannot work it out from
+    /// `credential_elsewhere` are: a client cannot work it out from
     /// a provider name, and the one that tried rendered capability
     /// checkboxes, Connect and Disconnect on Stripe and PayPal, whose every
     /// call came back 404.
@@ -117,12 +116,12 @@ pub struct IntegrationResponse {
     /// `registry::tests::an_integration_home_provider_needs_the_per_provider_routes_back`
     /// is what enforces.
     pub configurable_here: bool,
-    /// Whether this build has anything behind the provider (MAPPS-1121).
+    /// Whether this build has anything behind the provider.
     /// `false` means the entry exists so its capabilities can be named, and
     /// connect and capability changes are refused: a client renders it as not
     /// available rather than offering a credential field whose value nothing
     /// would read. Served rather than derived from the provider name, the
-    /// reason `credential_elsewhere` is (PMS-1447).
+    /// reason `credential_elsewhere` is a server-authored fact.
     pub available: bool,
     /// `Some` when the connection is owned by another subsystem, in which case
     /// connect, disconnect and capability changes are refused here.
@@ -132,7 +131,7 @@ pub struct IntegrationResponse {
     /// which case `connect` here takes none and refuses one that is sent.
     /// Absent means the credential arrives in the connect request, so a client
     /// that renders a credential field exactly when this is absent is right by
-    /// construction rather than by a list (PMS-1447).
+    /// construction rather than by a list.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub credential_elsewhere: Option<CredentialElsewhereResponse>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -151,7 +150,7 @@ pub struct IntegrationResponse {
     pub last_error: Option<String>,
 }
 
-/// Where a provider is set up, as the panel renders it (MAPPS-1122).
+/// Where a provider is set up, as the panel renders it.
 ///
 /// `kind` is what the client routes on and `label` is what a reader sees. Two
 /// fields because the prose has already changed once ("Settings > Contact
@@ -179,7 +178,7 @@ impl From<crate::modules::integrations::registry::SetupSurface> for SetupSurface
 /// "which home" to "what the client is told" lives beside the DTO it fills,
 /// which is where a reader looking at the JSON will come looking for it.
 fn credential_elsewhere(descriptor: &ProviderDescriptor) -> Option<CredentialElsewhereResponse> {
-    // MAPPS-1153: composed from the HOME, and labelled from the provider's
+    // Composed from the HOME, and labelled from the provider's
     // own surface when it has one.
     //
     // It used to be composed from `entered_at` alone, which made the home's
@@ -281,7 +280,7 @@ pub struct IntegrationRow {
 /// while keeping it connected is a real state: it is how an operator suspends a
 /// delegation without throwing the credential away.
 ///
-/// PMS-1571: no HTTP route deserialises it any more. It is
+/// No HTTP route deserialises it any more. It is
 /// [`IntegrationsService::update`](super::service::IntegrationsService::update)'s
 /// argument type, kept with that method for the reason the service module doc
 /// gives.
@@ -290,7 +289,7 @@ pub struct UpdateIntegrationRequest {
     pub capabilities: Option<Vec<String>>,
     pub config: Option<Value>,
     /// `Some(None)` clears the override back to the registry's default;
-    /// absent leaves it alone. The double option is the PMS-344 shape.
+    /// absent leaves it alone. The double option is the three-state-optional shape.
     #[serde(default, deserialize_with = "mokosh_types::deserialize_double_option")]
     pub poll_interval_minutes: Option<Option<i32>>,
 }
@@ -304,7 +303,7 @@ pub struct UpdateIntegrationRequest {
 /// its own shape (an API key, a token pair, an OAuth grant) without this code
 /// learning any of them.
 ///
-/// PMS-1571: likewise no route's body any more, and
+/// Likewise no route's body any more, and
 /// [`IntegrationsService::connect`](super::service::IntegrationsService::connect)'s
 /// argument type.
 #[derive(Debug, Clone, Deserialize, Validate)]
@@ -312,7 +311,7 @@ pub struct ConnectIntegrationRequest {
     /// The credential to store, for a provider whose
     /// [`CredentialHome`](super::registry::CredentialHome) is this surface.
     ///
-    /// Optional because PMS-1312 made whether one is needed a property of the
+    /// Optional because whether one is needed is a property of the
     /// provider: a payment gateway's key, webhook secret and per-provider
     /// settings are entered under Settings > Payment gateways, so `connect` here
     /// refuses a credential rather than writing one to an address nothing reads.
