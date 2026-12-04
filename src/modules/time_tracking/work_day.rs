@@ -1,4 +1,4 @@
-//! PMS-950: a day of an employee's time, from clock-in to clock-out.
+//! A day of an employee's time, from clock-in to clock-out.
 //!
 //! The day is the unit, not the work item, and it covers the whole working day
 //! rather than only the parts a client pays for. A day is derived from its
@@ -9,7 +9,7 @@
 //! over the rows `POST /time-entries` and the item timer already write, so an
 //! employee's day and a client's invoice are two readings of the same rows.
 //!
-//! PMS-1145 added the correction half. Until it, the five routes here all
+//! The correction half landed later. Until it, the five routes here all
 //! acted on *now* - clock in, clock out, break, end break - and a segment,
 //! once written, could not be changed by anything: a wrong clock-in time, a
 //! clock-out an hour late or a stray segment from a mis-tap was permanent and
@@ -20,7 +20,7 @@
 //! Three things about the correction are decisions rather than mechanics.
 //!
 //! **Who may do it is a tenant setting** (`timesheets/segment_editing`,
-//! [`SegmentEditPolicy`]), the `tickets/note_editing` shape from PMS-974,
+//! [`SegmentEditPolicy`]), mirroring the `tickets/note_editing` shape,
 //! because it is the same question with the same failure mode: a value
 //! outside the closed set read as the default in silence.
 //!
@@ -99,7 +99,7 @@ impl SegmentRow {
     }
 }
 
-/// PMS-1146: the sentence a clock-in gets when something is already open.
+/// The sentence a clock-in gets when something is already open.
 ///
 /// It names the day and how long the segment has been running, because the
 /// case that produces this refusal in practice is not "you are already
@@ -109,7 +109,7 @@ impl SegmentRow {
 /// and turns a forgotten tap into a false long day.
 ///
 /// It points at the correction rather than at the clock-out for the same
-/// reason: PMS-1145 made `PUT /workday/segments/{id}` able to close a segment
+/// reason: `PUT /workday/segments/{id}` can close a segment
 /// at a time the person chooses, so the recovery that keeps the record honest
 /// is available and worth naming here.
 // SPEC-14.42: the 409 text names the open segment's date and elapsed time.
@@ -217,7 +217,7 @@ async fn open_new_segment(
     }
 }
 
-/// Break tracking is a tenant setting (PMS-943), off until an employer says
+/// Break tracking is a tenant setting, off until an employer says
 /// otherwise. With it off the break routes answer the way the module gate
 /// does, 404, so a disabled control reads like a route that does not exist.
 // SPEC-14.44: 404 "Break tracking" while the tenant setting is off.
@@ -249,8 +249,8 @@ struct BreakdownRow {
 /// Which of the four parts an entry belongs to. Ticket first, then project,
 /// because an entry may name both (a task on a project's ticket) and the
 /// ticket is the finer reading. Then the MSP's own time (`entry_kind =
-/// 'employee'`, PMS-942, which by the migration 119 CHECK names neither), and
-/// whatever is left is client work with no work item, which PMS-942 says is
+/// 'employee'`, by the migration 119 CHECK names neither), and
+/// whatever is left is client work with no work item, which the entry-kind rule says is
 /// the client's time and so must not be filed under Administrative.
 // SPEC-14.45: ticket, then project, then employee, else unattached; largest first.
 fn bucket(rows: Vec<BreakdownRow>) -> WorkDayBreakdown {
@@ -317,7 +317,7 @@ fn bucket(rows: Vec<BreakdownRow>) -> WorkDayBreakdown {
 impl TimeTrackingService {
     /// Clock in: open a `work` segment on `request.date` (the client's day),
     /// or on today in the user's own zone (`users.timezone`, the preference
-    /// the dashboard's "today" already follows, PMS-253). Refused while any
+    /// the dashboard's "today" already follows). Refused while any
     /// segment is open, whatever its date, because a day that was never
     /// clocked out is still that day.
     // SPEC-14.42: refused while any segment of any date is open.
@@ -332,7 +332,7 @@ impl TimeTrackingService {
         let now = Utc::now();
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         if let Some(open) = open_segment(&mut tx, tenant_id, user_id).await? {
-            // PMS-1146: the refusal names what is in the way. It used to say
+            // The refusal names what is in the way. It used to say
             // only "Already clocked in; clock out first", which is true and
             // useless on the case that actually produces it: a clock-out
             // forgotten on a previous day. The person is told to clock out of
@@ -348,7 +348,7 @@ impl TimeTrackingService {
         Ok(segment.into_response(now))
     }
 
-    /// PMS-1145: correct a recorded segment.
+    /// Correct a recorded segment.
     ///
     /// The policy decides WHO (see [`SegmentEditPolicy`]); this decides what
     /// a correction may leave behind. Three refusals, and each is a state the
@@ -362,7 +362,7 @@ impl TimeTrackingService {
     ///   which would read as negative elapsed time on the day view.
     ///
     /// The day is not recomputed anywhere, because there is nothing to
-    /// recompute: PMS-950 derives every total from the segments on each read,
+    /// recompute: the work_day derives every total from the segments on each read,
     /// which is the property that makes this operation safe at all.
     // SPEC-14.47: policy check, date/order/future/reopen refusals, audited in the same transaction.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id, segment_id = %segment_id))]
@@ -410,7 +410,7 @@ impl TimeTrackingService {
             Some(value) => value,
         };
 
-        // PMS-1238: `date` is the person's local day, which is never more than
+        // `date` is the person's local day, which is never more than
         // one calendar day from the UTC day of the instant the segment
         // started (zones run from -12 to +14), so a date further out cannot
         // be the day this interval belongs to.
@@ -473,7 +473,7 @@ impl TimeTrackingService {
         Ok(after.into_response(now))
     }
 
-    /// PMS-1145: remove a recorded segment.
+    /// Remove a recorded segment.
     ///
     /// A delete rather than a flag, for the reason the module docs give: the
     /// day is derived from its segments on every read, so removing one is
@@ -535,7 +535,7 @@ impl TimeTrackingService {
     /// exist from a hand-written row - and reading it as the default is the
     /// same fallback `NoteEditPolicy` takes for the same reason.
     ///
-    /// PMS-1662 F10: a stored value outside the closed set used to fall
+    /// A stored value outside the closed set used to fall
     /// through silently. Keep the fallback (a wire-type never reaches
     /// out-of-set, so this is strictly a hand-written-row cushion) but
     /// log the offending value so a drift is findable in the operator's
@@ -658,7 +658,7 @@ impl TimeTrackingService {
         let now = Utc::now();
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
 
-        // PMS-1146: which day, and where that day came from. The second half
+        // Which day, and where that day came from. The second half
         // is reported because the first is not always today and a client
         // cannot tell the difference by looking: it does not know whether the
         // server chose the day or was handed it.
@@ -692,7 +692,7 @@ impl TimeTrackingService {
             .fetch_all(&mut *tx)
             .await?;
 
-        // `worked_minutes` is the actual time (PMS-395) and is NULL only on
+        // `worked_minutes` is the actual time and is NULL only on
         // rows older than migration 081, which carried it in `duration_minutes`.
         let rows: Vec<BreakdownRow> = sqlx::query_as(
             r#"
@@ -774,7 +774,7 @@ mod pms1146_tests {
         assert!(message.contains("2026-06-15"), "the day: {message}");
         assert!(message.contains("23h 41m"), "the elapsed: {message}");
         // And it points at the correction, which is the route that can close
-        // it at the right time (PMS-1145).
+        // it at the right time.
         assert!(message.contains("correct that segment"), "{message}");
     }
 
