@@ -1,4 +1,4 @@
-//! Typed tenant scoping (PMS-139 / PMS-21 AC2).
+//! Typed tenant scoping.
 //!
 //! [`TenantId`] is a newtype over `Uuid` whose only in-crate constructor
 //! ([`TenantId::new`]) is `pub(crate)`, and the only thing that calls it is
@@ -24,7 +24,7 @@ use super::CurrentUser;
 
 /// An authenticated tenant scope. See module docs.
 ///
-/// Tenant scoping is enforced at the type level (PMS-139): a service method
+/// Tenant scoping is enforced at the type level: a service method
 /// that takes a `TenantId` cannot be called with a bare `Uuid`, so forgetting
 /// to scope - or passing the wrong id - is a compile error at the call site
 /// rather than a silent cross-tenant leak.
