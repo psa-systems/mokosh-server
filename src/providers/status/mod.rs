@@ -1,23 +1,23 @@
 //! One collector, two renderings: JSON for aggregators, HTML for operators.
 //!
 //! The report answers "which providers is this process using, right now"
-//! across every provider kind (`docs/providers.md`): configuration
-//! (PMS-987), application-tier secrets (PMS-988), tenant-tier secrets
-//! (PMS-967), storage (PMS-958), authentication (PMS-981), and email
-//! (`MailerConfig`). Every field is a NAME, a boolean, an integer, or a
-//! timestamp; the collector never calls `provider.get(key)` or
-//! `generation.value(key)` and therefore cannot serialise a value even by
-//! accident. The `debug_output_never_carries_a_value` shape from PMS-984
+//! across every provider kind (`docs/providers.md`): configuration,
+//! application-tier secrets, tenant-tier secrets, storage,
+//! authentication, and email (`MailerConfig`). Every field is a NAME, a
+//! boolean, an integer, or a timestamp; the collector never calls
+//! `provider.get(key)` or `generation.value(key)` and therefore cannot
+//! serialise a value even by accident. The
+//! `debug_output_never_carries_a_value` shape from the staleness guard
 //! is applied here to the whole report.
 //!
 //! # Wire types come from `dunite_provider_status`
 //!
-//! PMS-1014 extracted the report shape into the shared
-//! [`dunite_provider_status`] crate so BUNYIP-634's aggregator binds to one
-//! definition rather than a copy per producer. The re-exports below name
-//! the types by their local paths so the callers here (and the sibling
-//! renderer / route / public-summary modules) do not have to learn a second
-//! import path; the wire format itself is defined there.
+//! The report shape lives in the shared [`dunite_provider_status`] crate
+//! so the cross-suite aggregator binds to one definition rather than a
+//! copy per producer. The re-exports below name the types by their local
+//! paths so the callers here (and the sibling renderer / route /
+//! public-summary modules) do not have to learn a second import path;
+//! the wire format itself is defined there.
 //!
 //! # Two renderings, one collector
 //!
@@ -29,13 +29,13 @@
 //! aggregation paths. The `agreement_between_renderings` test pins that
 //! both name the same kinds.
 //!
-//! # Authentication is deferred to when BUNYIP-634 lands
+//! # Authentication is deferred to when the cross-suite aggregator lands
 //!
 //! The JSON endpoint is admin-gated in this PR: `RequireAdmin` from
 //! `src/modules/auth/middleware.rs`. The ticket names a Bunyip machine
-//! credential as a possible shape but flags it "revise if BUNYIP-634
-//! settles on another", and BUNYIP-634 has not shipped yet. Swapping the
-//! gate is a follow-up.
+//! credential as a possible shape but flags it "revise if the aggregator
+//! settles on another", and that aggregator has not shipped yet.
+//! Swapping the gate is a follow-up.
 
 use std::sync::Arc;
 
@@ -148,7 +148,7 @@ pub fn collect() -> ProviderStatusReport {
     }
 }
 
-/// Configuration kind report. If a chain is installed (PMS-987) we walk it;
+/// Configuration kind report. If a chain is installed we walk it;
 /// otherwise we synthesize a one-entry equivalent from the environment
 /// provider that is the single-provider slot's default.
 // SPEC-3.61: serving is the first provider, in priority order, that
@@ -188,13 +188,13 @@ fn collect_configuration_kind(
 
     // Which provider actually served this generation? The recorded
     // `served_by` on the first held key gives the answer for the
-    // single-provider slot; a PMS-987 chain answers per-key and the field
-    // here reports the first non-None seen.
+    // single-provider slot; an installed chain answers per-key and the
+    // field here reports the first non-None seen.
     let serving = resolve_serving_provider(generation).map(str::to_string);
 
-    // Per-key rows come from `config::check_staleness`, which is what
-    // PMS-984 built for exactly this purpose. Not calling that would mean a
-    // second implementation of the same walk with a second answer.
+    // Per-key rows come from `config::check_staleness`, which was built
+    // for exactly this purpose. Not calling that would mean a second
+    // implementation of the same walk with a second answer.
     let staleness = config::check_staleness();
     let keys: Vec<KeyReport> = staleness
         .rows
@@ -225,8 +225,8 @@ fn collect_configuration_kind(
 }
 
 /// The provider name that served at least one recorded key. Returns the
-/// first non-`None` `served_by` seen; when several providers served (a
-/// PMS-987 chain), the first is the highest-priority one that held anything.
+/// first non-`None` `served_by` seen; when several providers served (an
+/// installed chain), the first is the highest-priority one that held anything.
 fn resolve_serving_provider(generation: &Generation) -> Option<&'static str> {
     for key in config::REGISTRY.iter() {
         if let Some(name) = generation.served_by(key) {
@@ -236,7 +236,7 @@ fn resolve_serving_provider(generation: &Generation) -> Option<&'static str> {
     None
 }
 
-/// PMS-984 divergence classification -> the wire name used in the report.
+/// Divergence classification -> the wire name used in the report.
 fn staleness_state_name(state: config::StalenessState) -> &'static str {
     match state {
         config::StalenessState::Unchanged => "unchanged",
@@ -246,9 +246,9 @@ fn staleness_state_name(state: config::StalenessState) -> &'static str {
     }
 }
 
-/// Application-tier secrets. PMS-988 shipped dormant: `init_from_env` may
-/// not have run in this process, in which case the module reports nothing
-/// held rather than fabricating a shape.
+/// Application-tier secrets. The app-secret backend shipped dormant:
+/// `init_from_env` may not have run in this process, in which case the
+/// module reports nothing held rather than fabricating a shape.
 // SPEC-3.62: when no process-wide AppSecrets has been initialized the
 // report shows empty enabled/serving/keys rather than a fabricated
 // shape; when initialized, serving is always secrets.declared(), the
@@ -327,7 +327,7 @@ fn collect_secrets_tenant_kind(
     hosting_profile: DeploymentMode,
 ) -> (ProviderKindReport, Option<Vec<&'static str>>) {
     // `SecretsConfig::from_env` is the ONE reader of SECRET_BACKEND for the
-    // tenant tier; calling it here is what keeps PMS-982's guard test happy
+    // tenant tier; calling it here keeps the config-provider guard test happy
     // (no direct env read in this file).
     let profile_default = hosting_profile
         .default_provider_for(ProviderKind::Secrets)
@@ -359,8 +359,8 @@ fn collect_secrets_tenant_kind(
 /// `STORAGE_PROVIDER`, so the name here agrees byte-for-byte with what
 /// `crate::storage::init_from_env` chose at boot.
 ///
-/// PMS-1317 gave this row its `keys`. It used to name the provider and stop
-/// there, which is why David went through the staging compose looking for
+/// This row carries `keys`. It used to name the provider and stop there,
+/// which is why David went through the staging compose looking for
 /// where storage is configured and came back having found nothing: the report
 /// said `local` and named no variable that would have made it anything else.
 /// Every storage setting is now listed whether or not it is set, because the
@@ -523,7 +523,7 @@ fn collect_authentication_kind(
     )
 }
 
-/// Email kind. PMS-1013: the collector reports the SELECTION recorded at boot
+/// Email kind. The collector reports the SELECTION recorded at boot
 /// through `email::selected_kind`, so a page a settings request happens to be
 /// holding cannot report a different provider than the one the process is
 /// actually running. When boot did not record a kind (test paths without the
@@ -585,8 +585,8 @@ fn collect_email_kind(profile_default: &str) -> (ProviderKindReport, Option<Vec<
 }
 
 /// The configuration override, if any. `ConfigSelection::from_env` reads
-/// `CONFIG_BACKEND` (inside `crate::config`, an entry point). When a PMS-987
-/// chain is installed, its kinds ARE the override.
+/// `CONFIG_BACKEND` (inside `crate::config`, an entry point). When an
+/// installed chain is present, its kinds ARE the override.
 fn collect_configuration_override() -> Option<Vec<&'static str>> {
     if let Some(installed) = chain() {
         return Some(installed.kinds().iter().map(|k| k.as_str()).collect());
@@ -626,8 +626,8 @@ mod tests {
     /// `generation.value()` are forbidden. `provider.has()` and
     /// `generation.served_by()` are the two allowed accessors.
     ///
-    /// A source-scan of this file's own text, the `finance_gate::UNGATED`
-    /// shape from PMS-984 already uses.
+    /// A source-scan of this file's own text, the same shape the
+    /// `finance_gate::UNGATED` guard already uses.
     #[test]
     fn no_value_readers_in_collector() {
         const SRC: &str = include_str!("mod.rs");
@@ -647,7 +647,7 @@ mod tests {
             assert!(
                 !code.contains(forbidden),
                 "the collector must not call {forbidden}; use has() / \
-                 served_by() instead. PMS-989 report is provenance only",
+                 served_by() instead. Report is provenance only",
             );
         }
     }
@@ -729,9 +729,9 @@ mod tests {
         assert_eq!(deviations[0].explicit, vec![provider_name::S3.to_string()]);
     }
 
-    /// The staleness state names are exactly the four PMS-984 defined.
+    /// The staleness state names are exactly the four defined.
     #[test]
-    fn staleness_state_names_are_the_four_pms_984_defined() {
+    fn staleness_state_names_are_the_four_defined() {
         assert_eq!(
             staleness_state_name(config::StalenessState::Unchanged),
             "unchanged"
@@ -780,7 +780,7 @@ mod tests {
     }
 
     /// Application-secret report when `AppSecrets::current()` is `None`:
-    /// dormant PMS-988 shipping state, nothing enabled, nothing served.
+    /// dormant shipping state, nothing enabled, nothing served.
     #[test]
     fn app_secrets_kind_is_empty_when_not_initialised() {
         let report = collect_secrets_application_kind(None);
@@ -843,9 +843,9 @@ mod tests {
         }
     }
 
-    /// PMS-1201: shares the same page-shell scale (font stack, margin) as
+    /// Shares the same page-shell scale (font stack, margin) as
     /// `not_a_frontend`, and declares a `viewport` meta tag and
-    /// `color-scheme`, closing PMS-703's F19/F20 for this page too.
+    /// `color-scheme`, closing the F19/F20 page-shell gap for this page too.
     #[test]
     fn html_declares_the_shared_page_shell() {
         let html = renderer_html::render_html(&collect());
@@ -856,7 +856,7 @@ mod tests {
         assert!(html.contains("max-width:64rem"));
     }
 
-    /// PMS-1629: the body's `color-scheme: light dark` makes a dark browser
+    /// The body's `color-scheme: light dark` makes a dark browser
     /// paint a near-black canvas, so the embedded `style.css` rules that set
     /// a `color` or `background` must pair a dark-mode value with
     /// `light-dark()`, not a fixed light-mode one, or they go unreadable
