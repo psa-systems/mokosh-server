@@ -40,7 +40,7 @@ pub fn audit_routes(service: AuditService) -> Router {
 /// Per-record change history. Unlike `/audit-log` this is open to any
 /// authenticated tenant member (not just admins) but is tenant-scoped and
 /// limited to the whitelisted entity types, so a user can review the edit
-/// history of a record they can already see (PMS-182/184/185) without gaining
+/// history of a record they can already see without gaining
 /// the full tenant audit trail. An unknown entity type is a 404.
 // SPEC-5.519, SPEC-5.520: any member, whitelisted types only, tenant-scoped.
 async fn list_entity_history(
@@ -86,7 +86,7 @@ async fn list_audit_log(
     )))
 }
 
-/// PMS-455: tenant-scoped CSV export of the audit log. Same admin gate
+/// Tenant-scoped CSV export of the audit log. Same admin gate
 /// and same filter envelope as `list_audit_log`, but instead of a
 /// paginated JSON page we stream every matching row as CSV with a
 /// `text/csv` content-type and a `Content-Disposition: attachment`
@@ -105,7 +105,7 @@ async fn export_audit_log_csv(
     filter.validate()?;
     // SPEC-5.518: intended 50,000-row ceiling.
     //
-    // PMS-1659 F1: the former `PaginationParams { per_page: 50_000 }`
+    // The former `PaginationParams { per_page: 50_000 }`
     // hit `PaginationParams::limit()`'s MAX_PER_PAGE=100 clamp, so the
     // export silently returned at most 100 rows. Use the service's
     // dedicated export path, which bypasses the page clamp but still
