@@ -77,14 +77,14 @@ async fn list_contracts(
     pagination.reject_unsupported_sort()?;
     use axum::response::IntoResponse;
     f.validate()?;
-    // PMS-935: dual-plane sweep. Staff branch keeps the pre-sweep
-    // RequireContracts + RequireFinance role gate via
-    // `assert_staff_contracts_finance`; contact branch loads the
-    // effective `contracts:read` capability from `portal_roles` per
-    // request and forces the filter's `company_id` to the session's
-    // Company so a spoofed query param cannot widen visibility.
-    // PMS-1061: the contact arm answers with `ContactContractResponse`,
-    // the customer's projection, never the staff type.
+    // Dual-plane sweep. Staff branch keeps the pre-sweep RequireContracts
+    // + RequireFinance role gate via `assert_staff_contracts_finance`;
+    // contact branch loads the effective `contracts:read` capability
+    // from `portal_roles` per request and forces the filter's
+    // `company_id` to the session's Company so a spoofed query param
+    // cannot widen visibility. The contact arm answers with
+    // `ContactContractResponse`, the customer's projection, never the
+    // staff type.
     let tenant = caller.tenant();
     match &caller {
         CallerContext::Staff(auth) => assert_staff_contracts_finance(auth)?,
@@ -132,11 +132,11 @@ async fn get_contract(
     Path(id): Path<Uuid>,
 ) -> AppResult<axum::response::Response> {
     use axum::response::IntoResponse;
-    // PMS-935: contact-plane callers 404 (not 403) on a foreign
-    // Company's contract so a probe cannot confirm existence. Staff
-    // callers keep the pre-sweep RequireContracts + RequireFinance
-    // role gate via `assert_staff_contracts_finance`. PMS-1061: a
-    // contact gets `ContactContractResponse`, never the staff type.
+    // Contact-plane callers 404 (not 403) on a foreign Company's
+    // contract so a probe cannot confirm existence. Staff callers keep
+    // the pre-sweep RequireContracts + RequireFinance role gate via
+    // `assert_staff_contracts_finance`. A contact gets
+    // `ContactContractResponse`, never the staff type.
     let tenant = caller.tenant();
     match &caller {
         CallerContext::Staff(auth) => assert_staff_contracts_finance(auth)?,
@@ -157,13 +157,13 @@ async fn get_contract(
 }
 
 // SPEC-13.1300
-/// PMS-935: reproduce the RequireContracts + RequireFinance staff
-/// gate inline for the dual-plane read handlers. The module gate
-/// piece (RequireContracts) is intentionally dropped from the swept
-/// endpoints so contact callers with `contracts:read` reach them
-/// regardless of whether the tenant has the contracts module
-/// toggled on for staff: portal capability is the authorization
-/// signal here, not the tenant's staff-side module enablement.
+/// Reproduce the RequireContracts + RequireFinance staff gate inline
+/// for the dual-plane read handlers. The module gate piece
+/// (RequireContracts) is intentionally dropped from the swept endpoints
+/// so contact callers with `contracts:read` reach them regardless of
+/// whether the tenant has the contracts module toggled on for staff:
+/// portal capability is the authorization signal here, not the tenant's
+/// staff-side module enablement.
 fn assert_staff_contracts_finance(auth: &crate::modules::auth::AuthState) -> AppResult<()> {
     let user = auth.user.as_ref().ok_or(AppError::Unauthorized)?;
     let role = user.role.as_str();
