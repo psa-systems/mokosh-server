@@ -1,4 +1,4 @@
-//! MAPPS-617 (mokosh-branding prompt 001): tenant + Company brand merge.
+//! Tenant + Company brand merge.
 //!
 //! The contact portal paints an `EffectiveBranding` for a given
 //! (tenant, company) tuple. The rule is a per-field
@@ -10,7 +10,7 @@
 //! The resolver is a pure function so the plumbing can unit-test it
 //! without a DB, and so the sqlx service methods that hand it (tenant,
 //! company) tuples stay free of merge policy. Callers are the
-//! contact-portal `/host` handler (MAPPS-617 changes) and the three
+//! contact-portal `/host` handler and the three
 //! contact-auth endpoints (`login`, `refresh`, `me`) that fold
 //! `EffectiveBranding` into their existing response bodies.
 
@@ -87,7 +87,7 @@ pub fn effective_branding(tenant: &TenantBranding, company: &CompanyBranding) ->
     }
 }
 
-/// MAPPS-807: the brand a CUSTOMER is shown, which always names the MSP.
+/// The brand a CUSTOMER is shown, which always names the MSP.
 ///
 /// [`effective_branding`] carries a name only when somebody typed one into the
 /// optional `display_name` / `company_name` fields, and the client falls back
@@ -225,18 +225,17 @@ mod tests {
         assert_eq!(out.support_email.as_deref(), Some("help@acme.example"));
     }
 
-    /// PMS-1197: `EffectiveBranding` is the merge of `TenantBranding` and
+    /// `EffectiveBranding` is the merge of `TenantBranding` and
     /// `CompanyBranding`, and both are written through
     /// `validate_branding_patch` / `validate_company_branding_patch`
-    /// (`crate::modules::tenants::branding`). A field read here that table
-    /// has never validated is a key a third branding surface could write
-    /// unchecked and have it show up in what a client is shown, which is
-    /// exactly the regression this issue closes.
+    /// (`crate::modules::tenants::branding`). A field read here that
+    /// table has never validated is a key a third branding surface could
+    /// write unchecked and have it show up in what a client is shown.
     ///
-    /// PMS-1443: `accent_color` is deliberately omitted. The alias is no
-    /// longer a writable key - the patch validator rejects it - but legacy
-    /// rows that still carry one are read as a `secondary_color` fallback
-    /// so the colour does not vanish on upgrade.
+    /// `accent_color` is deliberately omitted. The alias is no longer a
+    /// writable key - the patch validator rejects it - but legacy rows
+    /// that still carry one are read as a `secondary_color` fallback so
+    /// the colour does not vanish on upgrade.
     #[test]
     fn every_field_effective_branding_reads_is_a_known_branding_key() {
         use crate::modules::tenants::branding::KNOWN_KEYS;
@@ -265,7 +264,7 @@ mod tests {
         }
     }
 
-    /// MAPPS-807: with no name configured anywhere, a customer sees the
+    /// With no name configured anywhere, a customer sees the
     /// organization's name - the one its emails already use - rather than
     /// nothing, which the client rendered as the vendor's product name.
     #[test]
