@@ -1,4 +1,4 @@
-//! Local (legacy HS256 bearer) auth provider adapter (PMS-981).
+//! Local (legacy HS256 bearer) auth provider adapter.
 //!
 //! An adapter over [`crate::modules::auth::middleware`] and
 //! [`crate::modules::auth::service::AuthService`]. Like
