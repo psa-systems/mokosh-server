@@ -8,9 +8,9 @@
 //!   staff looking at their own systems.
 //!
 //! parity record 2026-11-17: `/reports/status/backup-success-rate`
-//! and `/reports/status/uptime` have no SPA caller today. PMS-797
-//! ships the server plane first (schema, service, routes, retention
-//! worker, integration tests) so the SPA reports screens can build
+//! and `/reports/status/uptime` have no SPA caller today. The server
+//! plane shipped first (schema, service, routes, retention worker,
+//! integration tests) so the SPA reports screens can build
 //! against a stable surface; those screens are filed under the same
 //! ticket and land separately. Remove a route from this list when it
 //! ships a SPA caller. The `/status/companies/{company_id}/backup`
@@ -128,7 +128,7 @@ async fn ingest_status(
         return Err(AppError::Unauthorized);
     }
 
-    // PMS-1666 F8: `IngestStatusRequest.system_name` carries
+    // `IngestStatusRequest.system_name` carries
     // `#[validate(length(min = 1, max = 255))]` but no code path
     // called `.validate()`, so an empty or oversized name was stored.
     // Validate AFTER the HMAC check, so a validation 422 is never an

@@ -3,7 +3,7 @@
 //! This is today's behaviour with the location factored out. The crypto is the
 //! same `crate::utils::crypto` pair every per-feature column already used, and
 //! the key is the same host `ENCRYPTION_KEY`, so a deployment that configures
-//! nothing keeps exactly the storage properties it had (PMS-967).
+//! nothing keeps exactly the storage properties it had.
 
 use async_trait::async_trait;
 

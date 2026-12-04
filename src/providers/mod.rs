@@ -1,4 +1,4 @@
-//! Provider status collection and reporting (PMS-989).
+//! Provider status collection and reporting.
 //!
 //! Mokosh selects a provider per capability (configuration, tenant secrets,
 //! app-tier secrets, storage, authentication, email) and until now nothing
