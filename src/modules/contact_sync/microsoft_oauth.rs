@@ -1,4 +1,4 @@
-//! MAPPS-1101: the Microsoft 365 OAuth client this integration needs.
+//! The Microsoft 365 OAuth client this integration needs.
 //!
 //! Shape mirrors [`crate::modules::contact_sync::oauth`] (Google) so a reader
 //! familiar with one reads the other without surprises: PKCE with S256, a
@@ -22,8 +22,8 @@
 //! endpoints is what makes that work: any Microsoft tenant can sign in
 //! against an app registered as `accountsInAnyOrg`. The alternative is
 //! each MSP registering their own Entra app in Azure, which is the
-//! operationally hostile shape the Google side (PMS-1430) explicitly
-//! rejected and the same posture applies here.
+//! operationally hostile shape the Google side explicitly rejected
+//! and the same posture applies here.
 //!
 //! # What is a secret and where it lives
 //!
@@ -49,7 +49,7 @@ use super::oauth::{Pkce, TokenError};
 ///
 /// Fixed, and from operator configuration rather than tenant input, so
 /// deliberately not screened by `utils::net::guard_outbound_url`, the same
-/// exemption the Stripe API base has (PMS-805).
+/// exemption the Stripe API base has.
 const AUTH_ENDPOINT: &str = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
 const TOKEN_ENDPOINT: &str = "https://login.microsoftonline.com/common/oauth2/v2.0/token";
 const USERINFO_ENDPOINT: &str = "https://graph.microsoft.com/oidc/userinfo";
@@ -73,7 +73,7 @@ pub const SCOPES: &[&str] = &[CONTACTS_READ, "offline_access", "openid", "email"
 /// exchange is not a granted scope.
 pub const CONTACTS_READ: &str = "Contacts.Read";
 
-/// Whether a granted scope string covers reading contacts (MAPPS-1101).
+/// Whether a granted scope string covers reading contacts.
 ///
 /// The token response's `scope` is space-delimited and unordered, so it is
 /// split rather than compared. The read-write `Contacts.ReadWrite` counts
