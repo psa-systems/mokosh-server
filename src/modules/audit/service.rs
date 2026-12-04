@@ -31,13 +31,13 @@ impl AuditService {
         self.list_with_limit(tenant_id, filter, limit, offset).await
     }
 
-    /// PMS-1659 F1: bounded ceiling for the CSV export, so the SPEC-5.518
+    /// Bounded ceiling for the CSV export, so the SPEC-5.518
     /// 50,000-row cap is honoured end-to-end. A defensive ceiling;
     /// CSV_EXPORT_MAX is the ONE value both the handler builds its cap
     /// around AND the service enforces downstream.
     pub const CSV_EXPORT_MAX: u32 = 50_000;
 
-    /// PMS-1659 F1: bypass `PaginationParams::limit()`'s 100-row clamp
+    /// Bypass `PaginationParams::limit()`'s 100-row clamp
     /// for the CSV export. The clamp is right for the SPA (SPEC-4.49),
     /// wrong for an operator download whose documented cap is 50k.
     /// Keeping the SQL path identical to [`Self::list`] by sharing its
@@ -68,7 +68,7 @@ impl AuditService {
         // the count query has neither. A previous version started filters at
         // $3, colliding with `OFFSET $3` and binding more values than the
         // statement declared, which 500'd whenever a filter was present
-        // (PMS-178).
+        // (prior regression).
         // Columns are referenced with the `al.` table alias to disambiguate
         // them from the `users u` JOIN added below; bare `user_id` etc.
         // would be ambiguous on the data query (users has its own `id`).
@@ -224,7 +224,7 @@ impl AuditService {
             .filter_map(|r| r.user_id)
             .collect();
         crate::utils::unresolved_person::log_unresolved_person_names("audit.list", &unresolved);
-        // PMS-1491: `entity_name`'s CASE expression resolves a person's name
+        // `entity_name`'s CASE expression resolves a person's name
         // for the audited *entity* on the `auth` and `contacts` branches
         // (see the query above); every other `entity_type` falls through to
         // ELSE NULL by design, which is not a failed lookup, so this is
@@ -250,13 +250,13 @@ impl AuditService {
     /// reads only `audit_log` rows whose `entity_id` matches, so it is safe
     /// to expose to non-admins for the whitelisted entity types
     /// (`HISTORY_ENTITY_TYPES`). Powers the detail-page change-history feeds
-    /// in PMS-182 (tickets), PMS-184 (tasks) and projects.
+    /// across tickets, tasks and projects.
     ///
-    /// One record's history also carries its children's (PMS-974): a
+    /// One record's history also carries its children's: a
     /// ticket's includes the `ticket_notes` rows whose snapshot names the
     /// ticket, minus their `create` rows, because the note itself is the
     /// record of its creation and the journal already shows it. Before this
-    /// a note edit was audited (PMS-931) but nothing a technician could open
+    /// a note edit was audited but nothing a technician could open
     /// showed it, so "with an audit log entry" was true only at the table.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_entity_history(
@@ -320,7 +320,7 @@ impl AuditService {
     }
 }
 
-/// The rows one record's history is made of (PMS-974): its own, plus its
+/// The rows one record's history is made of: its own, plus its
 /// children's for the one parent-child pair that has one. `$1` tenant, `$2`
 /// entity type, `$3` entity id, `$4` the same id as text. Shared by the count
 /// and the page so the two cannot disagree about what is in the list. The
@@ -340,8 +340,8 @@ const HISTORY_WHERE: &str = "al.tenant_id = $1 AND ( \
 /// per-record endpoint. Restricting the set keeps that endpoint from exposing
 /// audit trails for sensitive entities (billing, auth) that a technician
 /// should not browse, while covering the record types whose detail pages
-/// surface a change history (PMS-182/184/185). `kb_articles` joined in
-/// PMS-1126, when its update, restore and delete started writing rows.
+/// surface a change history. `kb_articles` joined later,
+/// when its update, restore and delete started writing rows.
 // SPEC-5.519: the whitelist behind the 404 for other types.
 pub const HISTORY_ENTITY_TYPES: &[&str] =
     &["tickets", "tasks", "projects", "assets", "kb_articles"];
@@ -360,7 +360,7 @@ const HISTORY_NOISE_FIELDS: &[&str] = &[
 /// snapshots, noise columns removed and sorted by field name for a stable
 /// display order. An empty result (e.g. a create with no `old_values`) means
 /// the action label alone carries the information. Shared by the history read
-/// path and the asset audit writer (PMS-204).
+/// path and the asset audit writer.
 // SPEC-5.523: noise columns dropped, sorted by field, keys only in old are not reported.
 pub fn field_changes(
     old: &Option<serde_json::Value>,
@@ -387,10 +387,10 @@ pub fn field_changes(
 
 /// True when the only meaningful difference between two row snapshots is a
 /// `description` whose change is solely GFM task-list marker flips
-/// (`[ ]` <-> `[x]`). Toggling a rendered checkbox (PMS-348) rewrites the
+/// (`[ ]` <-> `[x]`). Toggling a rendered checkbox rewrites the
 /// description with a flipped marker; that "checklist toggle" is a state
 /// change, not a content edit, so callers skip writing an audit entry for it
-/// (PMS-349) to keep the change history free of checkbox noise. Any other
+/// to keep the change history free of checkbox noise. Any other
 /// changed field, a non-marker text change, or adding/removing the description
 /// (null <-> text) makes this `false`, so the edit is audited normally.
 // SPEC-5.525: checkbox flips alone are not an audited edit.
@@ -426,8 +426,8 @@ fn normalize_task_markers(s: &str) -> String {
 /// pass through with just the underscore-to-space step. Applied at the history
 /// read boundary so the stored audit rows keep the exact column that changed
 /// while the SPA (which only capitalises for display) stops rendering the raw
-/// `_id` suffix as `Status id` / `Priority id` / `Assigned to id` (PMS-370,
-/// follow-up to PMS-359). Centralising it here means any future FK field
+/// `_id` suffix as `Status id` / `Priority id` / `Assigned to id`.
+/// Centralising it here means any future FK field
 /// inherits the cleanup without a client change.
 // SPEC-5.524: strip one trailing `_id`, underscores to spaces.
 fn humanize_field(field: &str) -> String {
@@ -452,7 +452,7 @@ impl From<HistoryRow> for EntityHistoryEntry {
         // Humanise the column name at the read boundary: the stored audit rows
         // keep the exact column (`status_id`, `priority_id`, `assigned_to_id`)
         // for fidelity, but the history feed renders the FK suffix stripped so
-        // the SPA shows `Status` / `Priority` / `Assigned to` (PMS-370).
+        // the SPA shows `Status` / `Priority` / `Assigned to`.
         // SPEC-5.524: humanized names; changed_fields mirrors changes.
         let changes: Vec<FieldChange> = field_changes(&r.old_values, &r.new_values)
             .into_iter()
@@ -564,7 +564,7 @@ mod tests {
 
     #[test]
     fn humanize_field_strips_fk_suffix_and_underscores() {
-        // PMS-370: the inline-editor FK columns lose their `_id` suffix.
+        // The inline-editor FK columns lose their `_id` suffix.
         assert_eq!(humanize_field("status_id"), "status");
         assert_eq!(humanize_field("priority_id"), "priority");
         assert_eq!(humanize_field("assigned_to_id"), "assigned to");
