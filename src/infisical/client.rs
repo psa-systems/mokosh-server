@@ -66,10 +66,10 @@ impl InfisicalClient {
 
     /// The same construction without the `async`.
     ///
-    /// Nothing here awaits: authentication happens on the first API call, so
-    /// `new` was only ever async by signature. PMS-968 needs a client from
-    /// `create_api_router`, which is sync, so the body moved here and `new`
-    /// delegates rather than every existing caller changing.
+    /// Nothing here awaits: authentication happens on the first API call,
+    /// so `new` was only ever async by signature. A sync caller
+    /// (`create_api_router`) needs a client, so the body moved here and
+    /// `new` delegates rather than every existing caller changing.
     // SPEC-3.27: base_url has any trailing slash stripped exactly once at
     // construction, so route building never produces a doubled slash.
     pub fn connect(base_url: &str, client_id: &str, client_secret: &str) -> Result<Self, AppError> {
@@ -328,7 +328,7 @@ impl InfisicalClient {
     }
 
     // ========================================================================
-    // PMS-967: secrets. Until this, the client could speak to Infisical about
+    // Secrets. Until this, the client could speak to Infisical about
     // anything EXCEPT the thing Infisical is for: `get`/`post`/`patch`/`delete`
     // were generic verbs used only by the first-run bootstrap, and no server
     // process ever constructed the client at all. The bootstrap has always
