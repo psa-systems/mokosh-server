@@ -1,11 +1,11 @@
-//! The file configuration provider (PMS-987): read declared keys out of a
+//! The file configuration provider: read declared keys out of a
 //! directory named by `CONFIG_FILE_DIR`, one file per key.
 //!
 //! The intended shape is a directory managed by the operator's own tooling
 //! (SOPS, SealedSecrets, an Ansible role, `just dev`'s own generator). One
 //! file per declared key, named after the key ([`ConfigKey::name`]), because
 //! a Kubernetes Secret volume-mounts that way and the migrate tooling
-//! (PMS-1012) will emit that shape directly. Contents are the value, trimmed
+//! will emit that shape directly. Contents are the value, trimmed
 //! of a single trailing newline the way an editor leaves one.
 //!
 //! Two shapes of absence are both silent, and deliberately so:
@@ -62,8 +62,8 @@ impl FileProvider {
     ///
     /// Direct env read (not through [`crate::config::get`]) because the
     /// directory is a construction input for THIS provider, which is the
-    /// PMS-1009 rule for a provider of record. `src/config/guard.rs`
-    /// documents the exemption.
+    /// provider-of-record rule. `src/config/guard.rs` documents the
+    /// exemption.
     // reads CONFIG_FILE_DIR directly as the provider's own
     // construction input, per the guard.rs provider-of-record exemption.
     // SPEC-6.19: unset or blank CONFIG_FILE_DIR is silent enablement, not an error.
@@ -212,7 +212,7 @@ impl ConfigProvider for FileProvider {
         )
     }
 
-    /// PMS-1012: write `value` into the per-key file under the root.
+    /// Write `value` into the per-key file under the root.
     ///
     /// The root has to exist for a write to have anywhere to go. A file
     /// provider built from an unset or non-directory `CONFIG_FILE_DIR`
@@ -261,7 +261,7 @@ impl ConfigProvider for FileProvider {
     }
 
     // SPEC-6.21
-    /// PMS-1012: remove the per-key file. Absence is not an error.
+    /// Remove the per-key file. Absence is not an error.
     async fn delete(&self, key: &str) -> AppResult<()> {
         if registry::tier_of(key) == Some(Tier::Bootstrap) {
             return Err(AppError::Configuration(format!(
