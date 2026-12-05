@@ -33,19 +33,19 @@ pub fn kb_routes(service: KbService) -> Router {
         service: Arc::new(service),
     };
     Router::new()
-        // Categories (PMS-81)
+        // Categories
         .route("/kb/categories", get(list_categories).post(create_category))
         .route(
             "/kb/categories/{id}",
             put(update_category).delete(delete_category),
         )
-        // Articles (PMS-82) + versions (PMS-83)
+        // Articles + versions
         .route("/kb/articles", get(list_articles).post(create_article))
         .route(
             "/kb/articles/{id}",
             get(get_article).put(update_article).delete(delete_article),
         )
-        // PMS-922: the author's in-progress text. Deliberately its own
+        // The author's in-progress text. Deliberately its own
         // resource rather than a flag on the article PUT: `update_article`
         // snapshots a version on every call, so autosaving through it would
         // append a revision per interval and bury the real edits.
@@ -54,12 +54,12 @@ pub fn kb_routes(service: KbService) -> Router {
             get(get_draft).put(save_draft).delete(delete_draft),
         )
         .route("/kb/articles/{id}/versions", get(list_article_versions))
-        // Restore a prior version as a new monotonic version (PMS-83).
+        // Restore a prior version as a new monotonic version.
         .route(
             "/kb/articles/{id}/versions/{version_number}/restore",
             post(restore_article_version),
         )
-        // Feedback votes (PMS-84). Tenant-scoped, one vote per user
+        // Feedback votes. Tenant-scoped, one vote per user
         // account, mutually exclusive (helpful XOR not_helpful) and
         // toggleable: POST records / toggles the caller's vote and
         // returns the recomputed tallies plus the caller's resulting
@@ -72,14 +72,14 @@ pub fn kb_routes(service: KbService) -> Router {
         .route("/kb/articles/{id}/helpful", post(mark_helpful))
         .route("/kb/articles/{id}/not_helpful", post(mark_not_helpful))
         .route("/kb/articles/{id}/vote", get(get_article_vote))
-        // PMS-485: "Top ticket-driving articles" widget on the KB
+        // "Top ticket-driving articles" widget on the KB
         // landing page. Tenant-scoped GROUP BY over tickets joined
-        // to kb_articles on the PMS-452 `source_kb_article_id` FK.
+        // to kb_articles on the `source_kb_article_id` FK.
         .route(
             "/kb/top-ticket-driving-articles",
             get(list_top_ticket_driving_articles),
         )
-        // PMS-732: what the tracked time says this article's request type
+        // What the tracked time says this article's request type
         // actually takes. A sub-resource rather than a field on the article
         // response, so it is never a sometimes-populated key: computing it for
         // every row of a list would join the whole time table, and a field
@@ -89,11 +89,11 @@ pub fn kb_routes(service: KbService) -> Router {
             "/kb/articles/{id}/measured-duration",
             get(article_measured_duration),
         )
-        // PMS-1127: the tickets that reference this article, by either FK.
+        // The tickets that reference this article, by either FK.
         // A read over columns that already exist; the panel that shows
         // whether an article is load-bearing needs no new plumbing.
         .route("/kb/articles/{id}/tickets", get(list_article_tickets))
-        // PMS-1128: staff discussion on an article. Every route here is
+        // Staff discussion on an article. Every route here is
         // behind RequireKnowledgeBase and nothing else: any staff role may
         // comment (the ticket-note rule), and a contact bearer never
         // satisfies the gate, which is the whole of the permissions model
@@ -108,7 +108,7 @@ pub fn kb_routes(service: KbService) -> Router {
         )
         .route("/kb/comments/{id}/resolve", post(resolve_comment))
         .route("/kb/comments/{id}/unresolve", post(unresolve_comment))
-        // PMS-1082: the three reads above (`GET /kb/categories`,
+        // The three reads above (`GET /kb/categories`,
         // `GET /kb/articles`, `GET /kb/articles/{id}`) are dual-plane
         // (`RequireCallerContext`): a contact holding `kb:read` gets the
         // published, Company-visible slice through them, which is what
@@ -127,7 +127,7 @@ async fn list_categories(
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<KbCategoryResponse>>> {
     pagination.reject_unsupported_sort()?;
-    // PMS-1082: a contact with `kb:read` sees the non-internal
+    // A contact with `kb:read` sees the non-internal
     // categories; staff keep the module gate they had.
     let tenant = caller.tenant();
     let (items, total) = match &caller {
@@ -150,12 +150,12 @@ async fn list_categories(
 }
 
 // SPEC-15.1114
-/// PMS-1082: the staff arm of a dual-plane KB read keeps exactly the
+/// The staff arm of a dual-plane KB read keeps exactly the
 /// surface `RequireKnowledgeBase` gave it: an authenticated staff
 /// user AND the tenant's `knowledge_base` module on, else the same
 /// 404 the extractor answers. The contact arm deliberately does not
 /// consult the module flag: `kb:read` on the contact's role is the
-/// authorization signal there (the PMS-935 rule), and the flag is
+/// authorization signal there (the contact-plane rule), and the flag is
 /// the MSP's staff-side toggle.
 async fn assert_staff_kb_enabled(
     auth: &crate::modules::auth::AuthState,
@@ -219,11 +219,11 @@ async fn list_articles(
     pagination.reject_unsupported_sort()?;
     use axum::response::IntoResponse;
     f.validate()?;
-    // PMS-1082: dual-plane. The contact arm requires `kb:read`
+    // Dual-plane. The contact arm requires `kb:read`
     // (DB-loaded per request, the JWT `caps` claim is UI-only) and is
     // scoped by the session's Company to the published, visible slice;
     // its `status` and `visibility` params are ignored by the service.
-    // PMS-1061: it answers with `ContactKbArticleResponse`, never the
+    // It answers with `ContactKbArticleResponse`, never the
     // staff type.
     let tenant = caller.tenant();
     Ok(match &caller {
@@ -276,7 +276,7 @@ async fn get_article(
     Path(id): Path<Uuid>,
 ) -> AppResult<axum::response::Response> {
     use axum::response::IntoResponse;
-    // PMS-1082: a contact reads through `get_portal_article`, whose
+    // A contact reads through `get_portal_article`, whose
     // WHERE clause carries the visibility rule, so an internal
     // article, a draft and another Company's `client_specific`
     // article all 404 exactly as an unknown id does, and the staff
@@ -347,7 +347,7 @@ async fn update_article(
 }
 
 // SPEC-15.1130
-/// PMS-922: upsert the caller's draft.
+/// Upsert the caller's draft.
 ///
 /// `RequireManager` like the article PUT it is a draft of: a draft is
 /// in-progress editing, so whoever can save can draft, and nobody else can use
@@ -426,7 +426,7 @@ async fn list_article_versions(
 }
 
 // SPEC-15.1132
-/// PMS-1126: `RequireManager` like the article PUT it is a form of. Before
+/// `RequireManager` like the article PUT it is a form of. Before
 /// this the route carried only the module gate, so a technician who could
 /// not edit an article could still rewrite it to any past version. Takes an
 /// optional `{ "change_note" }` (an absent or empty body is `{}`) and
@@ -514,7 +514,7 @@ async fn list_top_ticket_driving_articles(
 }
 
 // SPEC-15.1136
-/// PMS-1127: staff only, like every KB read that is not one of the three
+/// Staff only, like every KB read that is not one of the three
 /// dual-plane ones; a contact bearer never satisfies `RequireKnowledgeBase`.
 async fn list_article_tickets(
     State(s): State<KbRouterState>,
@@ -535,7 +535,7 @@ async fn list_article_tickets(
 }
 
 // SPEC-15.1140
-/// PMS-1128: roots with their replies, oldest first.
+/// Roots with their replies, oldest first.
 async fn list_comments(
     State(s): State<KbRouterState>,
     RequireKnowledgeBase { user: u, .. }: RequireKnowledgeBase,
