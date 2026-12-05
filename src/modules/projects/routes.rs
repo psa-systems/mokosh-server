@@ -38,9 +38,9 @@ pub fn projects_routes(service: ProjectsService) -> Router {
         service: Arc::new(service),
     };
     Router::new()
-        // PMS-53 projects
+        // Projects
         .route("/projects", get(list_projects).post(create_project))
-        // PMS-894: before `/projects/{id}`, though axum matches a static
+        // Before `/projects/{id}`, though axum matches a static
         // segment ahead of a dynamic one either way. Kept adjacent to the list
         // it summarises rather than filed with the phase routes below.
         .route("/projects/summary", get(project_summary))
@@ -48,7 +48,7 @@ pub fn projects_routes(service: ProjectsService) -> Router {
             "/projects/{id}",
             get(get_project).put(update_project).delete(delete_project),
         )
-        // PMS-54 phases
+        // Phases
         .route(
             "/projects/{id}/phases",
             get(list_project_phases).post(create_project_phase),
@@ -57,7 +57,7 @@ pub fn projects_routes(service: ProjectsService) -> Router {
             "/phases/{phase_id}",
             put(update_project_phase).delete(delete_project_phase),
         )
-        // PMS-55 task statuses
+        // Task statuses
         .route(
             "/task-statuses",
             get(list_task_statuses).post(create_task_status),
@@ -66,7 +66,7 @@ pub fn projects_routes(service: ProjectsService) -> Router {
             "/task-statuses/{id}",
             put(update_task_status).delete(delete_task_status),
         )
-        // PMS-322 project types
+        // Project types
         .route(
             "/project-types",
             get(list_project_types).post(create_project_type),
@@ -75,7 +75,7 @@ pub fn projects_routes(service: ProjectsService) -> Router {
             "/project-types/{id}",
             put(update_project_type).delete(delete_project_type),
         )
-        // PMS-56 tasks
+        // Tasks
         .route(
             "/projects/{id}/tasks",
             get(list_project_tasks).post(create_task),
@@ -84,7 +84,7 @@ pub fn projects_routes(service: ProjectsService) -> Router {
             "/tasks/{id}",
             get(get_task).put(update_task).delete(delete_task),
         )
-        // PMS-57 task dependencies
+        // Task dependencies
         .route(
             "/tasks/{id}/depends-on/{other}",
             post(add_dep).delete(remove_dep),
@@ -101,11 +101,11 @@ async fn list_projects(
 ) -> AppResult<axum::response::Response> {
     use axum::response::IntoResponse;
     f.validate()?; // SPEC-7.416: status/q length caps enforced before the query runs
-                   // PMS-935: dual-plane sweep. Contact callers must hold
+                   // Dual-plane sweep. Contact callers must hold
                    // `projects:read`; server stamps `company_id` from the session
                    // so a spoofed query param cannot widen visibility. Projects
                    // with a NULL `company_id` (staff-side house projects) are
-                   // implicitly excluded from the contact view. PMS-1061: the contact
+                   // implicitly excluded from the contact view. The contact
                    // arm answers with `ContactProjectResponse`, the customer's
                    // projection, never the staff type.
     let tenant = caller.tenant();
@@ -134,7 +134,7 @@ async fn list_projects(
     })
 }
 
-/// PMS-894: tenant-wide project totals, so the SPA's list page can render its
+/// Tenant-wide project totals, so the SPA's list page can render its
 /// stat cards without fetching every project to add them up.
 async fn project_summary(
     State(s): State<ProjectsRouterState>,
@@ -163,9 +163,9 @@ async fn get_project(
     Path(id): Path<Uuid>,
 ) -> AppResult<axum::response::Response> {
     use axum::response::IntoResponse;
-    // PMS-935: contact-plane callers 404 on a foreign Company's
+    // Contact-plane callers 404 on a foreign Company's
     // project (or a house project with a NULL company_id) so a probe
-    // cannot confirm existence. PMS-1061: a contact gets
+    // cannot confirm existence. A contact gets
     // `ContactProjectResponse`, never the staff type.
     let tenant = caller.tenant();
     match &caller {
@@ -187,7 +187,7 @@ async fn get_project(
     })
 }
 
-/// PMS-935: baseline "must be authenticated staff" check inlined
+/// Baseline "must be authenticated staff" check inlined
 /// alongside the dual-plane read handlers. Reads used to sit behind
 /// `RequireProjects` (module gate + auth); the sweep drops the
 /// module-gate piece so contact callers with `projects:read` reach
@@ -332,7 +332,7 @@ async fn delete_task_status(
     s.service.delete_task_status(u.tenant(), id).await
 }
 
-// PMS-322 project types. Reads need only project access; mutations are
+// Project types. Reads need only project access; mutations are
 // admin-gated, mirroring task-statuses.
 async fn list_project_types(
     State(s): State<ProjectsRouterState>,
