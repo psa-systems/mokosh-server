@@ -1,24 +1,24 @@
-//! The feature-toggle surfaces (PMS-1414): the operator's list and flip, and the
+//! The feature-toggle surfaces: the operator's list and flip, and the
 //! public probe every client reads.
 //!
 //! The admin collection `/settings/feature-toggles` has a SPA caller
 //! (admin features page). The per-key flip and the public probe do
 //! not yet.
 //!
-//! Exempted paths (named per MAPPS-1083, so the guard scopes this record to
+//! Exempted paths (listed explicitly, so the guard scopes this record to
 //! only the routes the comment lists):
 //!   - `/settings/feature-toggles/{key}`
 //!   - `/config`
 //!
 //! ## Why `/settings/feature-toggles` and not `/admin/feature-toggles`
 //!
-//! PMS-1414 says to match bunyip's `/v1/admin/feature-toggles` and to revise only
-//! if mokosh's route conventions differ. They do. mokosh has no `/admin` nest:
-//! its deployment-wide settings live under `/settings/*` behind
-//! [`DeploymentOperator`] (PMS-1280), which is where the email relay and the
-//! product name already are, and a feature toggle is the same kind of thing. A
-//! second convention for one tier of settings is the drift this repository spends
-//! its guards avoiding.
+//! The spec says to match bunyip's `/v1/admin/feature-toggles` and to
+//! revise only if mokosh's route conventions differ. They do. mokosh has
+//! no `/admin` nest: its deployment-wide settings live under `/settings/*`
+//! behind [`DeploymentOperator`], which is where the email relay and the
+//! product name already are, and a feature toggle is the same kind of
+//! thing. A second convention for one tier of settings is the drift this
+//! repository spends its guards avoiding.
 //!
 //! ## Why the operator gate and not `RequireAdmin`
 //!
