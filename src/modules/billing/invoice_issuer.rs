@@ -1,13 +1,13 @@
-//! MAPPS-1099 Phase 1 groundwork for the invoice-issuer dispatch.
+//! Phase 1 groundwork for the invoice-issuer dispatch.
 //!
 //! Phase 1 (this module + the schema it leans on) names the provider
 //! vocabulary that every later phase shares. The actual OAuth 2.0 clients
 //! for Xero and QuickBooks land in Phase 1b and Phase 1c; the
 //! `InvoiceIssuer` trait that routes between the local path and an
-//! external provider lands in Phase 2 (per MAPPS-1099). None of that
-//! writes code the HTTP surface advertises today, so this module stays
-//! vocabulary-only on purpose: no stub methods, no NotImplemented returns,
-//! and no handler mounts.
+//! external provider lands in Phase 2. None of that writes code the HTTP
+//! surface advertises today, so this module stays vocabulary-only on
+//! purpose: no stub methods, no NotImplemented returns, and no handler
+//! mounts.
 //!
 //! The schema half (migration 278) added `external_provider`,
 //! `external_invoice_id` and `external_number` to `invoices`. Phase 1
@@ -20,10 +20,10 @@ use serde::{Deserialize, Serialize};
 use crate::utils::error::{AppError, AppResult};
 
 // SPEC-13.1000: closed provider set
-/// The set of external invoice-issuer providers Mokosh will delegate to
-/// (MAPPS-1099). The string form is what the `invoices.external_provider`
-/// column stores and what `integrations.provider` carries, so the two
-/// join on a plain equality.
+/// The set of external invoice-issuer providers Mokosh will delegate
+/// to. The string form is what the `invoices.external_provider` column
+/// stores and what `integrations.provider` carries, so the two join on
+/// a plain equality.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum InvoiceProviderKind {
@@ -63,7 +63,7 @@ pub struct ExternalInvoiceRef {
     pub external_number: String,
 }
 
-/// What a provider gave back after issuing a credit note (PMS-1546).
+/// What a provider gave back after issuing a credit note.
 ///
 /// Three fields like [`ExternalInvoiceRef`] rather than the bill's one,
 /// and for the same reason that one has three: a credit note is a
@@ -76,7 +76,7 @@ pub struct ExternalCreditNoteRef {
     pub external_number: String,
 }
 
-/// What a provider gave back for a bill it now holds (MAPPS-1155).
+/// What a provider gave back for a bill it now holds.
 ///
 /// One field and not three, which is the difference from
 /// [`ExternalInvoiceRef`]: a bill carries no number the MSP has to show
@@ -90,8 +90,7 @@ pub struct ExternalBillRef {
     pub external_bill_id: String,
 }
 
-/// What a provider says has been settled against one document
-/// (PMS-1543).
+/// What a provider says has been settled against one document.
 ///
 /// Minor units, like every amount in the bills subsystem. Carried as the
 /// provider's RUNNING TOTAL rather than as one payment, because a webhook
@@ -146,7 +145,7 @@ pub fn decimal_string_to_minor(raw: &str) -> AppResult<i64> {
     Ok(sign * (whole.saturating_mul(100).saturating_add(cents)))
 }
 
-/// What a provider calls the reimbursement it now holds (PMS-1541).
+/// What a provider calls the reimbursement it now holds.
 ///
 /// A Xero `BankTransactionID` or a QuickBooks `Purchase.Id`. Its own type
 /// rather than a reuse of [`ExternalBillRef`]: a bill and a reimbursement
@@ -158,12 +157,12 @@ pub struct ExternalExpenseRef {
     pub external_expense_id: String,
 }
 
-/// MAPPS-1099 Phase 2: what the dispatch decided to do with a given
-/// `create_invoice` call, before any wire I/O. Local means the current
-/// Mokosh path (number allocation + row insert + mail dispatch);
-/// `Delegated` names an external provider the invoice should be issued
-/// through. Phase 2b wires it into `BillingService::create_invoice`
-/// behind the same feature flag the Phase 2 dispatch helper reads.
+/// Phase 2: what the dispatch decided to do with a given `create_invoice`
+/// call, before any wire I/O. Local means the current Mokosh path (number
+/// allocation + row insert + mail dispatch); `Delegated` names an external
+/// provider the invoice should be issued through. Phase 2b wires it into
+/// `BillingService::create_invoice` behind the same feature flag the
+/// Phase 2 dispatch helper reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IssuerSelection {
     Local,
@@ -236,10 +235,10 @@ mod tests {
         }
     }
 
-    /// MAPPS-1099: the flag off is a hard veto. Even a tenant with both
-    /// providers connected and both carrying `Capability::Invoicing`
-    /// stays on the local path, so a merge that turns no flag on is a
-    /// no-op on every environment.
+    /// The flag off is a hard veto. Even a tenant with both providers
+    /// connected and both carrying `Capability::Invoicing` stays on the
+    /// local path, so a merge that turns no flag on is a no-op on every
+    /// environment.
     #[test]
     fn flag_off_pins_every_tenant_to_the_local_path() {
         assert_eq!(
@@ -291,7 +290,7 @@ mod tests {
         );
     }
 
-    /// PMS-1543: a provider's decimal amount in minor units, truncating.
+    /// A provider's decimal amount in minor units, truncating.
     ///
     /// Truncation matches `BillTotals::from_lines`, and the direction
     /// matters: rounding a third decimal UP would record a payment larger
