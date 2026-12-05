@@ -35,15 +35,15 @@ enum FilterBind<'a> {
 /// ONE pass, so a condition cannot exist without the value that fills
 /// its placeholder.
 ///
-/// PMS-1066: the appointment reads pushed conditions in one pass and
-/// bound values in another, and the `team_id` arm reached the first pass
-/// only. Its placeholder was then filled by the next value bound
-/// (`LIMIT`), which is a 500 (`operator does not exist: uuid = bigint`)
-/// and, had the types matched, a silently wrong page. Pushing both
-/// together makes that drift unrepresentable rather than caught by
-/// review. `saved_reports::compiler` builds its filters the same way;
-/// the other list endpoints still use two passes and are correct as
-/// they stand, and converging them is PMS-1103.
+/// The appointment reads used to push conditions in one pass and bound
+/// values in another, and the `team_id` arm reached the first pass only.
+/// Its placeholder was then filled by the next value bound (`LIMIT`),
+/// which is a 500 (`operator does not exist: uuid = bigint`) and, had
+/// the types matched, a silently wrong page. Pushing both together
+/// makes that drift unrepresentable rather than caught by review.
+/// `saved_reports::compiler` builds its filters the same way; the
+/// other list endpoints still use two passes and are correct as they
+/// stand, and converging them is a follow-up.
 ///
 /// The tenant is always `$1` and is bound by the caller before any
 /// filter, so filter placeholders start at `$2`.
@@ -161,7 +161,7 @@ impl CalendarService {
 
     /// Claim an `(appointment, occurrence, offset)` reminder slot in the
     /// dedupe ledger for the reminder worker. Runs inside a tenant-scoped
-    /// transaction so the RLS `app.current_tenant` GUC is set (PMS-256).
+    /// transaction so the RLS `app.current_tenant` GUC is set.
     /// Returns `true` if this call won the uniqueness race (the row was
     /// inserted), `false` if a prior tick or sibling replica already
     /// claimed it.
@@ -231,8 +231,8 @@ impl CalendarService {
     }
 
     /// Validate every named foreign id in ONE query inside ONE transaction,
-    /// rather than [`Self::validate_fk_opt`]'s one transaction per id
-    /// (PMS-1246). `checks` pairs each table with the id a request named for
+    /// rather than [`Self::validate_fk_opt`]'s one transaction per id.
+    /// `checks` pairs each table with the id a request named for
     /// it; a `None` id is skipped, matching `validate_fk_opt`. Reports the
     /// same `"Referenced {table} not found in this tenant"` error the
     /// per-key checks did, for the first table (in `checks` order) whose id
@@ -278,7 +278,7 @@ impl CalendarService {
     }
 
     // ========================================================================
-    // PMS-60 appointments
+    // Appointments
     // ========================================================================
 
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -374,7 +374,7 @@ impl CalendarService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
-    /// Range query with in-memory recurrence expansion (PMS-58).
+    /// Range query with in-memory recurrence expansion.
     ///
     /// Returns every appointment instance that overlaps `[from, to]`,
     /// sorted by start. Non-recurring rows pass through unchanged; rows
@@ -385,7 +385,7 @@ impl CalendarService {
     ///
     /// `assigned_to_id` optionally narrows to one technician and
     /// `team_id` to one team; both narrow the recurring masters too, so
-    /// a team-scoped window expands only that team's series (PMS-1066).
+    /// a team-scoped window expands only that team's series.
     /// The window is required: an unbounded recurring series has no
     /// natural end, so the caller must supply both bounds.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -476,7 +476,7 @@ impl CalendarService {
 
     /// Enumerate concrete appointment occurrences (across all tenants)
     /// whose reminder fire-time has arrived but whose start is still in
-    /// the future, for the reminder worker (PMS-58 follow-up).
+    /// the future, for the reminder worker.
     ///
     /// Only appointments carrying a non-empty `reminder_minutes` are
     /// considered. The scan window is `[now, now + max_offset]` where
@@ -493,7 +493,7 @@ impl CalendarService {
     /// dispatch; this method only computes which reminders are due.
     #[tracing::instrument(skip_all)]
     pub async fn due_reminders(&self, now: DateTime<Utc>) -> AppResult<Vec<ReminderCandidate>> {
-        // PMS-261: these two reads are the worker's deliberate cross-tenant
+        // These two reads are the worker's deliberate cross-tenant
         // enumeration - they project `tenant_id` off every tenant's
         // `appointments` rows to build the per-tenant work list, so they run with
         // NO `app.current_tenant` GUC by design. SAFETY (PMS-285): this is the
@@ -599,7 +599,7 @@ impl CalendarService {
             ));
         }
         // SPEC-7.381: a non-blank recurrence_rule must parse as an RFC 5545 RRULE anchored on start_time.
-        // PMS-374: reject a non-RFC-5545 recurrence_rule with a 422 field
+        // Reject a non-RFC-5545 recurrence_rule with a 422 field
         // error so garbage text is never persisted. Validate with the same
         // parser the read-time expander uses, anchored on this request's
         // start_time, so a rule accepted here is exactly one the expander can
@@ -619,8 +619,8 @@ impl CalendarService {
         // SPEC-7.382: create_appointment rejects any referenced id that does not belong to this tenant.
         // PSA audit: every foreign id from the request body must belong to
         // this tenant before it is linked.
-        // PMS-791 phase 3: reject a cross-tenant team_id (mirrors the
-        // MAPPS-461 F1/F2 pattern on the teams surface).
+        // Reject a cross-tenant team_id (mirrors the SPA-side teams
+        // surface guard).
         self.validate_fks(
             tenant_id,
             &[
@@ -662,8 +662,8 @@ impl CalendarService {
         .bind(&request.timezone)
         .bind(&request.location)
         .bind(&request.recurrence_rule)
-        // PMS-791 phase 3: nullable team routing. Validated as same-tenant
-        // via `validate_fk_opt("teams", ...)` above (added in this ticket).
+        // Nullable team routing. Validated as same-tenant
+        // via `validate_fk_opt("teams", ...)` above.
         .bind(request.team_id)
         .execute(&mut *tx)
         .await?;
@@ -726,7 +726,7 @@ impl CalendarService {
         // SPEC-7.382: update_appointment rejects any referenced id that does not belong to this tenant.
         // PSA audit: validate the foreign id being set so an update cannot
         // re-link this appointment to another tenant's user.
-        // PMS-791 phase 3: same cross-tenant guard for team_id.
+        // Same cross-tenant guard for team_id.
         self.validate_fks(
             tenant_id,
             &[
@@ -736,7 +736,7 @@ impl CalendarService {
         )
         .await?;
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // PMS-343: a partial update may carry only one of start_time / end_time,
+        // A partial update may carry only one of start_time / end_time,
         // so validate the *effective* range (the request value when provided,
         // else the stored value) before writing. Mirrors the create-path guard
         // so a PUT cannot invert an appointment's range.
@@ -817,7 +817,7 @@ impl CalendarService {
     }
 
     // ========================================================================
-    // PMS-61 user availability
+    // User availability
     // ========================================================================
 
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -898,7 +898,7 @@ impl CalendarService {
     }
 
     // ========================================================================
-    // PMS-62 time off
+    // Time off
     // ========================================================================
 
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -1076,7 +1076,7 @@ impl CalendarService {
     }
 
     // ========================================================================
-    // PMS-63 on-call schedules
+    // On-call schedules
     // ========================================================================
 
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -1278,7 +1278,7 @@ impl CalendarService {
     }
 
     // ========================================================================
-    // PMS-58 dispatch view
+    // Dispatch view
     // ========================================================================
 
     /// Aggregated dispatch board for `[from, to]`. Combines the four
@@ -1302,7 +1302,7 @@ impl CalendarService {
         assigned_to_id: Option<Uuid>,
     ) -> AppResult<DispatchResponse> {
         // No team filter: `DispatchFilter` exposes none, so the board is
-        // never given one it could drop (PMS-1066).
+        // never given one it could drop.
         let appointments = self
             .appointments_in_range(tenant_id, from, to, assigned_to_id, None, None)
             .await?;
@@ -1383,7 +1383,7 @@ impl CalendarService {
     }
 
     // ========================================================================
-    // PMS-403 scheduling templates
+    // Scheduling templates
     // ========================================================================
 
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -1775,7 +1775,7 @@ impl ReminderRow {
             location: None,
             recurrence_rule: self.recurrence_rule.clone(),
             recurrence_parent_id: None,
-            // PMS-791 phase 3: expander constructs a placeholder response
+            // Expander constructs a placeholder response
             // for range-expansion output; team_id has no meaning here
             // (an expanded occurrence isn't a real row).
             team_id: None,
@@ -1807,7 +1807,7 @@ struct AppointmentRow {
     location: Option<String>,
     recurrence_rule: Option<String>,
     recurrence_parent_id: Option<Uuid>,
-    // PMS-791 phase 3 / MAPPS-464: nullable team routing.
+    // Nullable team routing.
     #[sqlx(default)]
     team_id: Option<Uuid>,
     created_at: chrono::DateTime<Utc>,
