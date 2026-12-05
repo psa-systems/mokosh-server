@@ -55,7 +55,7 @@ pub struct UpsertSlaTargetRequest {
     pub operational_hours: String,
 }
 
-/// Cross-field check (PMS-338): when both hours are present, the first-response
+/// Cross-field check: when both hours are present, the first-response
 /// target may not exceed the resolution target. A resolution deadline that
 /// falls before the first-response deadline is incoherent and was previously
 /// accepted at every layer; reject it with a 422. Either field being `None`
@@ -68,7 +68,7 @@ fn validate_sla_target_range(
     {
         if first_response > resolution {
             // Re-key onto `first_response_hours` so the form shows the message
-            // inline rather than as a generic banner (PMS-364).
+            // inline rather than as a generic banner.
             return Err(crate::utils::validation::cross_field_error(
                 "invalid_sla_target_range",
                 "first_response_hours",
@@ -99,7 +99,7 @@ pub struct UpsertBusinessHoursRequest {
     // SPEC-7.85: timezone defaults to the literal string "UTC" when
     // omitted.
     //
-    // PMS-1667: write-time 422 on an invalid IANA timezone. Before this
+    // Write-time 422 on an invalid IANA timezone. Before this
     // check, an unknown timezone passed through to `BusinessSchedule::parse`
     // which silently fell back to UTC at every read, so an admin could save
     // "Mars/Olympus_Mons" and the evaluator would quietly compute hours in
@@ -123,7 +123,7 @@ fn default_utc() -> String {
 }
 
 /// Build a field-level `ValidationError` carrying a human message for a
-/// malformed JSON payload (PMS-604). The validator crate keys the error onto
+/// malformed JSON payload. The validator crate keys the error onto
 /// the field the `#[validate(custom(...))]` attribute sits on (`schedule` /
 /// `holidays`), so the frontend binds the message inline.
 fn json_shape_error(code: &'static str, message: String) -> ValidationError {
@@ -132,7 +132,7 @@ fn json_shape_error(code: &'static str, message: String) -> ValidationError {
     error
 }
 
-/// PMS-1667: reject an unknown IANA timezone string at write time rather
+/// Reject an unknown IANA timezone string at write time rather
 /// than letting `BusinessSchedule::parse` fall back to UTC silently on
 /// every later read. Uses the same `chrono_tz::Tz::from_str` the clock
 /// reads with, so write-time and read-time cannot drift.
@@ -148,7 +148,7 @@ fn validate_iana_timezone(timezone: &str) -> Result<(), ValidationError> {
     }
 }
 
-/// Write-time validation of the `schedule` JSONB payload (PMS-604).
+/// Write-time validation of the `schedule` JSONB payload.
 ///
 /// The SLA clock reader ([`super::clock::BusinessSchedule::parse`]) is
 /// deliberately tolerant: it silently skips unknown weekday keys and malformed
@@ -274,7 +274,7 @@ pub struct UpsertHolidayCalendarRequest {
     pub holidays: serde_json::Value,
 }
 
-/// Write-time validation of the `holidays` JSONB payload (PMS-604).
+/// Write-time validation of the `holidays` JSONB payload.
 ///
 /// The strict counterpart of the tolerant [`super::clock::parse_holidays`]
 /// reader (which skips unparseable entries). A holiday the admin meant to
@@ -341,7 +341,7 @@ mod tests {
 
     #[test]
     fn accepts_valid_target_pair() {
-        // PMS-338: positive, <=2dp, first_response <= resolution.
+        // Positive, <=2dp, first_response <= resolution.
         assert!(target(Some("1"), Some("8")).validate().is_ok());
         // Equal deadlines are allowed.
         assert!(target(Some("4"), Some("4")).validate().is_ok());
@@ -352,7 +352,7 @@ mod tests {
 
     #[test]
     fn rejects_non_positive_hours() {
-        // PMS-338: zero and negative hours are rejected per field.
+        // Zero and negative hours are rejected per field.
         assert!(target(Some("0"), Some("8")).validate().is_err());
         assert!(target(Some("-1"), Some("8")).validate().is_err());
         assert!(target(Some("1"), Some("0")).validate().is_err());
@@ -360,17 +360,17 @@ mod tests {
 
     #[test]
     fn rejects_over_precise_hours() {
-        // PMS-338: more than 2 decimal places would be silently rounded.
+        // More than 2 decimal places would be silently rounded.
         assert!(target(Some("1.001"), Some("8")).validate().is_err());
     }
 
     #[test]
     fn rejects_first_response_after_resolution() {
-        // PMS-338: first_response_hours must not exceed resolution_hours.
+        // first_response_hours must not exceed resolution_hours.
         assert!(target(Some("8"), Some("4")).validate().is_err());
     }
 
-    // ---- PMS-604: schedule JSON validation -----------------------------
+    // ---- schedule JSON validation --------------------------------------
 
     #[test]
     fn schedule_accepts_valid_and_empty_shapes() {
@@ -439,7 +439,7 @@ mod tests {
         assert!(errs.field_errors().contains_key("schedule"));
     }
 
-    // ---- PMS-604: holiday JSON validation ------------------------------
+    // ---- holiday JSON validation ---------------------------------------
 
     #[test]
     fn holidays_accept_valid_and_empty_shapes() {
@@ -481,7 +481,7 @@ mod tests {
         assert!(errs.field_errors().contains_key("holidays"));
     }
 
-    /// PMS-1667: known IANA names (plus the literal "UTC") pass; anything
+    /// Known IANA names (plus the literal "UTC") pass; anything
     /// else fails at write time rather than falling through to the
     /// read-time UTC fallback.
     #[test]
@@ -497,7 +497,7 @@ mod tests {
         assert!(validate_iana_timezone("GMT+5").is_err()); // not an IANA name
     }
 
-    /// PMS-1667: the custom validator must key onto the `timezone` field so
+    /// The custom validator must key onto the `timezone` field so
     /// the SPA can bind the message inline, not onto the whole request.
     #[test]
     fn timezone_error_keys_onto_timezone_field() {

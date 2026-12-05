@@ -22,11 +22,11 @@
 //! operator-facing variable is still `SECRET_BACKEND` and deliberately so:
 //! renaming it breaks every existing deployment for a vocabulary change.
 //!
-//! Nothing calls this yet. PMS-968 moves the payment-gateway credentials over.
+//! Nothing calls this yet. The payment-gateway credential move adopts it.
 //!
 //! # What a provider outage means
 //!
-//! This is the decision PMS-967 exists to make rather than discover later, and
+//! This is the decision this module exists to make rather than discover later, and
 //! it is stated here because the answer is not obvious.
 //!
 //! The database provider fails when Postgres fails, which is the whole
@@ -49,7 +49,7 @@
 //! during an outage is a delay and not a lost payment. And failing is honest:
 //! the alternative, falling back to a stale or database copy, means the
 //! deployment quietly stops using the provider the operator chose, which is the
-//! kind of silent degrade PMS-289 and PMS-905 both came from.
+//! kind of silent degrade earlier audits flagged.
 //!
 //! The cost is stated plainly: the cache holds plaintext secrets in process
 //! memory for its TTL. They are already in memory transiently on every use, and
@@ -81,7 +81,7 @@ pub use infisical::InfisicalSecretProvider;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SecretKind {
     /// A tenant's payment-provider credentials, keyed by the discriminator
-    /// stored in `payment_gateway_configs.provider` (PMS-966).
+    /// stored in `payment_gateway_configs.provider`.
     PaymentGateway { provider: String },
     /// A contact-sync connection's OAuth refresh token, keyed by the
     /// provider and the connection it belongs to.
@@ -258,12 +258,12 @@ impl fmt::Display for SecretKey {
 /// This is the check that stops a crafted `provider` value from walking out of
 /// its folder or colliding with another key's name. It is not defence against
 /// the operator: `provider` is already constrained to an enum on the way in
-/// (PMS-966). It is defence against the next caller, who will pass something
+/// as stored. It is defence against the next caller, who will pass something
 /// else.
 // SPEC-3.17: rejects an empty discriminator, one longer than 48 bytes, or
 // one containing anything other than lowercase ASCII, digits or underscore.
 fn validate_discriminator(value: &str) -> AppResult<()> {
-    // PMS-1512: a `ContactSync` discriminator is `{provider}_{connection_id.simple()}`,
+    // A `ContactSync` discriminator is `{provider}_{connection_id.simple()}`,
     // and the uuid alone is 32 of those characters, so the cap has to clear the
     // longest provider name plus the underscore: "microsoft_" + 32 hex = 42.
     if value.is_empty() || value.len() > 48 {
@@ -308,7 +308,7 @@ pub trait SecretProvider: Send + Sync {
     /// there and this call left it untouched.
     ///
     /// This is the compare-and-set [`crate::modules::billing::GatewayCredentialMover`]
-    /// needs (PMS-1235): it replays a legacy DB column into whichever address
+    /// needs: it replays a legacy DB column into whichever address
     /// [`SecretKey::payment_gateway`] gives, and a live credential save can
     /// write a fresher value to that same address at any time, with no DB row
     /// lock in common between the two paths (the live save's own store write
@@ -355,14 +355,14 @@ impl SecretProviderKind {
         match raw.trim() {
             provider::DATABASE => Ok(SecretProviderKind::Database),
             provider::INFISICAL => Ok(SecretProviderKind::Infisical),
-            // PMS-1424: a value the APPLICATION tier accepts and this one does
+            // A value the APPLICATION tier accepts and this one does
             // not is the single most likely way to get here, and the generic
             // message sent the operator looking for a typo in a correctly
             // spelled provider name. It is a real provider; it is just not one
             // this tier can use, because a tenant secret is a per-tenant write
             // and neither of these can hold one.
             //
-            // Before PMS-1424 the application tier read this same variable, so
+            // Earlier the application tier read this same variable, so
             // `SECRET_BACKEND=file` was the documented way to move
             // `SMTP_PASSWORD` to a file and also a way to stop the server
             // booting. Naming the other variable is what turns that into one
@@ -372,7 +372,7 @@ impl SecretProviderKind {
                     "SECRET_BACKEND {other:?} selects the TENANT secret provider, which stores a \
                      secret per tenant and therefore accepts only 'database' or 'infisical'. \
                      {other:?} is an APPLICATION-tier provider: set {} to it instead and leave \
-                     SECRET_BACKEND on a provider that can hold a per-tenant write (PMS-1424).",
+                     SECRET_BACKEND on a provider that can hold a per-tenant write.",
                     crate::app_secrets::APP_SECRET_BACKEND_VAR
                 )))
             }
@@ -401,8 +401,8 @@ impl SecretsConfig {
     /// to disagree about where secrets are.
     ///
     /// An unset or blank value takes the hosting profile's default for
-    /// [`ProviderKind::Secrets`] (PMS-1011), which is `database` in both
-    /// modes: a forwarded-but-unset variable arrives as `""` (PMS-836), and
+    /// [`ProviderKind::Secrets`], which is `database` in both
+    /// modes: a forwarded-but-unset variable arrives as `""`, and
     /// the default has to be the one that needs no other service. An
     /// unrecognised value is a hard error rather than a fallback to the
     /// default: an operator who wrote `SECRET_BACKEND=infisical ` with a typo
@@ -424,7 +424,7 @@ impl SecretsConfig {
     /// `profile_default` is the hosting profile's provider for
     /// [`ProviderKind::Secrets`], resolved by the startup wiring and passed in
     /// as a NAME. This module deliberately never holds the deployment shape:
-    /// PMS-904 confines that knowledge to the auth service and the startup
+    /// The layering rule confines that knowledge to the auth service and the startup
     /// wiring, and this module only needs to know which provider it got.
     pub fn resolve(profile_default: &str, raw: &str) -> AppResult<Self> {
         let raw = raw.trim();
@@ -458,7 +458,7 @@ impl SecretsConfig {
 /// process, which is what makes "a half-configured deployment fails at boot
 /// rather than when a customer tries to pay" true rather than aspirational.
 ///
-/// Returns the resolution alongside the provider (PMS-1011) so the boot record
+/// Returns the resolution alongside the provider so the boot record
 /// can report what serves secrets and whether the hosting profile or the
 /// operator chose it, without a second reader of `SECRET_BACKEND`.
 // SPEC-3.1013: builds the selected tenant provider and logs the provider and its source.
@@ -587,7 +587,7 @@ mod tests {
     }
 
     /// Unset and blank both mean the default, because a forwarded-but-unset
-    /// compose variable arrives as an empty string (PMS-836).
+    /// compose variable arrives as an empty string.
     #[test]
     fn an_unset_provider_is_the_database() {
         for raw in ["", "   ", "database"] {
