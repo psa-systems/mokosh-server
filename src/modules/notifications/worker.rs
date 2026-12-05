@@ -12,7 +12,7 @@
 //! `failed` so they do not sit on the queue forever burning attempts.
 //!
 //! A tick is three phases, and no database transaction is open across a
-//! transport call (PMS-782):
+//! transport call:
 //!
 //!   1. **Claim.** One statement marks the due batch `status = 'sending'`,
 //!      bumps `attempt_count` and stamps `next_attempt_at = NOW() +
@@ -25,7 +25,7 @@
 //!   3. **Settle.** One transaction writes the outcomes back in at most two
 //!      batched `UPDATE ... FROM UNNEST(...)` statements.
 //!
-//! Before PMS-782 the whole batch was delivered inside the claiming
+//! Previously the whole batch was delivered inside the claiming
 //! transaction, so a 25-row batch against a 500 ms relay held a migrator
 //! connection and 25 row locks for ~12 s per tick and overlapped the next
 //! tick.
@@ -35,7 +35,7 @@
 //! claim timeout) has passed, on the same predicate that picks up a due
 //! `pending` row.
 //!
-//! See PMS-92 in YouTrack for the spec; the spawn site is
+//! See the notifications spec; the spawn site is
 //! `src/main.rs` (the server boots the worker after the router is
 //! built).
 
@@ -58,7 +58,7 @@ const BACKOFF_SECS: &[i64] = &[60, 300, 1800, 7200, 21600];
 
 /// Rows drained per scheduler tick. Was the `batch_size` argument to the
 /// old `run_forever`; now a constant since the [`Job`] trait owns the tick
-/// loop and carries no per-tick parameters (PMS-198).
+/// loop and carries no per-tick parameters.
 // SPEC-7.615: 25 rows are drained per scheduled run() tick; the worker carries no per-tick parameter beyond this constant.
 const TICK_BATCH_SIZE: i64 = 25;
 
@@ -83,7 +83,7 @@ struct ClaimedRow {
     id: Uuid,
     tenant_id: Uuid,
     user_id: Option<Uuid>,
-    /// PMS-1083: a contact's inbox row (`notifications.contact_id`).
+    /// A contact's inbox row (`notifications.contact_id`).
     contact_id: Option<Uuid>,
     channel: String,
     recipient: Option<String>,
@@ -141,13 +141,13 @@ impl DispatcherWorker {
         let mut settlements: Vec<Settlement> = Vec::new();
 
         // No transaction is open from here until `settle`: the relay round
-        // trip is the whole point of PMS-782.
+        // trip is the whole point of the async-transport rework.
         for row in &claimed {
             match self.deliver(row, &addresses).await {
                 Ok(()) => {
                     sent_ids.push(row.id);
                     stats.sent += 1;
-                    // PMS-788: make the enqueue-to-sent handoff visible so an
+                    // Make the enqueue-to-sent handoff visible so an
                     // operator can tell app-side latency from downstream delivery.
                     // SPEC-7.627: on successful send, logs tracing::info! with id, channel and latency_ms (now minus created_at), making enqueue-to-sent latency observable.
                     let latency_ms = (chrono::Utc::now() - row.created_at).num_milliseconds();
@@ -330,7 +330,7 @@ impl DispatcherWorker {
     ///   * else fail permanently (nothing to send to).
     ///
     /// `body_html` is the HTML alternative rendered at dispatch time
-    /// (PMS-700); `Some` makes the email a `multipart/alternative`, `None`
+    /// `Some` makes the email a `multipart/alternative`, `None`
     /// keeps it single-part plain text.
     async fn deliver(
         &self,
@@ -340,7 +340,7 @@ impl DispatcherWorker {
         match row.channel.as_str() {
             "in_app" => {
                 // Row is already visible via GET /api/v1/notifications,
-                // to the user or to the contact it names (PMS-1083);
+                // to the user or to the contact it names;
                 // flipping status to 'sent' IS the delivery for in-app.
                 // SPEC-7.618: a permanent delivery failure always sets status='failed'/next_attempt_at=NULL with no retry on first occurrence; this in_app case (no user_id and no contact_id) is one of several such cases (see also the email cases below and the unregistered-transport case).
                 if row.user_id.is_none() && row.contact_id.is_none() {
@@ -401,7 +401,7 @@ impl DispatcherWorker {
         user_ids: &[Uuid],
     ) -> AppResult<Vec<(Uuid, String)>> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // PMS-1237 finding 3: every other recipient-expansion site in the
+        // Earlier finding: every other recipient-expansion site in the
         // codebase filters on `status = 'active'`; this lookup didn't, so an
         // offboarded user kept receiving tenant mail until their row was
         // deleted rather than the moment they were deactivated.
@@ -417,7 +417,7 @@ impl DispatcherWorker {
         // Committed rather than dropped: a dropped read-only transaction is
         // rolled back lazily, which parks the connection `idle in transaction`
         // for as long as the pool takes to reuse it, i.e. across the sends
-        // this phase exists to get out of a transaction (PMS-782).
+        // this phase exists to get out of a transaction.
         // SPEC-7.624: committed rather than dropped, to avoid leaving the connection idle in transaction while the pool is needed for the sends this phase exists to free up.
         tx.commit().await?;
         Ok(rows)
