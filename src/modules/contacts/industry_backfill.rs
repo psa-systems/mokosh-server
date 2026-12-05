@@ -1,8 +1,8 @@
-//! PMS-602: one-time, re-runnable backfill that normalizes existing
-//! free-text `companies.industry` values to the canonical set seeded by
-//! PMS-601 (the `company_industries` lookup defaults).
+//! One-time, re-runnable backfill that normalizes existing free-text
+//! `companies.industry` values to the canonical set seeded by the
+//! `company_industries` lookup defaults.
 //!
-//! PMS-582 standardized NEW entries via the Industry combobox, but rows
+//! An earlier change standardized NEW entries via the Industry combobox, but rows
 //! created earlier keep whatever was typed ("IT", "I.T.", "Information
 //! Technology", ...). This rewrites the values whose normalized form matches a
 //! known variant to the canonical spelling, leaves everything else untouched,
@@ -10,7 +10,7 @@
 //!
 //! Decisions (the ticket asked these be settled):
 //! - Runs against the static canonical map below, not gated on each tenant's
-//!   lookup rows. The map's canonical targets are exactly the PMS-601 seed, so
+//!   lookup rows. The map's canonical targets are exactly the lookup seed, so
 //!   a normalized value lands on a name the tenant's lookup already suggests
 //!   (unless the admin deleted it; the field is free text so that is fine).
 //! - Cross-tenant in one pass (operator tool), via the privileged pool.
