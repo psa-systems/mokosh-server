@@ -1,8 +1,8 @@
-//! Quotes HTTP routes (PMS-672).
+//! Quotes HTTP routes.
 //!
 //! RBAC mirrors the other money-bearing surfaces exactly rather than
 //! inventing a policy: the `billing` module gate plus `RequireFinance`,
-//! the same pair `invoices`, `contracts`, and `rate-cards` use. PMS-350
+//! the same pair `invoices`, `contracts`, and `rate-cards` use. The
 //! established that every financial surface is finance-gated on reads as
 //! well as writes, and a quote is a priced commercial document, so it
 //! belongs in that set. `tests/suites/rbac_route_coverage.rs` pins it.
@@ -49,24 +49,24 @@ pub fn quotes_routes(service: QuotesService) -> Router {
             "/quotes/{quote_id}",
             get(get_quote).put(update_quote).delete(cancel_quote),
         )
-        // PMS-673: issue the approved quote to the client. Internal
+        // Issue the approved quote to the client. Internal
         // sign-off stays on the existing `/quotes/{id}/approvals`
         // surface, which this module does not touch.
         .route("/quotes/{quote_id}/send", post(send_quote))
         // `/quotes/{quote_id}/delivery-options` mirrors
-        // `/invoices/{id}/delivery-options` (PMS-1462).
+        // `/invoices/{id}/delivery-options`.
         .route(
             "/quotes/{quote_id}/delivery-options",
             get(quote_delivery_options),
         )
-        // PMS-674: the accepted quote becomes the Project the MSP works.
+        // The accepted quote becomes the Project the MSP works.
         .route("/quotes/{quote_id}/convert", post(convert_quote))
         // mokosh-contact-login prompt 008: contact-plane accept /
         // decline endpoints. Gates on quotes:accept; scopes to the
         // caller's Company (foreign quote 404s, not 403s).
         .route("/quotes/{quote_id}/accept", post(accept_quote))
         .route("/quotes/{quote_id}/decline", post(decline_quote))
-        // PMS-936: contact- and staff-callable quote PDF surface.
+        // Contact- and staff-callable quote PDF surface.
         // Contact plane gates on `quotes:download_pdf`; server-side
         // PDF generation is deferred to a follow-up ticket so the
         // handler currently returns 501 with a helpful message. The
@@ -80,7 +80,7 @@ pub fn quotes_routes(service: QuotesService) -> Router {
         .with_state(state)
 }
 
-/// Today where a staff caller is (PMS-1027). The caller-context handlers
+/// Today where a staff caller is. The caller-context handlers
 /// use `CallerContext::today`, which also answers for a contact.
 fn today_for(user_tz: &str) -> chrono::NaiveDate {
     mokosh_types::datetime::user_today(chrono::Utc::now(), user_tz)
@@ -105,7 +105,7 @@ async fn list_quotes(
                 .list_quotes(tenant, today, &filter, &pagination)
                 .await?
         }
-        // PMS-1060: the company scope alone handed a contact its company's
+        // The company scope alone handed a contact its company's
         // drafts. `list_quotes_for_company` is the read the retired portal
         // router used: the caller's company AND only the issued statuses
         // (`CLIENT_VISIBLE_STATUSES`), so working state never reaches a
@@ -143,7 +143,7 @@ async fn get_quote(
         }
         // mokosh-contact-login prompt 008: 404 (not 403) on a foreign
         // Company so a contact cannot probe for another Company's quote
-        // ids. PMS-1060: the same 404 for the caller's own un-issued
+        // ids. The same 404 for the caller's own un-issued
         // quote, so the portal never confirms an internal quote exists;
         // `get_quote_for_company` is the one place both checks live.
         CallerContext::Contact(session) => {
@@ -173,7 +173,7 @@ fn assert_staff_billing_finance(auth: &crate::modules::auth::AuthState) -> AppRe
 }
 
 // SPEC-13.1359, SPEC-13.1351
-/// PMS-936: dual-plane quote PDF endpoint. Contact caller gates on
+/// Dual-plane quote PDF endpoint. Contact caller gates on
 /// `quotes:download_pdf` + Company scope; staff caller keeps the
 /// RequireBilling + RequireFinance inline check. Actual PDF rendering
 /// is deferred to a follow-up ticket - the response is 501 with a
@@ -188,7 +188,7 @@ async fn get_quote_pdf(
     use axum::http::StatusCode;
     use axum::response::IntoResponse;
     let today = caller.today(&db).await?;
-    // PMS-1060: the contact read is the issued-only, own-company one, so a
+    // The contact read is the issued-only, own-company one, so a
     // draft's document is a 404 for a customer the way the quote itself is.
     let _quote = match &caller {
         CallerContext::Staff(auth) => {
@@ -210,7 +210,7 @@ async fn get_quote_pdf(
     };
     Ok((
         StatusCode::NOT_IMPLEMENTED,
-        "quote PDF download is not yet wired; see PMS-936 follow-up",
+        "quote PDF download is not yet wired; follow-up pending",
     )
         .into_response())
 }
@@ -414,7 +414,7 @@ async fn delete_line(
 }
 
 // SPEC-13.1377
-/// Send an approved quote to the client (PMS-673, PMS-1462). 409 unless
+/// Send an approved quote to the client. 409 unless
 /// the quote is internally `approved`; see [`QuotesService::send_quote`].
 ///
 /// Body is optional (`{}`): absent `method` defaults to `email`. On
@@ -442,7 +442,7 @@ async fn send_quote(
 }
 
 // SPEC-13.1383
-/// PMS-1462: see [`QuotesService::quote_delivery_options`].
+/// See [`QuotesService::quote_delivery_options`].
 async fn quote_delivery_options(
     State(state): State<QuotesRouterState>,
     RequireBilling { user, .. }: RequireBilling,
@@ -456,7 +456,7 @@ async fn quote_delivery_options(
     Ok(Json(options))
 }
 
-/// Convert an accepted quote into a Project (PMS-674).
+/// Convert an accepted quote into a Project.
 ///
 /// 409 unless the client has accepted. Converting an already-converted
 /// quote is not an error: it returns the same `converted_project_id`, so
