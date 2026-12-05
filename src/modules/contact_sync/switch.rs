@@ -1,17 +1,17 @@
-//! PMS-1524: which tenant-wide switch a contact-sync provider answers to.
+//! Which tenant-wide switch a contact-sync provider answers to.
 //!
-//! Each provider has its own key - `integrations/google_contacts_enabled`
-//! (PSA-70 K), `integrations/icloud_contacts_enabled` (PMS-1341),
-//! `integrations/microsoft_contacts_enabled` (PMS-1512) - because an MSP that
-//! turns one integration off has not turned the others off.
+//! Each provider has its own key - `integrations/google_contacts_enabled`,
+//! `integrations/icloud_contacts_enabled`,
+//! `integrations/microsoft_contacts_enabled` - because an MSP that turns one
+//! integration off has not turned the others off.
 //!
-//! The SELECTION between those keys was written twice and about to be written a
-//! third time. [`super::service::ContactSyncService::assert_enabled`] picks the
-//! key when a sync is REQUESTED and had all three; [`super::runs`] picks it
-//! again before a queued run is EXECUTED, was updated by PMS-1341 for iCloud and
-//! not by PMS-1512 for Microsoft 365, and sent every Microsoft run to Google's
-//! key. So an MSP who turned Microsoft 365 off kept syncing from it, and one who
-//! turned Google off had their Microsoft runs cancelled with a message naming
+//! The SELECTION between those keys was written twice and about to be written
+//! a third time. [`super::service::ContactSyncService::assert_enabled`] picks
+//! the key when a sync is REQUESTED and had all three; [`super::runs`] picks
+//! it again before a queued run is EXECUTED, was updated for iCloud and not
+//! for Microsoft 365, and sent every Microsoft run to Google's key. So an MSP
+//! who turned Microsoft 365 off kept syncing from it, and one who turned
+//! Google off had their Microsoft runs cancelled with a message naming
 //! Microsoft.
 //!
 //! One function, so the next provider's key is added in one place and a caller

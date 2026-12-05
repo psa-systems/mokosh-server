@@ -37,13 +37,13 @@ pub fn time_tracking_routes(service: TimeTrackingService) -> Router {
         service: Arc::new(service),
     };
     Router::new()
-        // PMS-50 work types
+        // Work types
         .route("/work-types", get(list_work_types).post(create_work_type))
         .route(
             "/work-types/{id}",
             put(update_work_type).delete(delete_work_type),
         )
-        // PMS-44 / PMS-45 time entries
+        // Time entries
         .route(
             "/time-entries",
             get(list_time_entries).post(create_time_entry),
@@ -55,7 +55,7 @@ pub fn time_tracking_routes(service: TimeTrackingService) -> Router {
                 .put(update_time_entry)
                 .delete(delete_time_entry),
         )
-        // PMS-46 / PMS-47 timesheets
+        // Timesheets
         .route("/timesheets", get(list_timesheets))
         .route(
             "/timesheets/{user_id}/{week_start}/submit",
@@ -73,24 +73,24 @@ pub fn time_tracking_routes(service: TimeTrackingService) -> Router {
             "/timesheets/{user_id}/{week_start}/reject",
             post(reject_timesheet),
         )
-        // PMS-48 active timers
+        // Active timers
         .route("/timers/active", get(list_active_timers))
         .route("/timers/start", post(start_timer))
         .route("/timers/{id}/stop", post(stop_timer))
-        // PMS-950 the work day: clock in and out, breaks, and the day view.
+        // The work day: clock in and out, breaks, and the day view.
         // Every one of these carries the timesheets gate as well.
         .route("/workday", get(work_day))
         .route("/workday/clock-in", post(clock_in))
         .route("/workday/clock-out", post(clock_out))
         .route("/workday/break/start", post(start_break))
         .route("/workday/break/end", post(end_break))
-        // PMS-1145: correct or remove a recorded segment. Same two gates as
+        // Correct or remove a recorded segment. Same two gates as
         // every other workday route, plus a tenant policy inside the service.
         .route(
             "/workday/segments/{id}",
             put(update_segment).delete(delete_segment),
         )
-        // PMS-49 time rounding rules
+        // Time rounding rules
         .route(
             "/time-rounding-rules",
             get(list_rounding_rules).post(create_rounding_rule),
@@ -177,7 +177,7 @@ async fn delete_work_type(
 // Time entries
 // ============================================================================
 
-/// MAPPS-984: `GET /time-entries/summary?user_id=&date_from=&date_to=` -
+/// `GET /time-entries/summary?user_id=&date_from=&date_to=` -
 /// server-side aggregate so the dashboard "time this week" widget stops
 /// paging the full `/time-entries` list to compute a single sum. Returns
 /// `{ minutes: i64 }` across every non-rejected entry matching the filter.
@@ -298,7 +298,7 @@ async fn delete_time_entry(
 async fn list_timesheets(
     State(state): State<TimeTrackingRouterState>,
     RequireTimeTracking { user, .. }: RequireTimeTracking,
-    // PMS-943: the feature gate, on top of the module gate above. A tenant
+    // The feature gate, on top of the module gate above. A tenant
     // with timesheets off gets 404 here, which is what the extractor returns
     // so a disabled feature reads exactly like a route that does not exist.
     _timesheets: RequireTimesheets,
@@ -322,7 +322,7 @@ async fn list_timesheets(
 async fn submit_timesheet(
     State(state): State<TimeTrackingRouterState>,
     RequireTimeTracking { user, .. }: RequireTimeTracking,
-    // PMS-943: the feature gate, on top of the module gate above. A tenant
+    // The feature gate, on top of the module gate above. A tenant
     // with timesheets off gets 404 here, which is what the extractor returns
     // so a disabled feature reads exactly like a route that does not exist.
     _timesheets: RequireTimesheets,
@@ -345,7 +345,7 @@ async fn submit_timesheet(
 async fn withdraw_timesheet(
     State(state): State<TimeTrackingRouterState>,
     RequireTimeTracking { user, .. }: RequireTimeTracking,
-    // PMS-943: the feature gate, on top of the module gate above. A tenant
+    // The feature gate, on top of the module gate above. A tenant
     // with timesheets off gets 404 here, which is what the extractor returns
     // so a disabled feature reads exactly like a route that does not exist.
     _timesheets: RequireTimesheets,
@@ -368,7 +368,7 @@ async fn withdraw_timesheet(
 async fn approve_timesheet(
     State(state): State<TimeTrackingRouterState>,
     RequireTimeTracking { user, .. }: RequireTimeTracking,
-    // PMS-943: the feature gate, on top of the module gate above. A tenant
+    // The feature gate, on top of the module gate above. A tenant
     // with timesheets off gets 404 here, which is what the extractor returns
     // so a disabled feature reads exactly like a route that does not exist.
     _timesheets: RequireTimesheets,
@@ -387,7 +387,7 @@ async fn approve_timesheet(
 async fn reject_timesheet(
     State(state): State<TimeTrackingRouterState>,
     RequireTimeTracking { user, .. }: RequireTimeTracking,
-    // PMS-943: the feature gate, on top of the module gate above. A tenant
+    // The feature gate, on top of the module gate above. A tenant
     // with timesheets off gets 404 here, which is what the extractor returns
     // so a disabled feature reads exactly like a route that does not exist.
     _timesheets: RequireTimesheets,
@@ -465,7 +465,7 @@ async fn stop_timer(
 }
 
 // ============================================================================
-// PMS-950 work day
+// Work day
 // ============================================================================
 
 /// The clock is always the caller's own. There is no body to speak of: a
@@ -474,7 +474,7 @@ async fn stop_timer(
 async fn clock_in(
     State(state): State<TimeTrackingRouterState>,
     RequireTimeTracking { user, .. }: RequireTimeTracking,
-    // PMS-943: the feature gate, on top of the module gate above. A tenant
+    // The feature gate, on top of the module gate above. A tenant
     // with timesheets off gets 404 here, which is what the extractor returns
     // so a disabled feature reads exactly like a route that does not exist.
     _timesheets: RequireTimesheets,
@@ -519,7 +519,7 @@ async fn end_break(
     Ok(Json(state.service.end_break(user.tenant(), user.id).await?))
 }
 
-/// PMS-1145: correct a recorded segment. Who may is
+/// Correct a recorded segment. Who may is
 /// `timesheets/segment_editing`, read in the service, so the answer is the
 /// tenant's rather than this route's.
 // SPEC-14.47: the policy check lives in the service.
@@ -540,7 +540,7 @@ async fn update_segment(
     ))
 }
 
-/// PMS-1145: remove a recorded segment, the same gate as the correction
+/// Remove a recorded segment, the same gate as the correction
 /// above. 204 rather than the removed row: there is nothing left to return
 /// and the day it belonged to is re-read from `GET /workday`.
 // SPEC-14.48: 204 on success.
