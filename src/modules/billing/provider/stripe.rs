@@ -1,4 +1,4 @@
-//! PMS-711: Stripe implementation of [`PaymentProvider`].
+//! Stripe implementation of [`PaymentProvider`].
 //!
 //! Uses the tenant's own restricted secret key (stored write-only in
 //! `payment_gateway_configs`), so a Checkout Session is created ON the tenant's
@@ -45,7 +45,7 @@ fn api_base() -> String {
 /// A tenant's Stripe connection. Built per request from the decrypted config.
 pub struct StripeProvider {
     /// The tenant's restricted secret key (`rk_live_...` / `sk_test_...`),
-    /// the bearer for API calls. PMS-1181: never empty, because `from_config`
+    /// the bearer for API calls. Never empty, because `from_config`
     /// refuses a blob missing it.
     secret_key: String,
     /// The tenant's webhook signing secret (`whsec_...`).
@@ -56,12 +56,12 @@ pub struct StripeProvider {
 /// Shape of the decrypted `payment_gateway_configs.config_encrypted` blob for
 /// this provider. Both fields are write-only secrets: the tenant's restricted
 /// API key and the webhook signing secret. Never logged, never returned to a
-/// client (PMS-342).
+/// client.
 ///
 /// It lives here rather than in `BillingService` because it is Stripe's shape
 /// and nobody else's: PayPal's credential is not a `secret_key` plus a
 /// `webhook_secret`, so a single service-level struct would have to become a
-/// union of every provider's fields (PMS-966).
+/// union of every provider's fields.
 #[derive(serde::Deserialize)]
 struct StripeCredentials {
     #[serde(default)]
@@ -80,7 +80,7 @@ pub fn from_config(plaintext: &str, http: reqwest::Client) -> AppResult<StripePr
     let creds: StripeCredentials = serde_json::from_str(plaintext).map_err(|_| {
         AppError::Configuration("stored Stripe config is not valid JSON".to_string())
     })?;
-    // PMS-1181: both fields are `#[serde(default)]`, so the pre-MAPPS-759
+    // Both fields are `#[serde(default)]`, so the earlier
     // blob (`{"api_key": ...}`, a shape nothing here reads) deserialised into
     // two empty strings and built a provider that could neither mint a
     // checkout nor verify a delivery, while the row reported itself
@@ -223,7 +223,7 @@ impl PaymentProvider for StripeProvider {
         parse_stripe_event(raw_body)
     }
 
-    /// PMS-1181: check the two stored secrets, as far as Stripe allows.
+    /// Check the two stored secrets, as far as Stripe allows.
     ///
     /// `GET /v1/account` is the cheapest call that proves the key: it needs no
     /// resource to exist and answers with the account the key belongs to, so a
@@ -282,7 +282,7 @@ impl PaymentProvider for StripeProvider {
         )))
     }
 
-    /// MAPPS-674: mint a Stripe Checkout Session in `mode: 'setup'`.
+    /// Mint a Stripe Checkout Session in `mode: 'setup'`.
     ///
     /// Same POST endpoint as the payment mode above (Stripe's `mode` field
     /// picks between them), so a `setup` session is a payment session that
@@ -302,7 +302,7 @@ impl PaymentProvider for StripeProvider {
             ("success_url".into(), params.success_url.to_string()),
             ("cancel_url".into(), params.cancel_url.to_string()),
             // Cards only for now; PayPal Reference Transactions is a
-            // different surface tracked as a MAPPS-674 follow-up.
+            // different surface tracked as a follow-up.
             ("payment_method_types[0]".into(), "card".into()),
             ("metadata[tenant_id]".into(), params.tenant_id.to_string()),
             ("metadata[contact_id]".into(), params.contact_id.to_string()),
@@ -357,7 +357,7 @@ impl PaymentProvider for StripeProvider {
         })
     }
 
-    /// MAPPS-674: `POST /v1/payment_methods/{pm}/detach`.
+    /// `POST /v1/payment_methods/{pm}/detach`.
     ///
     /// Detach unlinks the PaymentMethod from every Customer it is attached
     /// to, so no future charge from us can reach the card. Called by the
@@ -426,7 +426,7 @@ fn parse_stripe_event(raw_body: &[u8]) -> AppResult<PaymentEvent> {
 
     match kind.as_str() {
         "checkout.session.completed" => {
-            // MAPPS-674: the session's `mode` decides which PaymentEvent
+            // The session's `mode` decides which PaymentEvent
             // this becomes. `payment` (or a legacy blank, which Stripe
             // treats as `payment`) is a charge; `setup` is a
             // saved-card SetupIntent. Splitting here rather than at the
@@ -443,7 +443,7 @@ fn parse_stripe_event(raw_body: &[u8]) -> AppResult<PaymentEvent> {
                 Some(pi) if !pi.is_empty() => pi.to_string(),
                 _ => return Ok(PaymentEvent::Ignored { kind }),
             };
-            // PMS-1660 finding: a `charge.refunded` without a currency
+            // Earlier finding: a `charge.refunded` without a currency
             // used to be recorded as USD silently. The field is
             // required by the Stripe contract, so an absent value is
             // an upstream shape problem the operator should see, not
@@ -465,7 +465,7 @@ fn parse_stripe_event(raw_body: &[u8]) -> AppResult<PaymentEvent> {
             // NOTHING on the refund id makes redelivery + incremental refunds
             // both idempotent: only refunds not yet seen actually insert.
             //
-            // PMS-1660 finding: entries missing a string `id` or integer
+            // Earlier finding: entries missing a string `id` or integer
             // `amount` were silently dropped by filter_map, so a partially
             // malformed refund list recorded fewer refunds than the charge
             // actually carries with no breadcrumb. Warn naming the event +
@@ -511,7 +511,7 @@ fn parse_stripe_event(raw_body: &[u8]) -> AppResult<PaymentEvent> {
 }
 
 /// Split out from [`parse_stripe_event`] so a `checkout.session.completed`
-/// in `mode: 'payment'` keeps the exact pre-MAPPS-674 shape.
+/// in `mode: 'payment'` keeps the exact earlier shape.
 // SPEC-13.724, SPEC-13.725
 fn parse_stripe_payment_session(
     raw: &Value,
@@ -546,7 +546,7 @@ fn parse_stripe_payment_session(
         );
         return Ok(PaymentEvent::Ignored { kind });
     };
-    // PMS-1660 finding: an absent `currency` used to be defaulted to
+    // Earlier finding: an absent `currency` used to be defaulted to
     // USD silently. Stripe's contract requires currency on a succeeded
     // payment, so an absent value is an upstream shape problem the
     // operator should see; Ignore + WARN so the delivery log records
@@ -573,7 +573,7 @@ fn parse_stripe_payment_session(
     })
 }
 
-/// MAPPS-674: parse a `checkout.session.completed` in `mode: 'setup'` into
+/// Parse a `checkout.session.completed` in `mode: 'setup'` into
 /// [`PaymentEvent::PaymentMethodAttached`]. Reads:
 ///
 /// - `customer` for the Stripe Customer id (the card owner on Stripe's side).
@@ -641,7 +641,7 @@ fn parse_stripe_setup_session(
     if brand.is_empty() || last4.is_empty() || exp_month == 0 || exp_year == 0 {
         return Ok(PaymentEvent::Ignored { kind });
     }
-    // PMS-1660: `as u8` / `as u16` truncate silently. Stripe hands back
+    // `as u8` / `as u16` truncate silently. Stripe hands back
     // exp_month in 1..=12 and exp_year as a four-digit year, so an
     // out-of-range value means we misread the shape (expanded vs id)
     // or Stripe changed the schema. Refuse the event (Ignored, with a
