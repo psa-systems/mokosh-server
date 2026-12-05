@@ -16,7 +16,7 @@ pub struct KbCategoryResponse {
     pub sort_order: i32,
 }
 
-/// PMS-1664: KB `visibility` is the closed set `public` | `internal` |
+/// KB `visibility` is the closed set `public` | `internal` |
 /// `client_specific` (SPEC-15.1116). The field was a free string, so
 /// an unknown value was persisted and read back; reject it at the API
 /// boundary.
@@ -29,7 +29,7 @@ fn validate_kb_visibility(v: &str) -> Result<(), validator::ValidationError> {
     }
 }
 
-/// PMS-1664: KB article `status` is the closed set `draft` |
+/// KB article `status` is the closed set `draft` |
 /// `published` | `archived` (SPEC-15.1126).
 fn validate_kb_article_status(v: &str) -> Result<(), validator::ValidationError> {
     const ALLOWED: &[&str] = &["draft", "published", "archived"];
@@ -106,17 +106,17 @@ pub struct KbArticleResponse {
     pub visibility: String,
     pub status: String,
     pub author_id: Uuid,
-    /// PMS-1126: the author's display name, "Unknown" when the user row is
+    /// The author's display name, "Unknown" when the user row is
     /// gone. Names, never ids, are what the page shows.
     pub author_name: String,
-    /// PMS-1126: who last wrote the row through any path (edit, restore,
+    /// Who last wrote the row through any path (edit, restore,
     /// task toggle, metadata-only edit). `None` only for an article that
     /// has never been written since creation AND carries no version, which
     /// no API path produces; a row from before migration 200 falls back to
     /// the latest version's editor.
     pub updated_by_id: Option<Uuid>,
     pub updated_by_name: Option<String>,
-    /// PMS-1126: the highest version number, so a client can mark the
+    /// The highest version number, so a client can mark the
     /// current row in the history without a second request.
     pub current_version: i32,
     pub view_count: i32,
@@ -126,9 +126,9 @@ pub struct KbArticleResponse {
     pub tags: Vec<String>,
     /// Companies a `client_specific` article is scoped to. Empty for
     /// `public` / `internal` articles. Returned so the editor can
-    /// round-trip the multi-select selection (PMS-341).
+    /// round-trip the multi-select selection.
     pub company_ids: Vec<Uuid>,
-    /// PMS-1481: company display names resolved via a tenant-scoped join
+    /// Company display names resolved via a tenant-scoped join
     /// on `companies`, ordered alphabetically. Lets the SPA label the
     /// Access column without a separate full `/companies` fetch. A company
     /// whose row no longer resolves is omitted, so `company_names.len()`
@@ -149,9 +149,9 @@ pub struct KbArticleResponse {
 }
 
 // SPEC-15.1119
-/// PMS-1082: the customer's projection of an article, what the contact
+/// The customer's projection of an article, what the contact
 /// arm of `GET /kb/articles` and `GET /kb/articles/{id}` answers with.
-/// Deliberately NOT `KbArticleResponse` (the PMS-1061 rule): a contact
+/// Deliberately NOT `KbArticleResponse` (the dual-plane rule): a contact
 /// only ever sees a published article it is allowed to read, so
 /// `status`, `visibility` and `company_ids` would only describe the
 /// filter that let it through, and `author_id`, `view_count` and the
@@ -214,7 +214,7 @@ pub struct CreateKbArticleRequest {
     pub status: String,
     #[serde(default)]
     pub tags: Vec<String>,
-    /// Companies a `client_specific` article is scoped to (PMS-341).
+    /// Companies a `client_specific` article is scoped to.
     /// Required (non-empty) when `visibility = client_specific`; ignored
     /// and stored empty for `public` / `internal`.
     #[serde(default)]
@@ -252,7 +252,7 @@ pub struct UpdateKbArticleRequest {
     #[validate(custom(function = "validate_kb_article_status"))]
     pub status: Option<String>,
     pub tags: Option<Vec<String>>,
-    /// Companies a `client_specific` article is scoped to (PMS-341). When
+    /// Companies a `client_specific` article is scoped to. When
     /// omitted the existing scope is kept; when the (effective) visibility
     /// is not `client_specific` the scope is cleared regardless.
     #[serde(default)]
@@ -261,7 +261,7 @@ pub struct UpdateKbArticleRequest {
     /// clears it, `Some(Some(id))` sets or replaces it.
     #[serde(default, deserialize_with = "deserialize_optional_optional_uuid")]
     pub parent_article_id: Option<Option<Uuid>>,
-    /// PMS-1126: why this edit was made, stored on the version the save
+    /// Why this edit was made, stored on the version the save
     /// creates. Trimmed; blank is the same as absent. A save that creates
     /// no version (a metadata-only edit) keeps no note, because there is
     /// no version for it to explain.
@@ -288,7 +288,7 @@ where
 }
 
 // SPEC-15.1132
-/// PMS-1126: the body of `POST /kb/articles/{id}/versions/{n}/restore`.
+/// The body of `POST /kb/articles/{id}/versions/{n}/restore`.
 /// Optional, and an empty body is the same as `{}`.
 #[derive(Debug, Clone, Default, Deserialize, Validate)]
 pub struct RestoreKbArticleVersionRequest {
@@ -299,7 +299,7 @@ pub struct RestoreKbArticleVersionRequest {
 }
 
 // SPEC-15.1130
-/// PMS-922: the in-progress body an author has not saved yet.
+/// The in-progress body an author has not saved yet.
 ///
 /// Deliberately NOT `UpdateKbArticleRequest`. A draft holds the two fields the
 /// editor changes continuously; everything else (visibility, status, category,
@@ -354,22 +354,22 @@ pub struct KbArticleVersionResponse {
     pub title: String,
     pub content: String,
     pub edited_by_id: Uuid,
-    /// PMS-1126: the editor's display name, "Unknown" when the user row is
+    /// The editor's display name, "Unknown" when the user row is
     /// gone.
     pub edited_by_name: String,
-    /// PMS-1126: what the editor said the change was for, when they said.
+    /// What the editor said the change was for, when they said.
     pub change_note: Option<String>,
-    /// PMS-1126: `create` for the snapshot seeded with the article, `edit`
+    /// `create` for the snapshot seeded with the article, `edit`
     /// for a save that changed the title or content, `restore` for a
     /// version brought back through the restore route.
     pub change_kind: String,
-    /// PMS-1126: for a `restore`, the version it brought back.
+    /// For a `restore`, the version it brought back.
     pub restored_from_version: Option<i32>,
     pub created_at: DateTime<Utc>,
 }
 
 // SPEC-15.1140
-/// PMS-1128: one comment on an article, with its replies nested when it is
+/// One comment on an article, with its replies nested when it is
 /// a root. Names ride along and ids never stand alone on the page. A
 /// deleted comment keeps its place with `deleted: true` and an empty body,
 /// so a reply is not orphaned by the removal of what it answered.
@@ -382,7 +382,7 @@ pub struct KbCommentResponse {
     pub author_name: String,
     pub author_avatar_url: Option<String>,
     pub body: String,
-    /// PMS-1130 reserves this for the inline comments; stored and returned
+    /// Reserved for the inline comments; stored and returned
     /// opaque here.
     pub anchor: Option<serde_json::Value>,
     pub anchor_version: Option<i32>,
@@ -396,21 +396,21 @@ pub struct KbCommentResponse {
 }
 
 // SPEC-15.1141
-/// PMS-1128: the body of `POST /kb/articles/{id}/comments`.
+/// The body of `POST /kb/articles/{id}/comments`.
 #[derive(Debug, Clone, Deserialize, Validate)]
 pub struct CreateKbCommentRequest {
     #[validate(length(min = 1, max = 20000))]
     pub body: String,
     /// The root this answers. A reply answers a root and never a reply.
     pub parent_id: Option<Uuid>,
-    /// PMS-1130: a root's anchor into the text, a W3C `TextQuoteSelector`
+    /// A root's anchor into the text, a W3C `TextQuoteSelector`
     /// whose shape `knowledge_base::anchor::validate` checks and whose
     /// meaning the server never reads. A reply carries none.
     pub anchor: Option<serde_json::Value>,
 }
 
 // SPEC-15.1142
-/// PMS-1128: the body of `PUT /kb/comments/{id}`. Only the text moves; the
+/// The body of `PUT /kb/comments/{id}`. Only the text moves; the
 /// anchor is immutable and the thread shape is not something an edit
 /// changes.
 #[derive(Debug, Clone, Deserialize, Validate)]
@@ -420,7 +420,7 @@ pub struct UpdateKbCommentRequest {
 }
 
 // SPEC-15.1136
-/// PMS-1127: a ticket that references an article, one row of
+/// A ticket that references an article, one row of
 /// `GET /kb/articles/{id}/tickets`. `relation` says how: `source` for a
 /// ticket opened FROM the article (`tickets.source_kb_article_id`,
 /// migration 068) and `procedure` for a ticket the article says how to
@@ -441,7 +441,7 @@ pub struct KbArticleTicketRow {
 }
 
 // SPEC-15.1137
-/// PMS-485: row in the "Top ticket-driving articles" widget. One row
+/// Row in the "Top ticket-driving articles" widget. One row
 /// per published KB article, ordered by descending `ticket_count` over
 /// the configurable `since` window.
 #[derive(Debug, Clone, Serialize)]

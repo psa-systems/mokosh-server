@@ -1,6 +1,6 @@
-//! PMS-957: one row per stored file, so a tenant's storage usage is a fact.
+//! One row per stored file, so a tenant's storage usage is a fact.
 //!
-//! `files` was created by the PMS-128 split and never written to. Its only
+//! `files` was created by the earlier storage split and never written to. Its only
 //! reader is the `SUM(file_size)` behind `TenantUsage.storage_bytes`, so that
 //! figure has always been a constant zero on every deployment, however much a
 //! tenant uploaded. This is the writer it never had.
@@ -89,7 +89,7 @@ impl FileLedger {
         Ok(())
     }
 
-    /// The same write, in a transaction the caller owns (PMS-959).
+    /// The same write, in a transaction the caller owns.
     ///
     /// The invoice document is stored inside the transaction that sends the
     /// invoice, so its ledger row belongs there too: a row written from a
@@ -137,11 +137,11 @@ impl FileLedger {
     }
 
     /// The size most recently recorded for a ledgered object, by what it
-    /// belongs to rather than by its id. PMS-1246: the branding public read
-    /// needs the tenant logo's size to build an ETag before it opens the
-    /// blob, and the logo's id is the tenant's own, so `entity_type` is the
-    /// only way to ask for "the current logo" without threading an object
-    /// id the caller does not otherwise need.
+    /// belongs to rather than by its id. The branding public read needs
+    /// the tenant logo's size to build an ETag before it opens the blob,
+    /// and the logo's id is the tenant's own, so `entity_type` is the
+    /// only way to ask for "the current logo" without threading an
+    /// object id the caller does not otherwise need.
     // SPEC-3.1025: newest files row size for tenant and entity type, or None.
     pub async fn latest_file_size(
         &self,
