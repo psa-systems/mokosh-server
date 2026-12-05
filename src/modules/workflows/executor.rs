@@ -1,4 +1,4 @@
-//! PMS-448: ticket workflow executor.
+//! Ticket workflow executor.
 //!
 //! Runs operator-defined rules against ticket lifecycle events and
 //! mutates the same row in the same transaction.
@@ -9,7 +9,7 @@
 //! * Phase 2 (`ticket.status_changed`, `ticket.priority_changed`):
 //!   matched rules write a `workflow_rule_runs` audit row at the time
 //!   the transition lands but do not mutate.
-//! * Phase 3 (PMS-467): the transition triggers gain mutating actions.
+//! * Phase 3: the transition triggers gain mutating actions.
 //!   An action that itself moves `status_id` or `priority_id` re-fires
 //!   the matching transition trigger at depth + 1; the executor
 //!   refuses to fire any rule whose call depth has reached the
@@ -45,7 +45,7 @@ pub struct TicketCreateContext {
     pub type_id: Option<Uuid>,
 }
 
-/// PMS-448 phase 2: status-transition context. Carries the
+/// Phase 2: status-transition context. Carries the
 /// transition's source + destination so a rule can match
 /// "moved into 'closed'" without also firing on an admin nudge
 /// that just bumped some other column. Conditions evaluation reuses
@@ -65,7 +65,7 @@ pub struct TicketStatusChangedContext {
     pub type_id: Option<Uuid>,
 }
 
-/// PMS-448 phase 2: priority-transition context. Same shape as
+/// Phase 2: priority-transition context. Same shape as
 /// status but with `from_priority_id` / `to_priority_id` as the
 /// two new condition keys.
 #[derive(Debug, Clone)]
@@ -132,11 +132,11 @@ impl WorkflowExecutor {
         Ok(())
     }
 
-    /// PMS-448 phase 2: fires after a successful status transition.
-    /// PMS-467 phase 3: when a matching rule's actions include
-    /// `set_status_id` or `set_priority_id`, the post-update value is
-    /// applied in-transaction and the matching transition trigger
-    /// re-fires at the next depth level. The per-tenant cap from
+    /// Phase 2: fires after a successful status transition. Phase 3:
+    /// when a matching rule's actions include `set_status_id` or
+    /// `set_priority_id`, the post-update value is applied in-
+    /// transaction and the matching transition trigger re-fires at the
+    /// next depth level. The per-tenant cap from
     /// `workflows/rule_max_depth` (default 3) refuses to fire a rule
     /// whose depth has reached the cap and logs a depth-cap row.
     // SPEC-7.176,7.178,7.179,7.201: starts the cascade at depth 0 using the tenant's
@@ -151,8 +151,8 @@ impl WorkflowExecutor {
         run_status_changed_at_depth(tx, tenant_id, ctx, 0, max_depth).await
     }
 
-    /// PMS-448 phase 2: fires after a successful priority transition.
-    /// PMS-467 phase 3: see `run_ticket_status_changed`.
+    /// Phase 2: fires after a successful priority transition. Phase 3:
+    /// see `run_ticket_status_changed`.
     // SPEC-7.177: starts the priority-change cascade at depth 0 using the tenant's cap.
     pub async fn run_ticket_priority_changed(
         tx: &mut sqlx::PgConnection,
@@ -477,7 +477,7 @@ async fn apply_create_actions(
     }
 }
 
-/// PMS-467: apply actions for a transition trigger and cascade as
+/// Apply actions for a transition trigger and cascade as
 /// needed. `set_status_id` / `set_priority_id` apply the UPDATE and
 /// then re-fire the matching transition trigger at depth + 1. The
 /// caller's depth-cap check has already short-circuited the rule if
@@ -667,7 +667,7 @@ async fn apply_assign_team(
     }
 }
 
-/// PMS-448 phase 1: priority mutation without recursion. Used by the
+/// Phase 1: priority mutation without recursion. Used by the
 /// create path. The transition path uses the cascade-capable variant
 /// inside `apply_transition_actions`.
 // SPEC-7.189: on ticket.created, these no-cascade variants update the column directly and
@@ -701,7 +701,7 @@ async fn apply_set_priority_no_cascade(
     }
 }
 
-/// PMS-467: status mutation without recursion. Used by the create
+/// Status mutation without recursion. Used by the create
 /// path so a `ticket.created` rule can pin a starting status without
 /// firing `ticket.status_changed` (the create is the originating
 /// event; nothing transitioned).
