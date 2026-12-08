@@ -81,90 +81,90 @@ pub fn create_api_router(
     db: Database,
     jwt_secret: String,
     client_origin: String,
-    // MAPPS-425: base for emailed links to pages that exist only in the
+    // base for emailed links to pages that exist only in the
     // mokosh-apps SPA. Distinct from `client_origin`, which is the apex on
     // every deployed environment because bunyip-web hosts login there.
     spa_base_url: String,
     cors_origins: Vec<String>,
     bunyip_verifier: Option<crate::modules::auth::oidc_rs::Verifier>,
-    // PMS-638: the live, swappable mailer handle. Upcast to `Arc<dyn Mailer>`
+    // Live, swappable mailer handle. Upcast to `Arc<dyn Mailer>`
     // for the services below; the concrete handle is threaded into
     // `settings_routes` so the admin email-settings endpoint can hot-swap it.
     shared_mailer: Arc<crate::utils::email::SharedMailer>,
     // 32-byte AES-256-GCM key. Used for at-rest encryption of any
     // per-tenant secret material (payment-gateway configs, and the legacy
-    // TOTP shared secret on `users.mfa_secret` since PMS-871).
+    // TOTP shared secret on `users.mfa_secret`).
     encryption_key: [u8; 32],
-    // PMS-591: shared secret for the BUNYIP-211 `account_deleted` webhook.
+    // Shared secret for the Bunyip `account_deleted` webhook.
     // Verified as `hex(hmac_sha256(body, secret))` against the
     // `X-Webhook-Signature` header on `/api/v1/bunyip/webhooks/account-deleted`.
     bunyip_webhook_secret: Vec<u8>,
-    // PMS-657: IP -> country resolver for login-location alerts, built from
+    // IP -> country resolver for login-location alerts, built from
     // IP2LOCATION_DB_PATH in main.rs. `None` disables the feature.
     // SPEC-8.3: `None` disables login-location alerts; the router still starts.
     geoip: Option<Arc<crate::utils::geoip::GeoIpService>>,
-    // BUNYIP-475: advisory ASN / VPN enrichment service (shared dunite-ipenrich
+    // Advisory ASN / VPN enrichment service (shared dunite-ipenrich
     // crate), built from IP2PROXY_DB_PATH in main.rs. `None` disables the
     // admin enrichment lookup.
     // SPEC-8.3: `None` disables the enrichment lookup; the router still starts.
     ip_enrich: Option<Arc<dunite_ipenrich::IpEnrichService>>,
-    // PMS-658: master switch for the suspicious-login notify-and-approve gate,
+    // Master switch for the suspicious-login notify-and-approve gate,
     // from LOGIN_APPROVAL_ENABLED in main.rs. Off by default (can block logins).
     login_approval_enabled: bool,
-    // PMS-748: address a client can report an unwanted request-form email to,
+    // Address a client can report an unwanted request-form email to,
     // from ABUSE_CONTACT_EMAIL in main.rs. `None` drops the line from the mail
     // rather than pointing it at the noreply from-address.
     abuse_contact_email: Option<String>,
-    // MAPPS-429: this deployment's public API base, from PUBLIC_API_BASE_URL in
+    // This deployment's public API base, from PUBLIC_API_BASE_URL in
     // main.rs. Only the emailed logo needs it (a mail client cannot resolve a
     // relative src); `None` omits the logo rather than emitting a broken image.
     public_api_base_url: Option<String>,
-    // MAPPS-457: instance-wide tenant creation cap, from MOKOSH_MAX_TENANTS.
+    // Instance-wide tenant creation cap, from MOKOSH_MAX_TENANTS.
     // `None` = uncapped (production today); `Some(N)` = 409 on further creates
     // once `SELECT COUNT(*) FROM tenants` reaches N.
     max_tenants: Option<usize>,
-    // PMS-904: self-hosted (mokosh owns platform identity) or saas (federated
+    // self-hosted (mokosh owns platform identity) or saas (federated
     // to Bunyip SSO), from MOKOSH_DEPLOYMENT_MODE in main.rs. Decides whether
     // the mail that exists only to service a local password is sent at all.
     deployment_mode: crate::utils::deployment::DeploymentMode,
-    // PMS-968: where tenant-supplied secrets live, chosen once at boot by
+    // Where tenant-supplied secrets live, chosen once at boot by
     // `secrets::provider_from_env`. Injected rather than built here so this
     // function cannot pick a provider, and so a deployment on Infisical has
     // every `BillingService` below on Infisical rather than whichever ones
     // remembered to ask.
     // SPEC-8.2: the one injected tenant-secret provider; the router never picks one.
     secrets: Arc<dyn crate::secrets::SecretProvider>,
-    // PMS-1429: the handle that runs the contact-import worker as soon as a
+    // Handle that runs the contact-import worker as soon as a
     // person queues an import, instead of leaving it to sleep out its 60s
     // interval. `None` where nothing is listening (every suite): the run is
     // still queued and the next tick still claims it, so this changes when the
     // work starts and never whether it happens.
     contact_sync_wake: Option<crate::scheduler::JobWake>,
-    // PMS-1430: the HOST's Google OAuth client, resolved at boot from the
-    // application-tier secret provider. A handle rather than the value since
-    // PMS-1444, because a deployment operator can now set the pair from
+    // The HOST's Google OAuth client, resolved at boot from the
+    // application-tier secret provider. A handle rather than the value, because
+    // a deployment operator can now set the pair from
     // Settings and the write swaps what this process serves. Holding `None` is
     // a deployment that cannot connect Google Contacts, which the Settings card
     // reports; it is never a per-tenant state.
     google_client: Arc<crate::modules::contact_sync::SharedGoogleClient>,
-    // MAPPS-1101: the deployment-wide Microsoft 365 Entra OAuth client, same
+    // The deployment-wide Microsoft 365 Entra OAuth client, same
     // posture as `google_client`. Held even when `.current()` is `None`
     // (deployment holds no pair), so the Settings card can read it and
     // report "not available on this deployment" rather than guess.
     microsoft_client: Arc<crate::modules::contact_sync::microsoft_oauth::SharedMicrosoftClient>,
-    // PMS-1444: the application-tier secrets this process serves, for the
+    // The application-tier secrets this process serves, for the
     // deployment-wide handler that writes the Google client into them. Passed
     // rather than read from `app_secrets::current()` inside the handler: a
     // request path that reaches for process-global state cannot be tested
     // against a database of its own, and the provider it would find is
     // whichever one initialised the global first.
     app_secrets: Arc<crate::app_secrets::AppSecrets>,
-    // MAPPS-1139: the deployment's Xero and Intuit applications, resolved in
+    // The deployment's Xero and Intuit applications, resolved in
     // `main` so a half-configured pair fails the boot rather than a customer's
     // first click. Empty is a deployment that has neither, which refuses at
     // the point a tenant tries to use one.
     issuer_apps: Arc<crate::modules::billing::invoice_issuer_app::IssuerApps>,
-    // PMS-1414: the process's feature-toggle snapshot. Passed rather than built
+    // The process's feature-toggle snapshot. Passed rather than built
     // here so `main` can hand the SAME handle to the refresh job: a router with
     // its own copy would never see a flip made by the interval tick.
     features: crate::modules::features::FeatureSnapshot,
@@ -174,7 +174,7 @@ pub fn create_api_router(
     let mailer: Arc<dyn crate::utils::email::Mailer> = shared_mailer.clone();
 
     // SPEC-8.4: the verifier exists only when OIDC issuer and audience are configured.
-    // PMS-905: `bunyip_verifier` is moved into the auth middleware below, so
+    // `bunyip_verifier` is moved into the auth middleware below, so
     // capture the one fact the auth service needs from it first.
     let sso_mounted = bunyip_verifier.is_some();
     // SPEC-11.6: error-logged but not fatal; local password login stays enabled.
@@ -183,8 +183,8 @@ pub fn create_api_router(
         // authenticate nobody through SSO, so the local password path is the
         // only way in and stays open deliberately (see
         // `AuthService::local_password_auth_disabled`). Making this a boot
-        // failure instead is precisely PMS-289, which took staging and
-        // production down and needed PMS-292 to restore service.
+        // failure instead has in the past taken staging and production down
+        // and needed a follow-up patch to restore service.
         tracing::error!(
             "MOKOSH_DEPLOYMENT_MODE=saas but no Bunyip RS verifier is mounted (OIDC_ISSUER / \
              OIDC_AUDIENCE unset): local password login remains ENABLED because it is the only \
@@ -192,7 +192,7 @@ pub fn create_api_router(
         );
     }
 
-    // PMS-1208: construct the Bunyip user-directory client for the SaaS-mode
+    // Construct the Bunyip user-directory client for the SaaS-mode
     // gate on grant-invitation creation. Returns `None` in standalone mode
     // (no bunyip config) and an `Err` on partial config, which this call
     // site logs and treats as "disabled": the gate is a warn-and-degrade
@@ -223,13 +223,13 @@ pub fn create_api_router(
     // spawned from main.rs drains those rows.
     let notifications_service =
         NotificationsService::with_encryption_key(db.clone(), encryption_key)
-            // PMS-1172: the emailed logo has to be an absolute URL.
+            // The emailed logo has to be an absolute URL.
             .with_public_api_base(public_api_base_url.clone());
     let auth_service = AuthService::with_dispatcher(
         db.clone(),
         jwt_secret.clone(),
         mailer.clone(),
-        // MAPPS-425: stays on `client_origin` deliberately. This is the base
+        // Stays on `client_origin` deliberately. This is the base
         // for `/reset-password/{token}`, and bunyip-web at the apex owns the
         // canonical reset page; mokosh-apps' route only redirects there. Same
         // for the invitation link and the not-a-frontend fallback below. Only
@@ -240,16 +240,16 @@ pub fn create_api_router(
     .with_geoip(geoip)
     .with_login_approval(login_approval_enabled)
     .with_deployment_mode(deployment_mode)
-    // PMS-905: local password auth closes only when a working alternative
+    // Local password auth closes only when a working alternative
     // exists. `bunyip_verifier` is `Some` exactly when OIDC_ISSUER and
     // OIDC_AUDIENCE are configured, so it is the signal for "SSO is set up
     // here" rather than a guess from the mode alone.
     .with_sso_mounted(sso_mounted)
-    // PMS-871: `users.mfa_secret` is AES-256-GCM at rest under the same key
+    // `users.mfa_secret` is AES-256-GCM at rest under the same key
     // the payment-gateway configs use, so the auth service holds it too.
     .with_encryption_key(encryption_key);
     #[cfg(feature = "multi-tenant")]
-    // PMS-729 finalize: attach the dispatcher + SPA origin so a super-admin
+    // Attach the dispatcher + SPA origin so a super-admin
     // creating a tenant produces an emailed setup link for the fresh admin
     // (mirrors `AuthService::create_user(send_welcome_email = true)`; same
     // `client_origin`-based reset-password link the rest of the auth flow
@@ -259,12 +259,12 @@ pub fn create_api_router(
     // admin welcome.
     let tenant_service = TenantService::new(db.clone())
         .with_dispatcher(notifications_service.clone(), client_origin.clone())
-        // MAPPS-457: attach the instance-wide tenant cap. `None` (unset
+        // Attach the instance-wide tenant cap. `None` (unset
         // env) leaves the service uncapped, matching production today.
         .with_max_tenants(max_tenants);
-    // MAPPS-674: one `PaymentMethodsService` shared by every route and
+    // One `PaymentMethodsService` shared by every route and
     // webhook receiver that touches `contact_payment_methods`, including
-    // `ContactService::delete_contact` below (PMS-1369), which detaches a
+    // `ContactService::delete_contact` below, which detaches a
     // deleted contact's saved cards on the provider side before the row (and
     // its `contact_payment_methods` rows, via the FK cascade) goes away.
     // Built here, ahead of its other two call sites further down, so the
@@ -278,14 +278,14 @@ pub fn create_api_router(
                 secrets.clone(),
             )),
         ));
-    // PMS-136: ContactService emails a `/portal/set-password` setup link when
+    // ContactService emails a `/portal/set-password` setup link when
     // an agent grants portal access, so it holds the SPA origin (the link
-    // base). PMS-700: that mail is queued through the same `auth.welcome`
+    // base). That mail is queued through the same `auth.welcome`
     // dispatch the staff welcome mail uses, so it takes the dispatcher rather
     // than the mailer.
     let contact_service = ContactService::with_dispatcher(
         db.clone(),
-        // MAPPS-425: `/portal/set-password` is a mokosh-apps route, so it takes
+        // `/portal/set-password` is a mokosh-apps route, so it takes
         // the SPA origin. Built from `client_origin` it landed on the apex,
         // which has no portal.
         spa_base_url.clone(),
@@ -296,25 +296,25 @@ pub fn create_api_router(
     // `sla_sweep` worker (spawned from main.rs with this same service)
     // can enqueue at-risk / breach alerts. The CRUD + evaluate routes
     // do not use the dispatcher; only the worker does. Built ahead of
-    // `ticket_service` (PMS-1564) so the ticket service can hold a
+    // `ticket_service` so the ticket service can hold a
     // clone and call `evaluate_for_ticket` on create / status change.
     let sla_service = SlaService::with_dispatcher(db.clone(), notifications_service.clone());
     let ticket_service =
         TicketService::with_dispatcher(db.clone(), mailer.clone(), notifications_service.clone())
             .with_sla(Arc::new(sla_service.clone()));
-    // PMS-711: the agent-facing billing service also sends the outbound invoice
+    // The agent-facing billing service also sends the outbound invoice
     // "Pay Now" email on the send transition, so it takes the mailer + the SPA
     // origin the pay link is built from.
     let billing_service = BillingService::with_delivery(
         db.clone(),
         encryption_key,
         mailer.clone(),
-        // MAPPS-425: the Pay Now link is `/portal/invoices/{id}`, a mokosh-apps
+        // The Pay Now link is `/portal/invoices/{id}`, a mokosh-apps
         // route, so it takes the SPA origin.
         spa_base_url.clone(),
         secrets.clone(),
     );
-    // PMS-1212 (PSA-70): Google Contacts, one-way into the CRM. Takes the
+    // PSA-70: Google Contacts, one-way into the CRM. Takes the
     // secret provider for the tenant's refresh token, the PUBLIC api base
     // because that is the origin GOOGLE returns the browser to, and the SPA
     // origin because that is where the admin is sent afterwards.
@@ -325,13 +325,13 @@ pub fn create_api_router(
         spa_base_url.clone(),
     )
     .with_payment_methods(payment_methods_service.clone());
-    // PMS-1429: only this copy gets the wake. The worker builds its own service
+    // Only this copy gets the wake. The worker builds its own service
     // in `main` and is the thing being woken.
     if let Some(wake) = contact_sync_wake {
         contact_sync = contact_sync.with_run_wake(wake);
     }
     contact_sync = contact_sync.with_host_client(google_client.clone());
-    // MAPPS-1101: the router service refreshes Microsoft 365 access tokens
+    // The router service refreshes Microsoft 365 access tokens
     // on the Sync-now path, same reasoning as `with_host_client` above.
     contact_sync = contact_sync.with_microsoft_client(microsoft_client.clone());
     let contact_sync_service = std::sync::Arc::new(contact_sync);
@@ -345,36 +345,36 @@ pub fn create_api_router(
     let calendar_service =
         CalendarService::with_dispatcher(db.clone(), notifications_service.clone());
     let contracts_service = ContractsService::new(db.clone());
-    // PMS-673: quotes mail the client their sign-off link and notify the
+    // Quotes mail the client their sign-off link and notify the
     // owner when the client decides, so the service carries the dispatcher
-    // and the portal origin those links are built from. PMS-1378 routed
-    // the client sign-off mail through `NotificationsService::dispatch`
-    // (`quote.sent`) so the SPA preview button renders what the recipient
-    // will read; the direct `mailer.send_quote_ready` path and its DTO are
-    // retired alongside this change.
+    // and the portal origin those links are built from. The client sign-off
+    // mail is routed through `NotificationsService::dispatch` (`quote.sent`)
+    // so the SPA preview button renders what the recipient will read;
+    // the direct `mailer.send_quote_ready` path and its DTO are retired
+    // alongside this change.
     let quotes_service = QuotesService::with_delivery(
         db.clone(),
         notifications_service.clone(),
-        // MAPPS-425: the emailed quote link is a mokosh-apps route, so it
-        // takes the SPA origin. MAPPS-779: it is the company's portal login
+        // The emailed quote link is a mokosh-apps route, so it
+        // takes the SPA origin. It is the company's portal login
         // returning to `/quotes/{id}`, since `/portal/quotes/{id}` was retired.
         spa_base_url.clone(),
     );
     let assets_service = AssetsService::with_encryption_key(db.clone(), encryption_key);
-    // MAPPS-1100 Phase A: Bills and Expenses leaf lookups. Vendors +
+    // Bills and Expenses leaf lookups. Vendors +
     // expense categories only; the bills/expenses headers themselves
-    // land in Phase B.
+    // land in a later phase.
     let expenses_service = ExpensesService::new(db.clone());
-    // PMS-1129: an @mention in a KB comment notifies through the queue.
+    // An @mention in a KB comment notifies through the queue.
     let kb_service = KbService::new(db.clone()).with_notifications(notifications_service.clone());
     // KB article executions: the "I followed this article" record on a
     // ticket. Reuses the KB render path, so a template change in the
     // Phase 1a service propagates automatically.
     let kb_execution_service =
         KbExecutionService::new(db.clone(), std::sync::Arc::new(kb_service.clone()));
-    // PMS-246: the SPA origin is the invite accept-link base (login-driven
-    // acceptance), so created invites email the invitee. PMS-1378 routed
-    // the invite mail through `NotificationsService::dispatch`
+    // The SPA origin is the invite accept-link base (login-driven
+    // acceptance), so created invites email the invitee. The invite mail
+    // is routed through `NotificationsService::dispatch`
     // (`invitations.created`) so the SPA preview button renders what the
     // recipient will read.
     let invitations_service = Arc::new(
@@ -382,12 +382,12 @@ pub fn create_api_router(
             .with_app_url(client_origin.clone())
             .with_notifications(notifications_service.clone()),
     );
-    // PMS-1310: installed integrations and the capabilities each is handed. It
+    // Installed integrations and the capabilities each is handed. It
     // takes the same `secrets` provider every other credential holder does, so a
     // deployment on Infisical keeps its integration credentials there too.
     let integrations_service =
         crate::modules::integrations::IntegrationsService::new(db.clone(), secrets.clone());
-    // MAPPS-1099 / MAPPS-1134: wire the feature-flagged invoice-issuer
+    // Wire the feature-flagged invoice-issuer
     // dispatch onto the serving `BillingService`. The flag defaults OFF
     // (`Feature::DelegatedInvoiceIssuer`), so this is a no-op on every
     // environment until an admin flips it; even flipped on, only a tenant
@@ -411,7 +411,7 @@ pub fn create_api_router(
                 ),
             ),
             secrets.clone(),
-            // MAPPS-1139: the deployment's own Xero and Intuit applications,
+            // The deployment's own Xero and Intuit applications,
             // read through the application-tier secret seam exactly as the
             // Google and Microsoft 365 clients are. A deployment with neither
             // configured still builds the dispatcher; it refuses at the point
@@ -423,14 +423,14 @@ pub fn create_api_router(
         ),
     );
     let billing_service = billing_service.with_invoice_dispatch(issuer_dispatcher.clone());
-    // MAPPS-1155: the bill half of the same dispatch, on its own flag
+    // The bill half of the same dispatch, on its own flag
     // (`Feature::DelegatedBills`, also OFF by default). Assigned here
     // rather than at construction because the dispatcher is built after
     // the services it serves, and a bill push needs the same clients,
     // the same credential blob and the same near-expiry refresh an
     // invoice push does.
     let expenses_service = expenses_service.with_bill_dispatch(issuer_dispatcher.clone());
-    // MAPPS-1142: the OAuth round trip that writes the credential blob the
+    // The OAuth round trip that writes the credential blob the
     // dispatcher and the receivers read. Its own service rather than another
     // method on `IntegrationsService`, because what it does is a browser round
     // trip with a single-use state, which is contact sync's shape and not the
@@ -440,7 +440,7 @@ pub fn create_api_router(
             db.clone(),
             secrets.clone(),
             issuer_apps.clone(),
-            // MAPPS-1154: so the settings card can say whether delegated
+            // So the settings card can say whether delegated
             // issuing is switched on for this deployment. The connect flow
             // does not gate on it; the card just stops claiming an
             // arrangement the toggle has switched off.
@@ -448,42 +448,42 @@ pub fn create_api_router(
             Arc::new(crate::modules::billing::provider_invoice::XeroClient::new()),
             Arc::new(crate::modules::billing::provider_invoice::QuickBooksClient::new()),
             public_api_base_url.clone(),
-            // PMS-1580: the settings page the admin lands on exists only in
+            // The settings page the admin lands on exists only in
             // mokosh-apps, the contact-sync shape (`router.rs` above), not on
             // the apex `client_origin` serves.
             spa_base_url.clone(),
         ),
     );
     let reports_service = ReportsService::new(db.clone());
-    // PMS-457: saved-report definitions (Phase 1).
+    // Saved-report definitions (Phase 1).
     let saved_reports_service = SavedReportsService::new(db.clone());
-    // PMS-448: ticket.created workflow rule executor + CRUD.
+    // ticket.created workflow rule executor + CRUD.
     let workflows_service = WorkflowsService::new(db.clone());
-    // PMS-448 AC4: admin-authored ticket templates (new-ticket pre-fills).
+    // Admin-authored ticket templates (new-ticket pre-fills).
     let ticket_templates_service = TicketTemplatesService::new(db.clone());
-    // PMS-731: form definitions + per-field validation, the substrate the
-    // PMS-730 MACD request flow consumes. PMS-730 adds the request-link half,
-    // which needs the dispatcher (to email the client their link) and the
+    // Form definitions + per-field validation, the substrate the
+    // MACD request flow consumes. The request-link half adds the
+    // dispatcher (to email the client their link) and the
     // ticket service (to turn their submission into a ticket).
     let forms_service = FormsService::with_request_links(
         db.clone(),
         notifications_service.clone(),
         ticket_service.clone(),
     )
-    // PMS-748: only the authenticated surface sends mail, but the public
+    // Only the authenticated surface sends mail, but the public
     // surface is built from the same constructor, so both are given it and
     // neither can drift from the other.
     .with_abuse_contact(abuse_contact_email.clone())
     .with_public_api_base(public_api_base_url.clone());
-    // MAPPS-298: cross-entity tenant-scoped search.
+    // Cross-entity tenant-scoped search.
     let search_service = SearchService::new(db.clone());
-    // PMS-453: per-user saved dashboards.
+    // Per-user saved dashboards.
     let dashboards_service = DashboardsService::new(db.clone());
-    // PMS-450: email-to-ticket intake. Holds a TicketService clone so
+    // Email-to-ticket intake. Holds a TicketService clone so
     // the intake handler can reuse the full ticket-create flow
     // (audit + SLA assignment + ticket-number generation) without
     // duplicating the INSERT.
-    // PMS-450 AC3: the intake service stores inbound attachments via the
+    // The intake service stores inbound attachments via the
     // shared `ticket_attachments` blob path, so it holds its own
     // `AttachmentService` (same env-driven dir + size cap as the agent /
     // portal upload routes).
@@ -496,7 +496,7 @@ pub fn create_api_router(
             AttachmentConfig::from_env().expect("ATTACHMENT_MAX_BYTES invalid"),
         ),
     );
-    // PMS-451: per-ticket approval requests.
+    // Per-ticket approval requests.
     let approvals_service = ApprovalsService::new(db.clone());
     let rmm_service =
         RmmService::with_dependencies(db.clone(), encryption_key, ticket_service.clone());
@@ -505,7 +505,7 @@ pub fn create_api_router(
     // the auth logic.
     let rmm_service_shared = std::sync::Arc::new(rmm_service.clone());
     let status_service = crate::modules::status::StatusService::new(db.clone());
-    // PMS-157 / PMS-710: first-visit demo seeding. Holds its own clones of the
+    // First-visit demo seeding. Holds its own clones of the
     // contacts, tickets, projects, and SLA services so it can drive the real
     // create paths for the connected demo dataset; wired below as a middleware
     // that runs after auth populates AuthState. Constructed here (after the
@@ -517,7 +517,7 @@ pub fn create_api_router(
         projects_service.clone(),
         sla_service.clone(),
     ));
-    // PMS-113 AC2: Arc'd so both `settings_routes` and `tenant_routes`
+    // Arc'd so both `settings_routes` and `tenant_routes`
     // share the same instance. The tenants-side module-config handlers
     // delegate to this; one canonical writer for `module_config`.
     let settings_service = Arc::new(SettingsService::new(db.clone()));
@@ -527,7 +527,7 @@ pub fn create_api_router(
     // present) is attached so the middleware can authenticate bunyip-minted
     // bearer tokens alongside legacy HS256 cookies.
     let mut auth_middleware = AuthMiddleware::new(auth_service.clone());
-    // PMS-998: one set, shared by the back-channel logout receiver that fills
+    // One set, shared by the back-channel logout receiver that fills
     // it and the bearer path that reads it. Built here rather than inside
     // either so neither owns it.
     let revoked_sessions = crate::modules::auth::backchannel_logout::RevokedSessions::new();
@@ -538,7 +538,7 @@ pub fn create_api_router(
         auth_middleware = auth_middleware
             .with_bunyip(v)
             .with_revoked_sessions(revoked_sessions.clone());
-        // PMS-244: the bunyip path resolves the user's tenant from Mokosh's own
+        // The bunyip path resolves the user's tenant from Mokosh's own
         // membership - a pending invite, else existing placement, else a
         // provisioned personal tenant. Its own cheap pool-backed tenant handle
         // (the router's `tenant_service` is moved into `tenant_routes`); the
@@ -554,7 +554,7 @@ pub fn create_api_router(
         // orchestrators to decide whether to restart the container.
         // SPEC-12.18
         .route("/health", get(health_check))
-        // Readiness probe (PMS-130): also pings the DB, and best-effort
+        // Readiness probe: also pings the DB, and best-effort
         // pings Infisical when `INFISICAL_ADDRESS` is set. Returns 503
         // with a JSON breakdown when a dependency is down so the
         // orchestrator drains traffic until the probe goes green.
@@ -570,29 +570,29 @@ pub fn create_api_router(
         // GET /api/v1/version serves VersionInfo::current() with no auth extractor on the handler, confirming version.rs's doc-comment claim of endpoint consumption.
         // SPEC-12.22
         .route("/version", get(version_info))
-        // Self-hosted update check (PMS-238). Opt-in via
+        // Self-hosted update check. Opt-in via
         // `MOKOSH_UPDATE_CHECK_URL`; compares the running build against the
         // latest published release and reports whether an upgrade is
         // available. Disabled (no outbound request) when the env var is unset.
         // SPEC-12.22
         // SPEC-2.84
         .route("/version/check", get(version_check))
-        // PMS-1144: outward provider-configuration summary. Unauthenticated
-        // by design, so BUNYIP-634's aggregator can read the identity per
+        // Outward provider-configuration summary. Unauthenticated
+        // by design, so the central aggregator can read the identity per
         // deployment-scoped kind without an admin bearer. Names only:
         // hosting profile + enabled provider names per kind. Peer to
         // /version, NOT to /admin/providers/status (the admin route stays
         // admin-gated and continues to serve the full per-key report).
         // SPEC-12.23
         .merge(crate::providers::status::public_summary_route::provider_public_summary_routes())
-        // Auth routes. MAPPS-493 (phase 4): share the AuthService Arc with
+        // Auth routes. Share the AuthService Arc with
         // tenant_routes so `/tenants/self-serve` can decode identity_tokens
         // minted by /auth/login. AuthService derives Clone, so this is a
-        // cheap Arc bump. PMS-837 removed the Google OAuth popup routes and
-        // their `google_oauth` / `cookie_secure` parameters.
+        // cheap Arc bump. The Google OAuth popup routes and their
+        // `google_oauth` / `cookie_secure` parameters have been removed.
         // SPEC-12.28
         .nest("/auth", auth_routes(auth_service.clone()))
-        // PMS-1208: cross-account Mokosh grants with a Cloudflare-shaped
+        // Cross-account Mokosh grants with a Cloudflare-shaped
         // pending / accept / expire lifecycle. Three mounts:
         //   /grants/invitations/*          - owner surface (RequireAdmin)
         //   /grants/invitations/by-token/* - unauthenticated token-driven
@@ -620,14 +620,14 @@ pub fn create_api_router(
             "/my-grants/invitations",
             grant_invitations_grantee_routes(
                 Arc::new(db.clone()),
-                // PMS-1500: id-scoped accept delegates to the shared
+                // Id-scoped accept delegates to the shared
                 // `accept_resolved`, which registers the bunyip grant in
                 // SaaS mode. The grantee mount needs the directory handle
                 // for the same reason the by-token mount does.
                 bunyip_directory.clone(),
             ),
         )
-        // PMS-1210: the grantee-side "Leave account" endpoint. Placed at
+        // The grantee-side "Leave account" endpoint. Placed at
         // the top of `/api/v1` rather than under `/auth` because the
         // gesture is a caller acting on themselves through the identity
         // plane, not part of the auth-of-record surface.
@@ -641,15 +641,15 @@ pub fn create_api_router(
             // the pool directly and threads it through the service call.
             crate::modules::auth::my_grants::my_grants_routes(db.pool().clone()),
         )
-        // MAPPS-513: platform super-admin routes. Distinct credential
+        // Platform super-admin routes. Distinct credential
         // store (`platform_admins`) and distinct JWT typ so the
         // super-admin persona is isolated from the tenant identity
         // model. `RequirePlatformAdmin` extractor reads the platform
         // service from request extensions; the extension layer that
         // makes it reachable is attached at the very end of the
         // api_v1 build (alongside `settings_service`) so every route
-        // (including the MAPPS-518 platform-admin-gated tenant
-        // endpoints) can resolve it.
+        // (including the platform-admin-gated tenant endpoints) can
+        // resolve it.
         // builds its own `PlatformAdminService` instance, separate from the one the outer
         // Extension layer injects near the end of this chain (around line 971); both target the same table.
         // SPEC-12.29
@@ -662,7 +662,7 @@ pub fn create_api_router(
         )
         // Tenant management. Only mounted in multi-tenant builds: in a
         // single-tenant deployment there is exactly one tenant and the
-        // CRUD endpoints would be a foot-gun. PMS-24.
+        // CRUD endpoints would be a foot-gun.
         ;
     // `/tenants`, `/teams` and `/me` (teams) are only mounted when the `multi-tenant` cargo feature
     // is on; a build without it has no tenant CRUD and no teams surface at all, not merely a gated handler.
@@ -676,14 +676,14 @@ pub fn create_api_router(
             std::sync::Arc::new(auth_service),
         ),
     );
-    // PMS-791 / MAPPS-461: teams CRUD + membership. Two mounts so the
+    // Teams CRUD + membership. Two mounts so the
     // "my teams" endpoint sits under /me alongside future me-scoped
     // routes rather than crowding /teams.
     #[cfg(feature = "multi-tenant")]
     let api_v1 = api_v1
         .nest("/teams", teams_routes(TeamsService::new(db.clone())))
         .nest("/me", me_teams_routes(TeamsService::new(db.clone())));
-    // MAPPS-877 phase 1: unified members reader. Merges `/users` (native
+    // Unified members reader. Merges `/users` (native
     // tenant users) with the active cross-account grants from
     // `mokosh_bunyip_grants` so the SPA has one page to render for "who
     // has access to this workspace" without reconciling two paginated
@@ -699,13 +699,13 @@ pub fn create_api_router(
         // companies + contacts + sites); a previous `nest("/companies",
         // Router::new())` here was dead - it matched nothing, so
         // `/api/v1/companies` returned a misleading 404 with no
-        // explanation. Removed and documented (PMS-20).
+        // explanation. Removed and documented.
         // SPEC-12.30
         .nest(
             "/contacts",
             contact_routes(contact_service.clone(), PortalRoleService::new(db.clone())),
         )
-        // MAPPS-618 phase B: Company-scoped branding asset uploads
+        // Company-scoped branding asset uploads
         // (logo / favicon / background). Staff-gated on
         // `role.is_admin()`; the contact-plane siblings are wired
         // separately below under `/api/v1/contact`.
@@ -715,7 +715,7 @@ pub fn create_api_router(
         // and the routes inside stay uncluttered by the double-nest
         // `/contacts/portal-roles` shape the older read-only surface uses.
         //
-        // PMS-929 (prompt 012): the nested Company-scoped role surface
+        // The nested Company-scoped role surface
         // under `/api/v1/contacts/companies/{id}/portal-roles` also
         // takes a `PortalRoleService`, built as a sibling instance
         // above; both instances share the same `db` handle and are
@@ -726,7 +726,7 @@ pub fn create_api_router(
         )
         // Ticketing.
         //
-        // PMS-936: the ticket router now also carries the shared
+        // The ticket router now also carries the shared
         // `AttachmentService` so the portal `POST /tickets/{id}/attachments`
         // route can reuse the on-disk blob pipeline (same env-driven
         // dir + size cap as the agent surface).
@@ -739,7 +739,7 @@ pub fn create_api_router(
                     db.clone(),
                     AttachmentConfig::from_env().expect("ATTACHMENT_MAX_BYTES invalid"),
                 ),
-                // PMS-937: the tickets router now also owns
+                // The tickets router now also owns
                 // `POST /tickets/{id}/approvals/request`, which needs
                 // the shared ApprovalsService instance (used for both
                 // contact-plane inserts and the staff-plane shortcut).
@@ -747,47 +747,47 @@ pub fn create_api_router(
             ),
         )
         // SPEC-12.10: this router raises DefaultBodyLimit on its upload routes (cap + 64 KiB).
-        // PMS-483: ticket-note attachment upload / download / delete.
+        // Ticket-note attachment upload / download / delete.
         // Merged at the top level so its `/tickets/{id}/notes/...`
         // path nests cleanly under the existing ticket tree.
         .merge(agent_attachment_routes(AttachmentService::new(
             db.clone(),
             AttachmentConfig::from_env().expect("ATTACHMENT_MAX_BYTES invalid"),
         )))
-        // PMS-468: agent "all comments from this contact" feed. The
+        // Agent "all comments from this contact" feed. The
         // route lives on the tickets module (TicketService owns the
         // notes surface) but mounts at the top level so its path
         // matches the SPA's `/contacts/{id}/notes` URL.
         .merge(contact_notes_routes(ticket_service.clone()))
         // Time tracking: time-entries, timesheets, timers, rounding,
-        // work-types. PMS-43.
+        // work-types.
         .merge(time_tracking_routes(time_tracking_service))
         // Mileage tracking: mileage-entries CRUD (Log Time "Mileage" mode).
-        // Gated by the time-tracking module. PMS-315.
+        // Gated by the time-tracking module.
         .merge(mileage_tracking_routes(mileage_tracking_service))
         // Projects: projects + phases + task statuses + tasks +
-        // dependencies. PMS-52.
+        // dependencies.
         .merge(projects_routes(projects_service))
         // Calendar / scheduling: events, appointments, availability,
-        // time-off, on-call. PMS-59. Mounted via merge so the routes
+        // time-off, on-call. Mounted via merge so the routes
         // appear at their natural top-level paths.
         .merge(calendar_routes(calendar_service.clone()))
-        // Dispatch view (technician scheduling board). PMS-58: the
+        // Dispatch view (technician scheduling board). The
         // calendar story owns this aggregating endpoint that combines
         // appointments (recurring series expanded), availability, time
         // off, and on-call coverage for a date range. Backed by the
         // same CalendarService as the calendar routes.
         .nest("/dispatch", dispatch_routes(calendar_service))
-        // Contracts: contracts + items + hour balances + rate cards. PMS-65.
+        // Contracts: contracts + items + hour balances + rate cards.
         .merge(contracts_routes(contracts_service))
-        // SLA: policies, targets, business hours, holidays, evaluator. PMS-107.
+        // SLA: policies, targets, business hours, holidays, evaluator.
         .merge(sla_routes(sla_service))
         // Billing: invoices + payments + payment-gateways + tax-rates.
         // `billing_routes` defines the full paths so the URL structure
-        // stays flat. PMS-34.
+        // stays flat.
         // SPEC-12.32
         .merge(billing_routes(billing_service, public_api_base_url.clone()))
-        // MAPPS-1099 Phase 2c: admin surfaces that populate the
+        // Admin surfaces that populate the
         // invoice-issuer mapping tables (Mokosh company -> external
         // customer, Mokosh product -> external item). Behind the same
         // `Feature::DelegatedInvoiceIssuer` flag the dispatch reads;
@@ -800,17 +800,17 @@ pub fn create_api_router(
         ))
         // Quotes: the sales document that precedes a Project, plus its
         // line items. Shares the billing module gate + finance role with
-        // invoices. PMS-672.
+        // invoices.
         .merge(quotes_routes(quotes_service))
-        // MAPPS-1100: the inbound-money plane (vendors + expense
+        // The inbound-money plane (vendors + expense
         // categories so far; bills + expenses themselves land next). Same
         // RequireBilling + RequireFinance gates as the customer-facing
         // billing plane.
         .merge(expenses_routes(expenses_service))
         // Assets / CMDB: types, assets, relationships, config items,
-        // credential vault, audit log. PMS-72.
+        // credential vault, audit log.
         //
-        // PMS-936: also carries a `TicketService` clone so the
+        // Also carries a `TicketService` clone so the
         // `POST /assets/{id}/report-issue` endpoint can create the
         // linked ticket through the shared portal-ticket path.
         // SPEC-12.33
@@ -819,14 +819,14 @@ pub fn create_api_router(
             ticket_service.clone(),
             features.clone(),
         ))
-        // PMS-1492 phase 3 MR1: catalog typeahead + CRUD. Gated on
+        // Catalog typeahead + CRUD. Gated on
         // `Feature::AssetsCatalog` inside the handlers; off => 404
         // without touching the DB.
         .merge(crate::modules::asset_catalog::asset_catalog_routes(
             crate::modules::asset_catalog::AssetCatalogService::new(db.clone()),
             features.clone(),
         ))
-        // PMS-800: `/companies/{id}/documentation` composes assets +
+        // `/companies/{id}/documentation` composes assets +
         // credential refs + company-scoped KB. No new store; the three
         // owning services enforce tenant + company scope on each read.
         // Both input services are cloned (each wraps an Arc internally,
@@ -841,13 +841,13 @@ pub fn create_api_router(
                 ),
             ),
         )
-        // Knowledge base: categories + articles + versions + portal feed. PMS-80.
+        // Knowledge base: categories + articles + versions + portal feed.
         .merge(kb_routes(kb_service))
         // KB article executions on tickets. Staff-only in this phase;
         // the per-ticket surface and the per-execution step toggles
         // share one service wired through the Phase 1a render path.
         .merge(kb_execution_routes(kb_execution_service))
-        // PMS-923: images an article embeds. Upload / list / delete are
+        // Images an article embeds. Upload / list / delete are
         // manager-gated here; the READ is public (see the public tree below),
         // because an `<img>` cannot carry an Authorization header.
         // SPEC-12.10: raises DefaultBodyLimit on the image upload route.
@@ -856,24 +856,24 @@ pub fn create_api_router(
             db.clone(),
             KbAttachmentConfig::from_env().expect("KB_ATTACHMENT_MAX_BYTES invalid"),
         )))
-        // Org membership invitations (PMS-244): admin-only, tenant-scoped.
+        // Org membership invitations: admin-only, tenant-scoped.
         .merge(invitations_routes(invitations_service))
         // Notifications: channels + templates + prefs + inbox + rules
-        // + dispatcher. PMS-86.
+        // + dispatcher.
         .merge(notifications_routes(notifications_service.clone()))
-        // PMS-1310: the integrations catalog, per-capability delegation, and
+        // The integrations catalog, per-capability delegation, and
         // connect / disconnect. Admin-gated inside, the RMM shape.
         .merge(crate::modules::integrations::integration_routes(
             integrations_service,
         ))
-        // MAPPS-1142: starting a Xero or QuickBooks connection. Admin-gated
+        // Starting a Xero or QuickBooks connection. Admin-gated
         // inside, beside the catalog it ends up writing a row in.
         .merge(
             crate::modules::billing::invoice_issuer_connect::invoice_issuer_connect_routes(
                 issuer_connect.clone(),
             ),
         )
-        // RMM: connections, device mappings, alert rules, alert ingest. PMS-101.
+        // RMM: connections, device mappings, alert rules, alert ingest.
         // SPEC-8.13: alert ingest authenticates by X-Signature HMAC, not a session.
         .merge(rmm_routes(rmm_service))
         // Client service status: monitored systems and observed check
@@ -889,41 +889,41 @@ pub fn create_api_router(
         .merge(crate::modules::opportunities::opportunities_routes(
             crate::modules::opportunities::OpportunitiesService::new(db.clone()),
         ))
-        // PMS-1212 (PSA-70): connect, status and disconnect for the Google
+        // PSA-70: connect, status and disconnect for the Google
         // Contacts import. Admin-gated inside, the RMM shape.
         // SPEC-12.10: its vCard upload route raises DefaultBodyLimit.
         .merge(crate::modules::contact_sync::routes::contact_sync_routes(
             contact_sync_service.clone(),
         ))
-        // Reports: dashboard, tickets, time, billing, CSV export. PMS-94.
+        // Reports: dashboard, tickets, time, billing, CSV export.
         .merge(reports_routes(reports_service))
-        // PMS-457: saved custom-report definitions (Phase 1; the
+        // Saved custom-report definitions (Phase 1; the
         // execution runtime ships separately as Phase 2).
         .merge(saved_reports_routes(saved_reports_service))
-        // PMS-448: workflow-rule CRUD + per-ticket run timeline.
+        // Workflow-rule CRUD + per-ticket run timeline.
         .merge(workflow_routes(workflows_service))
-        // PMS-448 AC4: ticket-template CRUD (new-ticket pre-fills).
+        // Ticket-template CRUD (new-ticket pre-fills).
         .merge(ticket_template_routes(ticket_templates_service))
-        // PMS-731: form-definition CRUD + validated submissions.
-        // MAPPS-425: the emailed link must resolve against the SPA, not the
+        // Form-definition CRUD + validated submissions.
+        // The emailed link must resolve against the SPA, not the
         // apex. `/request-forms/:token` exists only in mokosh-apps, so the
         // apex serves bunyip's 404 for it.
         .merge(forms_routes(forms_service, spa_base_url.clone()))
-        // MAPPS-298: cross-entity tenant-scoped global search.
+        // Cross-entity tenant-scoped global search.
         .merge(search_routes(search_service))
-        // PMS-453: per-user saved dashboards (Phase 1; scheduled
+        // Per-user saved dashboards (Phase 1; scheduled
         // report delivery follows under the same ticket).
         .merge(dashboard_routes(dashboards_service))
-        // PMS-450: email-to-ticket intake. Authenticates via a
+        // Email-to-ticket intake. Authenticates via a
         // tenant-scoped bearer (`tenant_intake_tokens`), NOT the
         // user-auth middleware, so the gateway has no `users` row
         // to attribute the request to. The route handler extracts
         // the bearer directly from the request headers.
         .merge(email_intake_routes(email_intake_service))
-        // PMS-451: ticket approvals (per-ticket list + create, caller's
+        // Ticket approvals (per-ticket list + create, caller's
         // pending queue, decide, cancel).
         .merge(approval_routes(approvals_service))
-        // Settings: tenant settings + module configs. PMS-114.
+        // Settings: tenant settings + module configs.
         // SPEC-8.15, SPEC-12.34
         .merge(settings_routes(
             settings_service.clone(),
@@ -934,47 +934,47 @@ pub fn create_api_router(
             microsoft_client.clone(),
             app_secrets,
         ))
-        // PMS-1414: feature toggles, deployment-wide and operator-gated, in the
+        // Feature toggles, deployment-wide and operator-gated, in the
         // same family as the email relay and the product name above.
         .merge(crate::modules::features::routes::feature_routes(
             db.clone(),
             features.clone(),
         ))
-        // Audit log read. PMS-118.
+        // Audit log read.
         // SPEC-12.34
         .merge(audit_routes(audit_service))
-        // BUNYIP-475: advisory ASN / VPN enrichment lookup (admin-gated),
+        // Advisory ASN / VPN enrichment lookup (admin-gated),
         // consuming the shared dunite-ipenrich crate.
         .merge(crate::modules::ip_enrich::ip_enrich_routes(ip_enrich))
-        // PMS-647: admin-only tenant data export (first slice of PMS-646).
-        // PMS-679: also the "Load demo data" endpoint, sharing the same
+        // Admin-only tenant data export (first slice of the export story).
+        // Also the "Load demo data" endpoint, sharing the same
         // `seed_service` Arc as the first-visit seed middleware below.
         // SPEC-12.10: import route carries exactly 25 MiB.
         .merge(crate::modules::data_transfer::data_transfer_routes(
             db.clone(),
             seed_service.clone(),
         ))
-        // PMS-989: provider-status report. JSON (`/admin/providers/status`)
-        // for BUNYIP-634 to aggregate; HTML (`/admin/providers/status.html`)
+        // Provider-status report. JSON (`/admin/providers/status`)
+        // for the central aggregator; HTML (`/admin/providers/status.html`)
         // for standalone deployments with no Bunyip. Both go through the
         // same collector (`crate::providers::status::collect`) so the two
         // renderings cannot disagree, and both sit behind `RequireAdmin`.
         // The Bunyip machine credential swap for the JSON endpoint is a
-        // follow-up when BUNYIP-634 lands (see the module doc).
+        // follow-up (see the module doc).
         // SPEC-12.23, SPEC-8.7
         .merge(crate::providers::status::route::provider_status_admin_routes())
-        // PMS-275: the coarse per-request audit middleware (PMS-119) was
-        // removed. It ran post-response with only the HTTP method + URL, so it
+        // The coarse per-request audit middleware was removed.
+        // It ran post-response with only the HTTP method + URL, so it
         // could never populate `entity_id` or the old/new value payload, and
         // because this router is nested under `/api/v1` the path it saw was
         // already prefix-stripped, leaving every row tagged entity_type
-        // "unknown". The in-transaction `audit_write` path (PMS-117) is the
+        // "unknown". The in-transaction `audit_write` path is the
         // sole audit writer and records the entity type, record id, and
         // before/after snapshots that the audit trail needs.
         // SPEC-12.24: seed, auth, contact-plane, three extensions, then the normaliser outermost.
         // SPEC-12.25: none of these layers rejects on its own; each handler declares its extractor.
         // api_v1's middleware stack, innermost to outermost: seed_middleware (next), then auth_middleware (below), then the contact-plane middleware, then Extension<Database>, Extension<SettingsService>, Extension<PlatformAdminService>, and finally normalize_error_envelope as the outermost layer (end of this
-        // chain). Each later `.layer()` call wraps the ones before it. First-visit demo seeding (PMS-157). Added before the auth layer so it runs *inner* of it: auth populates AuthState, then this reads the resolved tenant/user and seeds a new account's demo data once (detached, best-effort). No-op for already-seen tenants.
+        // chain). Each later `.layer()` call wraps the ones before it. First-visit demo seeding. Added before the auth layer so it runs *inner* of it: auth populates AuthState, then this reads the resolved tenant/user and seeds a new account's demo data once (detached, best-effort). No-op for already-seen tenants.
         .layer(middleware::from_fn_with_state(
             crate::modules::seed::SeedMiddlewareState {
                 service: seed_service,
@@ -982,7 +982,7 @@ pub fn create_api_router(
             // SPEC-2.83
             crate::modules::seed::seed_middleware,
         ))
-        // MAPPS-877: refuse a `ReadOnly` caller on any non-safe HTTP
+        // Refuse a `ReadOnly` caller on any non-safe HTTP
         // method. Runs AFTER `auth_middleware` (auth_middleware is
         // added below, so it wraps this one; request flow is:
         // auth_middleware -> require_write_for_mutations -> seed ->
@@ -1029,17 +1029,17 @@ pub fn create_api_router(
         // handler pull the db without threading it through router state.
         // SPEC-12.27: a contact bearer reaches dual-plane staff-tree handlers through the layer above.
         .layer(axum::Extension(db.clone()))
-        // PMS-113 AC3: make SettingsService reachable from
+        // Make SettingsService reachable from
         // `RequireModuleEnabled` extractors via the request's
         // extensions. The extractor reads
         // `parts.extensions.get::<Arc<SettingsService>>()` and short-
         // circuits with 404 when the gated module is disabled.
         .layer(axum::Extension(settings_service))
-        // MAPPS-513 / MAPPS-518: make `PlatformAdminService` reachable
+        // Make `PlatformAdminService` reachable
         // from the `RequirePlatformAdmin` extractor via request
         // extensions. Attached at the outermost layer so every
         // /api/v1 route (including the platform-admin-gated tenant
-        // endpoints from MAPPS-518) can resolve it, not just the
+        // endpoints) can resolve it, not just the
         // /platform sub-tree.
         // this `PlatformAdminService` instance (built fresh here for the Extension layer) is distinct from the one `/platform`
         // builds for itself above (around line 627); both read the same `db` and `jwt_secret` but are separate objects serving separate call sites.
@@ -1047,7 +1047,7 @@ pub fn create_api_router(
             db.clone(),
             jwt_secret.clone(),
         ))))
-        // PMS-298: outermost layer so every 4xx (including extractor
+        // Outermost layer so every 4xx (including extractor
         // rejections such as a JSON body that fails to deserialize) is
         // returned as the standard `{error:{code,message}}` envelope instead
         // of raw axum/serde plaintext. JSON responses (every `AppError`) pass
@@ -1070,7 +1070,7 @@ pub fn create_api_router(
     // bunyip apex is included so the SaaS shell can call mokosh endpoints
     // in the future without losing credentials.
     //
-    // PMS-729: entries starting with `https://*.` or `http://*.` are
+    // Entries starting with `https://*.` or `http://*.` are
     // scheme-locked wildcard suffixes: they match any Origin whose scheme
     // matches and whose host ends with the suffix (dot preserved). Used for
     // the client-portal wildcard host `{slug}.client.<apex>` so per-tenant
@@ -1080,15 +1080,15 @@ pub fn create_api_router(
     // SPEC-12.14: the matcher was parsed once above; no match means no allow-origin header.
     let cors = build_cors_layer(cors_matcher);
 
-    // PMS-591: Bunyip account-deleted webhook. Nested under `/api/v1/bunyip`
+    // Bunyip account-deleted webhook. Nested under `/api/v1/bunyip`
     // OUTSIDE the JWT auth chain: this endpoint authenticates itself via a
     // per-app HMAC-SHA256 signature (`X-Webhook-Signature`), and every
     // request from Bunyip's dispatcher lacks a mokosh session cookie by
     // design. The receiver soft-deletes the mirrored user row keyed by
-    // `users.id = <bunyip sub>` (mokosh's users.id IS the bunyip sub per
-    // the PMS-295 cutover, so no `bunyip_sub` column is needed).
+    // `users.id = <bunyip sub>` (mokosh's users.id IS the bunyip sub, so
+    // no `bunyip_sub` column is needed).
     let bunyip_webhook_state = Arc::new(BunyipWebhookState {
-        // SAFETY (PMS-285 / PMS-692): the account-deleted webhook is pre-auth
+        // SAFETY (PMS-285): the account-deleted webhook is pre-auth
         // (HMAC-signed, no session) and inherently cross-tenant - `soft_delete`
         // resolves the tenant FROM the `users` row it reads by bunyip sub, so
         // there is no `app.current_tenant` GUC to set beforehand. It runs on the
@@ -1130,17 +1130,17 @@ pub fn create_api_router(
             "/webhooks/account-deleted",
             post(crate::modules::auth::bunyip_webhook::account_deleted),
         )
-        // BUNYIP-674: local mirror of Bunyip's mokosh grants so a
+        // Local mirror of Bunyip's mokosh grants so a
         // revoked grant takes effect on the next request rather than
         // the next `at+jwt` refresh. Same HMAC signing key the
-        // account-deleted receiver verifies (BUNYIP-332 / PMS-591).
+        // account-deleted receiver verifies.
         .route(
             // SPEC-2.74
             "/webhooks/mokosh-grant-changed",
             post(crate::modules::auth::bunyip_webhook::mokosh_grant_changed),
         )
         .with_state(bunyip_webhook_state)
-        // PMS-298: shared JSON error envelope so a bad request here matches
+        // Shared JSON error envelope so a bad request here matches
         // the rest of the API surface.
         // bunyip_nest's own independent normalize_error_envelope instance (one of seven; see the api_v1 one near line 992). : both routes on this nest authenticate via an
         // HMAC signature over the raw body rather than a session; `account_deleted` runs on the migrator/BYPASSRLS pool because it is pre-auth and resolves its own tenant from the `users` row it reads.
@@ -1148,7 +1148,7 @@ pub fn create_api_router(
             // SPEC-2.88
             crate::utils::error::normalize_error_envelope,
         ));
-    // PMS-998: merged rather than routed inside the block above because the
+    // Merged rather than routed inside the block above because the
     // two carry different state (an HMAC secret and a pool, against the OP
     // verifier and the revoked set), and because the logout receiver answers
     // the OP's own status codes rather than this API's error envelope: a 400
@@ -1160,13 +1160,13 @@ pub fn create_api_router(
         None => bunyip_nest,
     };
 
-    // PMS-711: Stripe webhook receiver. Nested under `/api/v1/stripe` OUTSIDE
+    // Stripe webhook receiver. Nested under `/api/v1/stripe` OUTSIDE
     // the JWT auth chain: Stripe authenticates itself with the `Stripe-Signature`
     // header (HMAC over the raw body, keyed by the tenant's per-account webhook
     // secret). The tenant id in the path selects which tenant's secret to verify
     // against; it is not itself a credential. Its own `BillingService` instance
     // (the router's `billing_service` is moved into `billing_routes`).
-    // `payment_methods_service` (MAPPS-674) was built above, ahead of
+    // `payment_methods_service` was built above, ahead of
     // `ContactService`, so it is already in scope here.
     let stripe_webhook_state = Arc::new(ProviderWebhookState {
         billing: Arc::new(BillingService::with_secrets(
@@ -1191,7 +1191,7 @@ pub fn create_api_router(
             crate::utils::error::normalize_error_envelope,
         ));
 
-    // PMS-969: PayPal webhook receiver, same handler and same shape, nested
+    // PayPal webhook receiver, same handler and same shape, nested
     // under `/api/v1/paypal`. PayPal authenticates itself with five
     // `PAYPAL-TRANSMISSION-*` headers that the provider checks back with
     // PayPal rather than locally. Its prefix is in `RAW_BODY_PATHS` for the
@@ -1217,7 +1217,7 @@ pub fn create_api_router(
             crate::utils::error::normalize_error_envelope,
         ));
 
-    // MAPPS-1136 / MAPPS-1141: the invoice-issuer webhook receivers, under
+    // The invoice-issuer webhook receivers, under
     // `/api/v1/webhooks/{provider}` OUTSIDE the auth chain for the same reason
     // the payment ones are: the provider authenticates itself with an HMAC
     // over the raw body.
@@ -1251,12 +1251,12 @@ pub fn create_api_router(
                         encryption_key,
                         secrets.clone(),
                     )),
-                    // PMS-1543: its own instance rather than the serving
+                    // Its own instance rather than the serving
                     // one, which `expenses_routes` has taken by value. It
                     // carries no bill dispatch on purpose: this path
                     // RECORDS what the provider already did, and a push
-                    // back out from here would be the loop PMS-1545 has to
-                    // avoid.
+                    // back out from here would be the loop this seam has
+                    // to avoid.
                     expenses: Arc::new(crate::modules::expenses::ExpensesService::new(db.clone())),
                     dispatcher: issuer_dispatcher.clone(),
                     provider,
@@ -1274,21 +1274,21 @@ pub fn create_api_router(
     // (including hitting `/` directly in a browser) with a small placeholder
     // page that links the user back to the Mokosh frontend. This keeps
     // api.msp.<tld> from leaking internal route info.
-    // PMS-730: the unauthenticated client-facing request-form surface. Its
+    // The unauthenticated client-facing request-form surface. Its
     // own nest, OUTSIDE `AuthMiddleware` and outside the portal tree, because
     // the caller has no session at all: the magic-link token is the only
     // identity, and it resolves its own tenant. Same envelope normalization as
     // the other trees so a 400 here looks like a 400 anywhere else.
     // SPEC-12.36, SPEC-8.11, SPEC-8.14
     let public_api = Router::new()
-        // PMS-1414: what a client needs to know about the deployment BEFORE it
+        // What a client needs to know about the deployment BEFORE it
         // has a session. Public because a feature gating part of the sign-in
         // path could never be gated by a map that required signing in first; it
         // publishes keys and booleans only, never a row's metadata.
         .merge(crate::modules::features::routes::public_config_routes(
             features.clone(),
         ))
-        // MAPPS-1142: the OAuth redirect Xero and Intuit send an admin's
+        // The OAuth redirect Xero and Intuit send an admin's
         // browser to. Unauthenticated by construction, the same reasoning as
         // the contact-sync callbacks below: a redirect carries no session, and
         // the single-use state is the only identity it has. Every outcome is a
@@ -1298,7 +1298,7 @@ pub fn create_api_router(
                 issuer_connect.clone(),
             ),
         )
-        // PMS-1212 (PSA-70): the OAuth redirect Google sends an admin's
+        // PSA-70: the OAuth redirect Google sends an admin's
         // browser to. Unauthenticated by construction - a redirect carries no
         // session - and its credential is the single-use `state` parameter,
         // which names the tenant that started the flow. It exposes nothing:
@@ -1308,14 +1308,14 @@ pub fn create_api_router(
                 contact_sync_service.clone(),
             ),
         )
-        // MAPPS-429: the tenant logo, readable without a session. A client's
+        // The tenant logo, readable without a session. A client's
         // mail client renders it straight out of the request-form email and
         // will never authenticate.
         .merge(public_tenant_routes(TenantService::new(db.clone())))
-        // MAPPS-618 phase B: same shape for the Company-scoped
+        // Same shape for the Company-scoped
         // assets (logo / favicon / background).
         .merge(crate::modules::branding::routes::public_routes(db.clone()))
-        // PMS-923: an image embedded in a KB article. Unauthenticated by
+        // An image embedded in a KB article. Unauthenticated by
         // necessity, not by preference: the browser fetches it as `<img src>`,
         // which carries no Authorization header, and the SPA holds a bearer
         // rather than a cookie. The attachment's v4 UUID is the only
@@ -1325,7 +1325,7 @@ pub fn create_api_router(
             db.clone(),
             KbAttachmentConfig::from_env().expect("KB_ATTACHMENT_MAX_BYTES invalid"),
         )))
-        // PMS-941: an image embedded in a ticket description or note, for the
+        // An image embedded in a ticket description or note, for the
         // same reason as the KB image above and with one extra guard: this
         // table also holds portal uploads and inbound-email attachments, so
         // the read serves only rows the inline-image upload path flagged with
@@ -1345,7 +1345,7 @@ pub fn create_api_router(
             .with_public_api_base(public_api_base_url),
         ))
         // triggers on every request to this nest, keyed by the caller's extracted client IP (trusted-proxy-aware); quota is `PUBLIC_API_PER_MIN` (60/minute) via `PublicIpLimiter::new`. A caller past the
-        // quota gets a 429 with `Retry-After` and body "Too many requests, please try again shortly" (`crate::utils::error::rate_limited_response`). PMS-1299 (F7b): per-IP budget over the whole unauthenticated nest.
+        // quota gets a 429 with `Retry-After` and body "Too many requests, please try again shortly" (`crate::utils::error::rate_limited_response`). Per-IP budget over the whole unauthenticated nest.
         .layer(middleware::from_fn_with_state(
             // SPEC-12.35: 60 per minute per client IP over the whole nest, 429 with Retry-After past it.
             // SPEC-11.5: in-memory, per process.
@@ -1371,7 +1371,7 @@ pub fn create_api_router(
             .with_notifications(notifications_service.clone())
             .with_spa_base_url(spa_base_url.clone())
             .with_encryption_key(encryption_key);
-    // MAPPS-618 phase B: share the ContactAuthService with the
+    // Share the ContactAuthService with the
     // branding router so it can `load_capabilities` for the
     // `settings:manage_company_branding` gate without a duplicate
     // instance.
@@ -1379,7 +1379,7 @@ pub fn create_api_router(
     // contact_api composes contact_portal::contact_routes with the branding module's contact-scoped routes, sharing one
     // ContactAuthService instance (`contact_service_arc`) between the two merged routers so a single `load_capabilities` implementation backs both.
     // SPEC-12.37, SPEC-12.39
-    // PMS-1656 finding 1: the contact auth layer is applied AFTER the
+    // The contact auth layer is applied AFTER the
     // merge below, via `apply_contact_auth_layer`, so the branding
     // contact routes are covered too (previously they slipped through
     // without a `ContactAuthState` extension and every signed-in call
@@ -1434,7 +1434,7 @@ pub fn create_api_router(
         .fallback(get(move |headers| {
             not_a_frontend(headers, client_origin.clone())
         }))
-        // PMS-924: strip invisible characters from every JSON request body
+        // Strip invisible characters from every JSON request body
         // before any extractor deserializes it. Added first, so it is the
         // INNERMOST of the outer layers: it runs after CORS has answered any
         // preflight, and it sees the full `/api/v1/...` path (nesting strips the
@@ -1457,7 +1457,7 @@ pub fn create_api_router(
         .layer(CompressionLayer::new())
         // SPEC-2.63
         .layer(cors)
-        // PMS-388: security response headers (HSTS, nosniff, frame-deny,
+        // Security response headers (HSTS, nosniff, frame-deny,
         // Referrer-Policy, Permissions-Policy, CSP) on every response -
         // the API, the portal API, and the `not_a_frontend` fallback. App-level
         // parity with bunyip-api's `SecurityHeaders`, per the 2026-06-17 standup
@@ -1494,11 +1494,11 @@ async fn not_a_frontend(
 }
 
 /// Builds the `not_a_frontend` page body. Split out from the handler so the
-/// shared shell (PMS-1201) can be pinned by a test with no `HeaderMap` to
+/// shared shell can be pinned by a test with no `HeaderMap` to
 /// construct.
 // SPEC-12.4: cached app name, HTML-escaped; no database read.
 fn not_a_frontend_body(hub_link: &str) -> String {
-    // PMS-789: read the cached name. This handler has no `State` and must
+    // Read the cached name. This handler has no `State` and must
     // render when the database is down, which is when it is most looked at.
     // Escaped: `sanitize` bars control characters, not `<` or `&`.
     // SPEC-2.96
@@ -1532,7 +1532,7 @@ async fn health_check() -> &'static str {
     "OK"
 }
 
-/// Readiness probe (PMS-130). Pings every external dependency the
+/// Readiness probe. Pings every external dependency the
 /// running server actually talks to:
 ///
 /// - **Database** (always): `SELECT 1` against the pool, bounded by
@@ -1610,7 +1610,7 @@ async fn ready_check(
     )
 }
 
-/// Upper bound on the readiness DB ping (PMS-685). 3s leaves room for
+/// Upper bound on the readiness DB ping. 3s leaves room for
 /// a cold connection pool or a loaded Postgres, which can take ~1s to
 /// answer `SELECT 1`; calling a reachable database unready makes the
 /// orchestrator drain or restart a healthy instance. The ping was
@@ -1666,7 +1666,7 @@ static INFISICAL_PROBE: std::sync::OnceLock<Option<InfisicalProbe>> = std::sync:
 fn infisical_probe() -> Option<&'static InfisicalProbe> {
     INFISICAL_PROBE
         .get_or_init(|| {
-            // GOV-50: the Infisical instance URL is read from the canonical
+            // The Infisical instance URL is read from the canonical
             // INFISICAL_ADDRESS only.
             let raw = crate::config::get(&crate::config::registry::INFISICAL_ADDRESS)
                 .filter(|v| !v.trim().is_empty());
@@ -1680,7 +1680,7 @@ fn infisical_probe() -> Option<&'static InfisicalProbe> {
 /// [`infisical_probe`] so the blank-is-unconfigured rule is unit testable
 /// without mutating the process-global env behind the `OnceLock`.
 ///
-/// A blank value counts as unconfigured (PMS-707): Docker Compose renders
+/// A blank value counts as unconfigured: Docker Compose renders
 /// `KEY: ${VAR:-}` as the key present with an empty value, and probing
 /// `/api/status` on an empty base URL would 503 the dev stack forever.
 fn build_infisical_probe(raw: Option<String>) -> Option<InfisicalProbe> {
@@ -1780,7 +1780,7 @@ fn build_cors_layer(cors_matcher: CorsOriginMatcher) -> CorsLayer {
             header::AUTHORIZATION,
             header::CONTENT_TYPE,
             header::ACCEPT,
-            // PMS-729: the SPA attaches `X-Forwarded-Host` on every
+            // The SPA attaches `X-Forwarded-Host` on every
             // portal-side fetch so the server's host-to-tenant
             // extractor sees the real `{slug}.client.<apex>` value
             // even when a dev reverse proxy rewrites Host. Without it
@@ -1801,7 +1801,7 @@ fn build_cors_layer(cors_matcher: CorsOriginMatcher) -> CorsLayer {
         ])
         .allow_credentials(true)
         // Cache preflight for 10 minutes per docs/cors.md §5 so browsers do not
-        // re-issue an OPTIONS before every credentialed request (PMS-389).
+        // re-issue an OPTIONS before every credentialed request.
         // SPEC-2.64
         .max_age(std::time::Duration::from_secs(600))
 }
@@ -1812,7 +1812,7 @@ mod tests {
     use crate::utils::error::AppError;
 
     /// A ping that answers just under the bound still reports ready
-    /// (PMS-685: a slow-but-healthy DB must not read as unready).
+    /// (a slow-but-healthy DB must not read as unready).
     #[tokio::test(start_paused = true)]
     async fn slow_but_answering_db_ping_is_ok() {
         let ping = async {
@@ -1844,7 +1844,7 @@ mod tests {
         assert!(err.contains("connection closed"), "unexpected error: {err}");
     }
 
-    /// Unset, empty, and whitespace-only all mean "no Infisical" (PMS-707).
+    /// Unset, empty, and whitespace-only all mean "no Infisical".
     /// Compose renders an unset host var as an empty value, and probing an
     /// empty base URL 503'd the dev stack on every /ready.
     #[test]
@@ -1866,7 +1866,7 @@ mod tests {
         assert_eq!(probe.display, "http://infisical:8080");
     }
 
-    /// PMS-1201: `not_a_frontend` and the provider-status page must share one
+    /// `not_a_frontend` and the provider-status page must share one
     /// page-shell scale (font stack, margin) and both declare a `viewport`
     /// meta tag and `color-scheme`, only `max-width` may differ.
     #[test]
@@ -1879,7 +1879,7 @@ mod tests {
         assert!(body.contains("max-width:36rem"));
     }
 
-    /// PMS-1629: the body's `color-scheme: light dark` makes a dark browser
+    /// The body's `color-scheme: light dark` makes a dark browser
     /// paint a near-black canvas, so the shell's `color`/`background-color`
     /// pair and the page's own link color must both carry a dark-mode value
     /// instead of a fixed light-mode one.
@@ -1897,10 +1897,10 @@ mod tests {
     /// login) panicked axum at Router construction because two builders
     /// registered the same `(method, path)` after nesting:
     ///
-    ///   - PMS-936 `portal_attach_file` at `.route("/{ticket_id}/attachments", post(...))`
+    ///   - `portal_attach_file` at `.route("/{ticket_id}/attachments", post(...))`
     ///     in `src/modules/tickets/routes.rs`, mounted under `.nest("/tickets", ...)`
     ///     -> `POST /tickets/{ticket_id}/attachments`.
-    ///   - PMS-941 `upload_inline_agent` at `.route("/tickets/{ticket_id}/attachments", post(...))`
+    ///   - `upload_inline_agent` at `.route("/tickets/{ticket_id}/attachments", post(...))`
     ///     in `src/modules/tickets/attachments.rs`, mounted at the top level
     ///     via `.merge(agent_attachment_routes(...))` -> same `POST /tickets/{ticket_id}/attachments`.
     ///
@@ -2044,7 +2044,7 @@ mod tests {
     }
 
     /// Configured-but-unreachable stays an error (which /ready turns into
-    /// a 503), so PMS-707's blank-is-skipped rule does not weaken the
+    /// a 503), so the blank-is-skipped rule does not weaken the
     /// fail-loud behaviour for a real deployment.
     #[tokio::test]
     async fn configured_but_unreachable_infisical_is_an_error() {
@@ -2094,7 +2094,7 @@ mod tests {
             .unwrap_or_default()
     }
 
-    /// PMS-780: `CompressionLayer::new()` only offers the algorithms whose
+    /// `CompressionLayer::new()` only offers the algorithms whose
     /// tower-http cargo features are compiled in, so dropping `compression-br`
     /// from Cargo.toml would silently downgrade every brotli client to gzip
     /// with no code change to review. This is the guard that fails instead.

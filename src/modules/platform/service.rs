@@ -1,4 +1,4 @@
-//! MAPPS-513: platform-admin service. Authenticates against
+//! Platform-admin service. Authenticates against
 //! `platform_admins` (never `users` or `identities`); mints JWTs
 //! with `typ="platform"` so the middleware can distinguish a platform
 //! bearer from a tenant-scoped one.
@@ -51,7 +51,7 @@ pub struct PlatformJwtClaims {
 pub struct PlatformAdminService {
     db: Database,
     jwt_secret: String,
-    /// Opens `platform_admins.mfa_secret` (same PMS-871 sealing as `users`).
+    /// Opens `platform_admins.mfa_secret` (same sealing as `users`).
     encryption_key: [u8; 32],
 }
 
@@ -81,7 +81,7 @@ impl PlatformAdminService {
     // SPEC-5.317
     pub async fn ensure_admin_active(&self, admin_id: Uuid) -> AppResult<()> {
         let pool = self.db.migrator_pool();
-        // PMS-1659: a DB fault during the find used to collapse to
+        // A DB fault during the find used to collapse to
         // AppError::Unauthorized with no trace, so an outage looked
         // like a bad credential. Log the cause before the 401 so an
         // operator can tell a database fault from a real rejection.
@@ -107,7 +107,7 @@ impl PlatformAdminService {
         recovery_code: Option<&str>,
     ) -> AppResult<PlatformLoginResponse> {
         let pool = self.db.migrator_pool();
-        // PMS-1659: log DB faults before the 401 so a fault is
+        // Log DB faults before the 401 so a fault is
         // distinguishable from a bad credential in the logs.
         let admin = PlatformAdminRepo::find_by_email(pool, email)
             .await
@@ -123,8 +123,8 @@ impl PlatformAdminService {
             .password_hash
             .as_deref()
             .ok_or(AppError::Unauthorized)?;
-        // PMS-1219: the MAPPS-550 identity-plane heal was removed.
-        // Migration 164 (MAPPS-551) stopped mirroring
+        // The identity-plane heal was removed.
+        // Migration 164 stopped mirroring
         // platform_admins.password_hash writes into
         // identities.password_hash, which made platform_admins the
         // sole authoritative hash for this plane; the heal kept
@@ -160,7 +160,7 @@ impl PlatformAdminService {
                         Some(step) => PlatformAdminRepo::advance_totp_step(pool, admin.id, step)
                             .await
                             .map_err(|e| {
-                                // PMS-1659: log DB fault before 401 so an outage is findable.
+                                // Log DB fault before 401 so an outage is findable.
                                 tracing::warn!(error = %e, admin_id = %admin.id, "platform.authenticate: advance_totp_step failed");
                                 AppError::Unauthorized
                             })?,
@@ -172,7 +172,7 @@ impl PlatformAdminService {
                     PlatformAdminRepo::spend_recovery_code(pool, admin.id, &hash)
                         .await
                         .map_err(|e| {
-                            // PMS-1659: log DB fault before 401 so an outage is findable.
+                            // Log DB fault before 401 so an outage is findable.
                             tracing::warn!(error = %e, admin_id = %admin.id, "platform.authenticate: spend_recovery_code failed");
                             AppError::Unauthorized
                         })?
@@ -190,7 +190,7 @@ impl PlatformAdminService {
             tracing::warn!(admin_id = %admin.id, error = %e, "failed to stamp platform admin last_login");
         }
 
-        // MAPPS-520 walkthrough: ensure the platform admin also has a
+        // Walkthrough: ensure the platform admin also has a
         // tenant admin users row in the default tenant. Without this,
         // a pure platform admin (fresh install; or an operator whose
         // super_admin users row was deleted by migration 133) can
@@ -206,8 +206,8 @@ impl PlatformAdminService {
         // same email is not overwritten and repeated platform
         // logins are a no-op after the first.
         //
-        // The MAPPS-518 credential isolation is preserved: the
-        // MAPPS-498 mirror still cannot touch `platform_admins`, so
+        // The credential isolation is preserved: the
+        // `users` mirror still cannot touch `platform_admins`, so
         // a subsequent tenant-side password reset only writes
         // `users.password_hash` (and via the mirror,
         // `identities.password_hash`); the platform password stays
@@ -227,7 +227,7 @@ impl PlatformAdminService {
         })
     }
 
-    /// MAPPS-520: idempotent heal that ensures a `users` row exists
+    /// Idempotent heal that ensures a `users` row exists
     /// for the platform admin so the tenant-plane surfaces work
     /// end-to-end without a manual "create your first tenant" step.
     /// Best-effort - a failure is logged and swallowed, never
@@ -238,7 +238,7 @@ impl PlatformAdminService {
         let pool = self.db.migrator_pool();
         // Any live users row at this email is enough - do not clobber
         // a real tenant admin at the same email.
-        // PMS-1659: the doc comment says a lookup failure is "logged and
+        // The doc comment says a lookup failure is "logged and
         // swallowed" so a verified-credentials login still succeeds. The
         // previous code logged then returned `AppError::Internal` which
         // `authenticate` propagates with `?`, so the login 500d instead
@@ -257,7 +257,7 @@ impl PlatformAdminService {
         {
             Ok(v) => v,
             Err(e) => {
-                tracing::warn!(error = %e, admin_id = %admin.id, "MAPPS-520 ensure_tenant_admin_row: users lookup failed; falling through to insert");
+                tracing::warn!(error = %e, admin_id = %admin.id, "ensure_tenant_admin_row: users lookup failed; falling through to insert");
                 None
             }
         };
@@ -293,14 +293,14 @@ impl PlatformAdminService {
                 error = %e,
                 admin_id = %admin.id,
                 email = %admin.email,
-                "MAPPS-520 ensure_tenant_admin_row: users insert failed; the platform login itself still succeeded"
+                "ensure_tenant_admin_row: users insert failed; the platform login itself still succeeded"
             );
         } else {
             tracing::info!(
                 admin_id = %admin.id,
                 email = %admin.email,
                 tenant_id = %default_tenant,
-                "MAPPS-520 ensure_tenant_admin_row: provisioned tenant admin users row for platform admin"
+                "ensure_tenant_admin_row: provisioned tenant admin users row for platform admin"
             );
         }
 
@@ -317,7 +317,7 @@ impl PlatformAdminService {
         let admin = PlatformAdminRepo::find_by_id(pool, admin_id)
             .await
             .map_err(|e| {
-                // PMS-1659: log DB fault before 401.
+                // Log DB fault before 401.
                 tracing::warn!(error = %e, admin_id = %admin_id, "platform.reauthenticate: find_by_id failed");
                 AppError::Unauthorized
             })?
@@ -438,7 +438,7 @@ impl PlatformAdminService {
                 Some(step) => PlatformAdminRepo::advance_totp_step(pool, admin.id, step)
                     .await
                     .map_err(|e| {
-                        // PMS-1659: log DB fault before 401.
+                        // Log DB fault before 401.
                         tracing::warn!(error = %e, admin_id = %admin.id, "platform.disable_mfa: advance_totp_step failed");
                         AppError::Unauthorized
                     })?,
@@ -449,7 +449,7 @@ impl PlatformAdminService {
             PlatformAdminRepo::spend_recovery_code(pool, admin.id, &hash)
                 .await
                 .map_err(|e| {
-                    // PMS-1659: log DB fault before 401.
+                    // Log DB fault before 401.
                     tracing::warn!(error = %e, admin_id = %admin.id, "platform.disable_mfa: spend_recovery_code failed");
                     AppError::Unauthorized
                 })?
@@ -478,7 +478,7 @@ impl PlatformAdminService {
             ));
         }
         let pool = self.db.migrator_pool();
-        // PMS-1659: log DB fault before 401 so a fault is tellable.
+        // Log DB fault before 401 so a fault is tellable.
         let admin = PlatformAdminRepo::find_by_id(pool, admin_id)
             .await
             .map_err(|e| {
