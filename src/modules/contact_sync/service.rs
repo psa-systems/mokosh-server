@@ -1,10 +1,10 @@
-//! PMS-1212 (PSA-70 phase 2): connecting, disconnecting, and keeping a usable
+//! PSA-70 phase 2: connecting, disconnecting, and keeping a usable
 //! access token.
 //!
 //! The connect is two calls with a browser trip between them. `begin_connect`
 //! mints the state row and answers a consent URL; `complete_connect` is the
 //! redirect Google sends the browser back to, and it carries NO session, so
-//! the state row is the credential (migration 221, the PMS-136 token shape).
+//! the state row is the credential (migration 221 token shape).
 
 use std::sync::Arc;
 
@@ -34,7 +34,7 @@ const STATE_TTL_MINUTES: i64 = 10;
 
 /// The provider this phase implements.
 pub(crate) const GOOGLE: &str = "google";
-/// MAPPS-1101: the Microsoft 365 provider discriminator used throughout the
+/// The Microsoft 365 provider discriminator used throughout the
 /// state table, the connections table, and the dispatch factory.
 pub(crate) const MICROSOFT: &str = "microsoft";
 
@@ -51,7 +51,7 @@ pub struct ContactSyncService {
     /// Where the browser is sent after the callback, so the admin lands back
     /// in Settings rather than on a JSON body.
     spa_base_url: String,
-    /// PMS-1369: `remove_imported_data`'s rollback-delete path removes a
+    /// `remove_imported_data`'s rollback-delete path removes a
     /// `contacts` row the same way `ContactService::delete_contact` does, so
     /// it detaches the contact's saved payment methods on the provider side
     /// first (see `PaymentMethodsService::detach_all_for_contact`), for the
@@ -60,21 +60,21 @@ pub struct ContactSyncService {
     /// card still attached on the provider. `None` in fixtures that never
     /// seed a payment method before removing imported data.
     payment_methods: Option<Arc<crate::modules::contact_portal::PaymentMethodsService>>,
-    /// The host's Google OAuth client (PMS-1430), behind the handle the write
-    /// path swaps (PMS-1444).
+    /// The host's Google OAuth client, behind the handle the write
+    /// path swaps.
     ///
     /// Shared rather than owned so an operator setting the pair from Settings
     /// reaches the copy a customer's next Connect uses, without a restart. A
     /// default handle holds `None`, which is the honest answer for a process
     /// that never resolved one.
     host_client: Arc<SharedGoogleClient>,
-    /// MAPPS-1101: the handle to the host's Microsoft 365 Entra OAuth client,
+    /// The handle to the host's Microsoft 365 Entra OAuth client,
     /// swappable at runtime for the same reason the Google one is. Held even
     /// on a deployment with no Microsoft client (then `.current()` is `None`
     /// and connect attempts are refused with the "not available on this
     /// deployment" shape).
     microsoft_client: Arc<super::microsoft_oauth::SharedMicrosoftClient>,
-    /// PMS-1429: run the import worker as soon as a run is queued, instead of
+    /// Run the import worker as soon as a run is queued, instead of
     /// leaving it to sleep out its interval.
     ///
     /// `None` wherever nothing is listening, which is every test and the
@@ -82,7 +82,7 @@ pub struct ContactSyncService {
     /// tick still claims it, so the wake changes when the work starts and never
     /// whether it happens.
     run_wake: Option<crate::scheduler::JobWake>,
-    /// Where the CardDAV client points (PMS-1409). A field rather than the
+    /// Where the CardDAV client points. A field rather than the
     /// constant at the call site, for the reason `GoogleContactsProvider`
     /// takes `with_base_url`: verifying an app-specific password is a real
     /// request, so a suite that drives the connect has to be able to answer it.
@@ -125,7 +125,7 @@ struct ConnectionRow {
 
 impl From<ConnectionRow> for ConnectionStatus {
     fn from(row: ConnectionRow) -> Self {
-        // PMS-1663 F: a corrupt stored selection used to render as an
+        // A corrupt stored selection used to render as an
         // empty list with no trace, which looks like "nothing selected"
         // and sends plan() down the "no groups" path. A From impl
         // cannot propagate; WARN with the connection id so the drift
@@ -169,14 +169,14 @@ pub enum ConnectOutcome {
     Reconnected(Uuid),
 }
 
-/// The Settings card's whole read (PMS-1241).
+/// The Settings card's whole read.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct ContactSyncOverview {
     /// `integrations/google_contacts_enabled`. Off hides the connect action
     /// for everyone and stops every sync; the connection and every imported
     /// contact are kept.
     pub enabled: bool,
-    /// This deployment's host has a Google OAuth client (PMS-1430). Without one
+    /// This deployment's host has a Google OAuth client. Without one
     /// nobody on it can connect, and the card says so rather than offering a
     /// button that cannot work. There is nothing a tenant can do about it, which
     /// is why no companion "you may configure it" flag rides beside this one any
@@ -184,27 +184,27 @@ pub struct ContactSyncOverview {
     pub configured: bool,
     /// `null` when never connected, or disconnected.
     pub connection: Option<ConnectionStatus>,
-    /// `integrations/icloud_contacts_enabled` (PMS-1341), the iCloud half of
+    /// `integrations/icloud_contacts_enabled`, the iCloud half of
     /// `enabled`.
     pub icloud_enabled: bool,
-    /// The iCloud connection, `null` when there is none (PMS-1409).
+    /// The iCloud connection, `null` when there is none.
     ///
     /// Beside `connection` rather than replacing it with a list, because the
     /// existing client reads `connection` and a tenant holding both is the point:
     /// two cards, two credentials, two selections, one response.
     pub icloud_connection: Option<ConnectionStatus>,
     /// This deployment's host has an Entra ID client, the Microsoft half of
-    /// `configured` (MAPPS-1101). Without one nobody on the deployment can
+    /// `configured`. Without one nobody on the deployment can
     /// connect, and the card says so rather than offering a button whose only
     /// outcome is a 500 an admin cannot act on.
     pub microsoft_configured: bool,
-    /// `integrations/microsoft_contacts_enabled` (PMS-1512), the Microsoft 365
+    /// `integrations/microsoft_contacts_enabled`, the Microsoft 365
     /// half of `enabled`.
     ///
-    /// MAPPS-1124: MAPPS-1101 shipped the Graph client, the Entra OAuth routes
-    /// and the sync dispatch, and this response never grew the pair that lets a
-    /// Settings page draw any of it. A provider the server can sync and the
-    /// client cannot see is a provider nobody can turn on.
+    /// The server-side Microsoft provider (Graph client, Entra OAuth routes,
+    /// sync dispatch) landed earlier; this response was missing the pair that
+    /// lets a Settings page draw any of it. A provider the server can sync
+    /// and the client cannot see is a provider nobody can turn on.
     pub microsoft_enabled: bool,
     /// The Microsoft 365 connection, `null` when there is none.
     pub microsoft_connection: Option<ConnectionStatus>,
@@ -229,7 +229,7 @@ pub struct ConnectionStatus {
     pub selected_groups: Vec<String>,
     pub sync_interval_minutes: i32,
     /// Failed runs in a row. What makes a broken connection visible without
-    /// reading logs; `contact_sync.failing` is sent at three (PMS-1215).
+    /// reading logs; `contact_sync.failing` is sent at three.
     pub consecutive_failures: i32,
     /// Incoming records waiting on a reviewer.
     pub open_reviews: i64,
@@ -241,7 +241,7 @@ pub struct ConnectionStatus {
 /// might be (PSA-70 D).
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct ReviewItem {
-    /// The source the record came from. Since PMS-1290 the queue spans every
+    /// The source the record came from. The queue spans every
     /// live source, so an answer names it back.
     pub connection_id: Uuid,
     /// `google` or `vcard`.
