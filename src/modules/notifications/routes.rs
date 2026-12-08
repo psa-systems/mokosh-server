@@ -9,7 +9,7 @@
 //! shipped SPA callers (layout bell and email-preview) and are no
 //! longer listed.
 //!
-//! Exempted paths (named per MAPPS-1083):
+//! Exempted paths:
 //!   - `/notification-channels`
 //!   - `/notification-channels/{id}`
 //!   - `/notification-templates`
@@ -50,7 +50,7 @@ pub fn notifications_routes(service: NotificationsService) -> Router {
         service: Arc::new(service),
     };
     Router::new()
-        // PMS-87 channels
+        // Channels
         .route(
             "/notification-channels",
             get(list_channels).post(create_channel),
@@ -59,7 +59,7 @@ pub fn notifications_routes(service: NotificationsService) -> Router {
             "/notification-channels/{id}",
             axum::routing::put(update_channel).delete(delete_channel),
         )
-        // PMS-88 templates
+        // Templates
         .route(
             "/notification-templates",
             get(list_templates).post(create_template),
@@ -68,24 +68,24 @@ pub fn notifications_routes(service: NotificationsService) -> Router {
             "/notification-templates/{id}",
             axum::routing::put(update_template).delete(delete_template),
         )
-        // PMS-89 user prefs
+        // User prefs
         .route(
             "/me/notification-preferences",
             get(list_user_prefs).put(upsert_user_pref),
         )
-        // PMS-90 inbox
+        // Inbox
         .route("/notifications", get(list_inbox))
         .route("/notifications/{id}/read", post(mark_read))
-        // PMS-91 rules
+        // Rules
         .route("/notification-rules", get(list_rules).post(create_rule))
         .route(
             "/notification-rules/{id}",
             axum::routing::put(update_rule).delete(delete_rule),
         )
-        // PMS-92 dispatcher (manual trigger; the real worker calls
+        // Dispatcher (manual trigger; the real worker calls
         // NotificationsService::dispatch directly)
         .route("/notifications/dispatch", post(dispatch_event))
-        // PMS-808 preview: render what dispatch would send, send nothing
+        // Preview: render what dispatch would send, send nothing
         .route("/notifications/preview", post(preview_event))
         .with_state(state)
 }
@@ -224,7 +224,7 @@ async fn upsert_user_pref(
     ))
 }
 
-/// PMS-1083: dual-plane. A staff user reads the rows against its
+/// Dual-plane. A staff user reads the rows against its
 /// `user_id`, a contact holding `notifications:read` (DB-loaded per
 /// request) the rows against its `contact_id`; the two never share a
 /// row, so neither arm can see the other's inbox. Same envelope and
@@ -261,7 +261,7 @@ async fn list_inbox(
     )))
 }
 
-/// PMS-1083: dual-plane, the same split as `list_inbox`. A row that is
+/// Dual-plane, the same split as `list_inbox`. A row that is
 /// not the caller's own is a 404 on both arms.
 async fn mark_read(
     State(s): State<NotificationsRouterState>,
@@ -344,7 +344,7 @@ async fn delete_rule(
     s.service.delete_rule(u.tenant(), id).await
 }
 
-/// PMS-808: what would this event mail, for this context? Nothing is
+/// What would this event mail, for this context? Nothing is
 /// queued, minted or sent, so this sits behind the module's read-side
 /// `RequireAuth` rather than the admin gate the write paths use: it
 /// exposes the caller's own tenant's templates and rule recipients,

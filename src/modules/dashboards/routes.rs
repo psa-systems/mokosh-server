@@ -1,4 +1,4 @@
-//! PMS-453: HTTP routes for saved dashboards.
+//! HTTP routes for saved dashboards.
 
 use std::sync::Arc;
 
@@ -41,10 +41,10 @@ pub fn dashboard_routes(service: DashboardsService) -> Router {
             "/dashboards/{id}",
             get(get_one).patch(update).delete(delete_one),
         )
-        // PMS-471: schedule machinery. List + create live under the
-        // parent dashboard; per-schedule mutation hangs off a flat
-        // path so a SPA "pause this schedule" PATCH does not need
-        // the parent id in the URL.
+        // Schedule machinery. List + create live under the parent
+        // dashboard; per-schedule mutation hangs off a flat path so a
+        // SPA "pause this schedule" PATCH does not need the parent id
+        // in the URL.
         .route(
             "/dashboards/{id}/schedules",
             get(list_schedules).post(create_schedule),
@@ -119,7 +119,7 @@ async fn delete_one(
     Ok(Json(serde_json::json!({ "deleted": true })))
 }
 
-// PMS-471: schedule handlers ------------------------------------------------
+// Schedule handlers --------------------------------------------------------
 
 // SPEC-15.1644
 async fn list_schedules(

@@ -1,4 +1,4 @@
-//! Where configuration values come from, decided once (PMS-982).
+//! Where configuration values come from, decided once.
 //!
 //! This is the seam `docs/providers.md` calls the configuration kind, in the
 //! shape [`crate::secrets`] and [`crate::storage`] already took: a trait, one
@@ -23,9 +23,9 @@
 //! Every declared key resolves at boot into a [`Generation`] that records, per
 //! key, the value and which provider served it. Callers read that generation,
 //! so "which provider served this" always has an answer and a later
-//! `provider-status` (PMS-1012) has something to report. Values are NOT
+//! `provider-status` has something to report. Values are NOT
 //! resolved lazily per read: a lazy read makes the answer to that question a
-//! moving target and defeats the boot record in PMS-989.
+//! moving target and defeats the boot record.
 //!
 //! [`refresh`] builds a complete new generation and swaps it in. A
 //! [`Tier::Bootstrap`] key is carried across unchanged, because it resolves
@@ -33,9 +33,9 @@
 //! it. A test that mutates the process environment calls `refresh` afterwards
 //! to be seen.
 //!
-//! # Atomic refresh, the actor, and per-request stability (PMS-986)
+//! # Atomic refresh, the actor, and per-request stability
 //!
-//! PMS-986 made refresh all-or-nothing on [`try_refresh`]. The caller says who
+//! The atomic refresh contract made refresh all-or-nothing on [`try_refresh`]. The caller says who
 //! triggered the refresh through [`RefreshRequest::actor`] and which
 //! [`ConfigKey`]s MUST resolve for the new generation to be installed; when any
 //! of those required keys does not resolve, the previous generation stays live
@@ -125,7 +125,7 @@ impl Enumeration {
 /// decides which names are legitimate; keeping the two apart is what lets a
 /// test drive a provider with an arbitrary map.
 ///
-/// PMS-1012 grew `set` and `delete` on the same trait so provider-migrate and
+/// The write path grew `set` and `delete` on the same trait so provider-migrate and
 /// provider-purge can walk it, and it is `#[async_trait]` for their sake: the
 /// read paths stay sync (they already resolved from a `Generation`), the
 /// writers run in the CLI's async runtime.
@@ -138,7 +138,7 @@ pub trait ConfigProvider: Send + Sync {
     /// The value this provider holds for `key`, or `None` when it holds none.
     ///
     /// A present-but-empty value is `Some("")`, never `None`: a compose key
-    /// forwarded but unset arrives blank (PMS-836), and whether that counts as
+    /// forwarded but unset arrives blank, and whether that counts as
     /// configured is the caller's rule, not this one's.
     fn get(&self, key: &str) -> Option<String>;
 
@@ -154,7 +154,7 @@ pub trait ConfigProvider: Send + Sync {
         Enumeration::Unsupported
     }
 
-    /// PMS-1012: write one configuration value. The default returns
+    /// Write one configuration value. The default returns
     /// `AppError::Configuration` naming the provider, so a provider that has
     /// not been updated for a write path refuses loudly rather than silently
     /// no-oping. The environment and Bunyip providers keep the default.
@@ -167,7 +167,7 @@ pub trait ConfigProvider: Send + Sync {
     }
 
     // SPEC-6.26: the default refusal that makes the environment and bunyip providers read-only for deletes.
-    /// PMS-1012: delete one configuration value. Same default posture as
+    /// Delete one configuration value. Same default posture as
     /// [`ConfigProvider::set`]. The CLI's `provider-purge` reports the
     /// refusal per key.
     async fn delete(&self, key: &str) -> AppResult<()> {
@@ -312,7 +312,7 @@ impl std::fmt::Debug for RefreshOutcome {
 ///   is [`Tier::Bootstrap`], refused before any I/O because a provider is
 ///   already built from them.
 /// - `providers_consulted`: every provider name the candidate walked. Today a
-///   single-provider list, shaped for the PMS-987 chain without a second
+///   single-provider list, shaped for the provider chain without a second
 ///   API-shape change.
 #[derive(Debug, Clone)]
 pub struct RefreshRejection {
@@ -326,7 +326,7 @@ pub struct RefreshRejection {
 /// Numbered and timestamped so a later refresh is distinguishable from the
 /// boot resolution, and so one request can be said to see exactly one
 /// generation. Carries the [`RefreshActor`] that caused it, so the boot record
-/// and later `provider-status` (PMS-1012) can report who triggered each
+/// and later `provider-status` can report who triggered each
 /// generation.
 #[derive(Clone, Debug)]
 pub struct Generation {
@@ -400,7 +400,7 @@ impl Generation {
         self.resolved_at
     }
 
-    /// Who caused this generation to be resolved (PMS-986). Boot is
+    /// Who caused this generation to be resolved. Boot is
     /// [`RefreshActor::System`]; an operator-triggered refresh names the
     /// operator.
     pub fn actor(&self) -> &RefreshActor {
@@ -417,7 +417,7 @@ impl Generation {
             .map(|(key, _)| *key)
     }
 
-    /// PMS-1075: every unresolved key that carries a `feature` annotation,
+    /// Every unresolved key that carries a `feature` annotation,
     /// paired with the sentence that names what will not work. This is the
     /// set boot reports; unresolved keys with no feature are legitimately
     /// unset (see `registry.rs` for the reasoning) and stay silent.
@@ -431,14 +431,14 @@ impl Generation {
 
 /// Which providers can serve configuration for this deployment.
 ///
-/// One reachable variant was live before PMS-987. PMS-987 added `File`,
-/// `Database` and `Bunyip`, so the shape is now a priority LIST rather
-/// than a single choice (see [`ConfigProviderChain`]); `CONFIG_BACKEND`
-/// still selects one for the older read path until the migrate CLI
-/// (PMS-1012) rewires it.
+/// One reachable variant was live before the provider chain was introduced.
+/// The chain added `File`, `Database` and `Bunyip`, so the shape is now a
+/// priority LIST rather than a single choice (see [`ConfigProviderChain`]);
+/// `CONFIG_BACKEND` still selects one for the older read path until the
+/// migrate CLI rewires it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConfigProviderKind {
-    /// The process environment, which is what every read did before PMS-982.
+    /// The process environment, which is what every read did before this module existed.
     Environment,
     /// A directory of one file per key, named by `CONFIG_FILE_DIR`.
     File,
@@ -502,7 +502,7 @@ impl ConfigProviderKind {
 
     // SPEC-6.16: blank and repeated entries are errors with these texts.
     // SPEC-2.194
-    /// Parse a comma-separated priority list (PMS-987). Empty entries are
+    /// Parse a comma-separated priority list. Empty entries are
     /// refused (a blank name is not a name), and a duplicate is refused
     /// (a provider listed twice makes the priority ambiguous). The order
     /// stands as written: the first entry is the highest priority.
@@ -535,7 +535,7 @@ impl ConfigProviderKind {
 #[derive(Clone, Copy, Debug)]
 pub struct ConfigSelection {
     pub provider: ConfigProviderKind,
-    /// PMS-1011: whether the hosting profile's default stands or the operator
+    /// Whether the hosting profile's default stands or the operator
     /// overrode it, for the boot record.
     pub source: EnablementSource,
 }
@@ -558,13 +558,13 @@ impl ConfigSelection {
     /// The rule itself, split out so it is testable without writing to
     /// process-global environment under a concurrent test runner.
     ///
-    /// PMS-987 widened the parser to accept `file`, `database` and `bunyip`,
+    /// The parser was widened to accept `file`, `database` and `bunyip`,
     /// but `CONFIG_BACKEND` still names the SINGLE-provider slot: only
     /// `environment` is reachable through it until the migrate CLI
-    /// (PMS-1012) rewires this. An operator asking for one of the other
+    /// rewires this. An operator asking for one of the other
     /// three here is a wiring error pointing them at `CONFIG_PROVIDERS`.
     // CONFIG_BACKEND is a single-provider slot that can only resolve to Environment today;
-    // any other legal provider name is a wiring error directing the operator to CONFIG_PROVIDERS (PMS-987).
+    // any other legal provider name is a wiring error directing the operator to CONFIG_PROVIDERS.
     // SPEC-6.15: CONFIG_BACKEND resolves only to environment; blank takes the profile default.
     // SPEC-2.189
     pub fn resolve(profile_default: &str, raw: &str) -> AppResult<Self> {
@@ -605,7 +605,7 @@ impl ConfigSelection {
 fn build(kind: ConfigProviderKind) -> Arc<dyn ConfigProvider> {
     match kind {
         ConfigProviderKind::Environment => Arc::new(EnvProvider),
-        // PMS-987 landed the seam DORMANT: only `environment` is reachable
+        // The seam landed DORMANT: only `environment` is reachable
         // through the single-provider slot. The chain builder in
         // `build_chain_from_env` constructs the other three with the pool
         // and credentials each needs; reaching this arm through
@@ -628,7 +628,7 @@ static CURRENT: OnceLock<RwLock<Arc<Generation>>> = OnceLock::new();
 /// [`refresh`] or [`try_refresh`], or that writes an env var a config provider
 /// serves, takes this lock. Two lock instances would let a flags test race a
 /// config test and swap the generation the config assertion captured, and the
-/// counter delta observed on PMS-983's `abed75c4..ecea07f4` merge was that
+/// counter delta observed on an earlier merge race was that
 /// race. Tests that build a `MapProvider` and pass it to `Generation::resolve`
 /// directly do not need this lock and deliberately do not take it.
 #[cfg(test)]
@@ -644,9 +644,9 @@ pub(crate) fn refresh_test_lock() -> std::sync::MutexGuard<'static, ()> {
 /// Takes a variable OUT of the process environment for the life of the guard,
 /// and puts back whatever was there.
 ///
-/// PMS-1166: a test that needs a key nothing holds cannot get one by picking a
+/// A test that needs a key nothing holds cannot get one by picking a
 /// key it believes nobody sets. `compose.dev.yml` enumerates the dev
-/// container's environment as an explicit per-key map, which PMS-836 REQUIRES
+/// container's environment as an explicit per-key map, which the compose-key contract REQUIRES
 /// it to - a variable the code reads with no line there cannot be set in dev at
 /// all - and an optional key's line is `KEY: ${KEY:-}`. A forwarded-but-unset
 /// variable arrives as an empty string, and `get` answers `Some("")` for a
@@ -718,7 +718,7 @@ pub fn current() -> Arc<Generation> {
 }
 
 /// A named alias for [`current`], for handlers that want per-request
-/// generation stability (PMS-986).
+/// generation stability.
 ///
 /// A refresh mid-request would let successive [`get`]s see different
 /// generations, so a handler calls `snapshot()` once at entry and reads
@@ -760,7 +760,7 @@ pub fn served_by(key: &ConfigKey) -> Option<&'static str> {
 /// This is also what makes a test that mutates the process environment work
 /// against a held generation: mutate, then refresh.
 ///
-/// PMS-986: this is a thin wrapper around
+/// This is a thin wrapper around
 /// `try_refresh(RefreshRequest::system())`. A rejected outcome hands back the
 /// PREVIOUS generation (still live), matching current best-effort semantics.
 // refresh re-resolves every application-tier key atomically and
@@ -775,7 +775,7 @@ pub fn refresh() -> Arc<Generation> {
 }
 
 /// Rebuild the generation atomically, honouring the caller's required-key
-/// contract (PMS-986).
+/// contract.
 ///
 /// The rules, in order:
 ///
@@ -793,7 +793,7 @@ pub fn refresh() -> Arc<Generation> {
 /// 4. On success, swap the candidate into [`CURRENT`] under the existing
 ///    write lock, and return [`RefreshOutcome::Applied`].
 ///
-/// The `providers_consulted` field is shaped for the PMS-987 chain: today it
+/// The `providers_consulted` field is shaped for the provider chain: today it
 /// lists the single installed provider, but the shape survives without a
 /// second API change.
 // a bootstrap-tier required key is refused before any I/O, and a
@@ -865,7 +865,7 @@ pub fn try_refresh(request: RefreshRequest) -> RefreshOutcome {
     }
 }
 
-// -- PMS-984: staleness report -------------------------------------------
+// -- Staleness report ----------------------------------------------------
 
 // SPEC-2.192
 /// What the current provider's `list()` said about its contents, in the shape
@@ -916,7 +916,7 @@ impl std::fmt::Debug for EnumerationStatus {
 /// key.
 ///
 /// The four variants stay OPEN even where today's single-provider slot
-/// cannot itself produce a given transition, so wiring the PMS-987 provider
+/// cannot itself produce a given transition, so wiring the provider
 /// chain later lights up a variant instead of adding one.
 // the staleness report compares a recorded generation to a live
 // provider probe without ever exposing a value, only key/provider identity.
@@ -939,7 +939,7 @@ pub enum StalenessState {
     /// [`Generation::served_by`] names the one installed provider and the
     /// live probe walks that same one, so a served key can only be seen by
     /// its recorder or by nobody. The variant is derived from the shape
-    /// anyway, so the PMS-987 chain wiring lights it up without another
+    /// anyway, so the chain wiring lights it up without another
     /// API-shape change.
     ChangedProviderSinceResolution,
 }
@@ -955,7 +955,7 @@ pub enum StalenessState {
 pub struct StalenessRow {
     /// The key name (NAME only, never the value).
     pub key: &'static str,
-    /// PMS-1075: the sentence naming what stops working when no provider
+    /// The sentence naming what stops working when no provider
     /// holds this key. Mirrored here so the operator sees why an absent key
     /// matters.
     pub feature: Option<&'static str>,
@@ -991,9 +991,9 @@ impl std::fmt::Debug for StalenessRow {
 /// A snapshot of the divergence between the recorded generation and the
 /// providers as they stand right now.
 ///
-/// This is PMS-984's OBSERVATION half. [`try_refresh`] is the ACTION half;
-/// the two live at the same URL when the admin endpoint lands (PMS-989 /
-/// PMS-1012), and the operator's job is to spot the [`Self::divergent_keys`]
+/// This is the OBSERVATION half. [`try_refresh`] is the ACTION half;
+/// the two live at the same URL when the admin endpoint lands, and the
+/// operator's job is to spot the [`Self::divergent_keys`]
 /// list and refresh. The report itself is side-effect-free beyond
 /// `Utc::now()`: it never mutates a generation, never calls [`try_refresh`],
 /// and never reads a value.
@@ -1008,7 +1008,7 @@ pub struct StalenessReport {
     pub generation_number: u64,
     /// When the recorded generation was resolved.
     pub resolved_at: DateTime<Utc>,
-    /// Who caused the recorded generation to be resolved (PMS-986). Carried
+    /// Who caused the recorded generation to be resolved. Carried
     /// so the operator-facing surface can say who last refreshed it.
     pub actor: RefreshActor,
     /// When THIS live check ran. Kept separate from [`Self::resolved_at`] so
@@ -1028,7 +1028,7 @@ impl StalenessReport {
     /// presence disagree.
     ///
     /// This is the "flag divergence naming the keys" acceptance criterion:
-    /// the operator-facing surface (PMS-989 endpoint, future admin page)
+    /// the operator-facing surface (admin endpoint, future admin page)
     /// reads it directly and names each key it returns. A pure function; no
     /// I/O.
     pub fn divergent_keys(&self) -> Vec<&StalenessRow> {
@@ -1058,7 +1058,7 @@ impl std::fmt::Debug for StalenessReport {
 
 // SPEC-6.12
 /// Run a live presence check against every enabled provider and pair it with
-/// the recorded generation (PMS-984).
+/// the recorded generation.
 ///
 /// Side-effect-free beyond `Utc::now()`: reads only through
 /// [`snapshot()`](self::snapshot), [`Generation::served_by`],
@@ -1120,7 +1120,7 @@ fn check_staleness_against(
 /// - Someone recorded, nobody holds -> `DisappearedSinceResolution`.
 /// - Someone recorded, someone holds: the same provider is `Unchanged`; a
 ///   different one is `ChangedProviderSinceResolution` (which today's
-///   single-provider slot cannot itself produce; the PMS-987 chain will).
+///   single-provider slot cannot itself produce; the provider chain will).
 fn derive_staleness_state(
     recorded_served_by: Option<&'static str>,
     live_holds: bool,
@@ -1140,14 +1140,14 @@ fn derive_staleness_state(
     }
 }
 
-/// Refuse a per-key refresh of a bootstrap-tier key (PMS-986).
+/// Refuse a per-key refresh of a bootstrap-tier key.
 ///
 /// The helper an admin endpoint calls before threading a key into a
 /// [`RefreshRequest`], so the refusal comes out of the check rather than out
 /// of [`try_refresh`]. Returns `Ok(())` for application-tier keys and an
 /// [`AppError::Configuration`] naming the key for bootstrap-tier ones.
 ///
-/// No such endpoint exists yet (PMS-1012 owns the CLI half; the admin
+/// No such endpoint exists yet (the migrate CLI owns one half; the admin
 /// endpoint lands in its own PR), so this is the seam for that future
 /// caller.
 // the per-key form of the same bootstrap-refresh refusal rule.
@@ -1171,7 +1171,7 @@ pub fn refuse_refresh_of_bootstrap(key: &'static ConfigKey) -> AppResult<()> {
 /// unrecognised name is a boot error naming the legal values.
 ///
 /// `profile_default` arrives as a NAME. This module never holds the deployment
-/// shape, for the reason PMS-904 states: only the auth service and the startup
+/// shape, for the stated reason: only the auth service and the startup
 /// wiring know which mode this is, and a capability module cares which
 /// provider it got rather than which profile chose it.
 // the boot entry point that installs a provider from
@@ -1203,7 +1203,7 @@ pub fn init_from_env(profile_default: &str) -> AppResult<ConfigSelection> {
         keys = REGISTRY.len(),
         "configuration provider selected"
     );
-    // PMS-1075: name every declared key no provider holds AND whose absence
+    // Name every declared key no provider holds AND whose absence
     // disables a specific capability. Keys without a `feature` annotation are
     // legitimately unset by design (see `registry.rs`) and stay silent, so a
     // healthy deployment logs nothing here.
@@ -1221,12 +1221,12 @@ pub fn init_from_env(profile_default: &str) -> AppResult<ConfigSelection> {
 }
 
 // -------------------------------------------------------------------------
-// PMS-987: provider chain, resolution and classification
+// Provider chain, resolution and classification
 //
 // The chain is the shape `docs/providers.md` describes: a priority list of
 // enabled providers, resolved to the FIRST that holds each key. It is
 // deliberately DORMANT in this PR: no real read path is rewired onto it
-// (that is the migrate CLI's job, PMS-1012). Callers use `crate::config::get`
+// (that is the migrate CLI's job). Callers use `crate::config::get`
 // unchanged, and the chain is API a follow-up PR installs into a real
 // read path.
 // -------------------------------------------------------------------------
@@ -1280,8 +1280,8 @@ impl ChainResolution {
 
 /// The four-way classification the Bunyip contract spells out
 /// (`docs/providers.md` "What happens at boot"). All four are non-fatal
-/// for configuration: only SECRETS treat `HigherEmptyLowerHolds` as fatal
-/// (PMS-988), because configuration declares an ORDER and a lower provider
+/// for configuration: only SECRETS treat `HigherEmptyLowerHolds` as fatal,
+/// because configuration declares an ORDER and a lower provider
 /// serving is how an override is meant to work.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConfigClassification {
@@ -1313,7 +1313,7 @@ pub enum ConfigClassification {
 /// The FIRST element is the highest priority. Sorting is the caller's:
 /// the chain builder respects the order `CONFIG_PROVIDERS` was written in
 /// (that is the operator declaration the boot report echoes).
-// the PMS-987 priority-list chain and its classification are wired but dormant; no boot
+// the priority-list chain and its classification are wired but dormant; no boot
 // path installs one, so CONFIG_PROVIDERS still only feeds the single-provider slot via ConfigSelection.
 pub struct ConfigProviderChain {
     providers: Vec<(ConfigProviderKind, Arc<dyn ConfigProvider>)>,
@@ -1336,7 +1336,7 @@ impl ConfigProviderChain {
         self.providers.iter().map(|(kind, _)| *kind).collect()
     }
 
-    /// PMS-1012: (kind, provider) pairs in priority order, so the CLI can
+    /// Return (kind, provider) pairs in priority order, so the CLI can
     /// index a specific provider or iterate them without reaching into the
     /// private field.
     pub fn entries_for_cli(&self) -> Vec<(ConfigProviderKind, Arc<dyn ConfigProvider>)> {
@@ -1356,7 +1356,7 @@ impl ConfigProviderChain {
         let mut also_held_by: Vec<ConfigProviderKind> = Vec::new();
         for (kind, provider) in &self.providers {
             if provider.has(name) {
-                // PMS-1238: a provider that holds the key but cannot decode it
+                // A provider that holds the key but cannot decode it
                 // (a non-UTF-8 environment value) must not be taken as the
                 // serving copy, or `provider-purge` would treat the decodable
                 // copy further down the chain as the redundant one.
@@ -1425,10 +1425,10 @@ pub fn classify(chain: &ConfigProviderChain) -> ChainClassification {
 /// - `Missing` writes one `warn` naming the key.
 ///
 /// Values are NEVER logged. Only the key name and the provider names
-/// reach the log line, matching the redaction discipline PMS-988 pins.
+/// reach the log line, matching the redaction discipline the secrets model pins.
 ///
-/// PMS-1075 will add a `feature` annotation to registry keys and this
-/// function will fall silent on `Missing` for keys with no feature; until
+/// A later `feature` annotation on registry keys will make this
+/// function fall silent on `Missing` for keys with no feature; until
 /// then, every `Missing` warns.
 pub fn report(classification: &ChainClassification) {
     for row in &classification.rows {
@@ -1526,7 +1526,7 @@ pub fn init_chain(chain: ConfigProviderChain) -> AppResult<()> {
 /// This function does NOT install the chain: pair it with [`init_chain`]
 /// once real read paths are ready. Splitting build from install lets a
 /// caller inspect the chain (for `provider-status`, tests) without a
-/// side effect, and lets the migrate CLI (PMS-1012) drive the chain
+/// side effect, and lets the migrate CLI drive the chain
 /// through the same builder the eventual startup wiring will use.
 pub async fn build_chain_from_env(
     profile_default: &str,
@@ -1643,7 +1643,7 @@ mod tests {
     }
 
     /// A blank value is a value. A compose key forwarded but unset arrives as
-    /// `""` (PMS-836), and every caller that treats blank as unset does so
+    /// `""`, and every caller that treats blank as unset does so
     /// with its own rule; collapsing it here would move that decision.
     #[test]
     fn a_blank_value_is_served_and_is_not_absence() {
@@ -1690,7 +1690,7 @@ mod tests {
         assert_eq!(second.served_by(&registry::DATABASE_URL), Some("first"));
     }
 
-    /// PMS-1075: an unresolved key with no `feature` annotation is silence,
+    /// An unresolved key with no `feature` annotation is silence,
     /// so a healthy deployment logs nothing. The registry currently marks no
     /// key with a feature (see the module note in `registry.rs`), so a
     /// resolution against an empty provider reports zero feature-bearing
@@ -1709,7 +1709,7 @@ mod tests {
         assert_eq!(generation.unresolved_with_features().count(), 0);
     }
 
-    /// PMS-1075: the mechanism. A generation built from hand so at least one
+    /// The mechanism: a generation built from hand so at least one
     /// declared key is unresolved and one entry carries a feature name proves
     /// `unresolved_with_features` filters correctly. Constructed rather than
     /// resolved because the current registry marks nothing, so the shipping
@@ -1789,7 +1789,7 @@ mod tests {
     }
 
     /// Unset and blank both mean the profile's default, because a
-    /// forwarded-but-unset compose key arrives as `""` (PMS-836).
+    /// forwarded-but-unset compose key arrives as `""`.
     #[test]
     fn an_unset_provider_is_the_profile_default() {
         for raw in ["", "   ", "environment"] {
@@ -1816,7 +1816,7 @@ mod tests {
 
     /// A typo asked for something. Answering with the default would mean an
     /// operator who wrote `enviroment` keeps reading the environment and is
-    /// never told they configured nothing. PMS-987 widened the vocabulary
+    /// never told they configured nothing. The vocabulary was widened
     /// to `file`, `database` and `bunyip`, so those succeed now; the typo,
     /// the wrong case and an unrelated name still fail.
     #[test]
@@ -1846,7 +1846,7 @@ mod tests {
         }
     }
 
-    /// PMS-987: `CONFIG_PROVIDERS` is a comma-separated priority list.
+    /// `CONFIG_PROVIDERS` is a comma-separated priority list.
     /// Empty entries and duplicates are refused because both make priority
     /// ambiguous.
     #[test]
@@ -1884,7 +1884,7 @@ mod tests {
     }
 
     // ---------------------------------------------------------------------
-    // PMS-987: chain resolution and classification
+    // Chain resolution and classification
     // ---------------------------------------------------------------------
 
     fn arc(name: &'static str, pairs: &[(&str, &str)]) -> Arc<dyn ConfigProvider> {
@@ -1996,7 +1996,7 @@ mod tests {
 
     /// A blank string is a value: [`ConfigProvider::get`] answers
     /// `Some("")` and the chain records the provider as the holder, exactly
-    /// like the pre-PMS-987 single-provider behaviour PMS-836 pinned.
+    /// like the pre-chain single-provider behaviour the compose-key contract pinned.
     #[test]
     fn a_blank_value_is_served_by_the_chain_and_is_not_absence() {
         let chain = chain_of(vec![
@@ -2097,7 +2097,7 @@ mod tests {
         assert_eq!(chain.top(), Some(ConfigProviderKind::Bunyip));
     }
 
-    /// The chain slot is dormant by default: no PR before PMS-1012 wires it.
+    /// The chain slot is dormant by default: no PR wires it before the migrate CLI lands.
     #[test]
     fn the_chain_slot_is_dormant_until_installed() {
         // Nothing in this test suite installs a chain, so `chain()` reports
@@ -2113,7 +2113,7 @@ mod tests {
         // (`init_chain` is called by nobody in `src/main.rs`).
     }
 
-    // -- PMS-986: atomic try_refresh, actor, bootstrap refusal, snapshot ------
+    // -- Atomic try_refresh, actor, bootstrap refusal, snapshot ---------------
 
     /// A system-actor refresh with no required keys is best-effort: it always
     /// swaps, advances the number, and records the actor.
@@ -2170,7 +2170,7 @@ mod tests {
     #[test]
     fn try_refresh_rejected_when_a_required_key_is_unresolved() {
         let _guard = refresh_test_lock();
-        // PMS-1166: the absence is MADE, not assumed. This test used to pick
+        // The absence is MADE, not assumed. This test used to pick
         // `IP2LOCATION_DB_PATH` believing nothing sets it; `compose.dev.yml`
         // forwards it as `${IP2LOCATION_DB_PATH:-}`, so in the dev container
         // it arrives as `""` and IS held. See `EnvVarRemoved`.
@@ -2191,7 +2191,7 @@ mod tests {
         assert!(reason.bootstrap_keys_refused.is_empty());
 
         // And the providers that were consulted. Today one; the shape survives
-        // the PMS-987 chain.
+        // the provider chain.
         assert!(!reason.providers_consulted.is_empty());
         assert!(reason.providers_consulted.contains(&provider::ENVIRONMENT));
 
@@ -2296,7 +2296,7 @@ mod tests {
         assert!(!Arc::ptr_eq(&snap, &generation));
     }
 
-    // -- PMS-984: staleness report ---------------------------------------
+    // -- Staleness report ------------------------------------------------
 
     /// Build a generation directly, bypassing [`Generation::resolve`], so a
     /// test can seed a row's `served_by` independent of what any live
@@ -2537,7 +2537,7 @@ mod tests {
         assert_eq!(report.resolved_at, recorded.resolved_at());
     }
 
-    /// The source-scan half of the redaction rule (PMS-984, AC-shape).
+    /// The source-scan half of the redaction rule (AC-shape).
     ///
     /// A future edit that added a `value:` or `resolved_value:` field to
     /// [`StalenessRow`] would let a resolved value reach every logger of
@@ -2564,7 +2564,7 @@ mod tests {
         }
     }
 
-    /// PMS-1166: the guard has to put back exactly what it found, blank
+    /// The guard has to put back exactly what it found, blank
     /// included.
     ///
     /// The blank case is the one that caused this: `compose.dev.yml` forwards
@@ -2630,7 +2630,7 @@ mod tests {
     #[test]
     fn a_rejected_refresh_does_not_advance_the_number() {
         let _guard = refresh_test_lock();
-        // PMS-1166: as above - the key has to be absent for the refresh to be
+        // As above: the key has to be absent for the refresh to be
         // rejected at all, and the dev container holds it as an empty string.
         let _absent = EnvVarRemoved::new(registry::IP2LOCATION_DB_PATH.name());
         let request = || RefreshRequest::system().requiring(&registry::IP2LOCATION_DB_PATH);

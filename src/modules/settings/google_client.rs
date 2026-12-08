@@ -1,10 +1,10 @@
-//! PMS-1444: the host's Google OAuth client, set from the product.
+//! The host's Google OAuth client, set from the product.
 //!
 //! Deployment-wide, like [`super::email`] and [`super::app_name`]: one Google
 //! application per installation, effective for every tenant, gated to the
 //! deployment's operator. It is the same tier of setting as the SMTP relay and
 //! it is deliberately built in the same shape, down to the write-only secret and
-//! the swap that makes a write take effect without a restart (PMS-638).
+//! the swap that makes a write take effect without a restart.
 //!
 //! ## Why this is not stored where the other settings are
 //!
@@ -14,11 +14,11 @@
 //! deployment declared, which may be Postgres, Infisical, a file or
 //! `{NAME}_FILE`. Writing it to `tenant_settings` would put a live Google client
 //! secret in a table the storage seam does not govern and would be invisible to
-//! the boot survey that classifies it, which is the whole apparatus PMS-988
-//! built for exactly this value.
+//! the boot survey that classifies it, which is the whole apparatus the
+//! app-secrets framework built for exactly this value.
 //!
-//! PMS-1430 removed a per-tenant form that wrote a client to `tenant_settings`,
-//! and migration 258 deleted the rows it left. This is not that form returning:
+//! An earlier per-tenant form wrote a client to `tenant_settings`, and
+//! migration 258 deleted the rows it left. This is not that form returning:
 //! the tier, the audience and the store are all different.
 //!
 //! ## What it will not do
@@ -215,7 +215,7 @@ pub async fn put_google_client(
             ],
             "provider": view.provider,
             "configured": view.configured,
-            // PMS-1430: Google binds a refresh token to the client that issued
+            // Google binds a refresh token to the client that issued
             // it, so a new id refuses every existing grant with
             // `invalid_grant` and each connection is asked to reconnect. The
             // audit row is where that shows up later, when somebody asks why
@@ -232,7 +232,7 @@ pub async fn put_google_client(
 /// Write the id then the secret, with both writes serialized against any
 /// other concurrent caller of this same setting.
 ///
-/// PMS-1473: `live.lock_write()` is held across both
+/// `live.lock_write()` is held across both
 /// [`move_value_with_readback`] calls, not just one, so a second concurrent
 /// `PUT` either waits here for the first request's id-and-secret pair to
 /// finish together, or runs fully after it. Without the lock, two requests'
@@ -408,17 +408,15 @@ mod tests {
             fn get(&self, secret: GovernedSecret) -> Option<String> {
                 Some(match secret {
                     GovernedSecret::GoogleContactsClientId => {
-                        "pms1444.apps.googleusercontent.com".to_string()
+                        "dummy.apps.googleusercontent.com".to_string()
                     }
-                    GovernedSecret::GoogleContactsClientSecret => {
-                        "GOCSPX-pms1444-secret".to_string()
-                    }
+                    GovernedSecret::GoogleContactsClientSecret => "GOCSPX-dummy-secret".to_string(),
                     GovernedSecret::SmtpPassword => "smtp".to_string(),
-                    // MAPPS-1101: this fake only exercises the Google
-                    // pair; Microsoft's writable surface is a separate
-                    // follow-up and this test does not drive it.
-                    // MAPPS-1139: the invoice-issuer apps are the host's
-                    // too, and this fake drives none of them.
+                    // This fake only exercises the Google pair;
+                    // Microsoft's writable surface is a separate
+                    // follow-up and this test does not drive it. The
+                    // invoice-issuer apps are the host's too, and this
+                    // fake drives none of them.
                     GovernedSecret::MicrosoftContactsClientId
                     | GovernedSecret::MicrosoftContactsClientSecret
                     | GovernedSecret::XeroClientId
@@ -446,7 +444,7 @@ mod tests {
         );
         let json = serde_json::to_string(&view).expect("the view serialises");
         assert!(
-            !json.contains("pms1444") && !json.contains("GOCSPX"),
+            !json.contains("dummy") && !json.contains("GOCSPX"),
             "the view carries a credential: {json}"
         );
     }
@@ -488,7 +486,7 @@ mod tests {
         );
     }
 
-    /// PMS-1473: two concurrent writers cannot leave the provider holding a
+    /// Two concurrent writers cannot leave the provider holding a
     /// mismatched id/secret pair.
     ///
     /// The fake provider sleeps right after storing the id and before

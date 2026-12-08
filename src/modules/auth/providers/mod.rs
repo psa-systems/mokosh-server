@@ -1,7 +1,7 @@
-//! Authentication providers, named and selectable (PMS-981).
+//! Authentication providers, named and selectable.
 //!
 //! Mokosh has two authentication paths, and both are always on by design
-//! (PMS-295): the Bunyip Resource-Server verifier in
+//! The Bunyip Resource-Server verifier in
 //! [`super::oidc_rs`] and the legacy HS256 bearer path in
 //! [`super::middleware`]. This module gives those two paths NAMES, an
 //! ordering, and a way for boot to say which is enabled by the operator vs
@@ -21,7 +21,7 @@
 //! Bunyip-disabled reads exactly the same 401 an invalid token does, and
 //! a password arriving under Local-disabled reads exactly the same 401
 //! an invalid password does. Neither response discloses which providers
-//! are configured, which is the PMS-981 AC.
+//! are configured, which is the AC for this seam.
 //!
 //! Unset `AUTH_PROVIDERS` resolves to the hosting profile's default,
 //! which enables both, so a deployment that configures nothing sees the
@@ -41,7 +41,7 @@
 //! - [`install_selection`] / [`current_selection`], the process-wide slot
 //!   the two decision points read from. Tests that do not call
 //!   [`install_selection`] read the default-open selection (both providers
-//!   enabled), which reproduces the pre-PMS-981 shipping behaviour.
+//!   enabled), which reproduces the earlier shipping behaviour.
 //!
 //! # The trait is a NAMEABILITY and ENABLEMENT surface, not a pipeline
 //!
@@ -52,11 +52,11 @@
 //! paths differ in what they read from a request (a bearer versus a cookie
 //! that may or may not carry a bearer alongside it), what they produce
 //! (`BunyipPrincipal` versus `AuthState`), and how they intercept a partial
-//! failure (RFC 6750 `WWW-Authenticate` challenges, PMS-769). A trait that
+//! failure (RFC 6750 `WWW-Authenticate` challenges). A trait that
 //! flattened those differences would smuggle a behaviour change through what
 //! is supposed to be a rename.
 //!
-//! What the trait DOES expose is enough for the boot record (PMS-989):
+//! What the trait DOES expose is enough for the boot record:
 //! whether each provider is enabled in this process, and whether the
 //! underlying credential path is reachable. The boot log records
 //! `enabled AND !available` as a configuration hazard.
@@ -78,7 +78,7 @@ pub use local::LocalProvider;
 /// request through [`current_selection`]. Unset (test binaries that never
 /// call `install_selection`) reads as the default-open selection: both
 /// providers enabled, `EnablementSource::Profile`. That reproduces the
-/// pre-PMS-981 shipping behaviour, so a test that boots its own router
+/// earlier shipping behaviour, so a test that boots its own router
 /// and never touches this slot sees exactly what it did before.
 static CURRENT_SELECTION: OnceLock<AuthProviderSelection> = OnceLock::new();
 
@@ -94,7 +94,7 @@ pub fn install_selection(selection: AuthProviderSelection) {
 /// Read the process's resolved selection. Falls back to a default-open
 /// selection (both providers enabled) when `install_selection` has never
 /// run, so a test that boots its own router without threading a selection
-/// through sees the pre-PMS-981 behaviour rather than a blanket 401.
+/// through sees the earlier behaviour rather than a blanket 401.
 // SPEC-5.181: default-open selection when nothing was installed.
 pub fn current_selection() -> AuthProviderSelection {
     CURRENT_SELECTION
@@ -115,7 +115,7 @@ pub fn current_selection() -> AuthProviderSelection {
 /// lockdown: on 2026-09-10, staging (self-hosted profile default = `[local]`)
 /// with `OIDC_ISSUER` configured and no explicit `AUTH_PROVIDERS` rejected
 /// every valid Bunyip bearer with 401, because the gate treated the
-/// profile default as authoritative. Pre-PMS-981 the middleware trusted
+/// profile default as authoritative. Earlier the middleware trusted
 /// the mounted capability (verifier present, password path present) to
 /// decide, and the AC says "the shipped behaviour is byte-for-byte what
 /// it is today when nothing is configured": the fix is to make the gate
@@ -252,7 +252,7 @@ impl AuthProviderKind {
 pub struct AuthProviderSelection {
     /// In priority order, first wins.
     pub providers: Vec<AuthProviderKind>,
-    /// PMS-1011: whether the hosting profile's default stands or the
+    /// Whether the hosting profile's default stands or the
     /// operator overrode it. Reported in the boot record so a provider
     /// left on by a default is visible rather than assumed.
     pub source: EnablementSource,
@@ -265,7 +265,7 @@ impl AuthProviderSelection {
     /// `profile_default` arrives as a slice of names, matching
     /// [`crate::utils::deployment::DeploymentMode::default_providers_for`]
     /// for [`crate::utils::deployment::ProviderKind::Authentication`]. This
-    /// module never holds the deployment shape, per the PMS-904 layering:
+    /// module never holds the deployment shape, per the layering:
     /// only the auth service and the startup wiring know which mode this
     /// is, and a capability module cares which providers it got rather
     /// than which profile chose them.
@@ -369,7 +369,7 @@ impl AuthProviderChain {
     }
 }
 
-/// Build the resolved chain for this process (PMS-981).
+/// Build the resolved chain for this process.
 ///
 /// `bunyip_verifier_present` is the boolean the startup wiring already
 /// knows from `create_api_router` (`bunyip_verifier.is_some()`), threaded
@@ -460,7 +460,7 @@ mod tests {
     /// AC: an unset `AUTH_PROVIDERS` reproduces the hosting profile's
     /// default byte-for-byte, and the boot record says the profile
     /// decided it. This is the "byte-for-byte behaviour identical to
-    /// today's" AC from PMS-981.
+    /// today's" AC.
     #[test]
     fn an_unset_selection_reproduces_the_profile_default() {
         let saas = saas_default();
@@ -490,7 +490,7 @@ mod tests {
     }
 
     /// A blank value with whitespace is still unset: the compose forwarding
-    /// convention (PMS-836) turns an unset compose key into `""`, and a
+    /// convention turns an unset compose key into `""`, and a
     /// selection with only whitespace must not be treated as "the operator
     /// asked for the empty list".
     #[test]
@@ -510,7 +510,7 @@ mod tests {
     }
 
     /// An explicit selection that MATCHES the profile default still
-    /// records `Explicit`: the operator wrote it, and PMS-1011's report
+    /// records `Explicit`: the operator wrote it, and the deployment report
     /// exists so a provider left on by a default is distinguishable from
     /// one an operator chose deliberately.
     #[test]
@@ -691,9 +691,9 @@ mod tests {
         }
     }
 
-    /// PMS-981: `current_selection` falls back to a default-open selection
+    /// `current_selection` falls back to a default-open selection
     /// when nothing has installed one. A test binary that never boots main
-    /// therefore reads exactly the pre-PMS-981 shape (both providers
+    /// therefore reads exactly the earlier shape (both providers
     /// enabled, source=Profile), so a suite that never asks about
     /// selection sees no behaviour change.
     ///
@@ -717,7 +717,7 @@ mod tests {
 
     /// The 2026-09-10 staging regression pinned: a profile-default
     /// selection that excludes a provider must NOT gate that provider off,
-    /// because pre-PMS-981 the middleware trusted the mounted capability
+    /// because earlier the middleware trusted the mounted capability
     /// and the AC says "byte-for-byte behaviour when nothing is
     /// configured". Only an explicit `AUTH_PROVIDERS` list exercises the
     /// gate.
