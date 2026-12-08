@@ -3,8 +3,8 @@
 //! Writes into `/mokosh/integrations`, one of the three folders the first-run
 //! bootstrap already creates and grants the Universal Auth machine identity
 //! secret-write on. That folder's own comment in `infisical/bootstrap.rs` calls
-//! it a folder "the runtime needs to write secrets into"; until PMS-967 no
-//! runtime code ever did.
+//! it a folder "the runtime needs to write secrets into"; before this
+//! provider shipped, no runtime code ever did.
 //!
 //! Read [`crate::secrets`] for the outage decision this implements. In short: a
 //! read-through TTL cache, and a hard failure on a miss rather than a fallback,
@@ -57,14 +57,14 @@ impl InfisicalSecretsConfig {
     /// forwarded to the server and nothing has ever read.
     ///
     /// Every value is required, and a blank one counts as missing: a forwarded
-    /// but unset variable arrives as `""` (PMS-836), so treating empty as
+    /// but unset variable arrives as `""`, so treating empty as
     /// present would produce an authentication failure at first use instead of
     /// a clear error at boot.
     // SPEC-3.23: fixed folder /mokosh/integrations; requires 4 variables
     // (blank counts as missing); INFISICAL_ENVIRONMENT defaults to "dev".
     pub fn from_env() -> AppResult<Self> {
-        // PMS-1657: the message used to name `SECRET_BACKEND`, which is
-        // the tenant-tier variable; this builder is also called by the
+        // The message used to name `SECRET_BACKEND`, which is the
+        // tenant-tier variable; this builder is also called by the
         // app-tier Infisical provider (`APP_SECRET_BACKEND`), so an
         // operator who missed one of the INFISICAL_* vars on the app
         // tier was told to set a knob that does not select app-tier
@@ -194,7 +194,7 @@ impl SecretProvider for InfisicalSecretProvider {
         // window it leaves is a second call landing between the read and the
         // write, no smaller than the window a fresh `SECRET_BACKEND=infisical`
         // deployment already accepts elsewhere in this module for the same
-        // reason (secrets change rarely, PMS-967).
+        // reason (secrets change rarely).
         let existing = self
             .client
             .get_secret(&self.project_id, &self.environment, SECRET_PATH, &name)

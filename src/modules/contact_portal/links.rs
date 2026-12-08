@@ -1,6 +1,6 @@
-//! MAPPS-779: the one place a customer-facing portal URL is built.
+//! The one place a customer-facing portal URL is built.
 //!
-//! PMS-1168 made `BillingService::portal_pay_link` the single builder of the
+//! An earlier fix made `BillingService::portal_pay_link` the single builder of the
 //! invoice link, because two `format!` copies of it had drifted from the
 //! router together: mokosh-apps retired the whole `/portal/*` customer route
 //! family, and both copies went on emailing `/portal/invoices/{id}` to the

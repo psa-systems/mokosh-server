@@ -2,9 +2,9 @@
 //!
 //! `crate::modules::billing::credential_move` already implements this shape for
 //! payment-gateway credentials moving out of the DB column and into the tenant
-//! secret provider. The provider-migrate CLI wants the same shape for a
-//! per-key application-tier move, and shipping a second copy would let the
-//! two rules drift.
+//! secret provider. The provider-migrate CLI wants the same shape
+//! for a per-key application-tier move, and shipping a second copy would let
+//! the two rules drift.
 //!
 //! The helper here is the invariant only: given a `read_target` and a way to
 //! compare, decide whether the write landed. It does not know how the write is
@@ -16,7 +16,7 @@
 //!
 //! `expected` is only compared to `readback` and never surfaced. The error
 //! path names the failure mode but never the value on either side, matching
-//! the `app_secrets` redaction discipline.
+//! The redaction discipline for `app_secrets`.
 
 use crate::utils::error::{AppError, AppResult};
 
