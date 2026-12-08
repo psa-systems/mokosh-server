@@ -1,4 +1,4 @@
-//! PMS-448 AC4: ticket-template CRUD service.
+//! Ticket-template CRUD service.
 
 use chrono::{DateTime, Utc};
 use sqlx::FromRow;
@@ -54,10 +54,10 @@ const TEMPLATE_SELECT: &str = "
     t.created_at, t.updated_at
 ";
 
-/// PMS-683: every query runs inside `Database::begin_with_tenant`, which sets
-/// the `app.current_tenant` GUC transaction-locally, so `ticket_templates` is
+/// Every query runs inside `Database::begin_with_tenant`, which sets the
+/// `app.current_tenant` GUC transaction-locally, so `ticket_templates` is
 /// safe under the fail-closed `tenant_isolation` RLS policy (migration 095).
-// SPEC-7.64: every TicketTemplatesService method opens its own Database::begin_with_tenant(tenant_id) transaction (PMS-683), never sharing the caller's.
+// SPEC-7.64: every TicketTemplatesService method opens its own Database::begin_with_tenant(tenant_id) transaction, never sharing the caller's.
 #[derive(Clone)]
 pub struct TicketTemplatesService {
     db: Database,

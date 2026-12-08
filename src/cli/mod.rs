@@ -1,26 +1,26 @@
-//! Operator subcommands folded into the `mokosh-server` binary (PMS-494).
+//! Operator subcommands folded into the `mokosh-server` binary.
 //!
 //! Three operator features used to live only in the standalone
-//! `mokosh-bootstrap` binary (`src/bin/mokosh-bootstrap.rs`). PMS-494 folded them
+//! `mokosh-bootstrap` binary (`src/bin/mokosh-bootstrap.rs`); they were folded
 //! into the main binary, so they are now reachable as `mokosh-server <subcommand>`
 //! (the standalone binary still exists and dispatches its own subcommand set,
 //! which overlaps this one without matching it: see `print_help` there):
 //!
 //! - `bootstrap-infisical`        - first-run setup of a fresh Infisical
 //!   instance (core logic in [`crate::infisical::run_dev_bootstrap`]).
-//! - `qa-seed` / `qa-teardown`    - load / remove the QA walkthrough dataset
-//!   (PMS-331), fail-closed against any tenant not explicitly marked QA.
+//! - `qa-seed` / `qa-teardown`    - load / remove the QA walkthrough dataset,
+//!   fail-closed against any tenant not explicitly marked QA.
 //! - `showcase-seed` / `showcase-refresh` / `showcase-teardown` - create,
-//!   reset, or remove the richer showcase demo dataset (PMS-620), fail-closed
+//!   reset, or remove the richer showcase demo dataset, fail-closed
 //!   against any tenant not explicitly marked `is_showcase`.
 //!
 //! - `provider-status` / `provider-set` / `provider-migrate` / `provider-purge`
-//!   and `verify-providers` - the operator surface over the provider seams
-//!   (PMS-1012, PMS-1013, PMS-1441), in [`providers`] and [`verify`].
+//!   and `verify-providers` - the operator surface over the provider seams,
+//!   in [`providers`] and [`verify`].
 //!
 //! The former `clients register` subcommand (which registered an OAuth client
-//! in `mokosh_auth.oauth_clients`) was removed with mokosh-auth in PMS-295;
-//! bunyip is now the sole OP and owns its own client registry.
+//! in `mokosh_auth.oauth_clients`) was removed with mokosh-auth; bunyip is
+//! now the sole OP and owns its own client registry.
 //!
 //! [`crate::main`] (the `mokosh-server` binary) inspects argv before starting
 //! the HTTP server: when the first token is one of these subcommands (see
@@ -28,7 +28,7 @@
 //! feature keeps its original env-var contract and fail-closed guards.
 //!
 //! `provision-roles` is intentionally NOT here: it moved into normal server
-//! startup under PMS-489 (see [`crate::db::provision`]).
+//! startup (see [`crate::db::provision`]).
 
 use std::path::PathBuf;
 
@@ -161,7 +161,7 @@ async fn run_bootstrap_infisical() -> anyhow::Result<()> {
     Ok(())
 }
 
-// --- qa-seed / qa-teardown (PMS-331) -------------------------------------
+// --- qa-seed / qa-teardown -----------------------------------------------
 
 /// Drive the on-demand QA walkthrough dataset seed / teardown. `subcommand` is
 /// `"qa-seed"` or `"qa-teardown"`. The target tenant is taken from
@@ -194,7 +194,7 @@ async fn run_qa(subcommand: &str, args: &[String]) -> anyhow::Result<()> {
     Ok(())
 }
 
-// --- showcase-seed / showcase-refresh / showcase-teardown (PMS-620) ------
+// --- showcase-seed / showcase-refresh / showcase-teardown ----------------
 
 /// Drive the on-demand showcase demo dataset. `subcommand` is one of
 /// `"showcase-seed"`, `"showcase-refresh"`, `"showcase-teardown"`. The target
@@ -260,10 +260,10 @@ fn parse_tenant_arg_env(args: &[String], env_key: &str, label: &str) -> anyhow::
 }
 
 fn require_env(key: &str) -> anyhow::Result<String> {
-    // PMS-1657: a set-but-empty value used to pass `std::env::var`'s
-    // "is it set" check, so an operator with `INFISICAL_ADMIN_PASSWORD=`
-    // (an export that did not land) got past this and failed deeper in
-    // the flow with a misleading error. Treat empty the same as unset.
+    // A set-but-empty value used to pass `std::env::var`'s "is it set"
+    // check, so an operator with `INFISICAL_ADMIN_PASSWORD=` (an export
+    // that did not land) got past this and failed deeper in the flow with
+    // a misleading error. Treat empty the same as unset.
     match std::env::var(key) {
         Ok(v) if !v.is_empty() => Ok(v),
         _ => Err(anyhow::anyhow!(

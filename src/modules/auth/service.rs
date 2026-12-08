@@ -6,14 +6,14 @@ use chrono::{Duration, Utc};
 #[cfg(feature = "server")]
 use jsonwebtoken::{decode, encode, Algorithm, DecodingKey, EncodingKey, Header, Validation};
 
-/// MAPPS-334: mokosh-server self-issuer string stamped on every legacy
+/// mokosh-server self-issuer string stamped on every legacy
 /// HS256 access / refresh token. A future strict `decode_token` will
 /// pin `iss` to this value; today it is emitted at mint time so the flip
 /// is a no-op once the rolling refresh-TTL window has expired every
 /// legacy live token.
 pub const MOKOSH_JWT_ISSUER: &str = "mokosh-server";
 
-/// MAPPS-334: self-audience string stamped on every legacy HS256 token.
+/// self-audience string stamped on every legacy HS256 token.
 /// Same migration shape as `MOKOSH_JWT_ISSUER`: minted now, validated
 /// strictly in a follow-up ticket.
 pub const MOKOSH_JWT_AUDIENCE: &str = "mokosh-server";
@@ -68,27 +68,27 @@ pub struct AuthService {
     /// and welcome links sent in transactional email. Equal to
     /// `AppConfig::client_origin`.
     frontend_base_url: String,
-    /// PMS-657: IP -> country resolver for login-location alerts. `None` when
+    /// IP -> country resolver for login-location alerts. `None` when
     /// `IP2LOCATION_DB_PATH` is unset or the DB failed to load, which disables
     /// the alert (login is never blocked). Wired via [`Self::with_geoip`].
     geoip: Option<Arc<GeoIpService>>,
-    /// PMS-658: master switch for the suspicious-login notify-and-approve gate.
+    /// master switch for the suspicious-login notify-and-approve gate.
     /// Default false: the gate can withhold a login, so it is opt-in per
-    /// deployment for a safe rollout (PMS-289 lesson). When false, login behaves
-    /// exactly as before (PMS-657 alert only). Wired via
+    /// deployment for a safe rollout (lesson learned). When false, login behaves
+    /// exactly as before. Wired via
     /// [`Self::with_login_approval`].
     login_approval_enabled: bool,
-    /// PMS-904: whether this deployment federates platform identity to Bunyip
+    /// whether this deployment federates platform identity to Bunyip
     /// SSO. In `saas` the mokosh-side password is not the credential anybody
     /// signs in with, so the mail that exists only to service it is suppressed.
     /// Defaults to self-hosted; wired via [`Self::with_deployment_mode`].
     deployment_mode: DeploymentMode,
-    /// PMS-905: whether the bunyip Resource-Server verifier is mounted, i.e.
+    /// whether the bunyip Resource-Server verifier is mounted, i.e.
     /// whether this instance has a working alternative to the local password.
     /// Set from `bunyip_verifier.is_some()` in `create_api_router`; false in
     /// fixtures. See [`Self::local_password_auth_disabled`].
     sso_mounted: bool,
-    /// PMS-871: 32-byte AES-256-GCM key protecting `users.mfa_secret` at rest.
+    /// 32-byte AES-256-GCM key protecting `users.mfa_secret` at rest.
     /// Sourced from `AppConfig::encryption_key` exactly as the payment-gateway
     /// configs are; falls back to a zero key for the fixture constructors so
     /// non-production callers stay compilable (the `BillingService` pattern).
@@ -96,7 +96,7 @@ pub struct AuthService {
     encryption_key: [u8; 32],
 }
 
-/// PMS-658: outcome of screening a login for suspicious signals. `country` and
+/// outcome of screening a login for suspicious signals. `country` and
 /// `device_hash` are the resolved values to record once the login clears (either
 /// because it was not suspicious, or after the emailed approval code is entered).
 #[cfg(feature = "server")]
@@ -120,7 +120,7 @@ impl AuthService {
 
     /// Database accessor so auth handlers can open a tenant-scoped
     /// transaction (`begin_with_tenant`) for out-of-band audit writes
-    /// that must still carry the RLS `app.current_tenant` GUC (PMS-256).
+    /// that must still carry the RLS `app.current_tenant` GUC.
     pub(crate) fn db(&self) -> &crate::db::Database {
         &self.db
     }
@@ -181,7 +181,7 @@ impl AuthService {
         }
     }
 
-    /// PMS-657: attach the IP -> country resolver used for login-location
+    /// attach the IP -> country resolver used for login-location
     /// alerts. Called once at server startup (see `create_api_router`); absent
     /// in test fixtures, which leaves the feature disabled.
     #[must_use]
@@ -190,7 +190,7 @@ impl AuthService {
         self
     }
 
-    /// PMS-658: enable the suspicious-login notify-and-approve gate. Off by
+    /// enable the suspicious-login notify-and-approve gate. Off by
     /// default; set from `LOGIN_APPROVAL_ENABLED` at server startup. Requires
     /// geoip for the country signal and/or a client-supplied `device_id` for the
     /// device signal; with neither available the gate never fires.
@@ -200,7 +200,7 @@ impl AuthService {
         self
     }
 
-    /// PMS-904: declare the deployment shape. Set from `MOKOSH_DEPLOYMENT_MODE`
+    /// declare the deployment shape. Set from `MOKOSH_DEPLOYMENT_MODE`
     /// at server startup (see `create_api_router`); test fixtures leave it at
     /// the self-hosted default, which is today's behaviour unchanged.
     #[must_use]
@@ -209,7 +209,7 @@ impl AuthService {
         self
     }
 
-    /// PMS-905: declare whether the bunyip Resource-Server verifier is mounted.
+    /// declare whether the bunyip Resource-Server verifier is mounted.
     /// Set from `bunyip_verifier.is_some()` at server startup; fixtures leave it
     /// false, which is the "no alternative credential exists" posture.
     #[must_use]
@@ -218,7 +218,7 @@ impl AuthService {
         self
     }
 
-    /// PMS-871: attach the `ENCRYPTION_KEY` that protects `users.mfa_secret`
+    /// attach the `ENCRYPTION_KEY` that protects `users.mfa_secret`
     /// at rest. Set once at server startup (see `create_api_router`), from the
     /// same `AppConfig::encryption_key` the payment-gateway configs use.
     #[must_use]
@@ -227,7 +227,7 @@ impl AuthService {
         self
     }
 
-    /// PMS-905: whether the local password is a credential on this instance.
+    /// whether the local password is a credential on this instance.
     ///
     /// Disabled only when BOTH conditions hold: this is a `saas` deployment,
     /// AND the bunyip verifier is mounted so a working alternative demonstrably
@@ -236,12 +236,12 @@ impl AuthService {
     /// Rejecting on the mode alone would mean a `saas` instance whose OIDC
     /// configuration is missing or broken has no way in at all: SSO cannot
     /// authenticate anyone (that is what broken means) and the local path has
-    /// been closed behind it. That is the PMS-289 shape - a misconfigured IdP
-    /// made fatal, which took staging and production down and needed PMS-292 to
+    /// been closed behind it. That is the shape - a misconfigured IdP
+    /// made fatal, which took staging and production down and needed to
     /// restore service. Keeping the local path open in exactly that state is
     /// the break-glass, and it is narrow: a bunyip-provisioned user has no
     /// `password_hash` at all (`upsert_user_from_oidc` writes none) and is
-    /// already refused by the `ok_or(Unauthorized)` in `login`, so the only
+    /// already refused by the `ok_or(Unauthorized)` in `login()`, so the only
     /// accounts it admits are the bootstrap admin and pre-migration ones.
     ///
     /// `create_api_router` reports the misconfigured state at `error` on the
@@ -250,7 +250,7 @@ impl AuthService {
         self.deployment_mode.is_saas() && self.sso_mounted
     }
 
-    /// PMS-904: whether account email for the local platform credential should
+    /// whether account email for the local platform credential should
     /// be sent at all.
     ///
     /// Defined as the negation of [`Self::local_password_auth_disabled`] rather
@@ -258,7 +258,7 @@ impl AuthService {
     /// never disagree. The state that would otherwise fall between them is
     /// `saas` with no verifier: mail keyed on the mode alone would suppress the
     /// reset email there while login stayed open, leaving a break-glass path
-    /// nobody could recover a password for - the exact silent dead end PMS-905
+    /// nobody could recover a password for - the exact silent dead end
     /// exists to remove.
     fn sends_local_account_email(&self) -> bool {
         !self.local_password_auth_disabled()
@@ -277,7 +277,7 @@ impl AuthService {
         )
     }
 
-    /// PMS-657: on a genuine login, resolve the client IP to a country and, when
+    /// on a genuine login, resolve the client IP to a country and, when
     /// it differs from the country recorded at the user's previous login (and
     /// the user has not opted out), email a "new sign-in" alert, then persist the
     /// new country. The first geolocatable login records the country silently.
@@ -317,9 +317,9 @@ impl AuthService {
             // Country changed: alert (unless opted out), then persist the new one.
             LoginLocationDecision::Alert => {
                 let previous = user.last_login_country.as_deref().unwrap_or("?");
-                // PMS-904: this alert is about a LOCAL password sign-in, which
+                // this alert is about a LOCAL password sign-in, which
                 // is the only path that reaches here - a Bunyip-issued token
-                // never runs `login`. In a SaaS deployment Bunyip owns sign-in
+                // never runs `login()`. In a SaaS deployment Bunyip owns sign-in
                 // and therefore owns telling the user about an unfamiliar one,
                 // so a mokosh alert is at best a duplicate and at worst points
                 // the user at a mokosh password that is not their credential.
@@ -331,8 +331,8 @@ impl AuthService {
                     // direct mailer is used rather than the notifications
                     // dispatcher because no template is seeded for this event at
                     // all, so a queued dispatch would find no rule and drop the
-                    // alert (PMS-701). Retry is intentionally not added here
-                    // (best-effort security signal); see PMS-657.
+                    // alert. Retry is intentionally not added here
+                    // (best-effort security signal);.
                     let mailer = self.mailer.clone();
                     let email = user.email.clone();
                     let country = country.clone();
@@ -371,7 +371,7 @@ impl AuthService {
         }
     }
 
-    /// PMS-657: persist the ISO country of the user's most recent geolocatable
+    /// persist the ISO country of the user's most recent geolocatable
     /// login. Tenant-scoped like `update_last_login` so it carries the RLS GUC.
     async fn set_last_login_country(
         &self,
@@ -392,15 +392,15 @@ impl AuthService {
         Ok(())
     }
 
-    // ===================== PMS-658: suspicious-login gate =====================
+    // ===================== suspicious-login gate =====================
     //
     // After password + MFA succeed, a login is screened for a new country (the
-    // PMS-657 signal) or a new device (a client-supplied `device_id`, hashed into
+    // signal) or a new device (a client-supplied `device_id`, hashed into
     // `user_login_devices`). When `login_approval_enabled` and the login looks
     // suspicious, the session/tokens are withheld: a single-use 6-digit code is
     // emailed and a `login_approvals` row is created; the client re-POSTs the
     // login with `approval_code` to complete it. A disabled or geoip-less
-    // deployment keeps the PMS-657 alert-only behaviour untouched.
+    // deployment keeps the alert-only behaviour untouched.
 
     /// Wrong-code attempts tolerated against a single approval challenge before
     /// it is destroyed and a fresh code must be requested.
@@ -418,8 +418,8 @@ impl AuthService {
         geoip.country_code(parsed)
     }
 
-    /// PMS-658: screen a login. Suspicious when the country changed (PMS-657
-    /// `Alert`) OR the device is new. A device is "new" only once the user has at
+    /// screen a login. Suspicious when the country changed
+    /// (`Alert`) OR the device is new. A device is "new" only once the user has at
     /// least one known device, so the first device(s) are baseline (mirroring how
     /// the first login country is recorded, not alerted). An absent/blank
     /// `device_id` contributes no device signal (country only). Returns the
@@ -458,7 +458,7 @@ impl AuthService {
         })
     }
 
-    /// PMS-658: does the user have any recorded login device yet?
+    /// does the user have any recorded login device yet?
     async fn has_known_device(&self, tenant_id: Uuid, user_id: Uuid) -> AppResult<bool> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let exists: bool = sqlx::query_scalar(
@@ -472,7 +472,7 @@ impl AuthService {
         Ok(exists)
     }
 
-    /// PMS-658: is this device hash already known for the user?
+    /// is this device hash already known for the user?
     async fn is_known_device(
         &self,
         tenant_id: Uuid,
@@ -492,7 +492,7 @@ impl AuthService {
         Ok(exists)
     }
 
-    /// PMS-658: record (or refresh) a device as known for the user.
+    /// record (or refresh) a device as known for the user.
     async fn record_known_device(
         &self,
         tenant_id: Uuid,
@@ -519,7 +519,7 @@ impl AuthService {
         Ok(())
     }
 
-    /// PMS-658: record the country + device of a cleared login (not suspicious,
+    /// record the country + device of a cleared login (not suspicious,
     /// or suspicious-then-approved) so the next login from here is recognised.
     /// Best-effort: a write failure is logged, never fatal to the login.
     async fn record_login_success(&self, user: &User, assessment: &LoginAssessment) {
@@ -543,7 +543,7 @@ impl AuthService {
         }
     }
 
-    /// PMS-658: mint a login-approval challenge - store the hashed 6-digit code,
+    /// mint a login-approval challenge - store the hashed 6-digit code,
     /// email the plaintext, and (by returning `Ok`) signal `approval_required`.
     /// Supersedes any prior unconsumed challenge so only the freshest code works.
     /// The email send is detached so it never adds latency to or fails the login.
@@ -586,11 +586,11 @@ impl AuthService {
         .await?;
         tx.commit().await?;
 
-        // PMS-904: deliberately NOT gated on the deployment mode, unlike the
+        // deliberately NOT gated on the deployment mode, unlike the
         // password-reset, welcome and new-login-location mail.
         //
         // This is not a notification about an account, it is one half of a
-        // challenge-response. `login` returns `approval_required: true` with
+        // challenge-response. `login()` returns `approval_required: true` with
         // empty tokens and `verify_login_approval` demands the code that was
         // emailed here, so suppressing the send in `saas` would strand the
         // caller mid-login with nothing able to complete it - a lockout
@@ -600,7 +600,7 @@ impl AuthService {
         // In practice the question rarely arises: the gate is opt-in via
         // `LOGIN_APPROVAL_ENABLED` and only local password logins reach here,
         // which a SaaS deployment does not use. Whether those endpoints should
-        // answer at all in `saas` is PMS-905, and that is the right place to
+        // answer at all in `saas` is, and that is the right place to
         // remove this path rather than half-removing it here.
         let mailer = self.mailer.clone();
         let email = user.email.clone();
@@ -627,7 +627,7 @@ impl AuthService {
         Ok(())
     }
 
-    /// PMS-658: verify an `approval_code` re-POSTed to complete a challenged
+    /// verify an `approval_code` re-POSTed to complete a challenged
     /// login. On the freshest unconsumed, unexpired challenge: a matching code
     /// marks it consumed and returns `Ok`; a mismatch increments `attempts` and,
     /// past [`Self::LOGIN_APPROVAL_MAX_ATTEMPTS`], destroys the challenge (forcing
@@ -669,7 +669,7 @@ impl AuthService {
             tx.commit().await?;
             Ok(())
         } else {
-            // PMS-693: increment relatively and decide from the value the
+            // increment relatively and decide from the value the
             // UPDATE returns. Reading `attempts` and writing back `attempts +
             // 1` let a burst of concurrent guesses all read the same value and
             // collapse into a single tick, so the cap never bit. The UPDATE's
@@ -701,12 +701,12 @@ impl AuthService {
         ip_address: Option<String>,
         user_agent: Option<String>,
     ) -> AppResult<LoginResponse> {
-        // Captured for audit (PMS-117 AC3); the originals flow into
+        // Captured for audit; the originals flow into
         // create_session below.
         let audit_ip = ip_address.clone();
         let audit_ua = user_agent.clone();
 
-        // PMS-981: refuse the local password path when the operator has
+        // refuse the local password path when the operator has
         // excluded Local from `AUTH_PROVIDERS`. Same rejection message
         // as an invalid credential, and the same `AppError::Unauthorized`
         // shape, so nothing here discloses which providers are enabled.
@@ -716,12 +716,12 @@ impl AuthService {
             return Err(AppError::Unauthorized);
         }
 
-        // PMS-138: bind the lookup to (tenant_id, email). Replaces
+        // bind the lookup to (tenant_id, email). Replaces
         // the prior email-only lookup with `ORDER BY created_at ASC
         // LIMIT 1` tiebreaker that silently routed multi-tenant
         // collisions to the wrong account.
         //
-        // MAPPS-396: the standalone login form types a tenant slug
+        // the standalone login form types a tenant slug
         // (e.g. `acme`) rather than a UUID, so the request may carry
         // `tenant_slug` instead of `tenant_id`. Resolve the slug here
         // to the same `tenant_id` shape the downstream lookup already
@@ -730,7 +730,7 @@ impl AuthService {
         // slug. Falls closed (401) on an unknown or suspended slug so
         // the endpoint cannot enumerate valid tenants.
         //
-        // PMS-728 AC1: the local password path now REJECTS a
+        // the local password path now REJECTS a
         // credential presented without an explicit tenant identifier.
         // The historical fallback to the default tenant
         // (`00000000-0000-0000-0000-000000000001`) let a bare
@@ -766,7 +766,7 @@ impl AuthService {
             return Err(AppError::Forbidden("Account is not active".to_string()));
         }
 
-        // PMS-905: the local password is not a credential on this instance.
+        // the local password is not a credential on this instance.
         //
         // Placed after the user lookup and the status check so the answer does
         // not depend on whether the address exists, and before the password
@@ -793,7 +793,7 @@ impl AuthService {
 
         // SPEC-5.37: failed password audits on best-effort tenant-scoped tx; lost commit logged at error, still 401.
         if !verify_password(&request.password, password_hash).await? {
-            // Record the failed attempt (PMS-117 AC3) before bailing.
+            // Record the failed attempt before bailing.
             let ctx = AuditCtx {
                 tenant_id: Some(user.tenant_id),
                 user_id: Some(user.id),
@@ -801,11 +801,11 @@ impl AuthService {
                 user_agent: audit_ua.clone(),
             };
             // Out-of-band on its own tenant-scoped tx; a log-write failure
-            // must not fail the login. PMS-256: carry the RLS GUC even here.
+            // must not fail the login. carry the RLS GUC even here.
             if let Ok(mut tx) = self.db.begin_with_tenant(user.tenant_id).await {
                 let _ = audit_write(
                     &mut *tx,
-                    // SAFETY (PMS-285): `user.tenant_id` is from the user row just
+                    // SAFETY: `user.tenant_id` is from the user row just
                     // resolved for this login (the caller's own authenticated
                     // tenant), and the row is written under the matching
                     // `begin_with_tenant(user.tenant_id)` GUC above.
@@ -831,7 +831,7 @@ impl AuthService {
         // use) or a TOTP code. Absent both: signal mfa_required so the
         // SPA can prompt for the second factor.
         if user.mfa_enabled {
-            // PMS-502: persistent second-factor lockout. Read the per-account
+            // persistent second-factor lockout. Read the per-account
             // MFA attempt state once; if the account is inside an active
             // backoff window, reject before checking any code so the lockout
             // actually cuts the attacker's guess rate. Unlike the in-memory
@@ -840,7 +840,7 @@ impl AuthService {
             // independently of the password-attempt bucket.
             let locked_until = self.mfa_locked_until(user.tenant_id, user.id).await?;
             if let Some(until) = locked_until.filter(|until| *until > Utc::now()) {
-                // PMS-773: the window's own remaining time is the wait the
+                // the window's own remaining time is the wait the
                 // caller is owed, floored at 1 so a sub-second remainder is
                 // never reported as "retry immediately".
                 let retry_after = (until - Utc::now()).num_seconds().max(1) as u64;
@@ -870,7 +870,7 @@ impl AuthService {
                 .fetch_one(&mut *tx)
                 .await?;
                 tx.commit().await?;
-                // PMS-694: a wrong recovery code is a failed second factor
+                // a wrong recovery code is a failed second factor
                 // like any other, so it feeds the same per-account counter.
                 // Leaving it out gave an attacker unlimited guesses (and, since
                 // nothing else arms the lockout, neutralised it for TOTP too).
@@ -887,7 +887,7 @@ impl AuthService {
                     .mfa_secret
                     .as_ref()
                     .ok_or_else(|| AppError::Internal("MFA enabled without secret".to_string()))?;
-                // PMS-871: the column is AES-256-GCM ciphertext, except on a
+                // the column is AES-256-GCM ciphertext, except on a
                 // row enrolled before that change. `open` classifies it; a
                 // legacy plaintext row is rewritten encrypted below, once the
                 // code it presented has actually verified.
@@ -896,10 +896,10 @@ impl AuthService {
                     .map_err(|_| AppError::Internal("stored MFA secret is corrupt".to_string()))?;
                 // +-1 step (30s) tolerance handles modest clock skew. The
                 // verifier returns the matched step so we can enforce
-                // anti-replay (PMS-502).
-                // PMS-502 anti-replay: a captured code stays valid for its
+                // anti-replay.
+                // anti-replay: a captured code stays valid for its
                 // whole +/-1 window, so only honour a step STRICTLY GREATER
-                // than the last accepted one. PMS-693: that comparison is the
+                // than the last accepted one. that comparison is the
                 // watermark UPDATE's own WHERE clause, so two concurrent
                 // logins presenting the same code cannot both win it.
                 let accepted = match crate::utils::totp::verify(&secret, code, Utc::now(), 1) {
@@ -916,7 +916,7 @@ impl AuthService {
                     self.register_failed_mfa(user.tenant_id, user.id).await?;
                     return Err(AppError::Unauthorized);
                 }
-                // PMS-871: the code verified against a pre-encryption row, so
+                // the code verified against a pre-encryption row, so
                 // rewrite it as ciphertext now. Gated on success so a guess
                 // cannot drive the write, and idempotent (the UPDATE matches
                 // the plaintext it read), so a concurrent re-enrolment wins.
@@ -943,8 +943,8 @@ impl AuthService {
         }
 
         // SPEC-5.55: suspicious gate runs AFTER password/MFA; missing code issues approval, present code verifies.
-        // PMS-658: suspicious-login gate. Only when enabled; otherwise fall
-        // through to the PMS-657 post-hoc alert below (unchanged). Runs after
+        // suspicious-login gate. Only when enabled; otherwise fall
+        // through to the post-hoc alert below (unchanged). Runs after
         // password + MFA, so a flagged sign-in is a genuine authenticated one.
         let assessment = if self.login_approval_enabled {
             let a = self
@@ -1003,9 +1003,9 @@ impl AuthService {
 
         // Update last login
         self.update_last_login(user.tenant_id, user.id).await?;
-        // PMS-658/657: when the gate ran, record the cleared login's country +
+        // /657: when the gate ran, record the cleared login's country +
         // device so it is recognised next time; otherwise fall back to the
-        // PMS-657 post-hoc country alert (unchanged). Borrow the audit IP/UA
+        // post-hoc country alert (unchanged). Borrow the audit IP/UA
         // before the audit block below consumes them.
         match &assessment {
             Some(a) => self.record_login_success(&user, a).await,
@@ -1015,9 +1015,9 @@ impl AuthService {
             }
         }
 
-        // Record the successful login (PMS-117 AC3). Out-of-band on its own
+        // Record the successful login. Out-of-band on its own
         // tenant-scoped tx; a log-write failure must not fail the login
-        // itself. PMS-256: carry the RLS GUC even here.
+        // itself. carry the RLS GUC even here.
         if let Ok(mut tx) = self.db.begin_with_tenant(user.tenant_id).await {
             let _ = audit_auth_event(
                 &mut *tx,
@@ -1054,14 +1054,14 @@ impl AuthService {
     /// cancelled). Threaded into every session-minting path (password login,
     /// refresh) so a tenant suspension takes effect immediately
     /// instead of lingering until token expiry.
-    /// MAPPS-337: cheap public guard the auth middleware can run after
+    /// cheap public guard the auth middleware can run after
     /// decoding a legacy HS256 access token. Loads the user, asserts
     /// `status == Active`, and asserts the owning tenant is active.
     /// Mirrors the checks `login()` runs at login time so a deactivated
     /// user or tenant cannot keep authenticating until token expiry.
     /// Validate a legacy access token against the live user + tenant on every
     /// request: the user must exist and be Active, the token must not predate
-    /// the user's last password change (PMS-681), and the tenant must be active.
+    /// the user's last password change, and the tenant must be active.
     /// Returns the user it loaded so the caller (the auth middleware) does not
     /// re-query it.
     // SPEC-5.60: load+status+tenant+session_is_live, then token_iat < password_changed_at = 401 (not 403).
@@ -1074,22 +1074,22 @@ impl AuthService {
     ) -> AppResult<User> {
         let user = self.get_user_by_id(tenant_id, user_id).await?;
         self.ensure_principal_usable(&user).await?;
-        // MAPPS-531: the session the token names must still exist.
+        // the session the token names must still exist.
         //
         // `logout` deletes the `user_sessions` row, which until now revoked
         // only the REFRESH capability: nothing on the access path consulted
         // that table, so a bearer minted just before sign-out kept
         // authenticating every request for the rest of its hour. That is the
-        // residual half of the defect MAPPS-522 was filed to close, and it is
+        // residual half of the defect was filed to close, and it is
         // the half that lets a signed-out bearer read tenant data.
         //
-        // Keyed on `sid` rather than stamped on the user (the shape PMS-681
+        // Keyed on `sid` rather than stamped on the user (the shape
         // used for password changes) because a stamp cannot distinguish
         // sessions: signing out of one device would sign the user out of all
         // of them. Refresh reuses the same `sid` rather than rotating it, so a
         // long-lived session stays valid across refreshes.
         //
-        // PMS-880 (audit F3) considered the cheaper alternative - stamp the user
+        // (audit F3) considered the cheaper alternative - stamp the user
         // row on `logout_all` only, and leave single-session sign-out revoking
         // just the refresh - and settled on this one instead: it is what makes
         // BOTH sign-out paths immediate, and it costs one indexed primary-key
@@ -1101,12 +1101,12 @@ impl AuthService {
                 "Session has been signed out".to_string(),
             ));
         }
-        // PMS-681: reject an access token minted before the user's last password
+        // reject an access token minted before the user's last password
         // change (reset or self-service), so a stolen token dies the moment the
         // password changes instead of living out its TTL. Read straight off the
         // row loaded above - no extra query. NULL = no cutoff.
         //
-        // PMS-698: deliberately NOT part of `ensure_principal_usable`. Bunyip
+        // deliberately NOT part of `ensure_principal_usable`. Bunyip
         // owns the credential on the RS path, so a mokosh-side password change
         // is not a revocation signal for a bunyip token.
         if let Some(changed_at) = user.password_changed_at {
@@ -1126,7 +1126,7 @@ impl AuthService {
         Ok(user)
     }
 
-    /// MAPPS-459 (PMS-728 slice 3): upsert the per-tenant Bunyip
+    /// upsert the per-tenant Bunyip
     /// entitlement row consulted by [`ensure_tenant_active`]. Called
     /// from the webhook path (or any future integration surface) with
     /// the Bunyip-supplied membership status. `unknown` is legal here
@@ -1172,7 +1172,7 @@ impl AuthService {
         Ok(())
     }
 
-    /// MAPPS-531: is the session behind an access token still live?
+    /// is the session behind an access token still live?
     ///
     /// `expires_at > NOW()` as well as existence, matching what
     /// [`Self::get_session`] has always required of the refresh path. Session
@@ -1183,7 +1183,7 @@ impl AuthService {
     /// `user_sessions` is RLS-covered, so the read runs inside the tenant
     /// transaction rather than on the bare pool, where it would fail closed to
     /// "no session" and 403 every request.
-    // SPEC-5.61: runs under begin_with_tenant; EXISTS with id+tenant+expires_at>NOW().
+    // SPEC-5.61: runs under begin_with_tenant; EXISTS with id+tenant+expires_at>NOW.
     pub async fn session_is_live(&self, tenant_id: Uuid, session_id: Uuid) -> AppResult<bool> {
         let live: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM user_sessions \
@@ -1196,7 +1196,7 @@ impl AuthService {
         Ok(live)
     }
 
-    /// PMS-698: the shared "is this principal still usable" gate. Both auth
+    /// the shared "is this principal still usable" gate. Both auth
     /// paths run it - the legacy HS256 branch via
     /// [`Self::ensure_user_and_tenant_active`] and the bunyip RS branch via
     /// `middleware::place_bunyip_user` - so a deactivated user or a suspended
@@ -1208,18 +1208,18 @@ impl AuthService {
         self.ensure_tenant_active(user.tenant_id).await
     }
 
-    /// BUNYIP-674: if the caller's `at+jwt` carries a
+    /// if the caller's `at+jwt` carries a
     /// `mokosh_grant_account_id` claim (populated by Bunyip's
     /// `mint_grant_access_token`), verify the grant is still active
     /// against the local `mokosh_bunyip_grants` mirror. Called by the
     /// middleware BEFORE `ensure_principal_usable`, so a revoked grant
-    /// refuses a request within the parent BUNYIP-674 ticket's 30-
+    /// refuses a request within the parent ticket's 30-
     /// second stale-window budget: the webhook keeps the mirror
     /// current, and any request past that window falls back to the
     /// same read on the same table.
     ///
-    /// A missing claim is a no-op (`Ok(())`) - the caller is on their
-    /// own tenancy, and BUNYIP-673's normal-access path is unaffected.
+    /// A missing claim is a no-op (`Ok(())()`) - the caller is on their
+    /// own tenancy, and that ticket's normal-access path is unaffected.
     /// A present claim whose (sub, mokosh_grant_account_id) does not
     /// name an active row returns `Forbidden` with copy that does not
     /// disclose which half of the check failed; the audit log names
@@ -1235,7 +1235,7 @@ impl AuthService {
             tracing::warn!(sub = %claims.sub, error = %e, "grant claim carries a non-UUID sub");
             AppError::Unauthorized
         })?;
-        // SAFETY (PMS-285 / PMS-692): `mokosh_bunyip_grants` has no tenant_id and no RLS
+        // SAFETY (PMS-285): `mokosh_bunyip_grants` has no tenant_id and no RLS
         // (TENANTLESS_WITHOUT_RLS); this lookup decides which tenant the caller may act in.
         let active = super::mokosh_bunyip_grants::MokoshBunyipGrantService::is_grant_active(
             self.db.pool(),
@@ -1251,7 +1251,7 @@ impl AuthService {
         Ok(())
     }
 
-    // SPEC-5.62: one-shot LEFT JOIN on .pool() of RLS-exempt tables; three failure branches share identical copy.
+    // SPEC-5.62: one-shot LEFT JOIN on.pool of RLS-exempt tables; three failure branches share identical copy.
     async fn ensure_tenant_active(&self, tenant_id: Uuid) -> AppResult<()> {
         // The tenant-status gate and the per-tenant Bunyip entitlement gate
         // are read in ONE statement: the auth path already spends the whole
@@ -1259,7 +1259,7 @@ impl AuthService {
         // a check on the same row's id was the third statement per
         // authenticated call for every caller in every tenant.
         //
-        // SAFETY (PMS-285 / PMS-692): both `tenants` and
+        // SAFETY: both `tenants` and
         // `tenant_membership_entitlements` are RLS-exempt. The `tenants`
         // table is the isolation root and is excluded by migration 038
         // (`table_name != 'tenants'`); migration 154's header states the
@@ -1284,7 +1284,7 @@ impl AuthService {
                  WHERE t.id = $1",
         )
         .bind(tenant_id)
-        // SAFETY (PMS-285 / PMS-692): `tenants` and `tenant_membership_entitlements`
+        // SAFETY (PMS-285): `tenants` and `tenant_membership_entitlements`
         // are both RLS-exempt (see the block above and `ALLOWED_WITHOUT_RLS`); this
         // .pool() serving read is deliberate. Inlined here so `check-pool-safety.nu`
         // sees the note inside its 8-line lookback.
@@ -1328,7 +1328,7 @@ impl AuthService {
             return Err(AppError::Unauthorized);
         }
 
-        // Verify session exists and is valid. PMS-4 AC6: bind both
+        // Verify session exists and is valid.: bind both
         // tenant and id so a forged refresh token whose `tid` does
         // not match the session's tenant cannot rotate tokens.
         let session = self.get_session(claims.tid, claims.sid).await?;
@@ -1365,7 +1365,7 @@ impl AuthService {
     #[tracing::instrument(skip_all)]
     // SPEC-5.68: single-row DELETE by primary key on migrator pool; unguessable id confines blast radius.
     pub async fn logout(&self, session_id: Uuid) -> AppResult<()> {
-        // SAFETY (PMS-285): logout targets a single session by its primary key,
+        // SAFETY: logout targets a single session by its primary key,
         // the unguessable session id the caller already holds. The handler does
         // not thread the tenant here, so it runs on the migrator pool; the
         // `WHERE id = $1` predicate keeps the blast radius to exactly that one
@@ -1379,11 +1379,11 @@ impl AuthService {
         Ok(())
     }
 
-    /// Logout all sessions for a user. PMS-260: scoped to the caller's tenant
+    /// Logout all sessions for a user. scoped to the caller's tenant
     /// as well as the user so logout cannot span tenants when a `user_id`
     /// exists under more than one tenant.
     ///
-    /// PMS-880: served by `POST /api/v1/auth/logout-all`. Deleting the rows
+    /// served by `POST /api/v1/auth/logout-all`. Deleting the rows
     /// revokes the access tokens too, not only the refresh capability, because
     /// [`Self::ensure_user_and_tenant_active`] fails every legacy request whose
     /// `sid` no longer names a live row.
@@ -1403,7 +1403,7 @@ impl AuthService {
         Ok(())
     }
 
-    /// Request password reset. PMS-138: the optional `tenant_hint`
+    /// Request password reset. the optional `tenant_hint`
     /// flows in from `ForgotPasswordRequest::tenant_id` so a
     /// multi-tenant deployment can target the correct user when
     /// the same email exists under several tenants. `None` falls
@@ -1415,13 +1415,13 @@ impl AuthService {
         tenant_hint: Option<Uuid>,
         email: &str,
     ) -> AppResult<()> {
-        // PMS-905: refused BEFORE the user lookup, and the ordering is
+        // refused BEFORE the user lookup, and the ordering is
         // load-bearing.
         //
         // This endpoint answers the same way for a known and an unknown address
         // on purpose, so it never reveals whether an account exists. Placing the
         // refusal after the lookup would have handed a known address a 403 while
-        // an unknown one kept the silent `Ok(())` below - turning the fix into
+        // an unknown one kept the silent `Ok(())()` below - turning the fix into
         // the account oracle the endpoint is written to avoid. The deployment
         // mode is not a property of the address, so it is decided before any
         // address is resolved and every caller gets one answer.
@@ -1441,15 +1441,15 @@ impl AuthService {
             Err(_) => return Ok(()), // Silently succeed to not reveal user existence
         };
 
-        // PMS-904: in a SaaS deployment the platform credential lives in Bunyip,
+        // in a SaaS deployment the platform credential lives in Bunyip,
         // so a mokosh-side reset link would set a password nobody signs in with
         // and read as though it had fixed the user's problem. Nothing below this
         // point runs: the token is only ever delivered by the mail being
         // suppressed, so minting one would leave a live credential-bearing row
         // that no recipient can redeem and no code path can retire.
         //
-        // Placed AFTER the user lookup so the early `Ok(())` for an unknown
-        // address still comes first, and returning the same `Ok(())` here keeps
+        // Placed AFTER the user lookup so the early `Ok(())()` for an unknown
+        // address still comes first, and returning the same `Ok(())()` here keeps
         // this endpoint's contract intact: it never reveals whether an address
         // has an account, in either mode.
         // Generate a reset token bound to the user. The emailed token is
@@ -1486,7 +1486,7 @@ impl AuthService {
                     "recipient_email": user.email,
                     "reset_link": reset_link,
                 });
-                // SAFETY (PMS-261): `user.tenant_id` is read off the `users`
+                // SAFETY: `user.tenant_id` is read off the `users`
                 // row resolved by the reset request (a real tenant id, not
                 // caller input); `dispatch` re-derives the GUC per query via
                 // `begin_with_tenant`. `from_trusted` bridges the legacy auth
@@ -1508,7 +1508,7 @@ impl AuthService {
                     tracing::info!(user_id = %user.id, "password reset queued via notifications dispatcher");
                 }
             }
-            // PMS-700: the body copy lives in the `auth.password_reset`
+            // the body copy lives in the `auth.password_reset`
             // template, so there is no direct-send fallback to duplicate it.
             // Only fixtures built without a dispatcher land here.
             None => {
@@ -1524,7 +1524,7 @@ impl AuthService {
 
     /// Reset password with token
     #[tracing::instrument(skip_all)]
-    /// MAPPS-552: pre-render metadata for the SPA's SetPasswordPage.
+    /// pre-render metadata for the SPA's SetPasswordPage.
     /// Consumes the same `{user_id}.{secret}` token shape the
     /// welcome email carries, verifies it against
     /// `password_reset_tokens`, and returns the tenant's
@@ -1541,7 +1541,7 @@ impl AuthService {
     pub async fn set_password_context(&self, token: &str) -> AppResult<(String, String)> {
         let (user_id, secret) =
             parse_user_bound_token(token).ok_or_else(|| AppError::NotFound("token".to_string()))?;
-        // PMS-1244: look the row up by its equality-matchable SHA-256
+        // look the row up by its equality-matchable SHA-256
         // `lookup_hash` instead of scanning every candidate row, so exactly
         // one Argon2 verify runs per redemption attempt.
         let row: Option<(Uuid, String)> = sqlx::query_as(
@@ -1561,7 +1561,7 @@ impl AuthService {
             Some((tenant_id, token_hash)) => (Some(*tenant_id), Some(token_hash.as_str())),
             None => (None, None),
         };
-        // PMS-1577: a verification error is not the same answer as a
+        // a verification error is not the same answer as a
         // genuine wrong/missing token, so it is logged distinctly before
         // falling through to the same `NotFound` refusal below.
         let verified = match verify_password_or_dummy(secret, row_hash).await {
@@ -1588,9 +1588,9 @@ impl AuthService {
 
     // SPEC-5.77 SPEC-5.78: SSO-only refusal first; confirm_password check; one tx revokes sessions fail-closed; skip-mirror GUC.
     pub async fn reset_password(&self, request: &ResetPasswordRequest) -> AppResult<()> {
-        // PMS-905: refuse to redeem, ahead of every other check.
+        // refuse to redeem, ahead of every other check.
         //
-        // No new token is minted in this state (PMS-904 stops that), but one
+        // No new token is minted in this state, but one
         // issued before the deployment was switched over stays valid for its
         // 24h - or 7 days for a welcome link - and redeeming it would set a
         // password that signs nobody in. Answering 403 says so; succeeding
@@ -1621,11 +1621,11 @@ impl AuthService {
             .ok_or_else(|| AppError::BadRequest("Invalid or expired reset token".to_string()))?;
 
         // Pull tenant_id alongside the token hash so the subsequent
-        // user UPDATE can bind it (PMS-4 AC6). PMS-1244: look the row up by
+        // user UPDATE can bind it. look the row up by
         // its equality-matchable SHA-256 `lookup_hash` instead of scanning
         // every candidate row for the user, so exactly one Argon2 verify
         // runs per redemption attempt.
-        // SAFETY (PMS-285): password reset runs pre-auth - the user is not in a
+        // SAFETY: password reset runs pre-auth - the user is not in a
         // session, so there is no `app.current_tenant` to set, and the row's
         // tenant is exactly what this lookup resolves (the user can live under
         // one tenant only via the user-bound token's `user_id`). Runs on the
@@ -1660,9 +1660,9 @@ impl AuthService {
         // Hash new password
         let new_hash = hash_password(&request.new_password).await?;
 
-        // MAPPS-551: password_hash lives per-tenant on `users`. The
-        // MAPPS-498 mirror no longer touches password (see migration
-        // 135), and the MAPPS-548 setup/reset distinction is retired
+        // password_hash lives per-tenant on `users`. The
+        // mirror no longer touches password (see migration
+        // 135), and the setup/reset distinction is retired
         // here - every redemption of a reset token, whether it is a
         // first-time client-admin setup or a forgot-password by an
         // existing tenant user, writes ONLY the users row the token
@@ -1674,13 +1674,13 @@ impl AuthService {
         // newly-set password is usable at login. Idempotent for a
         // user already 'active' - the SET is a no-op write.
         //
-        // The MAPPS-548 `app.skip_users_identity_mirror` flag is
+        // The `app.skip_users_identity_mirror` flag is
         // kept as belt-and-braces: post-135 the trigger no longer
         // touches password, but a future column addition to the
         // mirror should not silently escape this write. Cheap.
         //
-        // PMS-681: stamp `password_changed_at` so the auth middleware rejects
-        // every access token issued before now. Since MAPPS-531 the session
+        // stamp `password_changed_at` so the auth middleware rejects
+        // every access token issued before now. Since the session
         // DELETE below independently kills them too (the access path checks
         // the token's `sid`); the two cutoffs stay separate because one is
         // keyed on the credential changing and the other on the session
@@ -1710,7 +1710,7 @@ impl AuthService {
         .execute(&mut *tx)
         .await?;
 
-        // PMS-681: revoke all refresh sessions in the SAME transaction as the
+        // revoke all refresh sessions in the SAME transaction as the
         // password change, so a revoke failure rolls the whole reset back
         // (fail-closed) instead of leaving a usable refresh token behind. The
         // password_changed_at stamp above kills the already-issued access tokens.
@@ -1724,7 +1724,7 @@ impl AuthService {
         Ok(())
     }
 
-    /// Change password (when logged in). PMS-4 AC6: bound to the
+    /// Change password (when logged in).: bound to the
     /// caller's tenant on both SELECT and UPDATE.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     // SPEC-5.78 SPEC-5.79: NULL password_hash = Forbidden(no local); wrong current = validation error; sessions deleted in same tx.
@@ -1742,7 +1742,7 @@ impl AuthService {
         }
 
         // Get current password hash + email (need the email to
-        // resolve the identity row for the MAPPS-499 write).
+        // resolve the identity row for the write).
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let row: Option<(Option<String>, String)> = sqlx::query_as(
             "SELECT password_hash, email FROM users WHERE id = $1 AND tenant_id = $2",
@@ -1752,7 +1752,7 @@ impl AuthService {
         .fetch_optional(&mut *tx)
         .await?;
         let (current_hash, email) = row.ok_or_else(|| AppError::NotFound("User".to_string()))?;
-        // PMS-1236: migrations 162 and 166 deliberately write a NULL
+        // migrations 162 and 166 deliberately write a NULL
         // password_hash for a bunyip-only user (no local password set).
         // That is "no password to change", not a server error.
         let current_hash = current_hash.ok_or_else(|| {
@@ -1770,7 +1770,7 @@ impl AuthService {
         // Hash and update new password
         let new_hash = hash_password(&request.new_password).await?;
 
-        // MAPPS-551: retire the identity write. Password lives on the
+        // retire the identity write. Password lives on the
         // per-tenant users row only; migration 135's mirror no longer
         // touches password_hash in either direction. Two portals
         // sharing an email hold independent passwords, and this
@@ -1780,7 +1780,7 @@ impl AuthService {
         // binding in place is a tiny inefficiency, kept for the
         // audit trail hooks below that reference `current_hash`.
         //
-        // MAPPS-548 belt-and-braces flag stays set on the tx: the
+        // belt-and-braces flag stays set on the tx: the
         // trigger is already toothless for password_hash post-135,
         // but a future mirror addition should not silently escape.
         let _ = &email;
@@ -1797,7 +1797,7 @@ impl AuthService {
         .execute(&mut *tx)
         .await?;
 
-        // PMS-681: a self-service password change logs the user out everywhere.
+        // a self-service password change logs the user out everywhere.
         // Revoke all refresh sessions in the SAME transaction as the password
         // update (so a revoke failure rolls the change back); the
         // `password_changed_at` stamp above makes the middleware reject every
@@ -1847,7 +1847,7 @@ impl AuthService {
         // Mutation + audit row in one transaction so a rollback drops
         // both. CREATE: old = None, after captured by the new row id.
         // Secret columns (password_hash, mfa_secret) are stripped from the
-        // snapshot. PMS-117.
+        // snapshot..
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         sqlx::query(
             r#"
@@ -1882,7 +1882,7 @@ impl AuthService {
         .fetch_optional(&mut *tx)
         .await?;
 
-        // SAFETY (PMS-261): `tenant_id` is the authenticated scope `create_user`
+        // SAFETY: `tenant_id` is the authenticated scope `create_user`
         // was called with; the whole method runs inside `begin_with_tenant`, so
         // the audit row is written under the same GUC. `from_trusted` only
         // bridges the legacy auth `Uuid` into the typed scope `audit_write`
@@ -1900,7 +1900,7 @@ impl AuthService {
         .await?;
         tx.commit().await?;
 
-        // PMS-904: `send_welcome_email` asks for a "set your password" link,
+        // `send_welcome_email` asks for a "set your password" link,
         // and in a SaaS deployment there is no password to set: the user will
         // sign in through Bunyip with an identity mokosh does not own. The
         // account row above is still created, because that is what scopes the
@@ -1953,7 +1953,7 @@ impl AuthService {
                     let context = serde_json::json!({
                         "recipient_user_id": user_id.to_string(),
                         "recipient_email": request.email,
-                        // PMS-774: the template opens with `{{salutation}}`,
+                        // the template opens with `{{salutation}}`,
                         // which reads correctly for a user created with no
                         // names. `display_name` stays the bare name so a
                         // customised tenant template that names it keeps
@@ -1962,7 +1962,7 @@ impl AuthService {
                         "display_name": display_name,
                         "setup_link": setup_link,
                     });
-                    // SAFETY (PMS-261): same authenticated `tenant_id` scope as
+                    // SAFETY: same authenticated `tenant_id` scope as
                     // the surrounding `create_user`; `dispatch` sets the GUC per
                     // query via `begin_with_tenant`. `from_trusted` bridges the
                     // legacy auth `Uuid` into the typed scope.
@@ -1979,7 +1979,7 @@ impl AuthService {
                         tracing::info!(user_id = %user_id, "welcome email queued via notifications dispatcher");
                     }
                 }
-                // PMS-700: the body copy lives in the `auth.welcome` template,
+                // the body copy lives in the `auth.welcome` template,
                 // so there is no direct-send fallback to duplicate it. Only
                 // fixtures built without a dispatcher land here.
                 None => {
@@ -2014,7 +2014,7 @@ impl AuthService {
             updates.push(format!("email = ${}", param_idx));
             param_idx += 1;
         }
-        // PMS-512: no `first_name` / `last_name` / `phone` branches. The names
+        // no `first_name` / `last_name` / `phone` branches. The names
         // are a read-only cache of bunyip's claims and `phone` has no source
         // yet, so none of the three is settable through this API.
         if request.mobile.is_some() {
@@ -2040,7 +2040,7 @@ impl AuthService {
         if request.date_format_string.is_some() {
             updates.push(format!("date_format_string = ${}", param_idx));
             // Invariant: every conditional update advances `param_idx` so
-            // the next field added below is numbered correctly (PMS-197).
+            // the next field added below is numbered correctly.
             param_idx += 1;
         }
         if request.theme_base_mode.is_some() {
@@ -2055,7 +2055,7 @@ impl AuthService {
             updates.push(format!("login_location_alerts = ${}", param_idx));
             // Last field today, so this increment is currently unread
             // (`#[allow(unused_assignments)]` on the fn); keep it so the
-            // pattern stays copy-paste safe (PMS-197).
+            // pattern stays copy-paste safe.
             param_idx += 1;
         }
 
@@ -2065,12 +2065,12 @@ impl AuthService {
 
         updates.push("updated_at = NOW()".to_string());
 
-        // PMS-512: this handler no longer accepts names, so it can no longer
+        // this handler no longer accepts names, so it can no longer
         // be the thing that completes a profile. `profile_completed_at` is
         // stamped by `upsert_user_from_oidc` on the login whose bunyip claims
         // carry both names.
 
-        // $1 = user_id, $2 = tenant_id (PMS-4 AC6).
+        // $1 = user_id, $2 = tenant_id.
         let query = format!(
             "UPDATE users SET {} WHERE id = $1 AND tenant_id = $2",
             updates.join(", ")
@@ -2115,7 +2115,7 @@ impl AuthService {
         // the same tx so a rollback drops both. The snapshot SELECTs
         // include `AND tenant_id = $2` so the audit cannot accidentally
         // capture another tenant's row even if the caller threads a
-        // wrong user_id. PMS-117 + PMS-4 AC6.
+        // wrong user_id. +.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
 
         let before: Option<serde_json::Value> = sqlx::query_scalar(
@@ -2138,7 +2138,7 @@ impl AuthService {
         .fetch_optional(&mut *tx)
         .await?;
 
-        // SAFETY (PMS-261): `tenant_id` is the authenticated scope `update_user`
+        // SAFETY: `tenant_id` is the authenticated scope `update_user`
         // was called with; the snapshot SELECTs above filter `AND tenant_id =
         // $2` and the whole method runs inside `begin_with_tenant`, so the audit
         // row is confined to that tenant. `from_trusted` bridges the legacy auth
@@ -2159,7 +2159,7 @@ impl AuthService {
         self.get_user_by_id(tenant_id, user_id).await
     }
 
-    /// PMS-1055: `mfa_secret` has ONE value per human, written to both planes
+    /// `mfa_secret` has ONE value per human, written to both planes
     /// and to every `users` row at that email, by this method and nothing else.
     ///
     /// Migration 195 took the column out of both directions of the users <->
@@ -2168,17 +2168,17 @@ impl AuthService {
     /// that trigger used to perform. It has to cover every users row at the
     /// email, not just the caller's, because `enable_mfa` and `disable_mfa`
     /// fan `mfa_enabled` out through [`Self::write_mfa_enabled`] rather than
-    /// through the mirror trigger (PMS-1223), so a users row left without the
+    /// through the mirror trigger, so a users row left without the
     /// secret is a row whose next tenant-scoped login reads `mfa_enabled`
     /// true with nothing to verify against and answers 500.
     ///
     /// `value` is the sealed secret, or `None` to clear it. `previous` is the
-    /// idempotency guard for the PMS-871 in-place legacy upgrade (`AND
+    /// idempotency guard for the in-place legacy upgrade (`AND
     /// mfa_secret = $previous`): a row holding anything else - already sealed,
     /// re-enrolled, cleared - is left alone rather than pinned back to a secret
     /// nobody holds. `None` writes unconditionally.
     ///
-    /// SAFETY (PMS-285): the migrator pool, because one human's secret spans
+    /// SAFETY: the migrator pool, because one human's secret spans
     /// every tenant they hold a seat in and `identities` has no tenant column
     /// at all, so no single tenant GUC covers the write. Both statements are
     /// pinned to the one email whose password (or, on the identity-first path,
@@ -2211,7 +2211,7 @@ impl AuthService {
         Ok(())
     }
 
-    /// PMS-1223: `mfa_enabled` goes to every `identities` and `users` row at
+    /// `mfa_enabled` goes to every `identities` and `users` row at
     /// this email, on the same bypass-RLS migrator pool [`Self::write_mfa_secret`]
     /// uses, so the flag lands in the same row set the secret does.
     ///
@@ -2229,19 +2229,19 @@ impl AuthService {
     /// silently skipped), and disabling left it reading `mfa_enabled = TRUE`
     /// with the secret gone (a hard 500, and no way to re-enroll).
     ///
-    /// SAFETY (PMS-285): the migrator pool, for the same reason
+    /// SAFETY: the migrator pool, for the same reason
     /// `write_mfa_secret` uses it - the flag has to reach every tenant seat
     /// the human holds, not just the caller's, and `identities` has no
     /// tenant column for a single GUC to cover anyway.
     // SPEC-5.44: users FIRST then identities in one tx on migrator pool; identities also resets mfa_last_totp_step=0.
     async fn write_mfa_enabled(&self, email: &str, enabled: bool) -> AppResult<()> {
         let mut tx = self.db.migrator_pool().begin().await?;
-        // PMS-1120: `users` FIRST. The forward mirror locks `users`, then
+        // `users` FIRST. The forward mirror locks `users`, then
         // `tenant_memberships`, then `identities`, so that is the order every
         // writer of either plane takes; this one took it the other way round
         // and was one half of the cycle by itself. Both statements stay
         // explicit rather than letting the mirror carry the flag, for the
-        // PMS-1223 reason: the flag has to reach every tenant seat the human
+        // reason: the flag has to reach every tenant seat the human
         // holds, and the mirror would copy one seat's whole profile row onto
         // the identity as a side effect.
         sqlx::query(
@@ -2265,7 +2265,7 @@ impl AuthService {
         Ok(())
     }
 
-    /// PMS-871: rewrite a pre-encryption `mfa_secret` as ciphertext.
+    /// rewrite a pre-encryption `mfa_secret` as ciphertext.
     ///
     /// Called only after the presented code has verified against that very
     /// plaintext, so a wrong guess never triggers a write, and guarded on the
@@ -2280,12 +2280,12 @@ impl AuthService {
     /// Begin MFA enrollment. Generates a fresh TOTP secret, persists it
     /// on `users.mfa_secret`, and returns the base32 secret plus the
     /// `otpauth://` provisioning URI. `mfa_enabled` is NOT flipped here
-    /// - the caller must complete enrollment by submitting a valid code
+    /// the caller must complete enrollment by submitting a valid code
     /// via [`AuthService::enable_mfa`]. Refusing partial enrollment
     /// guarantees that an authenticator that was misconfigured (wrong
     /// time, wrong algorithm) cannot lock the user out.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
-    // SPEC-5.39 SPEC-5.40: Conflict if already enabled; seal+fan-out secret; issuer uses app_name().replace(':', " ").
+    // SPEC-5.39 SPEC-5.40: Conflict if already enabled; seal+fan-out secret; issuer uses app_name.replace(':', " ").
     pub async fn start_mfa_enrollment(
         &self,
         tenant_id: Uuid,
@@ -2298,12 +2298,12 @@ impl AuthService {
 
         let secret = crate::utils::totp::generate_secret();
         let secret_b32 = crate::utils::totp::base32_encode(&secret);
-        // PMS-871: the column stores ciphertext. The base32 secret leaves this
+        // the column stores ciphertext. The base32 secret leaves this
         // method only in the response the enrolling user's own authenticator
         // needs; it is never at rest in the clear.
         let stored = mfa_secret::seal(&secret_b32, &self.encryption_key)?;
 
-        // PMS-1055: one seal, written wherever this human's secret lives.
+        // one seal, written wherever this human's secret lives.
         // Migration 195 took `mfa_secret` out of the mirror, so the identity
         // plane - which `authenticate_identity_first` verifies against - is
         // this method's to write. Sealing twice would be two ciphertexts for
@@ -2311,7 +2311,7 @@ impl AuthService {
         self.write_mfa_secret(&user.email, Some(&stored), None)
             .await?;
 
-        // PMS-789: the issuer an authenticator app shows next to the code.
+        // the issuer an authenticator app shows next to the code.
         // The colon is the otpauth label separator, so one inside the operator's
         // name would split the label in the wrong place once the app decodes
         // the percent-encoding.
@@ -2328,7 +2328,7 @@ impl AuthService {
     /// Finish MFA enrollment. Verifies one TOTP code against the secret
     /// staged by [`AuthService::start_mfa_enrollment`]; on success flips
     /// `mfa_enabled = true` AND mints 10 single-use recovery codes
-    /// (PMS-4 AC3). The recovery codes are returned to the caller
+    ///. The recovery codes are returned to the caller
     /// ONCE in [`MfaEnableResponse`]; only their SHA-256 hashes are
     /// persisted to `users.mfa_recovery_codes_hashes`.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -2339,13 +2339,13 @@ impl AuthService {
         user_id: Uuid,
         code: &str,
     ) -> AppResult<crate::modules::auth::models::MfaEnableResponse> {
-        // PMS-4 AC6: `get_user_by_id` binds `AND tenant_id = $2`, so
+        // `get_user_by_id` binds `AND tenant_id = $2`, so
         // any user_id from another tenant comes back as NotFound here.
         let user = self.get_user_by_id(tenant_id, user_id).await?;
         let stored = user.mfa_secret.as_ref().ok_or_else(|| {
             AppError::BadRequest("MFA enrollment has not been started".to_string())
         })?;
-        // PMS-871: normally ciphertext staged by `start_mfa_enrollment`. It can
+        // normally ciphertext staged by `start_mfa_enrollment`. It can
         // still be plaintext for an enrolment that was started before the
         // upgrade and is being completed after it.
         let stored = mfa_secret::open(stored, &self.encryption_key)?;
@@ -2365,7 +2365,7 @@ impl AuthService {
             .map(|c| recovery_code_hex_hash(c))
             .collect();
 
-        // PMS-1223: flip mfa_enabled on every identities and users row at
+        // flip mfa_enabled on every identities and users row at
         // this email, on the migrator pool - see `write_mfa_enabled` for why
         // the caller's tenant-scoped identities UPDATE this used to run
         // (relying on the mirror trigger to fan it to `users`) left every
@@ -2410,12 +2410,12 @@ impl AuthService {
             return Err(AppError::Unauthorized);
         }
 
-        // PMS-1223: clear mfa_enabled on every identities and users row at
+        // clear mfa_enabled on every identities and users row at
         // this email, on the migrator pool - see `write_mfa_enabled`. Then
         // clear recovery hashes on the caller's own users row (a
         // users-only column, tenant-scoped like the rest of this method).
         //
-        // PMS-1055: the secret is cleared through `write_mfa_secret`, on both
+        // the secret is cleared through `write_mfa_secret`, on both
         // planes and on every users row at this email; that write stays
         // AFTER the flag write and not before, so a failure leaves MFA off
         // with an unusable secret still stored (the next enrolment overwrites
@@ -2490,7 +2490,7 @@ impl AuthService {
         .await?;
 
         // CREATE: old = None. Strip `key_hash` (the argon2 secret) from the
-        // snapshot so the audit row never persists key material. PMS-117.
+        // snapshot so the audit row never persists key material..
         let after: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) - 'key_hash' FROM api_keys t WHERE tenant_id = $1 AND id = $2",
         )
@@ -2603,7 +2603,7 @@ impl AuthService {
         }
         let prefix: String = raw.chars().take(10).collect();
 
-        // SAFETY (PMS-285): deliberately tenant-unscoped - the tenant is what
+        // SAFETY: deliberately tenant-unscoped - the tenant is what
         // this lookup discovers. Migrator pool because `api_keys` is RLS-covered.
         let candidates: Vec<ApiKeyAuthRow> = sqlx::query_as(
             "SELECT id, tenant_id, user_id, key_hash, scopes, expires_at, revoked_at, is_active \
@@ -2648,7 +2648,7 @@ impl AuthService {
         let pool = self.db.migrator_pool().clone();
         let key_id = key.id;
         tokio::spawn(async move {
-            // SAFETY (PMS-285): keyed on the primary key of a row just authenticated.
+            // SAFETY: keyed on the primary key of a row just authenticated.
             if let Err(e) = sqlx::query("UPDATE api_keys SET last_used_at = NOW() WHERE id = $1")
                 .bind(key_id)
                 .execute(&pool)
@@ -2670,13 +2670,13 @@ impl AuthService {
     }
 
     /// List users in a tenant, paginated and filterable. Audit F1 +
-    /// PMS-4 AC1 closeout. Two parallel WHERE clauses are built so
+    /// closeout. Two parallel WHERE clauses are built so
     /// the data query and the count query can have different param
     /// numbering: data has `$1 = tenant_id, $2 = limit, $3 = offset,
     /// $4+ = filters`; count has `$1 = tenant_id, $2+ = filters`.
     /// Same condition set, different placeholder offsets.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
-    /// PMS-921: the tenant's staff, as the minimum needed to name one.
+    /// the tenant's staff, as the minimum needed to name one.
     ///
     /// Separate from [`Self::list_users`] rather than a filtered call into it.
     /// That method serves user management: it selects the whole `users` row,
@@ -2760,7 +2760,7 @@ impl AuthService {
         let offset = pagination.offset() as i64;
         let limit = pagination.limit() as i64;
 
-        // MAPPS-562: the auto-provisioned system attribution users row
+        // the auto-provisioned system attribution users row
         // (email = 'system+<slug>@mokosh.local', password_hash NULL,
         // unloginable) exists only to satisfy the tickets.created_by_id
         // FK on client-plane tenants. It's not a human user and must
@@ -2852,7 +2852,7 @@ impl AuthService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
-    /// Get user by ID, scoped to a tenant. PMS-4 AC6 closeout (cross-
+    /// Get user by ID, scoped to a tenant. closeout (cross-
     /// cutting issue #8 for the auth module): every read of `users`
     /// binds `tenant_id` in WHERE so an internal caller that forgets
     /// to thread the boundary cannot leak rows across tenants.
@@ -2861,11 +2861,11 @@ impl AuthService {
     ///
     /// Where a user currently lives, by global user id (`sub`): `(tenant_id,
     /// role)`. `None` if the user has no row yet. The bunyip path uses this
-    /// (PMS-244) to decide between joining an invited tenant, staying put, or
-    /// self-signup, and (PMS-245) to back-fill non-admin users out of the shared
+    /// to decide between joining an invited tenant, staying put, or
+    /// self-signup, and to back-fill non-admin users out of the shared
     /// default tenant - the `role` lets it exempt platform `super_admin`s.
     ///
-    /// PMS-260: this lookup is deliberately NOT tenant-scoped - resolving which
+    /// this lookup is deliberately NOT tenant-scoped - resolving which
     /// tenant a `sub` belongs to is its whole job, so it must read across
     /// tenants. That is only safe because its sole caller is the pre-session
     /// bunyip login/placement path (`middleware::place_bunyip_user`), which runs
@@ -2874,13 +2874,13 @@ impl AuthService {
     /// tenants' placement. The `routes_do_not_reach_global_login_helpers`
     /// regression test (`tests/suites/auth.rs`) pins that no `routes.rs` references it.
     pub async fn find_user_placement(&self, user_id: Uuid) -> AppResult<Option<(Uuid, String)>> {
-        // SAFETY (PMS-285/PMS-260): resolving which tenant a `sub` belongs to is
+        // SAFETY: resolving which tenant a `sub` belongs to is
         // this helper's whole job, so it reads `users` across tenants. It runs
         // only on the pre-session bunyip placement path before any tenant
         // context exists (pinned by `routes_do_not_reach_global_login_helpers`),
         // so it has no GUC to set and runs on the privileged migrator pool;
         // `users` is RLS-covered and would otherwise fail closed to `None`.
-        // PMS-591: skip tombstoned users so a stale Bunyip JWT that arrives
+        // skip tombstoned users so a stale Bunyip JWT that arrives
         // after the account_deleted webhook has landed cannot resurrect a
         // deleted account through the JIT placement path. A live user has
         // `deleted_at IS NULL`; a tombstoned row here reads as "no placement",
@@ -2894,7 +2894,7 @@ impl AuthService {
         .await?)
     }
 
-    /// PMS-777: everything the bunyip RS path needs to know about the caller,
+    /// everything the bunyip RS path needs to know about the caller,
     /// in ONE statement on ONE pool checkout.
     ///
     /// The path used to read `users` twice (`find_user_placement` on the
@@ -2910,12 +2910,12 @@ impl AuthService {
     /// `InvitationsService::newest_pending_for`, which stays the only reader of
     /// the invite payload.
     ///
-    /// PMS-260: like [`Self::find_user_placement`], this is deliberately NOT
+    /// like [`Self::find_user_placement`], this is deliberately NOT
     /// tenant-scoped, so it must NEVER be wired into a request handler; the
     /// `routes_do_not_reach_global_login_helpers` regression test
     /// (`tests/suites/auth.rs`) pins that no `routes.rs` references it.
     pub async fn find_bunyip_principal(&self, user_id: Uuid) -> AppResult<Option<BunyipPrincipal>> {
-        // SAFETY (PMS-285/PMS-260/PMS-777): both tables this reads are already
+        // SAFETY: both tables this reads are already
         // read on the migrator (BYPASSRLS) pool on this exact path
         // (`find_user_placement`, `newest_pending_for`), for the same reason:
         // the caller is not yet placed in a tenant, so there is no
@@ -2923,7 +2923,7 @@ impl AuthService {
         // Merging them crosses no pool boundary. `id = $1` is the JWT-verified
         // `sub`, so the widened column list still exposes exactly one row - the
         // caller's own.
-        // PMS-591: `deleted_at IS NULL` keeps a tombstoned account unresolvable,
+        // `deleted_at IS NULL` keeps a tombstoned account unresolvable,
         // matching `find_user_placement`.
         let row = sqlx::query_as::<_, BunyipPrincipalRow>(
             r#"
@@ -2962,7 +2962,7 @@ impl AuthService {
         }))
     }
 
-    /// BUNYIP-674 (option B): find the caller's placement inside a
+    /// (option B): find the caller's placement inside a
     /// SPECIFIC tenant, keyed on the bunyip sub rather than on the local
     /// `users.id`. This is what the grant-scoped request path uses: a
     /// grantee has their own `users` row in their own tenant AND a
@@ -2973,7 +2973,7 @@ impl AuthService {
     /// row, so for the OWNER call site (the caller's own tenant) this
     /// returns the same row [`Self::find_bunyip_principal`] would.
     ///
-    /// SAFETY (PMS-285/PMS-260): reads the migrator pool for the same
+    /// SAFETY: reads the migrator pool for the same
     /// reason `find_bunyip_principal` does - the caller is not yet
     /// placed, there is no `app.current_tenant` GUC to set, and the
     /// (bunyip_user_id, tenant_id) predicate names exactly one row per
@@ -3019,7 +3019,7 @@ impl AuthService {
         }))
     }
 
-    /// MAPPS-348: probe whether a user row exists in the tombstoned state.
+    /// probe whether a user row exists in the tombstoned state.
     /// The auth middleware runs this on the error path (when the normal
     /// `deleted_at IS NULL` lookup returned nothing) to distinguish
     /// "the user's Bunyip account was deleted" from "no matching row at
@@ -3033,21 +3033,21 @@ impl AuthService {
         let found: Option<(bool,)> =
             sqlx::query_as("SELECT (deleted_at IS NOT NULL) FROM users WHERE id = $1")
                 .bind(user_id)
-                // SAFETY (PMS-285 / PMS-692): deliberately tenant-unscoped - the
+                // SAFETY: deliberately tenant-unscoped - the
                 // middleware error path knows only the sub, not the tenant, so
                 // there is no `app.current_tenant` GUC to set. Runs on the
                 // migrator pool; `users` is RLS-covered, so on the app pool this
-                // would always read "not tombstoned" (case E) and the MAPPS-348
+                // would always read "not tombstoned" (case E) and the
                 // 410 ACCOUNT_DELETED branch would be dead code.
                 .fetch_optional(self.db.migrator_pool())
                 .await?;
         Ok(found.map(|(is_deleted,)| is_deleted).unwrap_or(false))
     }
 
-    /// PMS-752: stamp `profile_completed_at` for a user who has been through
+    /// stamp `profile_completed_at` for a user who has been through
     /// the SPA's onboarding screen.
     ///
-    /// PMS-512 left `upsert_user_from_oidc` as the only writer of this column,
+    /// left `upsert_user_from_oidc` as the only writer of this column,
     /// stamping it on a login whose bunyip claims carry both names. A user
     /// whose claims did not carry them landed on the onboarding screen with no
     /// way to leave it: the screen's `PUT /auth/me` cannot set names (bunyip
@@ -3063,7 +3063,7 @@ impl AuthService {
     /// completion (guarded by `WHERE profile_completed_at IS NULL` on the
     /// name UPDATE) so a replay after a subsequent bunyip login refreshed the
     /// row cannot overwrite the authoritative name from the IdP. Bunyip
-    /// remains the identity source of truth on the OIDC path (PMS-512); this
+    /// remains the identity source of truth on the OIDC path; this
     /// path fills the gap only when it is genuinely empty.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     // SPEC-5.83: name UPDATE gated on profile_completed_at IS NULL; timestamp stamp uses COALESCE for idempotency.
@@ -3151,13 +3151,13 @@ impl AuthService {
     /// to `sub` so subsequent requests resolve via `get_user_by_id` without
     /// another userinfo round-trip. See docs/new-auth/mokosh/03-mokosh-server-rs-cutover.md §3.3.
     ///
-    /// BUNYIP-141 (slice C of BUNYIP-103): `given_name` and `family_name`
+    /// (slice C of): `given_name` and `family_name`
     /// hints come from the bunyip `/oauth2/userinfo` response when the user
     /// consented to the `profile` scope. Both are optional:
-    /// - `Some(non-empty)`: seed the column with the claim value on insert.
-    /// - `None` or empty: fall back to `synthetic_name_from_email`.
+    /// `Some(non-empty)`: seed the column with the claim value on insert.
+    /// `None` or empty: fall back to `synthetic_name_from_email`.
     ///
-    /// PMS-512: bunyip is the identity source of truth, so `first_name` /
+    /// bunyip is the identity source of truth, so `first_name` /
     /// `last_name` are a read-only local cache. The `ON CONFLICT DO UPDATE`
     /// branch OVERWRITES both from the hints on every run, not just on
     /// insert; the local columns are no longer editable through the mokosh
@@ -3175,9 +3175,9 @@ impl AuthService {
         role: UserRole,
         given_name_hint: Option<&str>,
         family_name_hint: Option<&str>,
-        // MAPPS-335: stamp `email_verified_at = NOW()` only when the IdP
+        // stamp `email_verified_at = NOW()` only when the IdP
         // (Bunyip via `/oauth2/userinfo`) actually reports the email
-        // verified. Previously this column was unconditionally NOW(),
+        // verified. Previously this column was unconditionally NOW,
         // including the placeholder `sub@unresolved.invalid` branch
         // taken when `email_verified=false`. Downstream gates that read
         // `email_verified_at IS NOT NULL` (invite consumption, certain
@@ -3197,8 +3197,8 @@ impl AuthService {
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(str::to_string);
-        // MAPPS-329: when both hints came in non-empty, the user already
-        // entered their first + last name in Bunyip (BUNYIP-206 forces it
+        // when both hints came in non-empty, the user already
+        // entered their first + last name in Bunyip (forces it
         // pre-signup), so the mokosh `/onboarding/profile` page would just
         // re-collect the same data. Stamp `profile_completed_at` on first
         // INSERT so the AuthGuard never bounces the user there. Hints
@@ -3212,7 +3212,7 @@ impl AuthService {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         // `COALESCE` on UPDATE keeps a pre-existing `profile_completed_at`
         // intact (legacy user who already completed mokosh-side onboarding
-        // pre-MAPPS-329 - the timestamp stands). On INSERT, when
+        // legacy - the timestamp stands). On INSERT, when
         // `names_complete`, the `$7` arg is `Some(NOW())`-equivalent (we
         // bind a fresh `Utc::now()`); otherwise `None` so the column stays
         // NULL and the SPA's fallback onboarding page gates.
@@ -3221,7 +3221,7 @@ impl AuthService {
         } else {
             None
         };
-        // MAPPS-335: bind `email_verified_at` to the actual outcome
+        // bind `email_verified_at` to the actual outcome
         // reported by the IdP. The placeholder `sub@unresolved.invalid`
         // branch passes `email_verified=false` and lands with a NULL
         // column so downstream gates (invite consumption, admin paths)
@@ -3281,7 +3281,7 @@ impl AuthService {
         self.get_user_by_id(tenant_id, sub).await
     }
 
-    /// BUNYIP-674 option B: JIT-provision a GRANTEE placement row in a
+    /// option B: JIT-provision a GRANTEE placement row in a
     /// tenant the caller does not own. Unlike
     /// [`Self::upsert_user_from_oidc`] this does not use `sub` as
     /// `users.id` (which would collide with the grantee's own tenant
@@ -3294,7 +3294,7 @@ impl AuthService {
     /// same shape the receiver uses on a re-grant after a revoke).
     ///
     /// The grantee's `role` is what the grant carries; there is no
-    /// PMS-447 admin floor here (that floor exists so an owner is at
+    /// admin floor here (that floor exists so an owner is at
     /// least admin of their own tenant, and a grantee is not the
     /// owner). Every write goes through the migrator pool because
     /// this row is being CREATED in a tenant the caller has no other
@@ -3332,7 +3332,7 @@ impl AuthService {
         // their own-tenant placement (which uses `id = sub`). A
         // brand-new placement mints this id; the ON CONFLICT branch
         // keeps the existing id so referential integrity elsewhere
-        // (user_sessions, audit_log, ticket assignments, ...) is
+        // (user_sessions, audit_log, ticket assignments,...) is
         // preserved across a revoke/re-grant cycle.
         let fresh_id = Uuid::new_v4();
         sqlx::query(
@@ -3402,7 +3402,7 @@ impl AuthService {
         Ok(row.user.into())
     }
 
-    /// BUNYIP-674 option B: tombstone a grantee's placement row when
+    /// option B: tombstone a grantee's placement row when
     /// Bunyip revokes the grant. Soft-deletes via `deleted_at` (the
     /// same tombstone shape the owner path uses on account deletion)
     /// so all the FKs on `users.id` stay valid; the placement becomes
@@ -3426,7 +3426,7 @@ impl AuthService {
         Ok(())
     }
 
-    /// PMS-635: replace the JIT placeholder address with the real one once the
+    /// replace the JIT placeholder address with the real one once the
     /// IdP reports the email verified. [`Self::upsert_user_from_oidc`] runs on
     /// first sight only, so a user provisioned before verifying kept
     /// `{sub}@unresolved.invalid` forever: every mokosh-side email to them was
@@ -3466,7 +3466,7 @@ impl AuthService {
         self.get_user_by_id(tenant_id, user_id).await
     }
 
-    /// PMS-512: refresh the read-only `first_name` / `last_name` cache from
+    /// refresh the read-only `first_name` / `last_name` cache from
     /// bunyip's `given_name` / `family_name` claims for a user who already
     /// has a local row (so [`Self::upsert_user_from_oidc`] never runs again).
     ///
@@ -3505,17 +3505,17 @@ impl AuthService {
         self.get_user_by_id(tenant_id, user_id).await
     }
 
-    /// Lazy backfill (PMS-243): re-home a user row from `from_tenant` to
+    /// Lazy backfill: re-home a user row from `from_tenant` to
     /// `to_tenant`, but ONLY if it is currently in `from_tenant`. Used by the
     /// bunyip path to migrate users who were JIT-mirrored into the shared
-    /// default tenant before per-org tenants existed (PMS-240): on the first
+    /// default tenant before per-org tenants existed: on the first
     /// login whose token resolves to a real org tenant, the user's row moves
     /// there. Scoped to `from_tenant` so a user already correctly placed in
     /// another tenant is never moved, and idempotent (a no-op once moved).
     ///
     /// Only the `users` row moves. Data created while many orgs shared the
     /// default tenant is co-mingled and cannot be auto-attributed to one org,
-    /// so it stays put for separate triage (see PMS-243). Returns whether a row
+    /// so it stays put for separate triage. Returns whether a row
     /// was actually moved.
     pub async fn rehome_user_between_tenants(
         &self,
@@ -3526,10 +3526,10 @@ impl AuthService {
         if from_tenant == to_tenant {
             return Ok(false);
         }
-        // SAFETY (PMS-285): this moves a `users` row BETWEEN tenants
+        // SAFETY: this moves a `users` row BETWEEN tenants
         // (`from_tenant` -> `to_tenant`), which by definition no single
         // `app.current_tenant` GUC can satisfy under WITH CHECK. It runs only on
-        // the pre-session bunyip placement/backfill path (PMS-243/245), so it
+        // the pre-session bunyip placement/backfill path (/245), so it
         // uses the privileged migrator pool. The `id` + `from_tenant` predicate
         // makes it idempotent and confines it to the one row being rehomed.
         let res = sqlx::query(
@@ -3543,8 +3543,8 @@ impl AuthService {
         Ok(res.rows_affected() > 0)
     }
 
-    /// Find a user by `(tenant_id, email)`. PMS-138 closeout of
-    /// PMS-4 AC6's residual cross-cutting #8 leak: the previous
+    /// Find a user by `(tenant_id, email)`. closeout of
+    /// AC6's residual cross-cutting #8 leak: the previous
     /// shape keyed on email alone and used `ORDER BY created_at
     /// ASC LIMIT 1` as a deterministic-but-wrong tiebreaker for
     /// multi-tenant deployments. Now the lookup binds both
@@ -3576,7 +3576,7 @@ impl AuthService {
         Ok(row.into())
     }
 
-    /// PMS-502: read the per-account second-factor lockout window for
+    /// read the per-account second-factor lockout window for
     /// `user_id`. Tenant-scoped (`begin_with_tenant`) like every other `users`
     /// access on the login path so RLS is satisfied.
     // SPEC-5.46: reads mfa_locked_until under begin_with_tenant.
@@ -3596,11 +3596,11 @@ impl AuthService {
         Ok(row.0)
     }
 
-    /// PMS-502: record one more failed (or replayed) second-factor code for
+    /// record one more failed (or replayed) second-factor code for
     /// `user_id` and (re)arm the exponential-backoff lockout once the
     /// failures cross the threshold (see [`mfa_lockout_until`]).
     ///
-    /// PMS-693: the increment is relative (`mfa_failed_attempts + 1`) and the
+    /// the increment is relative (`mfa_failed_attempts + 1`) and the
     /// new lock window is derived from the post-increment value inside the
     /// same statement, so a burst of concurrent wrong codes counts every one
     /// of them. Taking no `prior_count` makes the stale-read defect
@@ -3628,11 +3628,11 @@ impl AuthService {
         Ok(())
     }
 
-    /// PMS-502: an accepted TOTP code advances the anti-replay watermark to
+    /// an accepted TOTP code advances the anti-replay watermark to
     /// its step and clears the failed-attempt counter + lockout so a later
     /// legitimate login is never penalised.
     ///
-    /// PMS-693: the watermark comparison lives in the `WHERE` clause, so the
+    /// the watermark comparison lives in the `WHERE` clause, so the
     /// advance is a compare-and-set. Returns `false` when no row moved, which
     /// means the step was already spent (a replay, possibly by a concurrent
     /// request that won the race); the caller must then fail closed.
@@ -3660,7 +3660,7 @@ impl AuthService {
         Ok(result.rows_affected() > 0)
     }
 
-    /// PMS-694: clear the failed-attempt counter and lockout after a second
+    /// clear the failed-attempt counter and lockout after a second
     /// factor that is not a TOTP step (an accepted recovery code), leaving
     /// `mfa_last_used_step` untouched so the anti-replay watermark cannot be
     /// dragged forward by a non-TOTP credential.
@@ -3680,20 +3680,20 @@ impl AuthService {
         Ok(())
     }
 
-    /// PMS-138 backward-compat fallback: when the caller does not
+    /// backward-compat fallback: when the caller does not
     /// supply a tenant hint, resolve to the default tenant
     /// `Uuid::from_u128(1)`. This matches `OIDC_DEFAULT_TENANT_ID` in
     /// `auth::middleware` (`default_bunyip_tenant_id`), so behaviour
     /// converges across the legacy login path and the Bunyip-issued
     /// at+jwt path. Keep the literal value in lockstep with that site
-    /// if it ever changes. PMS-262: the `single-tenant` feature's
+    /// if it ever changes. the `single-tenant` feature's
     /// `db::tenant::default_tenant_id()` that this used to mirror has
     /// been removed; the default tenant is now infra-only.
     fn resolve_tenant_for_login(hint: Option<Uuid>) -> Uuid {
         hint.unwrap_or_else(|| Uuid::from_u128(1))
     }
 
-    /// MAPPS-396: resolve a tenant slug (e.g. `acme`) to its `tenant_id`
+    /// resolve a tenant slug (e.g. `acme`) to its `tenant_id`
     /// for the standalone login form. Only `status = 'active'` rows
     /// match so a suspended tenant reads as "not a tenant" from the
     /// login endpoint's point of view, matching the fail-closed posture
@@ -3705,7 +3705,7 @@ impl AuthService {
     /// slug so the response is indistinguishable from a wrong password
     /// (same status the downstream password-verify path returns), so
     /// the endpoint cannot be walked to enumerate tenant slugs.
-    /// BUNYIP-674 option B: resolve a tenant slug the way the grant
+    /// option B: resolve a tenant slug the way the grant
     /// path needs, returning `Ok(None)` when the slug is unknown
     /// rather than 401. The grant claim came off a verified at+jwt,
     /// so an unknown slug is not a bad login attempt to obscure - it
@@ -3737,7 +3737,7 @@ impl AuthService {
 
     /// Validate token and return claims.
     ///
-    /// MAPPS-334: explicit `Validation::new(Algorithm::HS256)` instead of
+    /// explicit `Validation::new(Algorithm::HS256)` instead of
     /// `Validation::default()`. The default already defaults to HS256, but
     /// pinning the algorithm explicitly makes the protocol contract
     /// readable + greppable and stops a future jsonwebtoken bump from
@@ -3754,7 +3754,7 @@ impl AuthService {
             .map_err(|_| AppError::internal("jwt decoding key: empty secret"))?;
         let mut validation = Validation::new(Algorithm::HS256);
         validation.validate_exp = true;
-        // MAPPS-334: iss / aud pinning is deferred to the follow-up
+        // iss / aud pinning is deferred to the follow-up
         // ticket; the mint side now stamps both, but flipping strict
         // validation today would 401 every in-flight legacy token.
         // `Validation::new` defaults `validate_aud = true` with no
@@ -3772,7 +3772,7 @@ impl AuthService {
     }
 
     /// Create a new session
-    // SPEC-5.64: fresh UUID; sha256_hex of generate_token(32); expires_at = NOW()+30d (remember) else +7d.
+    // SPEC-5.64: fresh UUID; sha256_hex of generate_token(32); expires_at = NOW+30d (remember) else +7d.
     async fn create_session(
         &self,
         tenant_id: Uuid,
@@ -3815,7 +3815,7 @@ impl AuthService {
         Ok(session_id)
     }
 
-    /// Get session by ID, scoped to a tenant. PMS-4 AC6.
+    /// Get session by ID, scoped to a tenant..
     async fn get_session(&self, tenant_id: Uuid, session_id: Uuid) -> AppResult<Option<Uuid>> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let result: Option<Uuid> = sqlx::query_scalar(
@@ -3830,7 +3830,7 @@ impl AuthService {
         Ok(result)
     }
 
-    /// Update session last activity. PMS-4 AC6.
+    /// Update session last activity..
     async fn update_session_activity(&self, tenant_id: Uuid, session_id: Uuid) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         sqlx::query(
@@ -3846,11 +3846,11 @@ impl AuthService {
         Ok(())
     }
 
-    /// Update user's last login timestamp. PMS-4 AC6.
+    /// Update user's last login timestamp..
     ///
-    /// MAPPS-500 (MAPPS-496 stage 2b) made `identities` the source of truth
-    /// and wrote it there, leaving the MAPPS-498 back-mirror to carry the
-    /// timestamp onto the `users` rows. PMS-1120 retired that mirror, so this
+    /// made `identities` the source of truth
+    /// and wrote it there, leaving the back-mirror to carry the
+    /// timestamp onto the `users` rows. retired that mirror, so this
     /// writes the `users` row and the FORWARD mirror carries it to the
     /// identity. One statement, and the lock order every other writer of this
     /// plane takes.
@@ -3859,7 +3859,7 @@ impl AuthService {
     /// the tenant-GUC connection and the back-mirror's `UPDATE users` carried
     /// no `SECURITY DEFINER`, so RLS filtered it to the caller's tenant: the
     /// promised fan-out to "every users row this identity backs across all
-    /// tenants" never happened. PMS-1223 found the same gap in
+    /// tenants" never happened. found the same gap in
     /// `write_mfa_enabled` and fixed it by writing both planes on the migrator
     /// pool. It is not fixed here because it is not a gap: which tenant a
     /// person last signed into is a per-seat fact, and the identity's own
@@ -3867,7 +3867,7 @@ impl AuthService {
     /// anywhere".
     ///
     /// A `user_id` that does not belong to `tenant_id` matches no row and the
-    /// write is silently a no-op, which is the pre-MAPPS-500 shape.
+    /// write is silently a no-op, which is the legacy shape.
     async fn update_last_login(&self, tenant_id: Uuid, user_id: Uuid) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         sqlx::query(
@@ -3883,7 +3883,7 @@ impl AuthService {
         Ok(())
     }
 
-    /// Reconcile a user's role (PMS-172). The Bunyip RS auth path calls this
+    /// Reconcile a user's role. The Bunyip RS auth path calls this
     /// to keep the local `users.role` in sync with the role derived from the
     /// Bunyip `bunyip_role` claim. Deliberately a plain UPDATE with no audit
     /// row: this is a system reconciliation on login, not an operator action,
@@ -3919,13 +3919,13 @@ impl AuthService {
         let access_expires = now + self.access_token_ttl;
         let refresh_expires = now + self.refresh_token_ttl;
 
-        // MAPPS-334: every freshly minted token now carries iss / aud / nbf
+        // every freshly minted token now carries iss / aud / nbf
         // so a future strict-validation flip is a no-op once the rolling
         // refresh-TTL window has rotated every live legacy token.
         let iss = MOKOSH_JWT_ISSUER.to_string();
         let aud = MOKOSH_JWT_AUDIENCE.to_string();
 
-        // MAPPS-491 (phase 2): mint carries the active `tenant_memberships.id`.
+        // (phase 2): mint carries the active `tenant_memberships.id`.
         // `None` is tolerated (bootstrap paths may run before the identity
         // plane is populated); verify falls back to a repo lookup so a
         // missing `mid` never fails a request.
@@ -3978,7 +3978,7 @@ impl AuthService {
     }
 
     // ========================================================================
-    // MAPPS-492 (MAPPS-474 phase 3): identity-first login primitives.
+    // identity-first login primitives.
     // ========================================================================
 
     /// Mint a short-lived (5 min) identity token used to bridge the login
@@ -3987,7 +3987,7 @@ impl AuthService {
     /// bearer. Carries `sub=identity_id` and `email` only; `tid` is
     /// `Uuid::nil()` (no tenant is scoped yet); `role`/`sid`/`mid`
     /// are placeholders.
-    // SPEC-5.97: 5-min token; typ="identity"; tid/sid=Uuid::nil(); mid=None; placeholder role.
+    // SPEC-5.97: 5-min token; typ="identity"; tid/sid=Uuid::nil; mid=None; placeholder role.
     pub fn mint_identity_token(&self, identity_id: Uuid, email: &str) -> AppResult<String> {
         let now = Utc::now();
         let claims = JwtClaims {
@@ -4013,7 +4013,7 @@ impl AuthService {
     /// Enforces `typ == "identity"` and standard exp validation. Wrong
     /// type or expired -> `AppError::Unauthorized`. Mirrors the
     /// `decode_token` validation shape: audience pinning is deferred
-    /// (MAPPS-334 follow-up), 30s leeway matches the bunyip RS verifier.
+    ///30s leeway matches the bunyip RS verifier.
     // SPEC-5.97: any decode error or typ != "identity" returns Unauthorized.
     pub fn decode_identity_token(&self, token: &str) -> AppResult<(Uuid, String)> {
         let decoding_key = DecodingKey::from_secret(self.jwt_secret.as_bytes())
@@ -4031,21 +4031,21 @@ impl AuthService {
         Ok((claims.sub, claims.email))
     }
 
-    /// Identity-first login (MAPPS-492 phase 3). Called when the login
+    /// Identity-first login. Called when the login
     /// request has no tenant hint. Verifies (email, password) against
     /// `identities`, runs the identity-level MFA gate, enumerates active
     /// memberships, and branches:
     ///
-    /// - 1 membership: mints a full session for that tenant and returns
-    ///   a scoped `LoginResponse` (single membership auto-scope).
-    /// - N > 1: returns a `needs_selection` response with the
-    ///   `identity_token` + membership list. Client re-POSTs to
-    ///   `/auth/select-tenant` to finish.
-    /// - 0: returns a `needs_setup` response with the `identity_token`.
-    ///   Phase 4 wires the "create your organization" flow that
-    ///   redeems it.
+    /// 1 membership: mints a full session for that tenant and returns
+    /// a scoped `LoginResponse` (single membership auto-scope).
+    /// N > 1: returns a `needs_selection` response with the
+    /// `identity_token` + membership list. Client re-POSTs to
+    /// `/auth/select-tenant` to finish.
+    /// 0: returns a `needs_setup` response with the `identity_token`.
+    /// Phase 4 wires the "create your organization" flow that
+    /// redeems it.
     ///
-    /// Login-approval (PMS-658) is intentionally NOT applied on this
+    /// Login-approval is intentionally NOT applied on this
     /// branch in phase 3; the follow-up plan tracks integration. The
     /// tenant-hint `login()` path keeps its existing approval gate.
     // SPEC-5.94 SPEC-5.95 SPEC-5.96: IdentityRepo::find_by_email on migrator pool; verify per-tenant or against identity hash when empty; MFA on identity; branch on 0/1/N memberships.
@@ -4056,30 +4056,30 @@ impl AuthService {
         user_agent: Option<String>,
     ) -> AppResult<LoginResponse> {
         // 1. Resolve identity by email. Unauthorized rather than 404 so
-        //    email enumeration is no easier than the tenant-hint path.
+        // email enumeration is no easier than the tenant-hint path.
         let pool = self.db.migrator_pool();
         let identity = crate::db::identity::IdentityRepo::find_by_email(pool, &request.email)
             .await
             .map_err(|_| AppError::Unauthorized)?
             .ok_or(AppError::Unauthorized)?;
 
-        // 2. MAPPS-551: password is authoritative per-tenant on
-        //    `users`, not on identities. Verify the supplied password
-        //    against each active membership's users row and collect
-        //    the memberships that verified. Empty match set ->
-        //    Unauthorized (same 401 an unknown identity yields, so
-        //    timing does not leak "identity exists but password wrong"
-        //    vs "identity does not exist").
+        // 2. password is authoritative per-tenant on
+        // `users`, not on identities. Verify the supplied password
+        // against each active membership's users row and collect
+        // the memberships that verified. Empty match set ->
+        // Unauthorized (same 401 an unknown identity yields, so
+        // timing does not leak "identity exists but password wrong"
+        // vs "identity does not exist").
         //
-        //    Pre-551 this branch verified against
-        //    `identities.password_hash`; that value is no longer
-        //    authoritative post-135 (the mirror no longer writes it
-        //    on UPDATE, so it stales the moment any per-tenant
-        //    password changes). Walking memberships is O(N) verifies;
-        //    Argon2 is ~50ms so a caller with 5 memberships pays
-        //    ~250ms on identity-first login. Acceptable - the caller
-        //    typed a password and expects to wait, and MAPPS-549
-        //    auto-picks so the picker case is rare.
+        // Pre-551 this branch verified against
+        // `identities.password_hash`; that value is no longer
+        // authoritative post-135 (the mirror no longer writes it
+        // on UPDATE, so it stales the moment any per-tenant
+        // password changes). Walking memberships is O(N) verifies;
+        // Argon2 is ~50ms so a caller with 5 memberships pays
+        // ~250ms on identity-first login. Acceptable - the caller
+        // typed a password and expects to wait, and
+        // auto-picks so the picker case is rare.
         let all_memberships =
             crate::db::identity::MembershipRepo::list_views_for_identity(pool, identity.id, None)
                 .await
@@ -4087,15 +4087,15 @@ impl AuthService {
         let mut matched_memberships = Vec::with_capacity(all_memberships.len());
         let mut any_verified_user: Option<User> = None;
         if all_memberships.is_empty() {
-            // MAPPS-551: orphan identity (no memberships) is the
+            // orphan identity (no memberships) is the
             // needs_setup case. Post-551 the identity's
             // password_hash is not authoritative for
             // per-membership login, but it IS authoritative for
             // this specific "no memberships yet" state - the
-            // MAPPS-498 INSERT branch of the mirror seeded it from
+            // INSERT branch of the mirror seeded it from
             // the first users row, and until a membership exists
             // there is no per-tenant users row to verify against.
-            // Preserves the MAPPS-492 phase-3 self-serve flow
+            // Preserves the phase-3 self-serve flow
             // (identity signs up, verifies password, lands on
             // /create-org to mint their first tenant).
             let identity_hash = identity
@@ -4125,7 +4125,7 @@ impl AuthService {
                         }
                     }
                     Ok(false) => continue,
-                    // PMS-1577: a verification error (corrupt stored hash)
+                    // a verification error (corrupt stored hash)
                     // is not the same answer as a genuine wrong password,
                     // so it is logged distinctly before moving on to the
                     // next membership.
@@ -4146,11 +4146,11 @@ impl AuthService {
         }
 
         // 3. MFA at the identity level. Mirrors the tenant-hint branch's
-        //    contract: no code -> `mfa_required` shape (empty tokens,
-        //    user=None). Verification uses the identity's mfa_secret,
-        //    which PMS-1055 keeps in step with users.mfa_secret from
-        //    the application (enrolment, legacy upgrade and disable all
-        //    write both planes) rather than from the mirror trigger.
+        // contract: no code -> `mfa_required` shape (empty tokens,
+        // user=None). Verification uses the identity's mfa_secret,
+        // which keeps in step with users.mfa_secret from
+        // the application (enrolment, legacy upgrade and disable all
+        // write both planes) rather than from the mirror trigger.
         if identity.mfa_enabled {
             let code = request
                 .mfa_code
@@ -4175,7 +4175,7 @@ impl AuthService {
                 Some(code) => {
                     // Same base32-decode + +/-1 step tolerance the
                     // tenant-hint path uses (see MFA branch above).
-                    // MAPPS-497 item 4 (PMS-502 identity extension):
+                    // item 4:
                     // burn the accepted step on the identity plane so
                     // a captured code cannot be replayed against this
                     // path within its ~60s window. Compare-and-set on
@@ -4184,14 +4184,14 @@ impl AuthService {
                     let stored = identity.mfa_secret.as_deref().ok_or_else(|| {
                         AppError::Internal("MFA enabled without secret".to_string())
                     })?;
-                    // PMS-1055: `identities.mfa_secret` holds the SAME
+                    // `identities.mfa_secret` holds the SAME
                     // AES-256-GCM ciphertext `users.mfa_secret` has
-                    // held since PMS-871 - one representation, both
+                    // held since - one representation, both
                     // planes - so it is classified and decrypted the
                     // way the tenant-hint branch does it. Handing the
                     // raw column to `base32_decode` was a hard 500
                     // ("Internal error: stored MFA secret is corrupt")
-                    // for every user enrolled after PMS-871, because
+                    // for every user enrolled after, because
                     // base64 routinely carries `0`, `1`, `8`, `9`, `+`
                     // and `/` and the base32 alphabet is `A-Z2-7`.
                     let stored = mfa_secret::open(stored, &self.encryption_key)?;
@@ -4217,7 +4217,7 @@ impl AuthService {
                         // wrong code" to an attacker.
                         return Err(AppError::Unauthorized);
                     }
-                    // PMS-871's in-place upgrade, on this plane: the code
+                    // that ticket's in-place upgrade, on this plane: the code
                     // verified against a pre-encryption row and was not a
                     // replay, so seal it now. Gated on both so a guess cannot
                     // drive the write.
@@ -4229,22 +4229,22 @@ impl AuthService {
             }
         }
 
-        // 4. MAPPS-551: the "how many places does this identity live"
-        //    branch operates over the memberships whose users row
-        //    password actually verified in step 2 above. A caller
-        //    with memberships whose passwords do not match is
-        //    treated as if those memberships did not exist for this
-        //    request; only matching memberships count toward
-        //    auto-scope vs picker.
+        // 4. the "how many places does this identity live"
+        // branch operates over the memberships whose users row
+        // password actually verified in step 2 above. A caller
+        // with memberships whose passwords do not match is
+        // treated as if those memberships did not exist for this
+        // request; only matching memberships count toward
+        // auto-scope vs picker.
         //
-        //    `needs_setup` (zero memberships branch) is preserved
-        //    for the orphan-identity case: an identity with no
-        //    memberships whose password verified against
-        //    `identities.password_hash` in step 2's "no memberships"
-        //    branch. `all_memberships` empty AND we did not 401
-        //    above means the caller is a self-serve signup landing
-        //    on the create-org flow (MAPPS-492 phase 3 /
-        //    MAPPS-493 phase 4).
+        // `needs_setup` (zero memberships branch) is preserved
+        // for the orphan-identity case: an identity with no
+        // memberships whose password verified against
+        // `identities.password_hash` in step 2's "no memberships"
+        // branch. `all_memberships` empty AND we did not 401
+        // above means the caller is a self-serve signup landing
+        // on the create-org flow (phase 3 /
+        // phase 4).
         if all_memberships.is_empty() {
             let identity_token = self.mint_identity_token(identity.id, &identity.email)?;
             return Ok(LoginResponse {
@@ -4262,13 +4262,13 @@ impl AuthService {
         }
         match matched_memberships.len() {
             1 => {
-                // MAPPS-497 item 5 (PMS-658 identity-first extension):
+                // item 5:
                 // resolve the user + run the approval gate BEFORE
-                // session mint. The tenant-hint `login` path runs the
+                // session mint. The tenant-hint `login()` path runs the
                 // same gate at the same spot; identity-first now
                 // matches for the single-membership (auto-scope) case.
                 //
-                // MAPPS-551: reuse the users row already loaded +
+                // reuse the users row already loaded +
                 // password-verified in step 2 rather than fetching it
                 // again. `any_verified_user` is `Some` whenever
                 // `matched_memberships` is non-empty (both are
@@ -4310,12 +4310,12 @@ impl AuthService {
         }
     }
 
-    /// MAPPS-492: helper. Given an identity/email that has just
+    /// helper. Given an identity/email that has just
     /// authenticated and a specific tenant_id it holds a membership in,
     /// resolve the users row, run the principal gate, create a session,
     /// mint tokens, and return the scoped `LoginResponse`. Shared by the
     /// auto-scope branch of `authenticate_identity_first`, by
-    /// `select_tenant_for_identity`, and (phase 4, MAPPS-493) by the
+    /// `select_tenant_for_identity`, and (phase 4,) by the
     /// `/tenants/self-serve` handler which needs to mint a session for
     /// the freshly-created admin of a self-serve tenant.
     pub(crate) async fn mint_session_for_membership(
@@ -4331,8 +4331,8 @@ impl AuthService {
             .await
     }
 
-    /// MAPPS-497 item 5: session-mint tail extracted from
-    /// `mint_session_for_membership` so the PMS-658 approval gate can
+    /// item 5: session-mint tail extracted from
+    /// `mint_session_for_membership` so the approval gate can
     /// run BETWEEN principal-check and session-mint on the identity-
     /// first branch. Callers that have already resolved a user and run
     /// `ensure_principal_usable` invoke this directly.
@@ -4363,16 +4363,16 @@ impl AuthService {
         })
     }
 
-    /// MAPPS-497 item 5 (PMS-658 identity-first extension): apply the
+    /// item 5: apply the
     /// suspicious-login approval gate on any code path that has already
     /// resolved a `User`. Returns:
-    /// - `Ok(None)` when the gate is disabled, the login is not
-    ///   suspicious, OR the emailed approval code was supplied and
-    ///   verified. Caller continues with session mint.
-    /// - `Ok(Some(response))` when suspicious + no code was supplied.
-    ///   The response carries `approval_required: true` + empty tokens
-    ///   (same shape the tenant-hint `login` path emits); the caller
-    ///   propagates it up so the SPA prompts for the code.
+    /// `Ok(None)` when the gate is disabled, the login is not
+    /// suspicious, OR the emailed approval code was supplied and
+    /// verified. Caller continues with session mint.
+    /// `Ok(Some(response))` when suspicious + no code was supplied.
+    /// The response carries `approval_required: true` + empty tokens
+    /// (same shape the tenant-hint `login()` path emits); the caller
+    /// propagates it up so the SPA prompts for the code.
     ///
     /// Wired into `authenticate_identity_first` for the auto-scope
     /// branch (single-membership case). The multi-membership picker
@@ -4417,15 +4417,15 @@ impl AuthService {
         }
     }
 
-    /// MAPPS-492: complete a `needs_selection` login. Consumes an
+    /// complete a `needs_selection` login. Consumes an
     /// identity token minted by `authenticate_identity_first`, verifies
     /// the caller has a membership in the chosen tenant, and returns a
     /// full scoped session.
     ///
     /// Errors:
-    /// - `Unauthorized` on token decode failure, wrong `typ`, or expiry.
-    /// - `NotFound` when the identity holds no active membership in
-    ///   `tenant_id`.
+    /// `Unauthorized` on token decode failure, wrong `typ`, or expiry.
+    /// `NotFound` when the identity holds no active membership in
+    /// `tenant_id`.
     // SPEC-5.98: decode identity token, MembershipRepo::find; missing/not-active -> NotFound; delegate to mint_session_for_membership.
     pub async fn select_tenant_for_identity(
         &self,
@@ -4454,7 +4454,7 @@ impl AuthService {
             .await
     }
 
-    /// Get all active sessions for a user. PMS-260: scoped to the caller's
+    /// Get all active sessions for a user. scoped to the caller's
     /// tenant as well as the user so a `user_id` that exists under more than
     /// one tenant cannot enumerate sessions outside the caller's tenant.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -4511,7 +4511,7 @@ impl AuthService {
     #[tracing::instrument(skip_all)]
     // SPEC-5.73: DELETE WHERE id AND user_id on migrator pool; silent no-op when absent.
     pub async fn delete_session(&self, user_id: Uuid, session_id: Uuid) -> AppResult<()> {
-        // SAFETY (PMS-285): self-service delete of one session by its primary key
+        // SAFETY: self-service delete of one session by its primary key
         // plus owning `user_id`; the handler does not thread the tenant here, so
         // it runs on the migrator pool. The `id` + `user_id` predicate confines
         // it to the caller's own session row. `user_sessions` is RLS-covered, so
@@ -4526,7 +4526,7 @@ impl AuthService {
     }
 }
 
-/// PMS-777: the caller of a bunyip-issued token, resolved in one statement by
+/// the caller of a bunyip-issued token, resolved in one statement by
 /// [`AuthService::find_bunyip_principal`].
 #[cfg(feature = "server")]
 pub struct BunyipPrincipal {
@@ -4582,17 +4582,17 @@ struct UserRow {
     settings: serde_json::Value,
     created_at: chrono::DateTime<Utc>,
     updated_at: chrono::DateTime<Utc>,
-    // PMS-681: only `get_user_by_id` (the per-request auth load) selects this;
+    // only `get_user_by_id` (the per-request auth load) selects this;
     // the other UserRow queries omit it, so `#[sqlx(default)]` maps it to None
     // there - those paths never read it.
     #[sqlx(default)]
     password_changed_at: Option<chrono::DateTime<Utc>>,
     profile_completed_at: Option<chrono::DateTime<Utc>>,
-    // PMS-413: the owning tenant's own-company id, pulled in by a correlated
+    // the owning tenant's own-company id, pulled in by a correlated
     // subquery against `tenants` in each user-load query (tenant-scoped, not a
     // `users` column).
     own_company_id: Option<Uuid>,
-    // PMS-791 / MAPPS-462: the owning tenant's `kind` column, pulled in by
+    // the owning tenant's `kind` column, pulled in by
     // the same correlated-subquery pattern. `#[sqlx(default)]` so the JIT
     // placement path in middleware (which constructs a UserRow from claims,
     // not a live SELECT) does not have to know about this column.
@@ -4676,7 +4676,7 @@ struct ApiKeyRow {
 #[cfg(feature = "server")]
 impl From<ApiKeyRow> for crate::modules::auth::models::ApiKeyResponse {
     fn from(row: ApiKeyRow) -> Self {
-        // Stored as JSONB; tolerate either ["scope1", ...] or other
+        // Stored as JSONB; tolerate either ["scope1",...] or other
         // shapes by falling back to `["*"]` rather than 500ing on a
         // hand-edited DB.
         let scopes = match row.scopes {
@@ -4710,7 +4710,7 @@ struct SessionRow {
     created_at: chrono::DateTime<Utc>,
 }
 
-/// PMS-502: exponential-backoff lockout schedule for failed second-factor
+/// exponential-backoff lockout schedule for failed second-factor
 /// codes. Mirrors the portal-login schedule
 /// (`portal::service::lockout_until`) but is STRICTER: a TOTP code is
 /// machine-generated, so it has none of the legitimate fat-finger budget a
@@ -4718,16 +4718,16 @@ struct SessionRow {
 ///
 /// | failed_count | lock window |
 /// |--------------|-------------|
-/// | 1..=2        | none        |
-/// | 3            | 30s         |
-/// | 4            | 60s         |
-/// | 5            | 120s        |
-/// | ...          | ...         |
-/// | 10+          | 3600s (cap) |
+/// | 1..=2 | none |
+/// | 3 | 30s |
+/// | 4 | 60s |
+/// | 5 | 120s |
+/// |... |... |
+/// | 10+ | 3600s (cap) |
 ///
 /// Returns `None` while under the threshold (no lockout yet).
 ///
-/// PMS-693: `pub` so the DB-backed parity test can pin
+/// `pub` so the DB-backed parity test can pin
 /// [`mfa_lock_seconds_sql`], the SQL twin that `register_failed_mfa` runs,
 /// against this Rust definition of the schedule.
 #[cfg(feature = "server")]
@@ -4758,7 +4758,7 @@ pub fn mfa_lockout_until(
     Some(now + Duration::seconds(secs))
 }
 
-/// PMS-693: SQL twin of [`mfa_lockout_until`], as an expression yielding the
+/// SQL twin of [`mfa_lockout_until`], as an expression yielding the
 /// lock window in seconds (NULL under the threshold) for the post-increment
 /// failure count `count_expr`. `register_failed_mfa` needs the schedule
 /// evaluated inside its `UPDATE` so the window is derived from the counter
@@ -4807,7 +4807,7 @@ fn recovery_code_hex_hash(code: &str) -> String {
 pub const UNRESOLVED_EMAIL_DOMAIN: &str = "unresolved.invalid";
 
 /// Whether `email` is mokosh's own JIT placeholder rather than a real address
-/// (PMS-635). Used to decide when a mirrored user row still needs repairing.
+///. Used to decide when a mirrored user row still needs repairing.
 pub fn is_unresolved_placeholder_email(email: &str) -> bool {
     email
         .rsplit_once('@')
@@ -4835,7 +4835,7 @@ pub fn is_unresolved_placeholder_email(email: &str) -> bool {
 /// The fallback name is meant to be a clearly-placeholder string the
 /// user is expected to overwrite from the profile screen.
 /// The `(first, last)` this helper returns when it could not derive anything
-/// real. PMS-743 reads it so tenant naming can tell "derived from the user"
+/// real. reads it so tenant naming can tell "derived from the user"
 /// from "gave up", rather than naming a tenant after the placeholder.
 #[cfg(feature = "server")]
 pub(crate) const SYNTHETIC_NAME_FALLBACK: (&str, &str) = ("Mokosh", "User");
@@ -4896,17 +4896,17 @@ use crate::utils::login_location::{login_location_decision, LoginLocationDecisio
 mod tests {
     use super::*;
 
-    /// PMS-904: the predicate the three gated mail sites consult.
+    /// the predicate the three gated mail sites consult.
     ///
     /// Covered here rather than only through the two integration tests because
     /// the third site, the new-login-location alert, cannot be reached in the
     /// test suite at all: `check_login_location` returns immediately with no
     /// IP2Location DB configured, and the harness configures none. Its gate is
     /// this predicate, so this is the level at which it is testable.
-    /// PMS-904 / PMS-905: the predicate every gated site consults, over all
+    /// the predicate every gated site consults, over all
     /// four configurations.
     ///
-    /// A truth table rather than the two cases PMS-904 needed, because PMS-905
+    /// A truth table rather than the two cases needed, because
     /// made the condition a conjunction and the interesting cell is the one
     /// neither issue's happy path visits: `saas` with no verifier, where the
     /// local path must stay open because it is the only one the instance has.
@@ -5005,7 +5005,7 @@ mod tests {
         assert_eq!(secret, "a.b.c");
     }
 
-    // ── mfa_lockout_until (PMS-502) ────────────────────────────────────────
+    // ── mfa_lockout_until ────────────────────────────────────────
 
     #[test]
     fn mfa_no_lockout_under_threshold() {
@@ -5054,12 +5054,12 @@ mod tests {
         );
     }
 
-    /// PMS-693: the persistent attempt counters must never go back to being
+    /// the persistent attempt counters must never go back to being
     /// computed from a value read in an earlier transaction. Fail if any
     /// counter write assigns a bind placeholder instead of incrementing the
     /// column, or if either `register_failed_*` regrows a count parameter.
     #[test]
-    // SPEC-5.99: source-scan refuses banned stale-read shapes or pre-PMS-693 helper signatures.
+    // SPEC-5.99: source-scan refuses banned stale-read shapes or legacy helper signatures.
     fn attempt_counters_are_incremented_in_sql() {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         // mokosh-contact-login prompt 001: portal/service.rs retired.
@@ -5091,7 +5091,7 @@ mod tests {
         );
     }
 
-    /// PMS-635: the predicate that decides whether a mirrored row still needs
+    /// the predicate that decides whether a mirrored row still needs
     /// its address repaired. It must match the JIT placeholder (in any case)
     /// and nothing that could be a real, routable address.
     #[test]
@@ -5154,7 +5154,7 @@ mod tests {
         assert_eq!(last, "Last");
     }
 
-    // PMS-657: None -> Record / same -> Unchanged / differ -> Alert decides
+    // None -> Record / same -> Unchanged / differ -> Alert decides
     // whether a login sends the new-location email.
     #[test]
     // SPEC-5.57: None->Record / equal->Unchanged / differ->Alert (first geolocatable login records silently).
@@ -5173,11 +5173,11 @@ mod tests {
         );
     }
 
-    // PMS-657's non-public-IP coverage moved with the predicate itself in
-    // PMS-805: see `crate::utils::net::tests::non_public_ip_detection`.
+    // that ticket's non-public-IP coverage moved with the predicate itself in
+    // see `crate::utils::net::tests::non_public_ip_detection`.
 }
 
-/// PMS-1120: the mirror is one way, and the source is what keeps it that way.
+/// the mirror is one way, and the source is what keeps it that way.
 #[cfg(test)]
 mod mirror_direction {
     /// Every `UPDATE identities` in `src/` either writes only columns the

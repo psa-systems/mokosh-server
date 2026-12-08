@@ -1,11 +1,11 @@
-//! PMS-731: form definition / field / submission service.
+//! Form definition / field / submission service.
 //!
-//! PMS-683 posture: every query runs inside `Database::begin_with_tenant`,
+//! Tenant posture: every query runs inside `Database::begin_with_tenant`,
 //! which sets the `app.current_tenant` GUC transaction-locally, so the three
 //! tables added by migration 100 are safe under their fail-closed
 //! `tenant_isolation` policies. There is no pre-auth path here: the public
-//! magic-link submission arrives with PMS-730, and that path will resolve a
-//! tenant from its token before calling in.
+//! magic-link submission arrives through the request-link half, and that
+//! path will resolve a tenant from its token before calling in.
 
 use chrono::{DateTime, Utc};
 use sqlx::FromRow;
@@ -111,25 +111,25 @@ const FIELD_SELECT: &str = "
 
 #[derive(Clone)]
 pub struct FormsService {
-    // `pub(super)` so the PMS-730 request-link half in `super::request_links`
+    // `pub(super)` so the request-link half in `super::request_links`
     // can reach them: field privacy is module-scoped, and that is a sibling
     // module rather than a descendant of this one.
     pub(super) db: Database,
-    /// Queues the request-link email (PMS-730). `None` in the tests and in
+    /// Queues the request-link email. `None` in the tests and in
     /// any build with no dispatcher wired, where the token is still persisted
     /// so the link can be resent.
     pub(super) notifications: Option<crate::modules::notifications::NotificationsService>,
-    /// Turns a submission into a ticket (PMS-730). `None` on the
+    /// Turns a submission into a ticket. `None` on the
     /// definition-only surface, where submissions are stored but not converted.
     pub(super) tickets: Option<crate::modules::tickets::TicketService>,
-    /// PMS-748: where a client reports an unwanted request-form email.
+    /// Where a client reports an unwanted request-form email.
     ///
     /// A per-deployment fact (`ABUSE_CONTACT_EMAIL`), not a per-tenant one:
     /// the point of an abuse channel is that it does NOT reach the sender.
     /// `None` when unconfigured, and the email then carries no such line at
     /// all, because a report-abuse link that goes nowhere is worse than none.
     pub(super) abuse_contact_email: Option<String>,
-    /// MAPPS-429: this deployment's own public base URL, used to make the
+    /// This deployment's own public base URL, used to make the
     /// tenant logo absolute for a mail client. `None` omits the logo: a
     /// relative `src` in an email is a broken image, so a missing base means no
     /// image rather than a broken one.
@@ -147,7 +147,7 @@ impl FormsService {
         }
     }
 
-    /// Wire the PMS-730 request-link flow: emailing a client their link needs
+    /// Wire the request-link flow: emailing a client their link needs
     /// the dispatcher, and converting their submission needs the ticket
     /// service.
     pub fn with_request_links(
@@ -164,14 +164,14 @@ impl FormsService {
         }
     }
 
-    /// PMS-748: the address a client can report an unwanted request-form email
+    /// The address a client can report an unwanted request-form email
     /// to. Left unset, the email carries no abuse line.
     pub fn with_abuse_contact(mut self, email: Option<String>) -> Self {
         self.abuse_contact_email = email.filter(|e| !e.trim().is_empty());
         self
     }
 
-    /// MAPPS-429: the public base URL of this deployment's API, so an emailed
+    /// The public base URL of this deployment's API, so an emailed
     /// logo has an absolute `src`. Left unset, the email carries no logo.
     pub fn with_public_api_base(mut self, base: Option<String>) -> Self {
         self.public_api_base = base.filter(|b| !b.trim().is_empty());
@@ -391,12 +391,12 @@ impl FormsService {
         self.get(tenant_id, id).await
     }
 
-    // PMS-840: no `delete` and no agent-side `submit`. Their routes were
+    // No `delete` and no agent-side `submit`. Their routes were
     // retired as unconsumed, `is_active` is how an operator stops collecting,
     // and `submit_via_request_link` is now the only writer of
     // `form_submissions`.
 
-    /// PMS-729 phase 2 §7 slice B / I8: list every portal-visible active
+    /// List every portal-visible active
     /// form for a tenant. `portal_visible = TRUE AND is_active = TRUE`;
     /// a retired form or one flagged internal-only stays out of the
     /// picker.
@@ -435,7 +435,7 @@ impl FormsService {
             .collect())
     }
 
-    /// PMS-729 phase 2 §7 slice B / I8: fetch the client-facing view of
+    /// Fetch the client-facing view of
     /// one portal-visible form. Retired / non-portal forms surface as
     /// 404 so the endpoint cannot be used to enumerate internal forms.
     pub async fn get_portal_form(
@@ -470,7 +470,7 @@ impl FormsService {
         // just `get(...)` re-wrapped for the token flow, so we reuse
         // `get` directly here).
         let def = self.get(tenant_id, form_id).await?;
-        // MAPPS-429 + PMS-748: the wire shape needs tenant name / contact /
+        // The wire shape needs tenant name / contact /
         // logo. The portal SPA already carries branding from `/portal/host`
         // so it never renders these three fields, but the shared type
         // requires them; load the org identity the same way the magic-link
@@ -483,7 +483,7 @@ impl FormsService {
         Ok(super::models::PublicFormResponse {
             // SPEC-7.308: people and person_number are always 1 on the portal path,
             // since a portal form is filled in by one signed-in contact exactly once.
-            // PMS-737: multi-person is a property of a request LINK. A portal
+            // Multi-person is a property of a request LINK. A portal
             // form is filled in by one signed-in contact, once.
             people: 1,
             person_number: 1,
@@ -623,7 +623,7 @@ fn check_field_set(fields: &[CreateFormFieldRequest]) -> AppResult<()> {
         }
         // SPEC-7.220: a field_type that resolves to FieldType::Unknown is rejected at
         // write time with code "unknown_field_type".
-        // PMS-898: refuse a field type this build cannot name. The catch-all
+        // Refuse a field type this build cannot name. The catch-all
         // exists so a READER older than a type still renders the form; storing
         // one would leave a field this server cannot validate and a column
         // value its CHECK constraint would reject anyway.
@@ -669,7 +669,7 @@ fn check_field_set(fields: &[CreateFormFieldRequest]) -> AppResult<()> {
 
 /// The parts of a field the rule checker needs. The type matters as much as
 /// the name: it is what bounds the values `equals` can usefully be compared
-/// against (PMS-842).
+/// against.
 struct RuleField {
     name: String,
     field_type: FieldType,
@@ -695,7 +695,7 @@ fn check_rules(rules: &[FormRule], fields: &[CreateFormFieldRequest]) -> AppResu
 fn check_rules_against_fields(rules: &[FormRule], known: &[RuleField]) -> AppResult<()> {
     let mut errors = Vec::new();
     for (i, rule) in rules.iter().enumerate() {
-        // PMS-898: refuse a rule kind this build cannot name. Storing one
+        // Refuse a rule kind this build cannot name. Storing one
         // would persist a rule the server can never enforce, and the client
         // would render a form whose constraints exist only in the payload that
         // created it. The read path ignores an unknown rule instead; only
@@ -814,7 +814,7 @@ mod tests {
         }
     }
 
-    /// PMS-842: a boolean condition only ever answers `true` or `false`, so an
+    /// A boolean condition only ever answers `true` or `false`, so an
     /// `equals` outside that pair is a rule that can never fire and is refused
     /// at authoring time rather than stored inert.
     #[test]
