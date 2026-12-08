@@ -1,4 +1,4 @@
-//! PMS-489: self-provision the split DB roles at server startup.
+//! Self-provision the split DB roles at server startup.
 //!
 //! This supersedes the two divergent mechanisms it replaces - the dev
 //! `scripts/pg-init.sh` initdb script and the prod `mokosh-bootstrap
@@ -66,12 +66,12 @@ pub async fn provision_roles(migrator_url: &str) -> AppResult<()> {
     // exist" on migration 207's closing GRANT because the fast path had
     // returned early on migrator-can-connect alone. The migrator being there
     // does not imply the app role is - a database provisioned before the
-    // PMS-489 split, or one where the app role was manually dropped, leaves
+    // role split, or one where the app role was manually dropped, leaves
     // the migrator functional while every future GRANT to mokosh_app fails.
     // Checking both here catches that state before migrations run and
     // routes it to the full provision path, which needs
     // MOKOSH_ADMIN_DATABASE_URL to recreate what is missing.
-    // PMS-1153: the messages below say what happened, not what was assumed.
+    // The messages below say what happened, not what was assumed.
     // `DATABASE_URL` is not necessarily `mokosh_migrator` - staging connected
     // as a single role of its own - so no line claims the migrator connected,
     // and the probe logs which role actually did.
@@ -89,7 +89,7 @@ pub async fn provision_roles(migrator_url: &str) -> AppResult<()> {
         RolesProbe::AppPasswordMismatch => {
             // Falls through to the provision path for its `ALTER ROLE
             // mokosh_app ... PASSWORD`, so the reconciliation is an existing
-            // statement rather than a new one. PMS-1469: only the app half of
+            // statement rather than a new one. Only the app half of
             // the statement list runs, because this probe answer is itself
             // proof that the credential in `DATABASE_URL` works, and rewriting
             // `mokosh_migrator`'s password from a drifted
@@ -116,7 +116,7 @@ pub async fn provision_roles(migrator_url: &str) -> AppResult<()> {
     };
 
     let app_password = require_env(APP_PASSWORD_VAR)?;
-    // PMS-1469: required only when the migrator's statements are going to run,
+    // Required only when the migrator's statements are going to run,
     // through the same predicate that decides whether to emit them, so the two
     // cannot drift apart. Reconciling mokosh_app's password must not fail a
     // boot over a variable it has no use for.
@@ -126,9 +126,9 @@ pub async fn provision_roles(migrator_url: &str) -> AppResult<()> {
         None
     };
 
-    // PMS-1153 applies to this line as much as to the error messages below:
-    // the old wording claimed the migrator could not connect, which is false
-    // in two of the three states that reach here.
+    // Say what happened, not what was assumed, on this line as much as in
+    // the error messages below: the old wording claimed the migrator could
+    // not connect, which is false in two of the three states that reach here.
     match probe {
         RolesProbe::AppPasswordMismatch => tracing::info!(
             "reconciling mokosh_app from {APP_PASSWORD_VAR} via {ADMIN_DATABASE_URL_VAR}; \
@@ -183,7 +183,7 @@ pub async fn provision_roles(migrator_url: &str) -> AppResult<()> {
     pool.close().await;
 
     match probe {
-        // PMS-1469: say what ran. A line claiming both roles were provisioned
+        // Say what ran. A line claiming both roles were provisioned
         // is how a reader concludes the migrator's password was rewritten and
         // goes looking for the wrong cause when the next boot fails.
         RolesProbe::AppPasswordMismatch => tracing::info!(
@@ -202,7 +202,7 @@ pub async fn provision_roles(migrator_url: &str) -> AppResult<()> {
 ///
 /// [`RoleNames::FIXED`] is what every boot uses, and the module header's "the
 /// role names are fixed identifiers (no injection surface)" still describes
-/// production. They are parameterised only so PMS-1469's regression test can
+/// production. They are parameterised only so the role-reconcile regression test can
 /// run the REAL statement list against throwaway roles: Postgres roles are
 /// cluster-wide while a test database is not, so a test that ran
 /// `ALTER ROLE mokosh_app ... PASSWORD` would change the password under every
@@ -232,7 +232,7 @@ impl<'a> RoleNames<'a> {
 // SPEC-2.160
 /// Does this probe outcome call for the migrator half of the statement list?
 ///
-/// The one place the PMS-1469 decision is made: `provision_roles` reads
+/// The one place the migrator-vs-app-only decision is made: `provision_roles` reads
 /// `MOKOSH_MIGRATOR_PASSWORD` only when this says yes, and
 /// [`provision_statements`] emits those statements only when it says yes. Two
 /// copies of this test would be two things to keep in step.
@@ -243,7 +243,7 @@ fn needs_migrator_statements(probe: &RolesProbe) -> bool {
 // SPEC-2.161
 /// The migrator's own role and privileges.
 ///
-/// PMS-1469 is about the second statement here. `ALTER ROLE ... PASSWORD`
+/// The second statement here is the delicate one. `ALTER ROLE ... PASSWORD`
 /// overwrites whatever password the role holds with the configured one, and
 /// `MOKOSH_MIGRATOR_PASSWORD` is a separately settable production secret that
 /// can drift from the password actually embedded in `DATABASE_URL`. Running it
@@ -276,13 +276,13 @@ fn migrator_statements(names: RoleNames<'_>, migrator_password: &str, db: &str) 
 /// exist: `FOR ROLE <migrator>` is 42704 without the migrator, and the grantee
 /// is 42704 without the app role, so it runs after both halves above. Getting
 /// that order wrong is not theoretical, it is what the first cut of the
-/// PMS-1469 split did: with these statements still inside
+/// migrator/app split did: with these statements still inside
 /// `migrator_statements`, a first boot ran them before `CREATE ROLE
 /// mokosh_app` and failed on a database that provisions cleanly today.
 ///
 /// Skipped with the migrator half, because the statement names the migrator. A
 /// deployment in the mismatch state has already provisioned once, so these are
-/// in place; and since PMS-1265 a migration grants each new table to
+/// in place; and since the schema-grant rule a migration grants each new table to
 /// `mokosh_app` in the same file, so skipping them strands nothing.
 fn default_privilege_statements(names: RoleNames<'_>) -> Vec<String> {
     let role = quote_ident(names.migrator);
@@ -333,7 +333,7 @@ fn app_statements(names: RoleNames<'_>, app_password: &str, db: &str) -> Vec<Str
 /// existing one. `migrator_password` is `None` when the caller did not need to
 /// read it; passing `None` for a probe that DOES need it is refused here rather
 /// than silently dropping half the list, because a provisioning pass that
-/// quietly skips the migrator on a first boot is the PMS-1469 defect with the
+/// quietly skips the migrator on a first boot is the migrator-half defect with the
 /// roles reversed.
 ///
 /// `pub` for the reason `app_login_with` is: the test that matters drives real
@@ -374,10 +374,10 @@ pub fn provision_statements(
 /// is the first-boot state, or a deployment that has never provisioned the
 /// split roles.
 ///
-/// PMS-1163: `MigratorConnectsAppMissing` also fires when the `mokosh_app`
+/// `MigratorConnectsAppMissing` also fires when the `mokosh_app`
 /// row exists but is `NOLOGIN`. That is what staging landed in after
-/// PMS-1152 hand-created the role to unblock migration 207's GRANT: the
-/// row was present so the pre-PMS-1163 probe returned `BothExist` and the
+/// an operator hand-created the role to unblock migration 207's GRANT: the
+/// row was present so the earlier probe returned `BothExist` and the
 /// fast path skipped the `ALTER ROLE ... LOGIN ... PASSWORD` at line 133,
 /// leaving the app pool unable to authenticate on the very next boot step.
 /// Falling through when `rolcanlogin` is false routes to the full provision
@@ -386,7 +386,7 @@ pub fn provision_statements(
 pub enum RolesProbe {
     BothExist,
     MigratorConnectsAppMissing,
-    /// PMS-1423: `mokosh_app` exists and can log in, but not with the password
+    /// `mokosh_app` exists and can log in, but not with the password
     /// this deployment is configured to use.
     ///
     /// Invisible to every earlier probe, because all of them ask the MIGRATOR
@@ -413,7 +413,7 @@ async fn roles_probe(migrator_url: &str) -> RolesProbe {
         }
     };
 
-    // PMS-1153: say which role DATABASE_URL actually logged in as. Staging's
+    // Say which role DATABASE_URL actually logged in as. Staging's
     // was a single role of its own, and the boot log used to name
     // `mokosh_migrator` regardless. Best-effort: a probe that cannot read
     // `current_user` still goes on to answer the question it exists for.
@@ -426,7 +426,7 @@ async fn roles_probe(migrator_url: &str) -> RolesProbe {
 
     // pg_roles is a public view of pg_authid: readable by every logged-in
     // role without extra grants, so the migrator can answer this without
-    // needing admin credentials. PMS-1163: the predicate carries
+    // needing admin credentials. The predicate carries
     // `rolcanlogin = TRUE` alongside the name check so a hand-created
     // NOLOGIN mokosh_app falls through to the full provision path (whose
     // ALTER ROLE reconciles both attributes and the stored password with
@@ -448,7 +448,7 @@ async fn roles_probe(migrator_url: &str) -> RolesProbe {
     pool.close().await;
 
     if app_can_login {
-        // PMS-1423: `pg_roles` says the role can log in. It does NOT say it can
+        // `pg_roles` says the role can log in. It does NOT say it can
         // log in with OUR password, and nothing before this ever asked. So ask,
         // once, with the credential the request pool is about to use.
         match app_password_matches().await {
@@ -467,7 +467,7 @@ async fn roles_probe(migrator_url: &str) -> RolesProbe {
     }
 }
 
-/// What one authentication attempt as `mokosh_app` told us (PMS-1423).
+/// What one authentication attempt as `mokosh_app` told us.
 #[derive(Debug, PartialEq, Eq)]
 pub enum AppLogin {
     /// `MOKOSH_APP_DATABASE_URL` is unset, so the request pool shares
@@ -512,7 +512,7 @@ async fn app_password_matches() -> AppLogin {
 /// / `resolve` split in `config` and `app_secrets` is the same shape.
 ///
 /// `pub` rather than `pub(crate)` for the reason `AppSecrets::with_provider` is
-/// (PMS-1441): the test that matters here drives a REAL Postgres role, so it is
+/// The test that matters here drives a REAL Postgres role, so it is
 /// an integration test, and an integration test links the library compiled
 /// without `cfg(test)`. The startup path does not call this directly; it goes
 /// through [`app_password_matches`].
@@ -549,17 +549,17 @@ pub async fn app_login_with(url: &str) -> AppLogin {
 }
 
 // SPEC-2.158
-/// PMS-1153: the error when role provisioning is needed and
+/// The error when role provisioning is needed and
 /// `MOKOSH_ADMIN_DATABASE_URL` is unset, told truthfully for each state.
 ///
 /// Before this there was one message for both, and it said "mokosh_migrator
 /// cannot connect" - true on first boot, and false in exactly the state
 /// staging reached in September 2026, where `DATABASE_URL` connected fine and
-/// `mokosh_app` was the thing missing (and, after PMS-1163, present but
+/// `mokosh_app` was the thing missing (and, after the NOLOGIN probe, present but
 /// `NOLOGIN`). An operator told the wrong problem fixes the wrong thing.
 fn admin_unset_message(probe: &RolesProbe) -> String {
     match probe {
-        // PMS-1423: a wrong password is not a missing role, and telling an
+        // A wrong password is not a missing role, and telling an
         // operator to create `mokosh_app` when it already exists sends them to
         // check the one thing that is fine. This names the two variables whose
         // disagreement caused it.
@@ -617,7 +617,7 @@ mod tests {
         assert_eq!(sql_quote("'; DROP ROLE --"), "'''; DROP ROLE --'");
     }
 
-    /// PMS-1153: the admin-unset error tells the truth for each probe state.
+    /// The admin-unset error tells the truth for each probe state.
     /// The state where DATABASE_URL connected used to be told it had not,
     /// which is exactly the state staging reached.
     #[test]
@@ -637,7 +637,7 @@ mod tests {
             "{first_boot}"
         );
 
-        // PMS-1423: the third state. A wrong password is not a missing role,
+        // The third state. A wrong password is not a missing role,
         // and the message that says "mokosh_app is missing" sends an operator
         // to check the one thing that is fine. It has to name both variables
         // whose disagreement caused it, because fixing either one resolves it
@@ -649,7 +649,8 @@ mod tests {
         );
         assert!(
             !mismatch.contains("missing") && !mismatch.contains("cannot connect"),
-            "the role is present and connectable; saying otherwise is the PMS-1153 mistake \
+            "the role is present and connectable; saying otherwise is the \
+             say-what-happened mistake \
              again: {mismatch}"
         );
         for other in [
@@ -669,7 +670,7 @@ mod tests {
         assert_eq!(quote_ident("we\"ird"), "\"we\"\"ird\"");
     }
 
-    /// PMS-1265: a migration that creates a table grants it to `mokosh_app`
+    /// A migration that creates a table grants it to `mokosh_app`
     /// in the same file.
     ///
     /// The provisioner only reaches the app role for tables `mokosh_migrator`
@@ -708,7 +709,7 @@ mod tests {
                 .join("\n");
             // Prepend a sentinel newline so a statement at the very start
             // of the file still splits on the newline-anchored patterns
-            // below (PMS-1208 regression: a table name containing the
+            // below (regression where a table name containing the
             // substring `_grant_` ate the naive `.split("grant")` from
             // both sides and left the real GRANT statement unmatched;
             // the fix is to split on word-bounded "\ngrant" so the
@@ -751,7 +752,7 @@ mod tests {
         );
         assert!(
             offenders.is_empty(),
-            "these migrations create a table without `GRANT SELECT, INSERT, UPDATE, DELETE ON <table> TO mokosh_app;` in the same file, so a deployment whose migrations run as another owner cannot read it (PMS-1265):\n{}",
+            "these migrations create a table without `GRANT SELECT, INSERT, UPDATE, DELETE ON <table> TO mokosh_app;` in the same file, so a deployment whose migrations run as another owner cannot read it:\n{}",
             offenders.join("\n")
         );
     }
@@ -849,7 +850,7 @@ mod pms_1469_tests {
     /// `MOKOSH_MIGRATOR_PASSWORD` is required exactly when it is used.
     ///
     /// Both directions matter. Requiring it on the app-password path is the
-    /// defect PMS-1469 is about, one layer up: a deployment that has dropped
+    /// defect this guards against, one layer up: a deployment that has dropped
     /// the variable would fail the boot that was going to heal it. And NOT
     /// requiring it on a first boot would silently provision half the roles,
     /// which is the same defect with the roles swapped.
