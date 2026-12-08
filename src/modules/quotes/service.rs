@@ -1924,7 +1924,7 @@ impl TryFrom<QuoteLineRow> for QuoteLineResponse {
                 "quote_lines.line_type is not one of the known values; refusing the read"
             );
             AppError::Internal(format!(
-                "quote line {} has an unknown stored line_type {:?}",
+                "quote line {} has an unknown stored line_type {}",
                 r.id, r.line_type
             ))
         })?;
@@ -1989,7 +1989,7 @@ impl QuoteRow {
                 "quotes.status is not one of the known values on row-to-response; refusing the read"
             );
             AppError::Internal(format!(
-                "quote {} has an unknown stored status {:?}",
+                "quote {} has an unknown stored status {}",
                 r.id, r.status
             ))
         })?;
