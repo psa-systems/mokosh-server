@@ -1,7 +1,7 @@
-//! The one shared rule for an optional numeric / boolean configuration value
-//! (PMS-1577): unset or blank means the caller's documented default, and set
-//! but unparseable (or, for [`parse_positive`], set but non-positive) is a
-//! boot error naming the variable and the raw value it was set to.
+//! The one shared rule for an optional numeric / boolean configuration value:
+//! unset or blank means the caller's documented default, and set but
+//! unparseable (or, for [`parse_positive`], set but non-positive) is a boot
+//! error naming the variable and the raw value it was set to.
 //!
 //! Before this module each of these sites parsed its own raw string and fell
 //! back to its default with `.ok()` / `.unwrap_or(..)` on a parse failure, so
@@ -46,7 +46,7 @@ where
 /// `seed::service::shared_landing_tenant`) rather than through
 /// [`crate::config::AppConfig`]: a set-but-unparseable value must still fail
 /// startup naming the key and value, not wait for the first per-call read to
-/// quietly resolve to that accessor's own fallback (PMS-1577).
+/// quietly resolve to that accessor's own fallback.
 pub fn check_boot<T>(key: &ConfigKey) -> Result<(), String>
 where
     T: std::str::FromStr,
@@ -57,8 +57,8 @@ where
 
 // SPEC-6.28
 /// Same as [`parse_optional`], additionally rejecting a parsed value that is
-/// not strictly positive (a cap of zero or less is nonsensical, and PMS-1577
-/// refuses to read it as "uncapped" the way an unset value is read).
+/// not strictly positive (a cap of zero or less is nonsensical, and we
+/// refuse to read it as "uncapped" the way an unset value is read).
 pub fn parse_positive<T>(key: &ConfigKey, raw: Option<String>) -> Result<Option<T>, String>
 where
     T: std::str::FromStr + PartialOrd + Default + std::fmt::Display,
