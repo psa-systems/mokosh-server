@@ -803,4 +803,92 @@ async fn evaluate_persists_resolved_default_sla_id(pool: PgPool) {
         Some(default_policy_id),
         "api response must also carry the resolved sla_id"
     );
+
+    // Status-change path: the tenant's default moves to a new policy, then a
+    // status change re-evaluates. The persisted policy stays the one in force.
+    let due_before: (Option<DateTime<Utc>>, Option<DateTime<Utc>>) =
+        sqlx::query_as("SELECT first_response_due, resolution_due FROM tickets WHERE id = $1")
+            .bind(ticket_id)
+            .fetch_one(&pool)
+            .await
+            .expect("read due dates after create");
+    let new_default_id = Uuid::new_v4();
+    sqlx::query("UPDATE sla_policies SET is_default = FALSE WHERE tenant_id = $1")
+        .bind(tenant_id)
+        .execute(&pool)
+        .await
+        .expect("clear old default");
+    sqlx::query(
+        r#"INSERT INTO sla_policies (id, tenant_id, name, is_default)
+           VALUES ($1, $2, 'Replacement Default', TRUE)"#,
+    )
+    .bind(new_default_id)
+    .bind(tenant_id)
+    .execute(&pool)
+    .await
+    .expect("seed new default policy");
+
+    let in_progress_status_id: Uuid = sqlx::query_scalar(
+        "SELECT id FROM ticket_statuses WHERE tenant_id = $1 AND name = 'In Progress'",
+    )
+    .bind(tenant_id)
+    .fetch_one(&pool)
+    .await
+    .expect("seeded In Progress status");
+    let update = UpdateTicketRequest {
+        title: None,
+        description: None,
+        status_id: Some(in_progress_status_id),
+        priority_id: None,
+        type_id: None,
+        category_id: None,
+        queue_id: None,
+        contact_id: None,
+        site_id: None,
+        assigned_to_id: None,
+        team_id: None,
+        contract_id: None,
+        sla_id: None,
+        scheduled_start: None,
+        scheduled_end: None,
+        estimated_hours: None,
+        is_billable: None,
+        billing_status: None,
+        asset_id: None,
+        custom_fields: None,
+        tags: None,
+    };
+    let updated = ticket_service
+        .update_ticket(
+            tenant,
+            ticket_id,
+            admin_id,
+            &update,
+            &AuditCtx::system(tenant_id),
+        )
+        .await
+        .expect("status change");
+
+    let (sla_after, fr_after, res_after): (
+        Option<Uuid>,
+        Option<DateTime<Utc>>,
+        Option<DateTime<Utc>>,
+    ) = sqlx::query_as(
+        "SELECT sla_id, first_response_due, resolution_due FROM tickets WHERE id = $1",
+    )
+    .bind(ticket_id)
+    .fetch_one(&pool)
+    .await
+    .expect("read back after status change");
+    assert_eq!(
+        sla_after,
+        Some(default_policy_id),
+        "status change must keep the policy resolved at create, not drift to the new default"
+    );
+    assert_eq!(updated.sla_id, Some(default_policy_id));
+    assert_eq!(
+        (fr_after, res_after),
+        due_before,
+        "due dates must still come from the persisted policy"
+    );
 }
