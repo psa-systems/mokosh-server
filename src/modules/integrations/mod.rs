@@ -1,4 +1,4 @@
-//! PMS-1310: installed integrations, and what each one is allowed to do.
+//! Installed integrations, and what each one is allowed to do.
 //!
 //! Before this there was no integrations concept: a payment connection, a
 //! contact connection and an RMM connection each got their own table with their
@@ -23,10 +23,10 @@
 //! that owns its connection and the service refuses `connect`, `disconnect` and a
 //! capability change for a provider whose home is elsewhere, naming where it is
 //! configured instead. No row is written for such a provider
-//! at all, so the two tables cannot disagree in the meantime. PMS-1315 flips the
-//! remaining entry and backfills its rows in the same change.
+//! at all, so the two tables cannot disagree in the meantime. A separate
+//! change flips the remaining entry and backfills its rows.
 //!
-//! Stripe and PayPal came over under PMS-1312: `integrations.status` is the home
+//! Stripe and PayPal came over in an earlier change: `integrations.status` is the home
 //! of whether a payment provider is connected, [`connection`] is the one writer
 //! and the one definition of what a serving read selects, and
 //! `payment_gateway_configs.is_active` is a mirror written there and read by
@@ -38,8 +38,8 @@
 //! whose key, webhook secret and per-provider settings are entered on the
 //! payments surface. Either way an operator decides whether they live in Postgres
 //! or in Infisical, `integrations.config` is for non-secret settings, and a
-//! credential in it is a defect: that separation is the reason PMS-1310 waited
-//! for the secrets provider (PMS-1311) to land first.
+//! credential in it is a defect: that separation is the reason this
+//! module waited for the secrets provider to land first.
 //!
 //! The admin page itself is the mokosh-apps half and is its own issue. What this
 //! module serves is everything that page needs: the catalog with a description
