@@ -1,4 +1,4 @@
-# Contact-plane cross-Company scope audit (MAPPS-633)
+# Contact-plane cross-Company scope audit
 
 Every HTTP handler a portal contact (JWT `typ: "contact"`) can reach
 must scope its response to the caller's own `session.company_id`.
@@ -25,7 +25,7 @@ endpoint, extend one of these files.
   the returned row's `company_id != session.company_id` on the detail
   path, OR the endpoint only ever returns the caller's own data.
 - **SCOPED** says which ROWS a contact may read. Which FIELDS is a
-  second question with its own answer (PMS-1061): a dual-plane read
+  second question with its own answer: a dual-plane read
   handler's contact arm answers with the entity's contact projection
   (`ContactContractResponse`, `ContactAssetResponse`,
   `ContactProjectResponse`), never the staff type, because the staff
@@ -54,12 +54,12 @@ endpoint, extend one of these files.
 | POST /auth/logout | `logout` | N/A |
 | GET  /auth/me | `me` | SCOPED (own profile) |
 | PUT  /auth/me | `update_me` | SCOPED (own profile, DB cap re-check) |
-| PUT  /auth/me/password | `change_password` | SCOPED (own row, password re-verified, re-auth budget; PMS-1086) |
-| GET  /auth/me/sessions | `list_sessions` | SCOPED (own `contact_sessions` families; PMS-1085) |
-| DELETE /auth/me/sessions/{id} | `revoke_session` | SCOPED (own family only; foreign id is a silent 204; PMS-1085) |
-| POST /auth/me/mfa/setup | `mfa_setup` | SCOPED (own row, password re-verified; PMS-1063) |
-| POST /auth/me/mfa/enable | `mfa_enable` | SCOPED (own row, password re-verified; PMS-1063) |
-| POST /auth/me/mfa/disable | `mfa_disable` | SCOPED (own row, password + code re-verified; PMS-1063) |
+| PUT  /auth/me/password | `change_password` | SCOPED (own row, password re-verified, re-auth budget) |
+| GET  /auth/me/sessions | `list_sessions` | SCOPED (own `contact_sessions` families) |
+| DELETE /auth/me/sessions/{id} | `revoke_session` | SCOPED (own family only; foreign id is a silent 204) |
+| POST /auth/me/mfa/setup | `mfa_setup` | SCOPED (own row, password re-verified) |
+| POST /auth/me/mfa/enable | `mfa_enable` | SCOPED (own row, password re-verified) |
+| POST /auth/me/mfa/disable | `mfa_disable` | SCOPED (own row, password + code re-verified) |
 | POST /auth/refresh | `refresh` | N/A |
 | POST /auth/reset-password | `reset_password` | N/A |
 | POST /auth/set-password | `set_password` | N/A |
@@ -75,34 +75,34 @@ endpoint, extend one of these files.
 
 | method path | handler | verdict |
 |---|---|---|
-| GET  /approvals/pending | `pending_for_caller` | SCOPED (`pending_for_contact`: `approver_contact_id = session.id`, pending only; PMS-1084) |
-| POST /approvals/{id}/decision | `decide` | SCOPED (`decide_as_contact`: lookup keyed on `approver_contact_id`, foreign id is a 404, decided once; PMS-1084) |
-| GET  /assets | `list_assets` | SCOPED (force-set `filter.company_id`; rows are `ContactAssetResponse`, PMS-1061) |
-| GET  /assets/{id} | `get_asset` | SCOPED (404 on foreign; `ContactAssetResponse`, PMS-1061) |
+| GET  /approvals/pending | `pending_for_caller` | SCOPED (`pending_for_contact`: `approver_contact_id = session.id`, pending only) |
+| POST /approvals/{id}/decision | `decide` | SCOPED (`decide_as_contact`: lookup keyed on `approver_contact_id`, foreign id is a 404, decided once) |
+| GET  /assets | `list_assets` | SCOPED (force-set `filter.company_id`; rows are `ContactAssetResponse`) |
+| GET  /assets/{id} | `get_asset` | SCOPED (404 on foreign; `ContactAssetResponse`) |
 | POST /assets/{id}/report-issue | `report_asset_issue` | SCOPED (portal uses `asset.company_id`) |
-| GET  /contracts | `list_contracts` | SCOPED (rows are `ContactContractResponse`, PMS-1061) |
-| GET  /contracts/{id} | `get_contract` | SCOPED (`ContactContractResponse`, PMS-1061) |
+| GET  /contracts | `list_contracts` | SCOPED (rows are `ContactContractResponse`) |
+| GET  /contracts/{id} | `get_contract` | SCOPED (`ContactContractResponse`) |
 | GET  /invoices | `list_invoices` | SCOPED |
 | GET  /invoices/{id} | `get_invoice` | SCOPED |
-| GET  /invoices/{id}/pdf | `get_invoice_pdf` | SCOPED (cap gate first, then Company-scope 404 on a foreign invoice, then serves the document: PMS-959 stored bytes, else a live render) |
-| GET  /invoices/{id}/payments | `list_invoice_payments` | SCOPED (`invoice_ledger`: `company_id = session.company_id` folded into the invoice lookup, foreign id is the unknown-id 404; customer-safe subset; PMS-1088) |
-| GET  /kb/categories | `list_categories` | SCOPED (`visibility <> 'internal'`; staff keep the module gate, PMS-1082) |
-| GET  /kb/articles | `list_articles` | SCOPED (`list_articles_for_contact`: published AND public or `client_specific` naming `session.company_id`; caller's `status`/`visibility` ignored; rows are `ContactKbArticleResponse`, PMS-1082) |
-| GET  /kb/articles/{id} | `get_article` | SCOPED (`get_portal_article`: 404 on internal, draft, foreign `client_specific` and unknown alike; `ContactKbArticleResponse`, PMS-1082) |
-| GET  /notifications | `list_inbox` | SCOPED (`list_inbox_for_contact`: `notifications.contact_id = session.id`; a staff row hangs off `user_id` and never matches; PMS-1083) |
-| POST /notifications/{id}/read | `mark_read` | SCOPED (`mark_read_for_contact`: UPDATE keyed on `contact_id`, foreign id is a 404; PMS-1083) |
-| GET  /projects | `list_projects` | SCOPED (NULL house projects implicitly excluded; rows are `ContactProjectResponse`, PMS-1061) |
-| GET  /projects/{id} | `get_project` | SCOPED (`ContactProjectResponse`, PMS-1061) |
-| GET  /quotes | `list_quotes` | SCOPED (`list_quotes_for_company`: own company AND issued statuses only, PMS-1060) |
-| GET  /quotes/{id} | `get_quote` | SCOPED (`get_quote_for_company`: 404 on foreign OR un-issued, PMS-1060) |
-| GET  /quotes/{id}/pdf | `get_quote_pdf` | SCOPED (same read as `get_quote`, PMS-1060; 501 body, gates first) |
+| GET  /invoices/{id}/pdf | `get_invoice_pdf` | SCOPED (cap gate first, then Company-scope 404 on a foreign invoice, then serves the document: stored bytes if any, else a live render) |
+| GET  /invoices/{id}/payments | `list_invoice_payments` | SCOPED (`invoice_ledger`: `company_id = session.company_id` folded into the invoice lookup, foreign id is the unknown-id 404; customer-safe subset) |
+| GET  /kb/categories | `list_categories` | SCOPED (`visibility <> 'internal'`; staff keep the module gate) |
+| GET  /kb/articles | `list_articles` | SCOPED (`list_articles_for_contact`: published AND public or `client_specific` naming `session.company_id`; caller's `status`/`visibility` ignored; rows are `ContactKbArticleResponse`) |
+| GET  /kb/articles/{id} | `get_article` | SCOPED (`get_portal_article`: 404 on internal, draft, foreign `client_specific` and unknown alike; `ContactKbArticleResponse`) |
+| GET  /notifications | `list_inbox` | SCOPED (`list_inbox_for_contact`: `notifications.contact_id = session.id`; a staff row hangs off `user_id` and never matches) |
+| POST /notifications/{id}/read | `mark_read` | SCOPED (`mark_read_for_contact`: UPDATE keyed on `contact_id`, foreign id is a 404) |
+| GET  /projects | `list_projects` | SCOPED (NULL house projects implicitly excluded; rows are `ContactProjectResponse`) |
+| GET  /projects/{id} | `get_project` | SCOPED (`ContactProjectResponse`) |
+| GET  /quotes | `list_quotes` | SCOPED (`list_quotes_for_company`: own company AND issued statuses only) |
+| GET  /quotes/{id} | `get_quote` | SCOPED (`get_quote_for_company`: 404 on foreign OR un-issued) |
+| GET  /quotes/{id}/pdf | `get_quote_pdf` | SCOPED (same read as `get_quote`; 501 body, gates first) |
 | POST /quotes/{id}/accept | `accept_quote` | SCOPED |
 | POST /quotes/{id}/decline | `decline_quote` | SCOPED |
 | GET  /tickets | `list_tickets` | SCOPED |
 | POST /tickets | `create_ticket` | SCOPED (portal pins `session.company_id` + `session.id`) |
 | GET  /tickets/{id} | `get_ticket` | SCOPED |
 | PATCH /tickets/{id} | `patch_ticket` | SCOPED + reporter-only |
-| GET  /tickets/{id}/sla | `get_ticket_sla` | SCOPED (`company_id = session.company_id` folded into the read; foreign id is the unknown-id 404; PMS-1087) |
+| GET  /tickets/{id}/sla | `get_ticket_sla` | SCOPED (`company_id = session.company_id` folded into the read; foreign id is the unknown-id 404) |
 | POST /tickets/{id}/approvals/request | `request_approval_on_ticket` | SCOPED |
 | POST /tickets/{id}/attachments | `portal_attach_file` | SCOPED |
 | GET  /tickets/{id}/notes | `get_ticket_notes` | SCOPED (public notes only) |
@@ -126,8 +126,8 @@ recording so the concern retires cleanly:
   writes one hash to more than one contact. If the tester observed a
   "single password" experience, the likely cause is that the browser
   reused the same session across two portal URLs, which is a
-  cross-plane / cross-Company session cache issue (MAPPS-630 fixed
-  the cross-PLANE case; a cross-Company case would be a similar
+  cross-plane / cross-Company session cache issue (an earlier fix
+  addressed the cross-PLANE case; a cross-Company case would be a similar
   session-carryover fix).
 - **Ticket assignment**: an MSP admin who creates a ticket and pins
   its `company_id` to Company A never surfaces that ticket to a
@@ -161,28 +161,28 @@ the scoped read + write paths. Together they assert:
 - A stale JWT that carries a since-revoked cap fails 403 within one
   request (the server DB-loads caps live per prompt 008).
 
-`tests/suites/contact_ticket_sla.rs` (PMS-1087) covers the SLA read: the
+`tests/suites/contact_ticket_sla.rs` covers the SLA read: the
 four states on own tickets, the same shape for staff, a foreign ticket
 indistinguishable from an unknown id, 403 without `tickets:read`.
 
-`tests/suites/contact_approvals.rs` (PMS-1084) covers the approvals a staff
+`tests/suites/contact_approvals.rs` covers the approvals a staff
 user addresses to a contact: the contact lists exactly those, decides
 each once with the contact recorded, a sibling's, a staff role's and an
 unknown id are 404 alike, staff cannot decide a contact's row, and a
 contact without `approvals:decide` is 403.
 
-`tests/suites/contact_notifications.rs` (PMS-1083) covers the inbox: the
+`tests/suites/contact_notifications.rs` covers the inbox: the
 dispatcher writes the contact's `in_app` row (and none for an opted-out
 contact), the list shows the caller's rows and neither a sibling's nor a
 staff user's, mark-read is idempotent and a foreign id is a 404, and a
 contact without `notifications:read` is 403.
 
-`tests/suites/contact_invoice_payments.rs` (PMS-1088) covers the invoice
+`tests/suites/contact_invoice_payments.rs` covers the invoice
 ledger: payments and refunds newest first in the safe subset, an empty
 ledger, the staff shape, a foreign invoice with payments answering the
 unknown-id 404, 403 without `invoices:read`.
 
-`tests/suites/contact_kb.rs` (PMS-1082) covers the three KB reads: the
+`tests/suites/contact_kb.rs` covers the three KB reads: the
 visible slice for a contact with `kb:read`, the identical 404 for an
 internal, draft, foreign or unknown article, the 403 without the
 capability, the trimmed DTO, and the staff arm unchanged behind its
