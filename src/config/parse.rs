@@ -57,8 +57,8 @@ where
 
 // SPEC-6.28
 /// Same as [`parse_optional`], additionally rejecting a parsed value that is
-/// not strictly positive (a cap of zero or less is nonsensical, and we
-/// refuse to read it as "uncapped" the way an unset value is read).
+/// not strictly positive (a cap of zero or less is nonsensical, and this
+/// module refuses to read it as "uncapped" the way an unset value is read).
 pub fn parse_positive<T>(key: &ConfigKey, raw: Option<String>) -> Result<Option<T>, String>
 where
     T: std::str::FromStr + PartialOrd + Default + std::fmt::Display,

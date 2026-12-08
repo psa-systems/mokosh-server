@@ -1,4 +1,4 @@
-//! IP -> country resolution via an IP2Location LITE database (PMS-657).
+//! IP -> country resolution via an IP2Location LITE database.
 //!
 //! Reads the same IP2Location LITE `.BIN` DB the ecosystem already deploys
 //! (`IP2LOCATION_DB_PATH`, e.g. `/data/IP2LOCATION-LITE-DB11.BIN`, as used by
@@ -32,12 +32,11 @@ impl GeoIpService {
     /// The ISO 3166-1 alpha-2 country code for `ip`, or `None` when the IP is not
     /// resolvable (private / reserved / unknown ranges carry no country).
     pub fn country_code(&self, ip: IpAddr) -> Option<String> {
-        // PMS-1657: `.ok()?` used to collapse every error from the
-        // IP2Location crate into "no country" with no trace, so a
-        // "database not loaded" / "offset out of bounds" read exactly
-        // the same as "IP is in a private range". Log the error with
-        // the ip, then still return None so login tracking stays
-        // resilient.
+        // `.ok()?` used to collapse every error from the IP2Location
+        // crate into "no country" with no trace, so a "database not
+        // loaded" / "offset out of bounds" read exactly the same as "IP
+        // is in a private range". Log the error with the ip, then still
+        // return None so login tracking stays resilient.
         let record = match self.db.ip_lookup(ip) {
             Ok(r) => r,
             Err(e) => {
@@ -60,7 +59,7 @@ impl GeoIpService {
 /// Normalize an IP2Location country field into a usable ISO 3166-1 alpha-2 code,
 /// or `None`. IP2Location stores `"-"` (and occasionally a blank) for unknown /
 /// reserved ranges; those are not real countries and must never be treated as a
-/// login-location change (PMS-657).
+/// login-location change.
 // SPEC-4.6: IP2Location's "-" placeholder and blank are "no country", not a code.
 fn normalize_country_code(raw: &str) -> Option<String> {
     let code = raw.trim();
