@@ -109,7 +109,7 @@ uuid = { workspace = true }
 chrono = { workspace = true }
 # IANA timezone database for chrono (business-hours-aware SLA clock,
 # PMS-106). 0.9 tracks chrono 0.4.
-chrono-tz = "0.9"
+chrono-tz = "0.10"
 
 # Password hashing
 argon2 = "0.5"
