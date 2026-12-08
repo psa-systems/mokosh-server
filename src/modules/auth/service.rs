@@ -258,7 +258,7 @@ impl AuthService {
     /// never disagree. The state that would otherwise fall between them is
     /// `saas` with no verifier: mail keyed on the mode alone would suppress the
     /// reset email there while login stayed open, leaving a break-glass path
-    /// nobody could recover a password for - the exact silent dead end 
+    /// nobody could recover a password for - the exact silent dead end
     /// exists to remove.
     fn sends_local_account_email(&self) -> bool {
         !self.local_password_auth_disabled()
@@ -1083,7 +1083,7 @@ impl AuthService {
         // residual half of the defect was filed to close, and it is
         // the half that lets a signed-out bearer read tenant data.
         //
-        // Keyed on `sid` rather than stamped on the user (the shape 
+        // Keyed on `sid` rather than stamped on the user (the shape
         // used for password changes) because a stamp cannot distinguish
         // sessions: signing out of one device would sign the user out of all
         // of them. Refresh reuses the same `sid` rather than rotating it, so a
@@ -3037,7 +3037,7 @@ impl AuthService {
                 // middleware error path knows only the sub, not the tenant, so
                 // there is no `app.current_tenant` GUC to set. Runs on the
                 // migrator pool; `users` is RLS-covered, so on the app pool this
-                // would always read "not tombstoned" (case E) and the 
+                // would always read "not tombstoned" (case E) and the
                 // 410 ACCOUNT_DELETED branch would be dead code.
                 .fetch_optional(self.db.migrator_pool())
                 .await?;
@@ -4078,7 +4078,7 @@ impl AuthService {
         // password changes). Walking memberships is O(N) verifies;
         // Argon2 is ~50ms so a caller with 5 memberships pays
         // ~250ms on identity-first login. Acceptable - the caller
-        // typed a password and expects to wait, and 
+        // typed a password and expects to wait, and
         // auto-picks so the picker case is rare.
         let all_memberships =
             crate::db::identity::MembershipRepo::list_views_for_identity(pool, identity.id, None)
@@ -4906,7 +4906,7 @@ mod tests {
     /// the predicate every gated site consults, over all
     /// four configurations.
     ///
-    /// A truth table rather than the two cases needed, because 
+    /// A truth table rather than the two cases needed, because
     /// made the condition a conjunction and the interesting cell is the one
     /// neither issue's happy path visits: `saas` with no verifier, where the
     /// local path must stay open because it is the only one the instance has.

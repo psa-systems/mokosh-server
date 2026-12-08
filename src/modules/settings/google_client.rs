@@ -410,9 +410,7 @@ mod tests {
                     GovernedSecret::GoogleContactsClientId => {
                         "dummy.apps.googleusercontent.com".to_string()
                     }
-                    GovernedSecret::GoogleContactsClientSecret => {
-                        "GOCSPX-dummy-secret".to_string()
-                    }
+                    GovernedSecret::GoogleContactsClientSecret => "GOCSPX-dummy-secret".to_string(),
                     GovernedSecret::SmtpPassword => "smtp".to_string(),
                     // This fake only exercises the Google pair;
                     // Microsoft's writable surface is a separate
