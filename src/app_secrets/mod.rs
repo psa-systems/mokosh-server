@@ -1,4 +1,4 @@
-//! PMS-988: application-tier secrets, in the Bunyip contract's shape.
+//! Application-tier secrets, in the Bunyip contract's shape.
 //!
 //! Application-tier means the secret belongs to the whole deployment, not to
 //! any tenant: `SMTP_PASSWORD` is what the mailer authenticates the process
@@ -66,7 +66,7 @@ pub use infisical::InfisicalProvider;
 /// one sentence, because that is the sentence a warn log renders verbatim when
 /// nobody holds the value.
 ///
-/// PMS-1430 added the Google client as a PAIR of variants rather than as one
+/// Google-client variants are a PAIR rather than one
 /// variant holding two values, and rather than an id in configuration with only
 /// the secret governed. Both halves are governed so both resolve from the same
 /// provider: an id from one Google project with a secret from another fails at
@@ -80,27 +80,27 @@ pub enum GovernedSecret {
     /// `SMTP_PASSWORD` / `smtp_password` / the `app_secrets` row named
     /// `SMTP_PASSWORD`. The SMTP relay's password.
     SmtpPassword,
-    /// The host's Google OAuth client id (PMS-1430). Not a secret in the sense
+    /// The host's Google OAuth client id. Not a secret in the sense
     /// a password is, and governed anyway: see the enum's note on the pair.
     GoogleContactsClientId,
-    /// The host's Google OAuth client secret (PMS-1430).
+    /// The host's Google OAuth client secret.
     GoogleContactsClientSecret,
-    /// The host's Microsoft 365 OAuth client id (MAPPS-1101). Same posture as
+    /// The host's Microsoft 365 OAuth client id. Same posture as
     /// the Google pair: one deployment-wide Entra ID app registration that
     /// customers consent to, not a per-tenant Azure app.
     MicrosoftContactsClientId,
-    /// The host's Microsoft 365 OAuth client secret (MAPPS-1101).
+    /// The host's Microsoft 365 OAuth client secret.
     MicrosoftContactsClientSecret,
-    /// The host's Xero OAuth client id (MAPPS-1139). Same posture as the
-    /// Google and Microsoft pairs, for PMS-1430's reasons: a tenant-owned
+    /// The host's Xero OAuth client id. Same posture as the
+    /// Google and Microsoft pairs, for the paired-variant reasons: a tenant-owned
     /// app costs the tenant a developer-console walkthrough before they can
     /// issue one invoice, and an app left unverified is capped and warned
     /// about. The deployment registers one verified application and the MSP
     /// presses Connect.
     XeroClientId,
-    /// The host's Xero OAuth client secret (MAPPS-1139).
+    /// The host's Xero OAuth client secret.
     XeroClientSecret,
-    /// The key Xero signs webhook deliveries with (MAPPS-1139).
+    /// The key Xero signs webhook deliveries with.
     ///
     /// Deployment-wide because the webhook subscription belongs to the
     /// application, and the application is the deployment's. One
@@ -108,12 +108,12 @@ pub enum GovernedSecret {
     /// organisation and `integrations.external_organisation_id` says whose
     /// it is.
     XeroWebhookKey,
-    /// The host's QuickBooks Online OAuth client id (MAPPS-1139).
+    /// The host's QuickBooks Online OAuth client id.
     QuickbooksClientId,
-    /// The host's QuickBooks Online OAuth client secret (MAPPS-1139).
+    /// The host's QuickBooks Online OAuth client secret.
     QuickbooksClientSecret,
     /// Intuit's verifier token, the key it signs webhook deliveries with
-    /// (MAPPS-1139). Same posture as [`Self::XeroWebhookKey`]; Intuit just
+    ///. Same posture as [`Self::XeroWebhookKey`]; Intuit just
     /// calls it something else.
     QuickbooksVerifierToken,
 }
@@ -164,7 +164,7 @@ impl GovernedSecret {
     }
 
     /// A NAME to a governed secret, for the operator surfaces that address one
-    /// by name (PMS-1441's `provider-set`).
+    /// by name (the `provider-set` operator command).
     ///
     /// Case-insensitive, because the name is an env-style key an operator
     /// types, and an unrecognised value is a hard error naming the legal ones
@@ -254,7 +254,7 @@ impl std::fmt::Display for GovernedSecret {
 /// the SMTP password" answer from memory without an async hop.
 ///
 /// `set` and `delete` are async because the writable providers reach out over
-/// the wire or into the pool. PMS-1012 added them: the provider-migrate CLI is
+/// the wire or into the pool. The provider-migrate CLI added them: it is
 /// what needs them, and the trait not carrying them is what made an external
 /// migration tool the operator's only option.
 #[async_trait]
@@ -270,7 +270,7 @@ pub trait AppSecretProvider: Send + Sync {
     /// A present-but-empty value is `None`: an empty string is not a secret,
     /// and treating it as present would count a blank compose secret as
     /// held and boot successfully with an unusable password. This is the
-    /// `non_empty` normalisation Bunyip's survey applied (BUNYIP-621), lifted
+    /// `non_empty` normalisation Bunyip's survey applied, lifted
     /// into every provider so every caller agrees on what "present" means.
     fn get(&self, secret: GovernedSecret) -> Option<String>;
 
@@ -288,7 +288,7 @@ pub trait AppSecretProvider: Send + Sync {
         true
     }
 
-    /// PMS-1012: write one governed secret. The default returns
+    /// Write one governed secret. The default returns
     /// `AppError::Configuration` naming the provider, so an existing
     /// implementation that has not been updated for a write path refuses
     /// loudly rather than silently no-oping.
@@ -300,7 +300,7 @@ pub trait AppSecretProvider: Send + Sync {
         )))
     }
 
-    /// PMS-1012: delete one governed secret. Same default posture as
+    /// Delete one governed secret. Same default posture as
     /// [`AppSecretProvider::set`]: a provider that cannot delete refuses the
     /// call, and the caller (the CLI) reports "cannot purge <provider>" with
     /// what an operator would have to do by hand.
@@ -326,7 +326,7 @@ pub enum AppSecretProviderKind {
     Database,
     /// Infisical, via the same client `crate::secrets::infisical` uses.
     Infisical,
-    /// bunyip's host-secrets route (PMS-1537). Read-only, and it serves only
+    /// bunyip's host-secrets route. Read-only, and it serves only
     /// the secrets bunyip holds on the suite's behalf, so it is declared per
     /// secret rather than for the whole process: see
     /// [`AppSecrets::declared_for`].
@@ -390,7 +390,7 @@ impl AppSecretProviderKind {
     }
 
     /// The variables a provider is BUILT from, named in the refusal when a
-    /// declared provider could not be built (PMS-1537).
+    /// declared provider could not be built.
     ///
     /// An operator reading "the bunyip provider could not be built" has to go
     /// and find out which inputs that means; an operator reading the variable
@@ -414,7 +414,7 @@ impl AppSecretProviderKind {
     }
 
     /// The kind's slot in a `Vec<Option<Arc<dyn AppSecretProvider>>>` of
-    /// length [`Self::ALL`]`.len()`. Made `pub(crate)` so the PMS-1012 CLI can
+    /// length [`Self::ALL`]`.len()`. Made `pub(crate)` so the provider-migrate CLI can
     /// index a slot without reimplementing the mapping.
     pub(crate) fn index(self) -> usize {
         match self {
@@ -437,13 +437,13 @@ impl std::fmt::Display for AppSecretProviderKind {
 #[derive(Clone, Copy, Debug)]
 pub struct AppSecretsSelection {
     pub provider: AppSecretProviderKind,
-    /// PMS-1011: whether the hosting profile's default stands or the operator
+    /// Whether the hosting profile's default stands or the operator
     /// overrode it, for the boot record.
     pub source: EnablementSource,
 }
 
 impl AppSecretsSelection {
-    /// Read `APP_SECRET_BACKEND`, this tier's own selector (PMS-1424).
+    /// Read `APP_SECRET_BACKEND`, this tier's own selector.
     ///
     /// It used to read `SECRET_BACKEND`, the tenant tier's variable, on the
     /// theory that operator intent is "hold my secrets over there" and two
@@ -469,7 +469,7 @@ impl AppSecretsSelection {
     /// configuration, and configuration that says where to find configuration
     /// cannot live inside the thing it locates (`docs/providers.md`).
     // SPEC-3.3: the sole reader of APP_SECRET_BACKEND, independent of the
-    // tenant tier's SECRET_BACKEND (PMS-1424).
+    // tenant tier's SECRET_BACKEND.
     pub fn from_env(profile_default: &str) -> AppResult<Self> {
         Self::resolve(
             profile_default,
@@ -500,7 +500,7 @@ impl AppSecretsSelection {
 /// remains the enumeration order for reporting.
 pub struct AppSecrets {
     declared: AppSecretProviderKind,
-    /// PMS-1537: the secrets whose provider is NOT the process's declared one,
+    /// The secrets whose provider is NOT the process's declared one,
     /// with the provider that serves each.
     ///
     /// A per-secret declaration rather than a precedence chain, which is the
@@ -508,7 +508,7 @@ pub struct AppSecrets {
     /// exactly ONE provider and no read falls back to a second. What the
     /// deployment gained is the ability to say that one secret lives somewhere
     /// else, which is what bunyip serving the suite's Google client needs
-    /// (BUNYIP-983): the pair lives in bunyip, and `SMTP_PASSWORD` has no
+    ///: the pair lives in bunyip, and `SMTP_PASSWORD` has no
     /// business moving there with it.
     ///
     /// A `Vec` of pairs rather than a map: there are eleven governed secrets
@@ -530,8 +530,8 @@ impl AppSecrets {
     }
 
     /// The provider that serves ONE secret: its own declaration when the
-    /// deployment gave it one, else the process's (PMS-1537).
-    // SPEC-3.5: a secret's own declaration (PMS-1537) wins over the
+    /// deployment gave it one, else the process's.
+    // SPEC-3.5: a secret's own declaration wins over the
     // process-wide declared provider.
     pub fn declared_for(&self, secret: GovernedSecret) -> AppSecretProviderKind {
         self.per_secret
@@ -562,7 +562,7 @@ impl AppSecrets {
     /// four-way classification, and skipping that is skipping the whole
     /// contract. This exists for a caller that already holds a provider and
     /// wants to drive a READER through the same seam production reads through:
-    /// the Google client pair's four shapes (PMS-1430) and the Infisical suite
+    /// the Google client pair's four shapes and the Infisical suite
     /// that proves the hosted deployment resolves it from `/app`.
     ///
     /// `pub` rather than `#[cfg(test)]` because an integration test links the
@@ -582,7 +582,7 @@ impl AppSecrets {
         }
     }
 
-    /// Declare one secret to a provider other than the process's (PMS-1537),
+    /// Declare one secret to a provider other than the process's,
     /// as a hosting profile's table does at boot.
     ///
     /// `pub` for [`Self::with_provider`]'s reason: an integration test links
@@ -615,7 +615,7 @@ impl AppSecrets {
     /// been asked, while one that could not be constructed has not, and
     /// reporting the second as the first is how an unreachable Infisical
     /// becomes "the feature is off". `provider-status` renders them as
-    /// different rows and the PMS-1444 write path refuses on this one instead
+    /// different rows and the per-row write path refuses on this one instead
     /// of writing somewhere else.
     ///
     /// The serving path reaches this through [`init_from_env`], which leaves a
@@ -640,7 +640,7 @@ pub struct AppSecretSurveyRow {
     /// Every built provider that holds this secret, in
     /// [`AppSecretProviderKind::ALL`] order.
     pub holders: Vec<AppSecretProviderKind>,
-    /// PMS-1537: the provider declared for THIS secret, which is the
+    /// The provider declared for THIS secret, which is the
     /// process's unless the deployment gave this one its own.
     pub declared: AppSecretProviderKind,
     /// Whether that provider was built at all. A provider that could not be
@@ -715,7 +715,7 @@ pub enum Classification {
     /// precedence this model removes, and ignoring the other copy would
     /// disable a feature the operator plainly configured.
     Misplaced(Vec<AppSecretProviderKind>),
-    /// PMS-1537: the declared provider could not be BUILT, so it was never
+    /// The declared provider could not be BUILT, so it was never
     /// asked. Fatal, and a different fact from `Missing`: a provider that
     /// answers "no value" has been consulted, while one whose construction
     /// failed has not, and reporting the second as the first is how an
@@ -734,7 +734,7 @@ pub fn classify(
 }
 
 /// [`classify`] plus whether the declared provider was built at all
-/// (PMS-1537). The three-argument form is what the boot path uses; the
+///. The three-argument form is what the boot path uses; the
 /// two-argument one assumes a built provider, which is what every caller
 /// before this had.
 pub fn classify_built(
@@ -772,7 +772,7 @@ pub fn classify_built(
 pub fn enforce(survey: &AppSecretsSurvey) -> AppResult<()> {
     let mut fatal: Vec<String> = Vec::new();
     for row in &survey.rows {
-        // PMS-1537: the declaration that applies to THIS secret, which is the
+        // The declaration that applies to THIS secret, which is the
         // process's unless the deployment gave this one its own.
         let declared = row.declared;
         match classify_built(declared, &row.holders, row.declared_built) {
@@ -858,7 +858,7 @@ fn provider_list(kinds: &[AppSecretProviderKind]) -> String {
 
 /// Per-secret provider-membership DTO: no value, only names.
 ///
-/// The future `secrets-status` CLI/endpoint (PMS-1012) renders this. The
+/// The future `secrets-status` CLI/endpoint renders this. The
 /// serialisation lives in the type rather than at each call site so a
 /// deliberate `#[derive(serde::Serialize)]` covers every field: adding one
 /// then means naming it in this file, which is the change the redaction test
@@ -870,7 +870,7 @@ pub struct AppSecretStatus {
     /// Every provider that holds the secret, in
     /// [`AppSecretProviderKind::ALL`] order.
     pub holders: Vec<&'static str>,
-    /// PMS-1537: the provider declared for this secret, which differs from the
+    /// The provider declared for this secret, which differs from the
     /// report's process-wide `declared` when the deployment gave this one its
     /// own.
     pub declared: &'static str,
@@ -879,7 +879,7 @@ pub struct AppSecretStatus {
     pub served_by: Option<&'static str>,
 }
 
-/// This tier's provider selector (PMS-1424).
+/// This tier's provider selector.
 ///
 /// Separate from the tenant tier's `SECRET_BACKEND` because the two accept
 /// different value sets, not as a matter of taste: a tenant secret is a
@@ -937,7 +937,7 @@ pub fn current() -> Option<Arc<AppSecrets>> {
 }
 
 /// Resolve a hosting profile's per-secret declarations into the pairs
-/// [`init_from_env`] takes (PMS-1537).
+/// [`init_from_env`] takes.
 ///
 /// The profile names secrets and providers as strings, because
 /// `crate::utils::deployment` must not depend on this registry. This is where
@@ -963,10 +963,10 @@ pub fn per_secret_defaults(
 /// `profile_default` is the hosting profile's provider for
 /// [`crate::utils::deployment::ProviderKind::Secrets`], resolved by the
 /// startup wiring and passed in as a NAME. This module deliberately never
-/// holds the deployment shape, for the reason PMS-904 states.
+/// holds the deployment shape, for the reason the provider-arch note states.
 ///
 /// `per_secret_defaults` is the hosting profile's per-secret declarations
-/// (PMS-1537), as `(GovernedSecret, provider name)` pairs, resolved by the
+///, as `(GovernedSecret, provider name)` pairs, resolved by the
 /// startup wiring and passed in for the same reason `profile_default` is: this
 /// module never holds the deployment shape.
 ///
@@ -998,7 +998,7 @@ pub async fn init_from_env(
 
     // The file provider is built only when `APP_SECRETS_DIR` names a
     // directory. Read through the config provider, so a caller cannot forge
-    // a path from something else: PMS-982 declared it as a bootstrap key.
+    // a path from something else: the config registry declared it as a bootstrap key.
     if let Some(dir) = crate::config::get(&crate::config::registry::APP_SECRETS_DIR)
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
@@ -1059,7 +1059,7 @@ mod tests {
     use std::sync::{Arc, Mutex};
     use AppSecretProviderKind::{Database as Db, Environment as Env, Infisical as Inf};
 
-    /// PMS-1441: a secret NAME round-trips, case does not matter, and an
+    /// A secret NAME round-trips, case does not matter, and an
     /// unrecognised name is refused with the legal list rather than defaulting
     /// to a variant.
     ///
@@ -1155,7 +1155,7 @@ mod tests {
         }
     }
 
-    /// PMS-1537: a secret declared to another provider reads from THAT one,
+    /// A secret declared to another provider reads from THAT one,
     /// and every other secret still reads from the process's.
     ///
     /// The case worth pinning is the one with a value in both: a reader that
@@ -1474,7 +1474,7 @@ mod tests {
         }
     }
 
-    /// PMS-1424: the two tiers resolve independently, and the combination the
+    /// The two tiers resolve independently, and the combination the
     /// issue is about now works.
     ///
     /// `APP_SECRET_BACKEND=file` with the tenant tier left on `database` was
@@ -1508,7 +1508,7 @@ mod tests {
         );
     }
 
-    /// PMS-1424: `SECRET_BACKEND=file` is refused by name, and the refusal says
+    /// `SECRET_BACKEND=file` is refused by name, and the refusal says
     /// which variable the operator wanted.
     ///
     /// The old message said `file` "is not a known provider", which is false:
@@ -1543,7 +1543,7 @@ mod tests {
 
     /// This module reads its OWN selector, once, and never the tenant tier's.
     ///
-    /// PMS-1424 split the two. The second half of this assertion is the one that
+    /// A later split separated the two. The second half of this assertion is the one that
     /// matters: before the split, this module read `SECRET_BACKEND`, and the
     /// consequence was that `file` and `environment` could not be selected on
     /// any deployment that boots, because the tenant selector refuses them. A
@@ -1566,7 +1566,7 @@ mod tests {
             0,
             "this module must not read SECRET_BACKEND: it selects the TENANT tier, which accepts \
              only database and infisical, so coupling to it is what made this tier's file and \
-             environment providers unselectable (PMS-1424)"
+             environment providers unselectable"
         );
     }
 
