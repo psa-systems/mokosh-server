@@ -1235,7 +1235,7 @@ impl AuthService {
             tracing::warn!(sub = %claims.sub, error = %e, "grant claim carries a non-UUID sub");
             AppError::Unauthorized
         })?;
-        // SAFETY: `mokosh_bunyip_grants` has no tenant_id and no RLS
+        // SAFETY (PMS-285): `mokosh_bunyip_grants` has no tenant_id and no RLS
         // (TENANTLESS_WITHOUT_RLS); this lookup decides which tenant the caller may act in.
         let active = super::mokosh_bunyip_grants::MokoshBunyipGrantService::is_grant_active(
             self.db.pool(),
@@ -1284,9 +1284,9 @@ impl AuthService {
                  WHERE t.id = $1",
         )
         .bind(tenant_id)
-        // SAFETY: `tenants` and `tenant_membership_entitlements`
+        // SAFETY (PMS-285): `tenants` and `tenant_membership_entitlements`
         // are both RLS-exempt (see the block above and `ALLOWED_WITHOUT_RLS`); this
-        //.pool serving read is deliberate. Inlined here so `check-pool-safety.nu`
+        // .pool() serving read is deliberate. Inlined here so `check-pool-safety.nu`
         // sees the note inside its 8-line lookback.
         .fetch_optional(self.db.pool())
         .await?;
