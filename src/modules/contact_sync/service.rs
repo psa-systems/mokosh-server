@@ -278,7 +278,7 @@ pub enum Resolution {
     Link {
         external_id: String,
         contact_id: Uuid,
-        /// Which source's record (PMS-1290). Needed only when the same
+        /// Which source's record. Needed only when the same
         /// external id waits in two sources at once; omitted, the one source
         /// holding it is used.
         #[serde(default)]
@@ -304,7 +304,7 @@ pub struct Resolved {
     pub contact_id: Option<Uuid>,
 }
 
-/// Where a contact came from and what is protected on it (PMS-1214).
+/// Where a contact came from and what is protected on it.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct ContactProvenance {
     pub contact_id: Uuid,
@@ -331,7 +331,7 @@ pub struct ProvenanceLink {
     pub suggested_company_id: Option<Uuid>,
     pub suggested_company_name: Option<String>,
     pub created_at: chrono::DateTime<Utc>,
-    /// PMS-1290: for a file import, the upload it came from - "imported from
+    /// For a file import, the upload it came from - "imported from
     /// `{import_file_name}` by `{import_file_uploaded_by_name}` on
     /// `{import_file_uploaded_at}`". Absent for Google.
     pub import_file_id: Option<Uuid>,
@@ -340,7 +340,7 @@ pub struct ProvenanceLink {
     pub import_file_uploaded_at: Option<chrono::DateTime<Utc>>,
     /// Not shown; carries `f.uploaded_by_user_id` so a blank
     /// `import_file_uploaded_by_name` can still be logged against the id that
-    /// failed to resolve (PMS-1491).
+    /// failed to resolve.
     #[serde(skip)]
     pub import_file_uploaded_by_user_id: Option<Uuid>,
 }
@@ -378,7 +378,7 @@ impl ContactSyncService {
     ) -> Self {
         Self {
             db,
-            // PMS-1656 F3: SPEC-11.4 bounds every outbound client; a
+            // SPEC-11.4 bounds every outbound client; a
             // bare `Client::new()` here let a stalled Google / Microsoft
             // / iCloud call hang the surrounding sync run indefinitely.
             // 30s matches the general-purpose bound used by every other
@@ -400,7 +400,7 @@ impl ContactSyncService {
     }
 
     /// Hand the service the shared handle holding the host's Google OAuth
-    /// client (PMS-1430, PMS-1444).
+    /// client.
     ///
     /// `main` builds ONE handle from [`OauthClient::from_app_secrets`] and
     /// passes it here, to the worker's own service, and to the settings router.
@@ -413,14 +413,14 @@ impl ContactSyncService {
         self
     }
 
-    /// The same handle, for a caller that has to swap it (the PMS-1444 write
+    /// The same handle, for a caller that has to swap it (the write
     /// path) rather than read it.
     pub fn host_client_handle(&self) -> Arc<SharedGoogleClient> {
         self.host_client.clone()
     }
 
     /// Hand the service the shared handle holding the host's Microsoft 365
-    /// Entra OAuth client (MAPPS-1101). Same posture as [`Self::with_host_client`]:
+    /// Entra OAuth client. Same posture as [`Self::with_host_client`]:
     /// one handle, shared by the router's service, the worker's service, and
     /// the Settings write path.
     pub fn with_microsoft_client(
@@ -437,7 +437,7 @@ impl ContactSyncService {
         self.microsoft_client.clone()
     }
 
-    /// Hand the service the handle that wakes the import worker (PMS-1429).
+    /// Hand the service the handle that wakes the import worker.
     ///
     /// Set by `main` on the ROUTER's service, because that is the copy a person
     /// pressing Sync now reaches. The worker's own copy leaves it `None`: it is
@@ -447,7 +447,7 @@ impl ContactSyncService {
         self
     }
 
-    /// Point the CardDAV client somewhere else (PMS-1409). For the suite that
+    /// Point the CardDAV client somewhere else. For the suite that
     /// drives `connect_icloud` against a local server; production leaves it on
     /// `carddav::ICLOUD_BASE_URL`.
     pub fn with_carddav_base_url(mut self, base_url: impl Into<String>) -> Self {
@@ -457,7 +457,7 @@ impl ContactSyncService {
 
     /// Attach the payment-methods service so `remove_imported_data`'s
     /// rollback-delete path can detach a removed contact's saved cards on
-    /// the provider side before the row goes away (PMS-1369). The server
+    /// the provider side before the row goes away. The server
     /// uses this in `create_api_router`, where the same
     /// `PaymentMethodsService` instance already serves the portal's own
     /// payment-method routes.
@@ -472,7 +472,7 @@ impl ContactSyncService {
     /// Where Google sends the browser back to. One function, because the value
     /// has to be byte-identical in the authorization request and the token
     /// exchange, and it is also what gets registered in the Google Cloud
-    /// console (PMS-794).
+    /// console.
     // SPEC-15.519
     pub fn redirect_uri(&self) -> AppResult<String> {
         let base = self
@@ -546,7 +546,7 @@ impl ContactSyncService {
         .await?;
         tx.commit().await?;
 
-        // `{id}.{secret}`, the PMS-136 shape: the id finds the row, the secret
+        // `{id}.{secret}` shape: the id finds the row, the secret
         // proves the holder started this flow.
         let state = format!("{state_id}.{secret}");
         Ok(oauth::authorization_url(
@@ -564,7 +564,7 @@ impl ContactSyncService {
     /// is scoped to that tenant.
     // SPEC-15.521 to 15.525
     pub async fn complete_connect(&self, state: &str, code: &str) -> AppResult<String> {
-        // PMS-1340: the client is loaded AFTER the state row, because which
+        // The client is loaded AFTER the state row, because which
         // client to exchange with is now a property of the tenant and the state
         // row is what says which tenant this is. Loading it first worked only
         // while there was one client for the whole deployment, and doing it in
@@ -605,7 +605,7 @@ impl ContactSyncService {
         // Same refusal for consumed, expired and wrong-secret: a caller
         // probing state ids learns nothing from the difference.
         let not_consumed_and_fresh = consumed_at.is_none() && expires_at > Utc::now();
-        // PMS-1577: a verification error (corrupt stored hash, Argon2
+        // A verification error (corrupt stored hash, Argon2
         // failure) is not the same answer as a genuine wrong secret, so it
         // is logged distinctly before falling through to the same refusal.
         let usable = not_consumed_and_fresh
@@ -659,7 +659,7 @@ impl ContactSyncService {
                     .to_string(),
             ));
         };
-        // PMS-1356: the scope that came BACK, not the one that was asked for.
+        // Use the scope that came BACK, not the one that was asked for.
         // Google's consent screen lets a person untick an individual permission
         // and finish the flow anyway, so without this the exchange succeeds, the
         // grant is stored, the Settings card reads healthy, and the first sync
@@ -832,7 +832,7 @@ impl ContactSyncService {
             ));
         };
         let not_consumed_and_fresh = consumed_at.is_none() && expires_at > Utc::now();
-        // PMS-1577: a verification error (corrupt stored hash, Argon2
+        // A verification error (corrupt stored hash, Argon2
         // failure) is not the same answer as a genuine wrong secret, so it
         // is logged distinctly before falling through to the same refusal.
         let usable = not_consumed_and_fresh
