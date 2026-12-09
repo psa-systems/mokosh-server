@@ -264,3 +264,91 @@ async fn a_narrow_scope_key_is_refused_outside_its_scope_with_403(pool: PgPool) 
         StatusCode::OK
     );
 }
+
+/// A key scoped to `tickets:read` cannot manage API keys at all: it cannot
+/// list them, cannot mint a new one (so it can never escalate itself to
+/// `["*"]` through its own management route), and cannot revoke one. A
+/// session-authenticated caller is unaffected on all three routes.
+#[mokosh_test]
+async fn a_key_without_api_keys_scope_cannot_manage_api_keys(pool: PgPool) {
+    let (app, session) = app_with_session(pool).await;
+    let narrow = create_key(
+        &app,
+        &session,
+        json!({ "name": "reader", "scopes": ["tickets:read"] }),
+    )
+    .await;
+    let narrow = narrow["key"].as_str().unwrap();
+
+    assert_eq!(
+        get_status(&app, "/api/v1/auth/me/api-keys", narrow).await,
+        StatusCode::FORBIDDEN
+    );
+
+    let create_resp = app
+        .client
+        .post(app.url("/api/v1/auth/me/api-keys"))
+        .bearer_auth(narrow)
+        .json(&json!({ "name": "backup" }))
+        .send()
+        .await
+        .expect("send create api key");
+    assert_eq!(create_resp.status(), StatusCode::FORBIDDEN);
+
+    let other = create_key(&app, &session, json!({ "name": "other" })).await;
+    let other_id = other["id"].as_str().unwrap();
+    let revoke_resp = app
+        .client
+        .delete(app.url(&format!("/api/v1/auth/me/api-keys/{other_id}")))
+        .bearer_auth(narrow)
+        .send()
+        .await
+        .expect("send revoke");
+    assert_eq!(revoke_resp.status(), StatusCode::FORBIDDEN);
+
+    // A session caller is unaffected by the gate.
+    assert_eq!(
+        get_status(&app, "/api/v1/auth/me/api-keys", &session).await,
+        StatusCode::OK
+    );
+}
+
+/// A key holding `api_keys:write` can still create a key for itself, and one
+/// holding `api_keys:read` can still list them.
+#[mokosh_test]
+async fn a_key_with_api_keys_scope_can_still_manage_api_keys(pool: PgPool) {
+    let (app, session) = app_with_session(pool).await;
+    let writer = create_key(
+        &app,
+        &session,
+        json!({ "name": "writer", "scopes": ["api_keys:write"] }),
+    )
+    .await;
+    let writer = writer["key"].as_str().unwrap();
+
+    let created = app
+        .client
+        .post(app.url("/api/v1/auth/me/api-keys"))
+        .bearer_auth(writer)
+        .json(&json!({ "name": "self-made" }))
+        .send()
+        .await
+        .expect("send create api key");
+    assert_eq!(created.status(), StatusCode::OK);
+
+    let reader = create_key(
+        &app,
+        &session,
+        json!({ "name": "reader", "scopes": ["api_keys:read"] }),
+    )
+    .await;
+    assert_eq!(
+        get_status(
+            &app,
+            "/api/v1/auth/me/api-keys",
+            reader["key"].as_str().unwrap()
+        )
+        .await,
+        StatusCode::OK
+    );
+}
