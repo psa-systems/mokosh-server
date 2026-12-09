@@ -780,8 +780,10 @@ async fn disable_mfa(
 async fn list_api_keys(
     State(state): State<AuthRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: super::CallerScopes,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<ApiKeyResponse>>> {
+    scopes.require("api_keys:read")?;
     pagination.reject_unsupported_sort()?;
     let (keys, total) = state
         .auth_service
@@ -799,9 +801,11 @@ async fn list_api_keys(
 async fn create_api_key(
     State(state): State<AuthRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: super::CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<CreateApiKeyRequest>,
 ) -> AppResult<Json<CreateApiKeyResponse>> {
+    scopes.require("api_keys:write")?;
     request.validate()?;
     let resp = state
         .auth_service
@@ -814,8 +818,10 @@ async fn create_api_key(
 async fn revoke_api_key(
     State(state): State<AuthRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: super::CallerScopes,
     Path(key_id): Path<Uuid>,
 ) -> AppResult<()> {
+    scopes.require("api_keys:write")?;
     state
         .auth_service
         .revoke_api_key(user.tenant_id, user.id, key_id)
@@ -996,7 +1002,7 @@ mod tests {
     #[tokio::test]
     // SPEC-5.1: pins the deliberate absence of /google and /google/callback mounts.
     async fn google_oauth_routes_stay_unmounted() {
-        let pool = PgPool::connect_lazy("postgres://unused:unused@127.0.0.1:1/unused")
+        let pool = PgPool::connect_lazy("postgres://unused:unused@127.0.0.1:1/unused") // kingfisher:ignore
             .expect("lazy pool builds without connecting");
         let router = auth_routes(AuthService::new(
             Database::from_pool(pool),
