@@ -4,11 +4,11 @@
 resolver = "2"
 members = [
     ".",
-    # Shared DTOs between mokosh-server and mokosh-apps (PMS-129).
+    # Shared DTOs between mokosh-server and mokosh-apps.
     "crates/mokosh-types",
-    # Shared build-script logic for the root build.rs (PMS-198).
+    # Shared build-script logic for the root build.rs.
     "crates/build-metadata",
-    # PMS-1254: `#[mokosh_test]`, the database-backed test attribute, and the
+    # `#[mokosh_test]`, the database-backed test attribute, and the
     # template-database support it expands into. Two crates because a
     # proc-macro crate can export nothing but macros. Dev-dependencies of the
     # root package only; nothing they hold reaches a release build.
@@ -21,8 +21,8 @@ edition = "2021"
 license = "Proprietary"
 authors = ["Mokosh Server Team"]
 
-# Only crates a member actually inherits with `{ workspace = true }` belong here
-# (PMS-785): an entry nobody inherits pins a version and a feature set the build
+# Only crates a member actually inherits with `{ workspace = true }` belong here:
+# an entry nobody inherits pins a version and a feature set the build
 # never uses. `scripts/check-workspace-deps.nu` fails the build if that drifts.
 # SPEC-10.151: the entry list below, each required to be inherited by a member.
 [workspace.dependencies]
@@ -72,14 +72,14 @@ path = "src/lib.rs"
 # Axum HTTP server
 axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
 tower = { version = "0.5", features = ["full"] }
-# PMS-780: `compression-br` alongside `compression-gzip` so the global
+# `compression-br` alongside `compression-gzip` so the global
 # `CompressionLayer` can answer `Accept-Encoding: br`; without the feature it
 # silently negotiates gzip instead.
 # SPEC-2.9
 tower-http = { version = "0.6", features = ["cors", "trace", "compression-gzip", "compression-br", "limit", "request-id"] }
 
 # Database
-# PMS-729 phase 2 H6: `ipnetwork` feature enables sqlx's IpNetwork
+# `ipnetwork` feature enables sqlx's IpNetwork
 # decode for the portal_refresh_tokens.ip_address column so
 # /portal/auth/me/sessions can surface the requesting IP.
 # SPEC-2.12
@@ -88,10 +88,10 @@ sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio",
 # Async runtime
 # SPEC-2.7
 tokio = { version = "1", features = ["full"] }
-# PMS-1381: `try_join_all` runs a per-row set of gateway calls concurrently
+# `try_join_all` runs a per-row set of gateway calls concurrently
 # instead of one row at a time, without spawning (the futures borrow `&self`).
 futures = "0.3"
-# PMS-783: `ReaderStream` turns an open file into a chunked response body so an
+# `ReaderStream` turns an open file into a chunked response body so an
 # attachment download never buffers the whole blob. `tokio-stream` supplies the
 # `map` combinator that logs a mid-stream read failure instead of letting the
 # body abort silently. Both were already in the lock file transitively.
@@ -107,8 +107,8 @@ uuid = { workspace = true }
 
 # Date/Time
 chrono = { workspace = true }
-# IANA timezone database for chrono (business-hours-aware SLA clock,
-# PMS-106). 0.9 tracks chrono 0.4.
+# IANA timezone database for chrono (business-hours-aware SLA clock).
+# 0.9 tracks chrono 0.4.
 chrono-tz = "0.9"
 
 # Password hashing
@@ -133,10 +133,10 @@ jsonwebtoken = { version = "12", features = ["rust_crypto"] }
 # Validation
 validator = { version = "0.19", features = ["derive"] }
 
-# Password-strength scoring. PMS-729 phase 2 H5: portal password policy
-# rejects zxcvbn score < 3 (a fast-crack candidate) alongside the length
-# floor + common-password blocklist. Same primitive Dropbox uses in
-# production; pure-Rust port so no C dep.
+# Password-strength scoring. Portal password policy rejects zxcvbn score < 3
+# (a fast-crack candidate) alongside the length floor + common-password
+# blocklist. Same primitive Dropbox uses in production; pure-Rust port so no
+# C dep.
 zxcvbn = "3"
 
 # Error handling
@@ -156,33 +156,32 @@ async-trait = { workspace = true }
 secrecy = { workspace = true }
 
 # HTTP client (for integrations)
-# `stream` so the S3 backend (PMS-958) can hand a GET body to the
-# attachment download as a reader rather than buffering it (PMS-783 F6).
+# `stream` so the S3 backend can hand a GET body to the attachment download
+# as a reader rather than buffering it.
 # SPEC-2.10
 reqwest = { version = "0.12", features = ["json", "rustls-tls", "stream"], default-features = false }
 urlencoding = "2"
 
-# Encryption + HMAC (RMM alert ingest signs bodies with HMAC-SHA256;
-# PMS-104.)
+# Encryption + HMAC (RMM alert ingest signs bodies with HMAC-SHA256).
 aes-gcm = "0.10"
 base64 = "0.22"
 rand = "0.9"
 hmac = "0.12"
 # SHA-1 is required only by the RFC 6238 TOTP primitive (utils::totp),
-# relocated here from the removed mokosh-auth-crypto crate (PMS-295).
+# relocated here from the removed mokosh-auth-crypto crate.
 sha1 = "0.10"
 sha2 = "0.10"
 constant_time_eq = "0.3"
 
-# vCard parsing for the `.vcf` contact import (PMS-1289). The parser behind
-# Stalwart's CardDAV server, lenient by design; default features off, which
-# drops its JMAP and serde stack. `encoding_rs` transcodes an Outlook card
-# written as raw 8-bit bytes before the parser, which takes `&str`, sees it.
+# vCard parsing for the `.vcf` contact import. The parser behind Stalwart's
+# CardDAV server, lenient by design; default features off, which drops its
+# JMAP and serde stack. `encoding_rs` transcodes an Outlook card written as
+# raw 8-bit bytes before the parser, which takes `&str`, sees it.
 calcard = { version = "0.3.14", default-features = false }
 encoding_rs = "0.8.42"
 
-# CardDAV multistatus parsing for the iCloud contact sync (PMS-1341). XML is
-# unavoidable here in a way it was not for the S3 provider (PMS-958), which
+# CardDAV multistatus parsing for the iCloud contact sync. XML is
+# unavoidable here in a way it was not for the S3 provider, which
 # needed five requests and no listing and so got a SigV4 signer and no parser: a
 # CardDAV response IS `<D:multistatus>`, with namespaced elements, and the
 # alternative is hand-rolled substring matching over somebody else's XML.
@@ -193,10 +192,10 @@ encoding_rs = "0.8.42"
 quick-xml = { version = "0.41", default-features = false }
 
 # CIDR parsing for the trusted-proxy allowlist that gates X-Forwarded-For
-# client-IP extraction (PMS-587).
+# client-IP extraction.
 ipnetwork = { workspace = true }
 
-# IP -> country lookup for login-location alerts (PMS-657); reads the same
+# IP -> country lookup for login-location alerts; reads the same
 # IP2Location LITE .BIN the ecosystem already deploys (see dmarc-reporter).
 ip2location = "0.6"
 
@@ -215,8 +214,8 @@ regex = "1"
 # Cron
 cron = "0.15"
 
-# RFC 5545 recurrence-rule (RRULE) expansion for recurring appointments
-# (PMS-58). Expansion happens in-memory at read time, bounded by the
+# RFC 5545 recurrence-rule (RRULE) expansion for recurring appointments.
+# Expansion happens in-memory at read time, bounded by the
 # requested range; recurring rows are never materialised in the DB.
 rrule = "0.14"
 
@@ -226,30 +225,30 @@ url = "2"
 # Shared DTOs (workspace member). The `models.rs` for each shared
 # module (auth, contacts, tenants, tickets, time_tracking) re-exports
 # from `mokosh_types::<module>::*`; same crate is consumed by
-# mokosh-apps to keep the wire format in lock-step (PMS-129).
+# mokosh-apps to keep the wire format in lock-step.
 mokosh-types = { path = "crates/mokosh-types" }
 
-# Shared Stripe primitives (DEV-495 / DEV-514): constant-time webhook signature
-# verification, event-envelope parsing, money conversion. Consumed identically
-# by a8n-tools and bunyip so the same defect is not solved three times. Pinned by
-# rev (not branch) so a dunite bump is an explicit reviewable diff, mirroring
+# Shared Stripe primitives: constant-time webhook signature verification,
+# event-envelope parsing, money conversion. Consumed identically by a8n-tools
+# and bunyip so the same defect is not solved three times. Pinned by rev
+# (not branch) so a dunite bump is an explicit reviewable diff, mirroring
 # bunyip's dunite pins. Pinned to dunite main.
 # SPEC-2.13
 dunite-stripe-core = { git = "https://dev.a8n.run/psa-systems/dunite", rev = "91e27f2b798128aa2cf54f742df8248564888bf0" }
 
-# BUNYIP-475: the shared ASN / VPN enrichment crate (BUNYIP-437), consumed here
-# as mokosh's second-product use of the same offline IP2Proxy signal so there is
-# no second implementation to drift. Leaf crate (owns its error, depends only on
-# ip2location), so it is pinned to the dunite rev that introduced it independently
-# of dunite-stripe-core above.
+# Shared ASN / VPN enrichment crate, consumed here as mokosh's second-product
+# use of the same offline IP2Proxy signal so there is no second implementation
+# to drift. Leaf crate (owns its error, depends only on ip2location), so it is
+# pinned to the dunite rev that introduced it independently of dunite-stripe-core
+# above.
 dunite-ipenrich = { git = "https://dev.a8n.run/psa-systems/dunite", rev = "91e27f2b798128aa2cf54f742df8248564888bf0" }
-# PMS-1014: the shared provider-status contract (report, summary, envelope).
-# Extracted from mokosh's local types so BUNYIP-634's aggregator binds to one
-# definition instead of a copy per producer. Leaf crate, pinned to the dunite
-# rev that introduced it independently of the dunite-* deps above.
+# Shared provider-status contract (report, summary, envelope). Extracted from
+# mokosh's local types so bunyip's aggregator binds to one definition instead
+# of a copy per producer. Leaf crate, pinned to the dunite rev that introduced
+# it independently of the dunite-* deps above.
 dunite-provider-status = { git = "https://dev.a8n.run/psa-systems/dunite", rev = "91e27f2b798128aa2cf54f742df8248564888bf0" }
-# PMS-876 took no default features (they carry HTML rendering and hyphenation
-# dictionaries nothing here uses). PMS-911 adds the image codecs, and exactly
+# Default features off (they carry HTML rendering and hyphenation
+# dictionaries nothing here uses). Image codecs are added, and exactly
 # the four `utils::inline_image` already accepts for an uploaded logo: a
 # format the upload refuses can never reach the renderer, and a codec the
 # renderer lacks would make an accepted logo silently vanish from an invoice.
@@ -267,7 +266,7 @@ minijinja = "2.11"
 
 # SPEC-2.14
 printpdf = { version = "0.12.7", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
-# PMS-1008 subsets the embedded faces per document. printpdf's own subsetter is
+# Subsets the embedded faces per document. printpdf's own subsetter is
 # behind its `text_layout` feature, which is what we are declining, but the
 # subsetter it calls is this crate - already in the build graph as printpdf's own
 # non-optional dependency, so naming it here adds no compile. Same version and
@@ -283,34 +282,33 @@ tempfile = "3.27.0"
 # login JSON body and attach it via `.bearer_auth(&token)` on each call,
 # so no cookie jar is required (the legacy AuthMiddleware authenticates
 # from `Authorization: Bearer ...`, not from a cookie).
-# `multipart` is on for the PMS-483 attachment-upload integration tests.
+# `multipart` is on for the attachment-upload integration tests.
 reqwest = { version = "0.12", features = ["json", "multipart", "rustls-tls"], default-features = false }
 # Drive #[sqlx::test] from this crate's test binaries. The macro reads
 # DATABASE_URL and provisions a fresh database per test invocation. The
 # `rust_decimal` feature lets test fixtures bind `Decimal` money columns
-# directly instead of interpolating SQL literals (PMS-199).
+# directly instead of interpolating SQL literals.
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "json", "migrate", "macros", "rust_decimal"] }
 # Name the `Decimal` type in test fixtures that bind money columns.
 rust_decimal = { version = "1", features = ["db-postgres", "serde"] }
-# PMS-711: sign a synthetic Stripe webhook (`t=<ts>,v1=<hmac>`) in
+# Sign a synthetic Stripe webhook (`t=<ts>,v1=<hmac>`) in
 # tests/pms711_stripe_pay_now.rs so the paid/refund paths run through the real
 # signature verification, not a bypass.
 hmac = "0.12"
 sha2 = "0.10"
-# MAPPS-542: exercise `PaginationParams` deserialization from a raw query
+# Exercise `PaginationParams` deserialization from a raw query
 # string in unit tests, matching what axum's `Query` extractor does.
 serde_urlencoded = "0.7.1"
-# PMS-1254: `#[mokosh_test]`, which clones each test's database from a
-# migrated template instead of applying every migration into it. A
-# dev-dependency only, so nothing it expands to reaches a release build. It
-# re-exports the attribute from `mokosh-test-macros`, so that crate is not
-# named here.
+# `#[mokosh_test]`, which clones each test's database from a migrated template
+# instead of applying every migration into it. A dev-dependency only, so
+# nothing it expands to reaches a release build. It re-exports the attribute
+# from `mokosh-test-macros`, so that crate is not named here.
 # SPEC-2.5
 mokosh-test = { path = "crates/mokosh-test" }
 
 # SPEC-2.4
 [build-dependencies]
-# Shared build-script logic (PMS-198). build.rs calls build_metadata::emit().
+# Shared build-script logic. build.rs calls build_metadata::emit().
 build-metadata = { path = "crates/build-metadata" }
 
 # SPEC-10.152: release aborts on panic and ships stripped.
