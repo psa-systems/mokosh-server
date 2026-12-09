@@ -1,4 +1,4 @@
-//! Team models and types (PMS-791 / MAPPS-461).
+//! Team models and types.
 //!
 //! Teams are sub-groups of users inside one tenant. `teams` and
 //! `team_members` tables have existed since migration 003 but were dormant
@@ -25,7 +25,7 @@ pub struct Team {
     pub is_active: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
-    /// MAPPS-877: how many `team_members` rows reference this team.
+    /// How many `team_members` rows reference this team.
     /// `Option` so an older client reading a mixed-version response
     /// degrades to `None` instead of a deserialize failure; a zero-member
     /// team gets `Some(0)`, never `None`, when the server batched the
@@ -85,7 +85,7 @@ pub struct CreateTeamRequest {
 /// Request body for `PUT /api/v1/teams/{id}`. Every field optional; omitted
 /// fields are left unchanged. `null` on nullable fields clears the column.
 ///
-/// PMS-1659 F5: `description` and `color` carry `Option<Option<String>>`
+/// `description` and `color` carry `Option<Option<String>>`
 /// (with `double_option`) for the same reason `manager_id` does. A plain
 /// `Option<String>` cannot tell apart an absent key from `null`, so the
 /// doc comment's "null clears the column" rule only worked on
