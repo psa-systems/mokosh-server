@@ -777,11 +777,15 @@ async fn disable_mfa(
 }
 
 /// List the caller's personal API keys. Never includes secret material.
+// Gated so a scoped key cannot enumerate its own account's keys beyond
+// what its own scope allows.
 async fn list_api_keys(
     State(state): State<AuthRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: super::CallerScopes,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<ApiKeyResponse>>> {
+    scopes.require("api_keys:read")?;
     pagination.reject_unsupported_sort()?;
     let (keys, total) = state
         .auth_service
@@ -796,12 +800,16 @@ async fn list_api_keys(
 
 /// Mint a new personal API key. The raw key is returned ONCE in the
 /// response; callers must store it client-side immediately.
+// Gated so a scoped key cannot mint itself a broader key than its own
+// scope (an omitted `scopes` field otherwise defaults to `["*"]`).
 async fn create_api_key(
     State(state): State<AuthRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: super::CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<CreateApiKeyRequest>,
 ) -> AppResult<Json<CreateApiKeyResponse>> {
+    scopes.require("api_keys:write")?;
     request.validate()?;
     let resp = state
         .auth_service
@@ -811,11 +819,15 @@ async fn create_api_key(
 }
 
 /// Revoke an API key. Scoped to the calling user + tenant.
+// Gated so a scoped key cannot revoke other keys (including the one that
+// created it) outside its own scope.
 async fn revoke_api_key(
     State(state): State<AuthRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: super::CallerScopes,
     Path(key_id): Path<Uuid>,
 ) -> AppResult<()> {
+    scopes.require("api_keys:write")?;
     state
         .auth_service
         .revoke_api_key(user.tenant_id, user.id, key_id)
@@ -996,7 +1008,7 @@ mod tests {
     #[tokio::test]
     // SPEC-5.1: pins the deliberate absence of /google and /google/callback mounts.
     async fn google_oauth_routes_stay_unmounted() {
-        let pool = PgPool::connect_lazy("postgres://unused:unused@127.0.0.1:1/unused")
+        let pool = PgPool::connect_lazy("postgres://unused/unused")
             .expect("lazy pool builds without connecting");
         let router = auth_routes(AuthService::new(
             Database::from_pool(pool),

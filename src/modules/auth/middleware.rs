@@ -3,8 +3,9 @@
 //! Scope convention for personal API keys: a route reachable with an API key
 //! must take a [`CallerScopes`] argument and call `require("<resource>:<read|write>")`
 //! before doing work. Session and OIDC callers are not scope-limited, so the
-//! call is a no-op for them. Wired so far: invoices, tickets, users list; every
-//! other route is expected to adopt it as it is touched.
+//! call is a no-op for them. Wired so far: invoices, tickets, users list,
+//! personal API keys; every other route is expected to adopt it as it is
+//! touched.
 
 use axum::{
     extract::{Request, State},
