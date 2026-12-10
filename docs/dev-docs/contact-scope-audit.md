@@ -84,7 +84,7 @@ endpoint, extend one of these files.
 | GET  /contracts/{id} | `get_contract` | SCOPED (`ContactContractResponse`) |
 | GET  /invoices | `list_invoices` | SCOPED |
 | GET  /invoices/{id} | `get_invoice` | SCOPED |
-| GET  /invoices/{id}/pdf | `get_invoice_pdf` | SCOPED (cap gate first, then Company-scope 404 on a foreign invoice, then serves the document: stored bytes if any, else a live render) |
+| GET  /invoices/{id}/pdf | `get_invoice_pdf` | SCOPED (cap gate first, then Company-scope 404 on a foreign invoice, then serves the document: stored bytes when present, else a live render) |
 | GET  /invoices/{id}/payments | `list_invoice_payments` | SCOPED (`invoice_ledger`: `company_id = session.company_id` folded into the invoice lookup, foreign id is the unknown-id 404; customer-safe subset) |
 | GET  /kb/categories | `list_categories` | SCOPED (`visibility <> 'internal'`; staff keep the module gate) |
 | GET  /kb/articles | `list_articles` | SCOPED (`list_articles_for_contact`: published AND public or `client_specific` naming `session.company_id`; caller's `status`/`visibility` ignored; rows are `ContactKbArticleResponse`) |
@@ -126,8 +126,8 @@ recording so the concern retires cleanly:
   writes one hash to more than one contact. If the tester observed a
   "single password" experience, the likely cause is that the browser
   reused the same session across two portal URLs, which is a
-  cross-plane / cross-Company session cache issue (an earlier fix
-  addressed the cross-PLANE case; a cross-Company case would be a similar
+  cross-plane / cross-Company session cache issue (the cross-PLANE
+  case has been fixed; a cross-Company case would be a similar
   session-carryover fix).
 - **Ticket assignment**: an MSP admin who creates a ticket and pins
   its `company_id` to Company A never surfaces that ticket to a
