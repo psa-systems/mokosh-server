@@ -1,4 +1,4 @@
-//! PMS-954: a client statement, derived at read time.
+//! a client statement, derived at read time.
 //!
 //! The acceptance test for a statement is that it reconciles, so these tests
 //! assert the arithmetic rather than the wording: opening plus charges less
@@ -7,7 +7,7 @@
 //! along with its credit note, or an opening balance read off today's
 //! `balance_due` all produce a document that looks right and does not add up.
 //!
-//! PMS-1333: a VOIDED invoice is the opposite case and is excluded, because
+//! a VOIDED invoice is the opposite case and is excluded, because
 //! voiding is allowed only from `draft` and `pending`, so such an invoice was
 //! never issued and was never owed.
 
@@ -178,7 +178,7 @@ async fn a_statement_reconciles_across_charges_payments_and_credits(pool: PgPool
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
 
     let a = invoice_on(&app, &token, company_id, "2026-06-05", "1000").await;
@@ -209,7 +209,7 @@ async fn the_opening_balance_carries_everything_before_the_period(pool: PgPool) 
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
 
     let may = invoice_on(&app, &token, company_id, "2026-05-10", "800").await;
@@ -255,7 +255,7 @@ async fn a_draft_invoice_is_on_no_statement(pool: PgPool) {
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
 
     invoice_on(&app, &token, company_id, "2026-05-10", "999").await;
@@ -279,7 +279,7 @@ async fn a_draft_invoice_is_on_no_statement(pool: PgPool) {
 /// take the correction out of the record, which is exactly what a client
 /// reconciling their own books needs to see.
 ///
-/// PMS-1333: this invoice used to read `void`, because crediting an invoice
+/// this invoice used to read `void`, because crediting an invoice
 /// for its whole total was what wrote that status. It reads `paid` now, and
 /// nothing else about the statement moves: the charge and the credit are both
 /// still here, dated, and they still net to zero.
@@ -289,7 +289,7 @@ async fn a_fully_credited_invoice_and_its_credit_note_both_appear(pool: PgPool) 
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
 
     let wrong = invoice_on(&app, &token, company_id, "2026-06-05", "600").await;
@@ -324,7 +324,7 @@ async fn a_closed_period_is_not_rewritten_by_later_activity(pool: PgPool) {
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
 
     let june = invoice_on(&app, &token, company_id, "2026-06-10", "900").await;
@@ -352,7 +352,7 @@ async fn a_closed_period_is_not_rewritten_by_later_activity(pool: PgPool) {
     assert_eq!(dec(&july["closing_balance"]), Decimal::ZERO);
 }
 
-/// PMS-1333: a voided invoice is not on the statement at all. It was never
+/// a voided invoice is not on the statement at all. It was never
 /// issued, so it was never owed, and there is no credit note beside it to
 /// balance a charge that never stood.
 #[mokosh_test]
@@ -397,7 +397,7 @@ async fn a_voided_credit_note_leaves_the_statement(pool: PgPool) {
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
 
     let inv = invoice_on(&app, &token, company_id, "2026-06-05", "400").await;
@@ -439,7 +439,7 @@ async fn a_statement_is_scoped_and_its_period_is_checked(pool: PgPool) {
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
 
     let other: uuid::Uuid = sqlx::query_scalar(
@@ -495,7 +495,7 @@ async fn write_off(app: &common::TestApp, token: &str, invoice_id: &str, reason:
     assert_eq!(resp.status(), reqwest::StatusCode::OK, "write off");
 }
 
-/// PMS-1235: a written-off invoice later paid in full (a recovery, PMS-1036)
+/// a written-off invoice later paid in full (a recovery)
 /// must leave the account, not zero it out twice. `write_off_amount` is a
 /// frozen bucket taken out of the balance once; the recovery payment lands in
 /// `payments` like any other and would be taken out a second time for the
@@ -506,11 +506,11 @@ async fn a_recovered_write_off_is_deducted_from_the_balance_only_once(pool: PgPo
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
 
     // `written_off_at` is stamped at write-off time rather than caller-given
-    // (PMS-1036), so the period this test asks for has to be wide enough to
+    //, so the period this test asks for has to be wide enough to
     // contain whatever "now" is when the suite runs.
     let today = chrono::Utc::now().date_naive();
     let invoice_id = invoice_on(&app, &token, company_id, "2020-01-01", "1000").await;

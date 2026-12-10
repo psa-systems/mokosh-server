@@ -1,4 +1,4 @@
-//! PMS-1414: the feature-toggle registry, end to end.
+//! the feature-toggle registry, end to end.
 //!
 //! The resolution rule is unit-tested in `features::registry` against rows
 //! without a database. What needs one is everything an operator and a client
@@ -63,7 +63,7 @@ async fn a_fresh_deployment_lists_every_feature_off(pool: PgPool) {
             row.get("updated_at").is_none() && row.get("updated_by").is_none(),
             "a feature nobody flipped has no row and therefore no metadata: {row}"
         );
-        for named in ["key", "label", "help", "issue"] {
+        for named in ["key", "label", "help"] {
             assert!(
                 row[named].as_str().is_some_and(|s| !s.is_empty()),
                 "{named} has to be present for the admin page to render a row: {row}"
@@ -147,12 +147,6 @@ async fn a_flip_is_stored_audited_and_live_at_once(pool: PgPool) {
     assert_eq!(entries.len(), 1, "one flip, one audit row");
     assert_eq!(entries[0]["key"], FIRST.key(), "{}", entries[0]);
     assert_eq!(entries[0]["enabled"], true, "{}", entries[0]);
-    assert_eq!(
-        entries[0]["issue"],
-        FIRST.issue(),
-        "the audit row carries the owning issue, so a flip is traceable to its work: {}",
-        entries[0]
-    );
     let old: Vec<serde_json::Value> = sqlx::query_scalar(
         "SELECT old_values FROM audit_log WHERE entity_type = 'feature_toggles'",
     )

@@ -1,7 +1,7 @@
-//! PMS-449: integration test for the contact-facing ticket-notes surface
+//! integration test for the contact-facing ticket-notes surface
 //! (`GET` and `POST /api/v1/tickets/{id}/notes` with a contact bearer,
-//! dual-plane since PMS-1025; ported off the retired portal prefix in
-//! PMS-1031).
+//! dual-plane since an earlier change; ported off the retired portal prefix in
+//! An earlier change).
 //!
 //! Pins three guarantees:
 //!   - the contact feed filters out `internal` / `resolution` /

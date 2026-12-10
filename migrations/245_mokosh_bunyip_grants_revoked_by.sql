@@ -1,4 +1,4 @@
--- PMS-1210: record who initiated a grant revoke, so the audit line can tell
+-- record who initiated a grant revoke, so the audit line can tell
 -- an owner-side revoke apart from a grantee's "Leave account" gesture.
 --
 -- Nullable on purpose:
@@ -26,4 +26,4 @@ ALTER TABLE mokosh_bunyip_grants
     CHECK (revoked_by IS NULL OR revoked_by IN ('owner', 'grantee', 'system'));
 
 COMMENT ON COLUMN mokosh_bunyip_grants.revoked_by IS
-    'PMS-1210: who initiated the revoke (owner | grantee | system). NULL for legacy rows and for webhook events written before the receiver was updated to name the initiator.';
+    'who initiated the revoke (owner | grantee | system). NULL for legacy rows and for webhook events written before the receiver was updated to name the initiator.';

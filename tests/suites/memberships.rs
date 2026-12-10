@@ -1,4 +1,4 @@
-//! MAPPS-491 (MAPPS-474 phase 2): `GET /api/v1/auth/memberships` +
+//! `GET /api/v1/auth/memberships` +
 //! JwtClaims.mid + AuthState identity-plane enrichment.
 //!
 //! Covers the wire path the client's `use_memberships_loader`
@@ -138,7 +138,7 @@ async fn me_memberships_returns_every_active_membership_for_the_identity(pool: P
     // Same email in two tenants -> phase-1 trigger collapses to one
     // identity with two memberships. /memberships must return both.
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
-    let other_tenant = insert_tenant(&pool, "Second Tenant", "second-mapps491").await;
+    let other_tenant = insert_tenant(&pool, "Second Tenant", "second-tests491").await;
     insert_user_row(&pool, other_tenant, &email, "manager").await;
 
     let app = common::boot(pool).await;
@@ -186,7 +186,7 @@ async fn legacy_token_without_mid_still_authorizes_and_resolves_membership(pool:
     let legacy_token =
         mint_legacy_access_token(admin_id, common::DEFAULT_TENANT_ID, &email, session_id);
 
-    // MAPPS-531: `ensure_user_and_tenant_active` refuses an access token whose
+    // `ensure_user_and_tenant_active` refuses an access token whose
     // `sid` names no live `user_sessions` row, which is what makes a legacy
     // sign-out revoke the access token and not only the refresh. The legacy
     // claim shape is no exception, so assert that first: with no session row
@@ -204,7 +204,7 @@ async fn legacy_token_without_mid_still_authorizes_and_resolves_membership(pool:
         "legacy token naming no session row must be refused"
     );
 
-    // Seed the row the token names. MAPPS-531 requires it; the enrich pass
+    // Seed the row the token names. An earlier change requires it; the enrich pass
     // then fills the active membership from (email, tenant_id) because the
     // token carries no `mid` claim.
     insert_session_row(&app.pool, session_id, common::DEFAULT_TENANT_ID, admin_id).await;
@@ -227,10 +227,10 @@ async fn legacy_token_without_mid_still_authorizes_and_resolves_membership(pool:
     assert_eq!(body[0]["role"].as_str().unwrap(), "super_admin");
 }
 
-/// PMS-1393: a seat that came from a grant carries the grant id, and the id is
+/// a seat that came from a grant carries the grant id, and the id is
 /// the one `DELETE /api/v1/my-grants/{id}` accepts.
 ///
-/// PMS-1210 shipped that endpoint keyed on `mokosh_bunyip_grants.id` and shipped
+/// An earlier change shipped that endpoint keyed on `mokosh_bunyip_grants.id` and shipped
 /// nothing on the wire that carried it, so this asserts the two halves agree
 /// rather than asserting a field exists: the id the memberships list hands a
 /// client is fed straight back as the path parameter, and the endpoint answers
@@ -238,7 +238,7 @@ async fn legacy_token_without_mid_still_authorizes_and_resolves_membership(pool:
 #[mokosh_test]
 async fn a_granted_seat_carries_the_grant_id_the_leave_endpoint_accepts(pool: PgPool) {
     let (admin_id, email, password) = common::seed_admin(&pool).await;
-    let granted_tenant = insert_tenant(&pool, "Granted Tenant", "granted-pms1393").await;
+    let granted_tenant = insert_tenant(&pool, "Granted Tenant", "granted-tkt1393").await;
     let granted_user = insert_user_row(&pool, granted_tenant, &email, "manager").await;
 
     // The grant is keyed on (Bunyip sub, tenant SLUG), so the placement row in
@@ -256,7 +256,7 @@ async fn a_granted_seat_carries_the_grant_id_the_leave_endpoint_accepts(pool: Pg
     sqlx::query(
         "INSERT INTO mokosh_bunyip_grants \
          (id, grantee_bunyip_user_id, owner_bunyip_user_id, mokosh_account_id, role) \
-         VALUES ($1, $2, $3, 'granted-pms1393', 'manager')",
+         VALUES ($1, $2, $3, 'granted-tkt1393', 'manager')",
     )
     .bind(grant_id)
     .bind(sub)
@@ -315,7 +315,7 @@ async fn a_granted_seat_carries_the_grant_id_the_leave_endpoint_accepts(pool: Pg
     );
 }
 
-/// PMS-1393: a revoked grant reads as no grant.
+/// a revoked grant reads as no grant.
 ///
 /// The column is nullable and the join requires `revoked_at IS NULL`, so a seat
 /// whose grant is already gone offers no id. Without that, a client would render

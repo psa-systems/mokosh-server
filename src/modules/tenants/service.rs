@@ -16,7 +16,7 @@ use super::models::*;
 /// Resolve the tenant whose migration-`023` seed rows are copied into every
 /// freshly provisioned tenant (see `copy_default_config`).
 ///
-/// PMS-196: this used to be a hardcoded magic UUID parsed with `unwrap()`,
+/// this used to be a hardcoded magic UUID parsed with `unwrap()`,
 /// which panics the tenant-provisioning path on any malformed value. The
 /// source is now read from `MOKOSH_SEED_TENANT_ID` (so a deployment can point
 /// the seed at a different template tenant) and parsed fallibly. When the env
@@ -25,7 +25,7 @@ use super::models::*;
 /// constant `auth::bootstrap` uses. A malformed env value is a configuration
 /// error, not a panic.
 ///
-/// PMS-836: an empty value reads as unset, like every other optional var here.
+/// an empty value reads as unset, like every other optional var here.
 /// `compose.dev.yml` enumerates the environment, so a forwarded-but-unset key
 /// arrives as `""`; without this it would fail tenant provisioning outright.
 fn seed_source_tenant_id() -> AppResult<Uuid> {
@@ -48,7 +48,7 @@ fn parse_seed_source_tenant_id(raw: Option<&str>) -> AppResult<Uuid> {
 
 /// Name a personal tenant gets when nothing about its owner is usable.
 ///
-/// PMS-743: this used to be the name EVERY personal tenant got. It is
+/// this used to be the name EVERY personal tenant got. It is
 /// customer-facing (it renders in the client request-form email subject and in
 /// invitation mail), so eight staging tenants meant eight MSPs whose clients
 /// received mail from "My workspace". Now it is the last resort.
@@ -59,7 +59,7 @@ const DEFAULT_PERSONAL_TENANT_NAME: &str = "My workspace";
 /// failing the insert that provisions someone's first login.
 const MAX_TENANT_NAME_LEN: usize = 255;
 
-/// Display name for a freshly provisioned personal tenant (PMS-743).
+/// Display name for a freshly provisioned personal tenant.
 ///
 /// Order of preference, and why:
 ///
@@ -103,13 +103,13 @@ fn personal_tenant_name(given_name: Option<&str>, email: Option<&str>) -> String
     }
 }
 
-/// How long a tenant stays memoized as "already seeded" (PMS-777). The entry
+/// How long a tenant stays memoized as "already seeded". The entry
 /// is a pure memoization of an idempotent guard, so the only failure mode is a
 /// stale positive after somebody empties a lookup table by hand; it clears
 /// within the TTL and a restart re-checks everything.
 const SEEDED_TENANT_TTL: std::time::Duration = std::time::Duration::from_secs(3600);
 
-/// Cap on memoized tenants (PMS-777). Bounds the map on a deployment with many
+/// Cap on memoized tenants. Bounds the map on a deployment with many
 /// tenants; an evicted entry just costs one more probe.
 const SEEDED_TENANT_CAPACITY: u64 = 10_000;
 
@@ -117,7 +117,7 @@ const SEEDED_TENANT_CAPACITY: u64 = 10_000;
 #[derive(Clone)]
 pub struct TenantService {
     pub(crate) db: Database,
-    // PMS-729 finalize: when the notifications dispatcher and the SPA base
+    // finalize: when the notifications dispatcher and the SPA base
     // URL are wired in, `create_tenant` mints a `password_reset_tokens` row
     // for the freshly created admin user and dispatches `auth.welcome` so
     // the admin gets an emailed setup link (same pattern
@@ -127,7 +127,7 @@ pub struct TenantService {
     // production wire path opts in via `with_dispatcher`.
     notifications: Option<NotificationsService>,
     frontend_base_url: Option<String>,
-    /// MAPPS-457: instance-wide hard ceiling on total tenants. `None`
+    /// instance-wide hard ceiling on total tenants. `None`
     /// leaves creation uncapped (production default). `Some(N)` makes
     /// [`create_tenant`] probe `SELECT COUNT(*) FROM tenants` before
     /// insert and return 409 when the current count is >= N. The value
@@ -135,14 +135,14 @@ pub struct TenantService {
     /// the env at boot re-boots into the new ceiling with no restart of
     /// downstream services.
     max_tenants: Option<usize>,
-    /// PMS-777: tenants this process has already seen `ensure_default_config`
+    /// tenants this process has already seen `ensure_default_config`
     /// succeed for. `ensure_default_config` runs on the per-request bunyip auth
     /// path, where its three `SELECT EXISTS` guards cost round trips forever to
     /// answer a question that flips at most once per tenant.
     seeded_tenants: moka::future::Cache<Uuid, ()>,
 }
 
-/// PMS-1238: the memo is shared by every `TenantService` in the process so a
+/// the memo is shared by every `TenantService` in the process so a
 /// data-transfer wipe, which has no service handle, can invalidate it.
 fn seeded_tenants_cache() -> &'static moka::future::Cache<Uuid, ()> {
     static CACHE: std::sync::OnceLock<moka::future::Cache<Uuid, ()>> = std::sync::OnceLock::new();
@@ -161,10 +161,10 @@ pub async fn forget_seeded_tenant(tenant_id: Uuid) {
     seeded_tenants_cache().invalidate(&tenant_id).await;
 }
 
-/// PMS-897/PMS-1416: the public sort key each `list_tenants` column answers
+/// the public sort key each `list_tenants` column answers
 /// to. Mirrors `tickets::TICKET_SORT_COLUMNS`: `order_by_mapped` pairs a
 /// public key with the SQL that sorts by it, and only the key half is safe
-/// to share, so this stays a local tuple whose keys `pms1416_tests` below
+/// to share, so this stays a local tuple whose keys `tenant_sort_key_tests` below
 /// asserts against `mokosh_types::sort::TENANTS`.
 const TENANT_SORTS: &[(&str, &str)] = &[
     ("name", "name"),
@@ -202,7 +202,7 @@ impl TenantService {
     }
 
     // SPEC-5.332
-    /// MAPPS-457: attach an instance-wide tenant creation cap. `None`
+    /// attach an instance-wide tenant creation cap. `None`
     /// leaves creation uncapped; `Some(N)` (N > 0) makes
     /// [`create_tenant`] return `AppError::Conflict` once the tenants
     /// row count reaches N.
@@ -223,7 +223,7 @@ impl TenantService {
         let tenant_id = Uuid::new_v4();
         let slug = slugify(&request.slug);
 
-        // SAFETY (PMS-285): create_tenant is a super-admin, cross-tenant handler.
+        // SAFETY: create_tenant is a super-admin, cross-tenant handler.
         // This uniqueness probe scans `tenants` (the RLS-exempt isolation root)
         // across every tenant, so it runs on the privileged migrator pool.
         let exists: bool =
@@ -236,7 +236,7 @@ impl TenantService {
             return Err(AppError::conflict("A tenant with this slug already exists"));
         }
 
-        // MAPPS-457: enforce instance-wide tenant creation cap when
+        // enforce instance-wide tenant creation cap when
         // `MOKOSH_MAX_TENANTS` is configured. Count is on the migrator
         // pool for the same RLS-exempt reason the uniqueness probe uses.
         // Skipped entirely when uncapped so the common case does not
@@ -252,7 +252,7 @@ impl TenantService {
             }
         }
 
-        // MAPPS-457: enforce case-insensitive name uniqueness across
+        // enforce case-insensitive name uniqueness across
         // non-personal tenants. The DB-level partial unique index (see
         // migration `..._tenants_unique_name`) is the ultimate guard;
         // this probe just yields a nicer error message than the raw
@@ -275,19 +275,19 @@ impl TenantService {
 
         // Mutation + audit row in one transaction: insert the tenant and its
         // seed rows, snapshot the new tenant with Postgres to_jsonb, and write
-        // the audit entry on the same tx so a rollback drops both. PMS-117 AC1.
+        // the audit entry on the same tx so a rollback drops both. An earlier change AC1.
         // The tenant is its own audit scope, so tenant_id == entity_id here.
         // The block writes tenant-scoped tables (users, sequences, audit_log)
         // under the new tenant, so route through the tenant GUC tx so the RLS
-        // WITH CHECK policies see app.current_tenant. PMS-256.
+        // WITH CHECK policies see app.current_tenant. An earlier change.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
 
-        // PMS-1659 finding: the old `unwrap_or_else(|_| json!({}))`
+        // the old `unwrap_or_else(|_| json!({}))`
         // discarded a serialize error and created the tenant with empty
         // branding; a tenant that quietly loses its logo at creation
         // is a bug the operator never sees. Propagate the error.
         //
-        // MAPPS-396: fold caller-supplied branding into the initial
+        // fold caller-supplied branding into the initial
         // insert so the tenant lands with its logo / colors already set,
         // rather than a create-then-update pair. `None` maps to the
         // empty-object default so `branding` never lands NULL (the
@@ -297,9 +297,9 @@ impl TenantService {
                 .map_err(|e| AppError::Internal(format!("branding serialize: {e}")))?,
             None => serde_json::json!({}),
         };
-        // PMS-1472: create_tenant writes the same branding column
+        // create_tenant writes the same branding column
         // update_tenant does, so it runs the same two checks
-        // update_tenant's write path runs (PMS-776 / PMS-1371): the shape
+        // update_tenant's write path runs: the shape
         // check first, then the ownership check once `tenant_id` (minted
         // above) is available, before anything lands in the INSERT below.
         validate_branding_patch(&branding_json)?;
@@ -309,7 +309,7 @@ impl TenantService {
             // `kind = 'org'` is set explicitly: migration 019_tenant_kind dropped
             // the column default, so every caller must supply it. This is the
             // admin/multi-user org-create path (self-signup uses kind='personal');
-            // omitting it inserts NULL and violates the NOT NULL constraint (PMS-287).
+            // omitting it inserts NULL and violates the NOT NULL constraint.
             r#"
             INSERT INTO tenants (id, name, slug, status, kind, billing_email, billing_contact_name,
                                  subscription_plan, subscription_status, trial_ends_at, branding)
@@ -340,11 +340,11 @@ impl TenantService {
         .execute(&mut *tx)
         .await?;
 
-        // MAPPS-554: no `users` row for the client ADMIN. Client-side portal
+        // no `users` row for the client ADMIN. Client-side portal
         // access comes from the CRM (a Contact granted portal access), not
         // from a workspace user minted here.
         //
-        // MAPPS-562: even though NO human user gets a users row,
+        // even though NO human user gets a users row,
         // several server code paths still need SOME users row to
         // attribute writes to (tickets.created_by_id is a NOT NULL
         // FK to users; email intake + portal ticket creation +
@@ -355,7 +355,7 @@ impl TenantService {
         // email is a reserved suffix and whose password_hash is NULL
         // (AuthService::login 401s on NULL hash so the row is
         // unloginable). Migration 137 backfills the same shape for
-        // pre-562 tenants. The MAPPS-498 mirror trigger will fan
+        // pre-562 tenants. The mirror trigger will fan
         // this insert out to identities + memberships; both stay
         // unloginable since there is no password_hash.
         sqlx::query(
@@ -378,7 +378,7 @@ impl TenantService {
                 .fetch_optional(&mut *tx)
                 .await?;
 
-        // SAFETY (PMS-261): `tenant_id` is freshly minted for the tenant being
+        // SAFETY: `tenant_id` is freshly minted for the tenant being
         // created (not a caller-supplied claim) and the whole block runs inside
         // `begin_with_tenant(tenant_id)` (see the GUC note above), so the audit
         // row is written under that tenant's GUC. `from_trusted` bridges the
@@ -396,7 +396,7 @@ impl TenantService {
         .await?;
         tx.commit().await?;
 
-        // Default config copy and own-company seeding (PMS-413: general /
+        // Default config copy and own-company seeding (general /
         // overhead time entries need a stable company_id) run after the commit.
         self.seed_after_create(tenant_id).await?;
 
@@ -415,7 +415,7 @@ impl TenantService {
             e
         })?;
 
-        // SAFETY (PMS-261): re-reading the tenant just minted above; `tenant_id`
+        // SAFETY: re-reading the tenant just minted above; `tenant_id`
         // is the same minted id, bridged via `from_trusted`.
         self.get_tenant(TenantId::from_trusted(tenant_id)).await
     }
@@ -445,7 +445,7 @@ impl TenantService {
     }
 
     // SPEC-5.331, SPEC-5.332, SPEC-5.336
-    /// MAPPS-493 (MAPPS-474 phase 4): create a tenant on behalf of an
+    /// create a tenant on behalf of an
     /// already-authenticated identity. Unlike `create_tenant` (which is
     /// the super-admin "provision a tenant for someone else" flow), the
     /// caller here IS the admin: the admin user row lands with
@@ -600,7 +600,7 @@ impl TenantService {
     /// from the default tenant. A no-op when the tenant is already seeded (the
     /// presence guard in `copy_default_config`).
     ///
-    /// PMS-288: `create_tenant` and `ensure_personal_tenant` seed at creation,
+    /// `create_tenant` and `ensure_personal_tenant` seed at creation,
     /// but a user can be placed into a tenant provisioned off the PSA path (an
     /// invite into an auth/SSO-created org tenant, or a manually-created tenant)
     /// that never received this set, so ticket creation - which requires a
@@ -609,7 +609,7 @@ impl TenantService {
     /// tenant a user actually lands in is seeded.
     // SPEC-5.349
     pub async fn ensure_default_config(&self, tenant_id: Uuid) -> AppResult<()> {
-        // PMS-777: this runs on the per-request bunyip auth path
+        // this runs on the per-request bunyip auth path
         // (place_bunyip_user). "Cheap" still meant three round-trip-bearing
         // probes on every authenticated request, forever, for a condition that
         // flips at most once per tenant. Memoize the Ok answer in process so a
@@ -624,7 +624,7 @@ impl TenantService {
     }
 
     /// The guarded seeding itself, split out of [`Self::ensure_default_config`]
-    /// so the PMS-777 memo wraps exactly one success path.
+    /// so the memo wraps exactly one success path.
     // SPEC-5.350
     async fn seed_default_config(&self, tenant_id: Uuid) -> AppResult<()> {
         // The already-seeded case stays cheap on its own terms too: a couple of
@@ -641,7 +641,7 @@ impl TenantService {
             "SELECT EXISTS(SELECT 1 FROM ticket_sequences WHERE tenant_id = $1)",
         )
         .bind(tenant_id)
-        // PMS-692: `ticket_sequences` is RLS-covered, so this probe must run
+        // `ticket_sequences` is RLS-covered, so this probe must run
         // under the tenant GUC too - on the app pool it was a permanent false
         // negative (always "no sequences"), harmless only because the inserts
         // below are idempotent.
@@ -670,7 +670,7 @@ impl TenantService {
         // Idempotent: copy_default_config early-returns when already seeded.
         self.copy_default_config(tenant_id).await?;
 
-        // PMS-413: a tenant a user lands in off the bunyip placement path (an
+        // a tenant a user lands in off the bunyip placement path (an
         // org tenant created via auth/SSO, or a manually-created tenant) may
         // never have run create_tenant, so ensure its own-company here too.
         // Idempotent: a no-op once own_company_id is set.
@@ -678,7 +678,7 @@ impl TenantService {
     }
 
     // SPEC-5.355, SPEC-5.356
-    /// Find-or-provision the `personal` tenant owned by `owner_id` (PMS-244).
+    /// Find-or-provision the `personal` tenant owned by `owner_id`.
     /// A brand-new SSO user with no invite lands here: their own one-person org.
     ///
     /// Idempotent and race-safe: the partial unique index on
@@ -688,7 +688,7 @@ impl TenantService {
     /// created tenant does, so it works out of the box; the owning user is
     /// JIT-mirrored separately.
     ///
-    /// PMS-743: `given_name` and `email` are the IdP's, passed straight through
+    /// `given_name` and `email` are the IdP's, passed straight through
     /// from the placement path, and name the tenant. They are optional because
     /// neither claim is guaranteed; see [`personal_tenant_name`] for what each
     /// absence costs.
@@ -721,7 +721,7 @@ impl TenantService {
         .bind(personal_tenant_name(given_name, email))
         .bind(&slug)
         .bind(owner_id)
-        // SAFETY (PMS-285): personal-tenant provisioning runs on the pre-session
+        // SAFETY: personal-tenant provisioning runs on the pre-session
         // bunyip placement path before the owner has any tenant context. It
         // writes the RLS-exempt `tenants` root row, so it uses the migrator pool;
         // the new tenant's own RLS-covered sequence rows are seeded under its GUC
@@ -734,7 +734,7 @@ impl TenantService {
                 // Seed the new tenant's RLS-protected sequence rows under its
                 // own tenant GUC so the WITH CHECK policies pass. The earlier
                 // INSERT into `tenants` stays on the pool because RLS is not
-                // enabled on that table. PMS-256.
+                // enabled on that table. An earlier change.
                 let mut tx = self.db.begin_with_tenant(id).await?;
                 sqlx::query("INSERT INTO ticket_sequences (tenant_id, last_number) VALUES ($1, 0)")
                     .bind(id)
@@ -748,7 +748,7 @@ impl TenantService {
                 .await?;
                 tx.commit().await?;
                 self.copy_default_config(id).await?;
-                // PMS-413: give the personal tenant its internal own-company so
+                // give the personal tenant its internal own-company so
                 // general / overhead time logging works out of the box.
                 self.ensure_own_company(id).await?;
                 tracing::info!(tenant_id = %id, owner_id = %owner_id, "provisioned personal tenant");
@@ -766,7 +766,7 @@ impl TenantService {
 
     /// The `personal` tenant id owned by `owner_id`, if one exists yet.
     async fn personal_tenant_for_owner(&self, owner_id: Uuid) -> AppResult<Option<Uuid>> {
-        // SAFETY (PMS-285): resolves a personal tenant by its `personal_owner_id`
+        // SAFETY: resolves a personal tenant by its `personal_owner_id`
         // on the pre-session provisioning path, a cross-tenant lookup of the
         // RLS-exempt `tenants` root with no owner GUC available. Migrator pool.
         Ok(
@@ -791,7 +791,7 @@ impl TenantService {
             "#,
         )
         .bind(tenant_id)
-        // SAFETY (PMS-285 / PMS-692): the `tenants` table is the RLS-exempt
+        // SAFETY: the `tenants` table is the RLS-exempt
         // isolation root (migration 038 skips it), so this single-row read is
         // safe on the app pool with no GUC; the route handler enforces that a
         // non-super-admin caller may only read its own tenant id (the
@@ -810,7 +810,7 @@ impl TenantService {
     /// covers the count and the position without the client re-sorting.
     ///
     /// The keys are `mokosh_types::sort::TENANTS`, asserted by
-    /// `pms1416_tests` below: `order_by_mapped` needs `(key, SQL)` pairs, so
+    /// `tenant_sort_key_tests` below: `order_by_mapped` needs `(key, SQL)` pairs, so
     /// this one allow-list cannot be `mokosh_types::sort::TENANTS` itself
     /// (the SQL half must not cross the wire), and this test stands in for
     /// the compiler pairing every other call site gets for free.
@@ -821,14 +821,14 @@ impl TenantService {
     ) -> AppResult<(Vec<(Tenant, i64)>, u64)> {
         let order_by = pagination.order_by_mapped("created_at", TENANT_SORTS)?;
 
-        // SAFETY (PMS-285): list_tenants is a super-admin, cross-tenant handler
+        // SAFETY: list_tenants is a super-admin, cross-tenant handler
         // (the route gates it on super_admin) that enumerates every tenant in the
         // RLS-exempt `tenants` root. It runs on the privileged migrator pool.
         let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tenants")
             .fetch_one(self.db.migrator_pool())
             .await?;
 
-        // PMS-1659: list_tenants used to count every non-deleted users
+        // list_tenants used to count every non-deleted users
         // row, which includes the hidden `system+<tenant_id>@mokosh.local`
         // attribution row every tenant carries (see `create_tenant`).
         // `get_tenant_usage` excludes it (line 1731). Match that
@@ -876,7 +876,7 @@ impl TenantService {
         request: &UpdateTenantRequest,
         ctx: &AuditCtx,
     ) -> AppResult<Tenant> {
-        // MAPPS-457: rename collision guard. Same case-insensitive
+        // rename collision guard. Same case-insensitive
         // "non-personal-only" scope as create_tenant, plus `id != $2`
         // so re-submitting the same name against the same row is a
         // no-op (idempotent, not a conflict against self).
@@ -894,7 +894,7 @@ impl TenantService {
             }
         }
 
-        // MAPPS-449: normalise + validate the requested slug BEFORE the
+        // normalise + validate the requested slug BEFORE the
         // dynamic query builder runs. Slugify collapses casing / spaces /
         // punctuation the same way create_tenant does, then the uniqueness
         // probe rejects a collision with any OTHER tenant. `WHERE ... AND
@@ -948,14 +948,14 @@ impl TenantService {
             query.push_str(&format!(", settings = ${}", param_idx));
             param_idx += 1;
         }
-        // PMS-776: check the document before it is merged. These keys are read
+        // check the document before it is merged. These keys are read
         // by a client, not by us: three of them compose the contact sentence in
         // a client's email and `logo_url` becomes an `<img src>` in the same
         // message, so a malformed value is one the MSP appears to have
-        // published. Includes the PMS-758 object check.
+        // published. Includes the object check.
         if let Some(branding) = request.branding.as_ref() {
             validate_branding_patch(branding)?;
-            // PMS-1371: the prefix check above never looked at whose id
+            // the prefix check above never looked at whose id
             // followed it, so a tenant could set `logo_url` to another
             // tenant's (or another tenant's company's) real, currently-served
             // asset path and have it accepted.
@@ -967,7 +967,7 @@ impl TenantService {
             .await?;
         }
         if request.branding.is_some() {
-            // PMS-758: MERGE, not replace. `branding` is a JSONB document and
+            // MERGE, not replace. `branding` is a JSONB document and
             // callers send the subset they own: the organisation settings page
             // writes four contact keys, the logo upload writes two others. A
             // whole-document write meant the settings page silently deleted
@@ -982,7 +982,7 @@ impl TenantService {
             // next field added below is numbered correctly. `branding` is
             // the last field today, so this increment is currently unread
             // (`#[allow(unused_assignments)]` on the fn); keep it so the
-            // pattern stays copy-paste safe (PMS-197).
+            // pattern stays copy-paste safe.
             param_idx += 1;
         }
 
@@ -1011,12 +1011,12 @@ impl TenantService {
 
         // Mutation + audit row in one transaction: snapshot the row before and
         // after (Postgres to_jsonb captures exact stored state) and write the
-        // audit entry on the same tx so a rollback drops both. PMS-117 AC1. The
+        // audit entry on the same tx so a rollback drops both. An earlier change AC1. The
         // tenant is its own audit scope (tenant_id == entity_id) and the
         // `tenants` table is keyed by `id` alone (no `tenant_id` column).
         // The audit_log write at the end of this tx IS RLS-protected, so route
         // the block through the tenant GUC tx so its WITH CHECK policy passes.
-        // PMS-256.
+        // An earlier change.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let before: Option<serde_json::Value> =
             sqlx::query_scalar("SELECT to_jsonb(t) FROM tenants t WHERE id = $1")
@@ -1052,7 +1052,7 @@ impl TenantService {
     /// Suspend tenant
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn suspend_tenant(&self, tenant_id: TenantId) -> AppResult<()> {
-        // SAFETY (PMS-285): super-admin tenant-lifecycle handler writing the
+        // SAFETY: super-admin tenant-lifecycle handler writing the
         // RLS-exempt `tenants` root row by id. Migrator pool.
         let res = sqlx::query(
             "UPDATE tenants SET status = 'suspended', updated_at = NOW() WHERE id = $1",
@@ -1070,10 +1070,10 @@ impl TenantService {
     /// Activate tenant
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn activate_tenant(&self, tenant_id: TenantId) -> AppResult<()> {
-        // SAFETY (PMS-285): super-admin tenant-lifecycle handler writing the
+        // SAFETY: super-admin tenant-lifecycle handler writing the
         // RLS-exempt `tenants` root row by id. Migrator pool.
         //
-        // Doubles as the un-cancel path (MAPPS-558): any non-active
+        // Doubles as the un-cancel path: any non-active
         // status flips back to 'active' here, so an operator who
         // clicks Reactivate on a Cancelled row gets the same restore
         // shape as they do on a Suspended row.
@@ -1094,14 +1094,14 @@ impl TenantService {
     pub async fn get_tenant_usage(&self, tenant_id: TenantId) -> AppResult<TenantUsage> {
         // All counts read RLS-protected per-tenant tables filtered by
         // tenant_id = $1, so run them on one shared tenant GUC tx so the RLS
-        // USING policies see app.current_tenant. Reads need no commit. PMS-256.
+        // USING policies see app.current_tenant. Reads need no commit. An earlier change.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
 
-        // MAPPS-562: exclude the hidden system attribution users row
+        // exclude the hidden system attribution users row
         // from the operator-facing user count so a fresh tenant with no
         // human users still reports zero, not one.
         //
-        // PMS-1659: also filter `deleted_at IS NULL` so a tombstoned
+        // also filter `deleted_at IS NULL` so a tombstoned
         // user does not inflate the count (list_tenants already
         // filtered deleted_at; this query did not, so the two surfaces
         // disagreed for a tenant with any soft-deleted users).
@@ -1139,7 +1139,7 @@ impl TenantService {
                 .fetch_one(&mut *tx)
                 .await?;
 
-        // PMS-957: the cast is load-bearing. Postgres `SUM(bigint)` returns
+        // the cast is load-bearing. Postgres `SUM(bigint)` returns
         // NUMERIC, so decoding it as `i64` fails - and it failed on an EMPTY
         // table too, because `COALESCE` types its zero to match. This endpoint
         // therefore 500'd for every tenant since it was written, which is why
@@ -1163,7 +1163,7 @@ impl TenantService {
         })
     }
 
-    // PMS-113 AC2: TenantService::get_module_config and
+    // TenantService::get_module_config and
     // TenantService::update_module_config used to live here and ran
     // their own SQL against `module_config`, parallel to the
     // SettingsService implementation. The tenants-API handlers now
@@ -1172,7 +1172,7 @@ impl TenantService {
     // duplicate methods were removed.
 
     /// Idempotently ensure `tenant_id` has an `internal` "own company" and that
-    /// `tenants.own_company_id` points at it (PMS-413).
+    /// `tenants.own_company_id` points at it.
     ///
     /// A general / overhead time entry has no customer to bill, so the SPA needs
     /// a stable company id to send; this is it. Created once per tenant, named
@@ -1180,7 +1180,7 @@ impl TenantService {
     /// creates + links when `own_company_id` is still NULL, so a re-run (or a
     /// tenant already backfilled by the migration) is a no-op.
     ///
-    /// SAFETY (PMS-285): runs on the provisioning paths (`create_tenant`,
+    /// SAFETY: runs on the provisioning paths (`create_tenant`,
     /// `ensure_personal_tenant`, `ensure_default_config`). The `tenants` row is
     /// the RLS-exempt isolation root and the `companies` insert is RLS-covered,
     /// so the whole unit runs under the new tenant's GUC tx (`begin_with_tenant`)
@@ -1195,17 +1195,17 @@ impl TenantService {
     /// land in (`portal_roles_tenant_wide_name_uniq`, migration 148:
     /// `(tenant_id, LOWER(name)) WHERE company_id IS NULL`), so a
     /// re-run (or a race with migration 142's backfill against this
-    /// tenant) collapses cleanly. PMS-929 (prompt 012) moved from the
+    /// tenant) collapses cleanly. An earlier change (prompt 012) moved from the
     /// plain `UNIQUE (tenant_id, name)` migration 139 carried to this
     /// partial-index shape so a Company-scoped role can share a name
     /// with a tenant-wide one; the ON CONFLICT clause now targets the
-    /// partial index explicitly. PMS-1118: the capability sets are
+    /// partial index explicitly. the capability sets are
     /// `contact_portal::capabilities::BUILTIN_ROLES`, bound rather than
     /// written as SQL literals, so a new tenant holds what the seed
     /// migrations gave an old one; `builtin_roles_match_the_seed_migrations`
     /// pins the constants against the migrations.
     ///
-    /// SAFETY (PMS-285): runs under the new tenant's GUC tx so the
+    /// SAFETY: runs under the new tenant's GUC tx so the
     /// `portal_roles` RLS WITH CHECK policy sees `app.current_tenant`.
     // SPEC-5.354
     pub async fn seed_builtin_portal_roles(&self, tenant_id: Uuid) -> AppResult<()> {
@@ -1235,7 +1235,7 @@ impl TenantService {
     // SPEC-5.353
     pub async fn ensure_own_company(&self, tenant_id: Uuid) -> AppResult<()> {
         // Cheap guard so the already-provisioned common case skips the write tx.
-        // SAFETY (PMS-285 / PMS-692): `tenants` is the RLS-exempt isolation root
+        // SAFETY: `tenants` is the RLS-exempt isolation root
         // (migration 038), so this probe reads safely on the app pool with no GUC.
         let already_linked: bool = sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM tenants WHERE id = $1 AND own_company_id IS NOT NULL)",
@@ -1293,7 +1293,7 @@ impl TenantService {
     /// Seed a freshly provisioned tenant with the full default set of
     /// user-editable lookup / configuration rows, scoped to that tenant.
     ///
-    /// PMS-259: under the personal-tenant-per-user isolation model
+    /// under the personal-tenant-per-user isolation model
     /// (`docs/rls-per-user-isolation.md`) lookup tables are editable, so
     /// every user owns their own copies; a fresh tenant must not start with
     /// empty status / priority / type / work-type lists. The rows are copied
@@ -1312,7 +1312,7 @@ impl TenantService {
     async fn copy_default_config(&self, new_tenant_id: Uuid) -> AppResult<()> {
         let default_tenant = seed_source_tenant_id()?;
 
-        // SAFETY (PMS-285): this seed is intrinsically cross-tenant - it READS
+        // SAFETY: this seed is intrinsically cross-tenant - it READS
         // the default tenant's lookup rows and WRITES copies re-scoped to
         // `new_tenant_id`. No single `app.current_tenant` GUC can satisfy both
         // sides (a GUC of `new_tenant_id` would RLS-hide the default-tenant
@@ -1453,7 +1453,7 @@ impl TenantService {
         .execute(&mut *tx)
         .await?;
 
-        // Project types (PMS-322), including the is_system flag so the seeded
+        // Project types, including the is_system flag so the seeded
         // client/internal rows stay delete-protected in the new tenant.
         sqlx::query(
             r#"
@@ -1480,7 +1480,7 @@ impl TenantService {
         .execute(&mut *tx)
         .await?;
 
-        // PMS-1492 phase 3 MR4: catalog models. Re-link `asset_type_id`
+        // catalog models. Re-link `asset_type_id`
         // through the just-inserted asset_types rows by name because the
         // UUIDs differ per tenant. The source join filters to the DEFAULT
         // tenant's `seeded` rows so a copy-from-default pass does not
@@ -1514,7 +1514,7 @@ impl TenantService {
         .execute(&mut *tx)
         .await?;
 
-        // Company industries (PMS-601): the suggestion vocabulary for the
+        // Company industries: the suggestion vocabulary for the
         // company Industry combobox.
         sqlx::query(
             r#"
@@ -1554,7 +1554,7 @@ impl TenantService {
         .execute(&mut *tx)
         .await?;
 
-        // Payment terms (PMS-333)
+        // Payment terms
         sqlx::query(
             r#"
             INSERT INTO payment_terms (tenant_id, name, is_default, is_active, sort_order, net_days)
@@ -1668,7 +1668,7 @@ impl TenantService {
         .execute(&mut *tx)
         .await?;
 
-        // PMS-943: timesheets are the one module whose starting value is not the
+        // timesheets are the one module whose starting value is not the
         // default tenant's. Copying it would give every self-signed-up personal
         // tenant the default tenant's `org` answer, which is the submit-a-week-
         // to-yourself flow this feature exists to remove. It is read off the new
@@ -1694,9 +1694,9 @@ impl TenantService {
 
         // Copy the in-app notification templates + rules the background
         // workers need so a freshly created tenant fires SLA at-risk/breach
-        // alerts (PMS-106) and appointment reminders (PMS-58) out of the
+        // alerts and appointment reminders out of the
         // box, matching the default tenant's migration 027 / 028 seed.
-        // PMS-700 adds the auth.* transactional templates: the dispatcher is
+        // An earlier change adds the auth.* transactional templates: the dispatcher is
         // now their only delivery path (the duplicate hard-coded bodies in
         // `Mailer` are gone), so a tenant without these rows would get no
         // password-reset or welcome mail at all. Migration 097 backfills the
@@ -1712,12 +1712,12 @@ impl TenantService {
             WHERE tenant_id = $2
               AND event_type IN ('appointment.reminder', 'sla.at_risk', 'sla.breached',
                                  'auth.password_reset', 'auth.welcome',
-                                 -- PMS-730: without this a tenant created from
+                                 -- without this a tenant created from
                                  -- here on would silently send no request-form
                                  -- link email at all, since the dispatcher is
                                  -- the only delivery path (migration 097).
                                  'forms.request_link',
-                                 -- PMS-761: seeded for the default tenant by
+                                 -- seeded for the default tenant by
                                  -- migration 021 and never copied, so the
                                  -- public ticket-note email has been fanning
                                  -- out to zero recipients for every real
@@ -1725,14 +1725,14 @@ impl TenantService {
                                  -- sent. Migration 104 backfills the tenants
                                  -- created before this line existed.
                                  'ticket.note_added',
-                                 -- PMS-918 (mokosh-contact-login prompt 010):
+                                 -- (mokosh-contact-login prompt 010):
                                  -- the two-block grant email (magic-link
                                  -- primary + set-password secondary). Seeded
                                  -- for the default tenant by migration 144;
                                  -- copied here so a tenant created after 010
                                  -- can dispatch a grant email at all.
                                  'auth.portal_grant',
-                                 -- PMS-918 followup: the recurring-sign-in
+                                 -- followup: the recurring-sign-in
                                  -- magic-link email fired by
                                  -- ContactAuthService::request_login_link
                                  -- (the /portal/login finder page). Seeded
@@ -1741,12 +1741,12 @@ impl TenantService {
                                  -- request a sign-in link and actually receive
                                  -- one instead of a silent no-op.
                                  'auth.login_link',
-                                 -- PMS-1129: the in-app row an @mention in
+                                 -- the in-app row an @mention in
                                  -- a KB comment queues for the person named.
                                  -- Seeded for the default tenant by migration
                                  -- 202, which also backfills older tenants.
                                  'kb.comment.mention',
-                                 -- PMS-1140: the portal-side halves of the two
+                                 -- the portal-side halves of the two
                                  -- mails that used to serve two audiences from
                                  -- one template. `auth.portal_password_reset`
                                  -- is what a customer resetting their portal
@@ -1759,19 +1759,19 @@ impl TenantService {
                                  -- from now on can send either at all.
                                  'auth.portal_password_reset',
                                  'auth.portal_welcome',
-                                 -- PMS-1187: the mail that tells the MSP a
+                                 -- the mail that tells the MSP a
                                  -- customer asked for access to part of their
                                  -- portal. Seeded for the default tenant by
                                  -- migration 215, which also backfills older
                                  -- tenants; copied here so a tenant created
                                  -- from now on hears about a request at all.
                                  'portal.access_requested',
-                                 -- PMS-1215: the mail that tells an admin a
+                                 -- the mail that tells an admin a
                                  -- Google Contacts import keeps failing.
                                  -- Seeded for the default tenant by migration
                                  -- 229, which also backfills older tenants.
                                  'contact_sync.failing',
-                                 -- PMS-1208: Cloudflare-style pending invite
+                                 -- Cloudflare-style pending invite
                                  -- for cross-account grants. Seeded for the
                                  -- default tenant by migration 268; copied
                                  -- here so a tenant created from now on can
@@ -1804,39 +1804,39 @@ impl TenantService {
             WHERE r.tenant_id = $2
               AND r.event_type IN ('appointment.reminder', 'sla.at_risk', 'sla.breached',
                                    'auth.password_reset', 'auth.welcome',
-                                   -- PMS-761: the two client-facing events.
+                                   -- the two client-facing events.
                                    -- Their templates were copied above and
                                    -- their rules were not, and `dispatch`
                                    -- iterates RULES: a template with no rule
                                    -- is a message that is never sent.
                                    'forms.request_link', 'ticket.note_added',
-                                   -- PMS-918 (mokosh-contact-login prompt 010):
+                                   -- (mokosh-contact-login prompt 010):
                                    -- pair the auth.portal_grant template above
                                    -- with its rule so grant dispatch fans out.
                                    'auth.portal_grant',
-                                   -- PMS-918 followup: pair auth.login_link so
+                                   -- followup: pair auth.login_link so
                                    -- the recurring-sign-in magic-link email
                                    -- actually fans out. A template with no rule
                                    -- is a message that is never sent.
                                    'auth.login_link',
-                                   -- PMS-1129: pair the kb.comment.mention template
+                                   -- pair the kb.comment.mention template
                                    -- above with its rule.
                                    'kb.comment.mention',
-                                   -- PMS-1140: pair both portal templates above
+                                   -- pair both portal templates above
                                    -- with their rules. A template with no rule
                                    -- is a message that is never sent, and one
                                    -- of these two is how the tenant this call
                                    -- is provisioning reaches its own admin.
                                    'auth.portal_password_reset',
                                    'auth.portal_welcome',
-                                   -- PMS-1215: the rule for the template above.
+                                   -- the rule for the template above.
                                    -- `portal.access_requested` rides here too:
-                                   -- PMS-1187 added its template to the copy
+                                   -- An earlier change added its template to the copy
                                    -- above and not its rule, so a tenant
                                    -- created since never sent that mail.
                                    'portal.access_requested',
                                    'contact_sync.failing',
-                                   -- PMS-1208: pair the invitation template
+                                   -- pair the invitation template
                                    -- above with its rule. A template with no
                                    -- rule is a message that is never sent.
                                    'auth.mokosh_grant_invite')
@@ -1879,7 +1879,7 @@ struct TenantListRow {
 
 impl From<TenantRow> for Tenant {
     fn from(row: TenantRow) -> Self {
-        // PMS-1659 finding: an unknown stored `status` used to read as
+        // an unknown stored `status` used to read as
         // the default `active`, and a malformed `branding` document as
         // the empty default, with no trace. A corrupt status reading
         // as active is the dangerous one: a suspended tenant whose
@@ -1930,7 +1930,7 @@ impl From<TenantRow> for Tenant {
 mod tests {
     use super::*;
 
-    // PMS-836: compose.dev.yml forwards this key with an empty default, so
+    // compose.dev.yml forwards this key with an empty default, so
     // "set but empty" has to mean the same as unset.
     #[test]
     fn an_empty_seed_tenant_id_falls_back_to_the_migration_seed() {
@@ -2013,11 +2013,11 @@ mod tests {
 }
 
 #[cfg(test)]
-mod pms1416_tests {
+mod tenant_sort_key_tests {
     use super::TENANT_SORTS;
 
-    /// PMS-897/PMS-1416: the one allow-list pairing the compiler cannot
-    /// check, mirroring `tickets::pms897_tests`. `TENANT_SORTS` pairs a
+    /// the one allow-list pairing the compiler cannot
+    /// check, mirroring `tickets::ticket_sort_key_tests`. `TENANT_SORTS` pairs a
     /// public key with the SQL that sorts by it, so only the KEY half is
     /// shared through `mokosh_types::sort::TENANTS`; this test stands in for
     /// the compiler pairing every other call site gets for free.

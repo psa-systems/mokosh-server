@@ -496,7 +496,7 @@ impl CalendarService {
         // These two reads are the worker's deliberate cross-tenant
         // enumeration - they project `tenant_id` off every tenant's
         // `appointments` rows to build the per-tenant work list, so they run with
-        // NO `app.current_tenant` GUC by design. SAFETY (PMS-285): this is the
+        // NO `app.current_tenant` GUC by design. SAFETY: this is the
         // BYPASSRLS-scoped path that comment foresaw - the cross-tenant
         // enumeration now runs explicitly on the migrator pool, while the
         // per-tenant work the worker then performs (`claim_reminder`, `dispatch`)
@@ -536,7 +536,7 @@ impl CalendarService {
         )
         .bind(now)
         .bind(window_end)
-        // SAFETY (PMS-285): cross-tenant reminder enumeration; migrator pool
+        // SAFETY: cross-tenant reminder enumeration; migrator pool
         // (see the `max_offset_min` note above).
         .fetch_all(self.db.migrator_pool())
         .await?;

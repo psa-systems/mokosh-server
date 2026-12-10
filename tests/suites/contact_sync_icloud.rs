@@ -1,4 +1,4 @@
-//! PMS-1409: connecting an iCloud account, and a tenant holding two providers.
+//! connecting an iCloud account, and a tenant holding two providers.
 //!
 //! The CardDAV wire format is pinned in `contact_sync::carddav`'s own tests
 //! against its fixtures. What is pinned HERE is the connect: that the
@@ -269,7 +269,7 @@ async fn a_different_apple_id_is_refused_and_names_the_connected_one(pool: PgPoo
     );
 }
 
-/// The point of PMS-1409: two providers, one tenant, one response, and a
+/// The point of an earlier change: two providers, one tenant, one response, and a
 /// selection each. The prefix check that refused every iCloud group id is the
 /// thing that made this impossible, so both halves are asserted here.
 #[mokosh_test]
@@ -291,7 +291,7 @@ async fn a_tenant_holds_a_google_and_an_icloud_connection_at_once(pool: PgPool) 
     };
     assert_ne!(google_id, icloud_id);
 
-    // Each provider's own group-id shape, which is the validation PMS-1409 fixed.
+    // Each provider's own group-id shape, which is the validation an earlier change fixed.
     const APPLE_GROUP: &str = "GGGG1111-2222-3333-4444-555566667777";
     let refused = f
         .service
@@ -300,7 +300,7 @@ async fn a_tenant_holds_a_google_and_an_icloud_connection_at_once(pool: PgPool) 
         .expect_err("an Apple UID is not a Google label id");
     // The field message, not the Display: `validation_field` puts the words an
     // admin reads in the body's `errors` and keeps "one or more fields are
-    // invalid" as the summary (PMS-298).
+    // invalid" as the summary.
     let mokosh_server::utils::error::AppError::Validation { errors, .. } = &refused else {
         panic!("a shape refusal is a validation error: {refused}");
     };
@@ -352,7 +352,7 @@ async fn a_tenant_holds_a_google_and_an_icloud_connection_at_once(pool: PgPool) 
     );
 }
 
-/// The off switch is per integration (PMS-1341), so iCloud's stops an iCloud
+/// The off switch is per integration, so iCloud's stops an iCloud
 /// connect and Google's does not.
 #[mokosh_test]
 async fn the_icloud_switch_is_the_one_that_stops_an_icloud_connect(pool: PgPool) {
@@ -389,9 +389,9 @@ async fn the_icloud_switch_is_the_one_that_stops_an_icloud_connect(pool: PgPool)
     assert!(refused.contains("iCloud Contacts"), "{refused}");
 }
 
-/// MAPPS-1124: the overview carries the Microsoft 365 pair too.
+/// the overview carries the Microsoft 365 pair too.
 ///
-/// MAPPS-1101 shipped the Graph client, the Entra OAuth routes and the sync
+/// An earlier change shipped the Graph client, the Entra OAuth routes and the sync
 /// dispatch, and this response never grew the two fields a Settings page needs
 /// to draw any of it. A provider the server can sync and the client cannot see
 /// is a provider nobody can turn on, which is why the SPA had no page for it.

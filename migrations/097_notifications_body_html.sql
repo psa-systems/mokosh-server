@@ -1,4 +1,4 @@
--- PMS-700: carry the authored HTML alternative through the dispatcher.
+-- carry the authored HTML alternative through the dispatcher.
 --
 -- `notification_templates.body_html` has been authored since migration 013
 -- (seeded by 021 / 023 / 028 / 096) but `dispatch` never wrote it into the

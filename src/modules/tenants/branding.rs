@@ -1,6 +1,6 @@
-//! PMS-776: the shape of a branding value a client will be shown.
+//! the shape of a branding value a client will be shown.
 //!
-//! `tenants.branding` is a PATCH document (PMS-758) whose keys reach people who
+//! `tenants.branding` is a PATCH document whose keys reach people who
 //! have no account here: `support_contact_name`, `support_phone` and
 //! `support_email` compose the contact sentence in a client's email, and
 //! `logo_url` is interpolated into an `<img src>` in the same message. Both
@@ -12,10 +12,10 @@
 //! ([`validate_branding_patch`], called from `TenantService::update_tenant`),
 //! `PUT /api/v1/settings/{category}/{key}` writes one key at a time
 //! ([`validate_branding_value`], called from
-//! `settings::models::validate_setting_value`), and PMS-896's
+//! `settings::models::validate_setting_value`), and an earlier change's
 //! `PUT /api/v1/tenants/current/organization` submits the organisation record
 //! whole ([`validate_branding_value_as`], called from `super::organization`).
-//! They still write to different stores, which is the seam PMS-703 F18 names;
+//! They still write to different stores, which is the seam an earlier change F18 names;
 //! what they no longer do is disagree about what a valid value is.
 //!
 //! Ungated, unlike the rest of the tenant surface: the settings validator is
@@ -36,13 +36,13 @@ use super::logo::check_mime;
 /// every email the tenant sends, or a pointer at something the public API base
 /// was never meant to reach.
 pub const PUBLIC_TENANT_PATH_PREFIX: &str = "/api/v1/public/tenants/";
-/// PMS-1197: the Company-scoped twin, served by
+/// the Company-scoped twin, served by
 /// `crate::modules::branding::routes::serve_company_asset`. The same
 /// image keys (`logo_url`, `favicon_url`, `background_url`) are legal
 /// on a Company row too, pointing at this prefix instead.
 pub const PUBLIC_COMPANY_PATH_PREFIX: &str = "/api/v1/public/companies/";
 
-/// PMS-1238: the complete set of prefixes an image path may start with. The
+/// the complete set of prefixes an image path may start with. The
 /// check below reads this list, and `the_public_path_prefixes_are_pinned`
 /// fails when it changes, so widening it is a deliberate act.
 const ALLOWED_PUBLIC_PATH_PREFIXES: [&str; 2] =
@@ -56,13 +56,13 @@ const MAX_PHONE: usize = 40;
 const MAX_EMAIL: usize = 254;
 const MAX_PATH: usize = 200;
 const MAX_DOMAIN: usize = 253;
-/// PMS-911: long enough for a VAT number with spaces or a registration line,
+/// long enough for a VAT number with spaces or a registration line,
 /// short enough that it cannot become a paragraph on an invoice.
 const MAX_TAX_ID: usize = 60;
-/// PMS-911: an address block on an invoice, bounded by both measures.
+/// an address block on an invoice, bounded by both measures.
 const MAX_ADDRESS: usize = 300;
 const MAX_ADDRESS_LINES: usize = 6;
-/// PMS-896: same cap as `companies.website`, so the organisation's own web
+/// same cap as `companies.website`, so the organisation's own web
 /// address and a client's are bounded alike.
 const MAX_URL: usize = 255;
 
@@ -78,7 +78,7 @@ pub fn validate_branding_patch(patch: &Value) -> AppResult<()> {
 }
 
 /// Validate a whole `branding` PATCH document destined for a Company row
-/// (PMS-1197): the same table as [`validate_branding_patch`], minus
+///: the same table as [`validate_branding_patch`], minus
 /// [`TENANT_ONLY_KEYS`]. `companies.branding` is merged into the tenant's
 /// document field-by-field by `effective_branding`, so any key it does not
 /// name (`portal_domain`, `invoice_template`) is refused with the same
@@ -95,7 +95,7 @@ pub fn validate_company_branding_patch(patch: &Value) -> AppResult<()> {
 
 // SPEC-5.357
 fn validate_branding_patch_with_keys(patch: &Value, allowed: &[&str]) -> AppResult<()> {
-    // PMS-758: an object or nothing. A string or an array here would replace
+    // an object or nothing. A string or an array here would replace
     // the document with something no reader can destructure, and `||` on two
     // non-objects concatenates rather than merges.
     let Some(obj) = patch.as_object() else {
@@ -129,21 +129,21 @@ pub fn validate_branding_value(key: &str, value: &Value) -> Result<(), String> {
     validate_branding_value_as(key, key, value)
 }
 
-/// PMS-896: the same table, reporting against a different field name.
+/// the same table, reporting against a different field name.
 ///
 /// The organisation submission (`super::organization`) calls its fields `phone`,
 /// `email` and `contact_name`, so a message naming `support_phone` would name a
 /// key that request does not have. `key` still selects the rule; `label` is
 /// what the message calls it.
 pub fn validate_branding_value_as(key: &str, label: &str, value: &Value) -> Result<(), String> {
-    // PMS-758: an explicit null is how a merged document clears a key, and the
+    // an explicit null is how a merged document clears a key, and the
     // logo-delete route sends two of them.
     // SPEC-5.359
     if value.is_null() {
         return Ok(());
     }
     match key {
-        // PMS-1443: `accent_color` was the deprecated alias for
+        // `accent_color` was the deprecated alias for
         // `secondary_color`, removed with the storage alias sweep. A
         // client that still sends it reaches the unknown-key arm and is
         // rejected with the handler's standard "unknown field" message.
@@ -176,13 +176,13 @@ pub fn validate_branding_value_as(key: &str, label: &str, value: &Value) -> Resu
         "support_contact_name" | "company_name" | "legal_name" | "display_name" => {
             text(label, value, MAX_NAME).map(|_| ())
         }
-        // PMS-911: whatever identifier the MSP's jurisdiction requires on an
+        // whatever identifier the MSP's jurisdiction requires on an
         // invoice. Nothing parses it, so nothing validates its shape beyond
         // being one printable line: a rule that accepted a VAT number and
         // refused an ABN would be worse than no rule.
         // SPEC-5.362
         "tax_id" => text(label, value, MAX_TAX_ID).map(|_| ()),
-        // PMS-1006: which document template the tenant's invoices, credit
+        // which document template the tenant's invoices, credit
         // notes and statements are laid out with. An enumerated key rather
         // than free text, and the message names the three, because a typo
         // here silently reverts every document to Classic.
@@ -198,12 +198,12 @@ pub fn validate_branding_value_as(key: &str, label: &str, value: &Value) -> Resu
                 ))
             }
         }
-        // PMS-911: the one branding value that is legitimately multi-line,
+        // the one branding value that is legitimately multi-line,
         // because an address is. Held to a line count as well as a length, so
         // it stays an address block on an invoice rather than a paragraph.
         // SPEC-5.364
         "postal_address" => multiline(label, value, MAX_ADDRESS, MAX_ADDRESS_LINES).map(|_| ()),
-        // PMS-896: the organisation's own web address. Held to the same rule as
+        // the organisation's own web address. Held to the same rule as
         // a company's (`mokosh_types::contacts::validate_website`) rather than a
         // second copy of it: the SPA renders both as a link, so `javascript:`
         // has to be as dead here as it is there.
@@ -217,7 +217,7 @@ pub fn validate_branding_value_as(key: &str, label: &str, value: &Value) -> Resu
         // composer joins to the public API base. `favicon_url` and
         // `background_url` are held to the same prefixes so neither becomes
         // an arbitrary URL. Both the tenant and the Company prefix are legal
-        // here (PMS-1197): the same key set is written to either row, and
+        // here: the same key set is written to either row, and
         // which prefix is right depends on which row it lands in.
         // SPEC-5.366
         "logo_url" | "favicon_url" | "background_url" => {
@@ -261,14 +261,14 @@ pub fn validate_branding_value_as(key: &str, label: &str, value: &Value) -> Resu
     }
 }
 
-/// PMS-1371: confirm every `logo_url` / `favicon_url` / `background_url` in a
+/// confirm every `logo_url` / `favicon_url` / `background_url` in a
 /// branding patch names a public asset the caller's own tenant actually
 /// owns, not merely a value that starts with a legal prefix.
 ///
 /// `validate_branding_patch` / `validate_company_branding_patch` (above)
 /// already confirmed the value is a string starting with
 /// [`PUBLIC_TENANT_PATH_PREFIX`] or [`PUBLIC_COMPANY_PATH_PREFIX`]
-/// (PMS-1197); that check is prefix-only and never looked at the id
+///; that check is prefix-only and never looked at the id
 /// segment that follows, so tenant A could set its own `logo_url` to a real
 /// asset path belonging to tenant B and have it accepted. This narrows the
 /// id: for the tenant prefix it must equal the caller's own `tenant_id`,
@@ -364,7 +364,7 @@ fn cross_tenant_message(key: &str) -> String {
 /// `crate::modules::branding::effective`), so a third branding surface
 /// cannot introduce a key this table has never validated.
 pub(crate) const KNOWN_KEYS: &[&str] = &[
-    // PMS-1443: `accent_color` (deprecated alias for `secondary_color`)
+    // `accent_color` (deprecated alias for `secondary_color`)
     // was removed. A client sending it now reaches the unknown-key arm.
     "background_color",
     "background_mime",
@@ -389,7 +389,7 @@ pub(crate) const KNOWN_KEYS: &[&str] = &[
 ];
 
 /// Keys that are tenant-level concepts and refused on a Company row
-/// (PMS-1197): a document template and a portal hostname belong to the MSP,
+///: a document template and a portal hostname belong to the MSP,
 /// not to one of its customers.
 const TENANT_ONLY_KEYS: &[&str] = &["portal_domain", "invoice_template"];
 
@@ -414,7 +414,7 @@ fn text<'a>(key: &str, value: &'a Value, max: usize) -> Result<&'a str, String> 
     Ok(s)
 }
 
-/// PMS-911: a string value rendered as several lines, for the one branding key
+/// a string value rendered as several lines, for the one branding key
 /// that is an address. Bounded by line count as well as length, so it stays a
 /// block on an invoice; `\r` is folded away so a Windows paste does not become
 /// blank lines, and every other control character is still refused.
@@ -572,14 +572,14 @@ mod tests {
     fn the_colour_keys_take_a_hex_colour() {
         assert!(patch(json!({ "primary_color": "#0066cc" })).is_ok());
         assert!(patch(json!({ "secondary_color": "#00AA55" })).is_ok());
-        // PMS-1443: `accent_color` was the deprecated alias for
+        // `accent_color` was the deprecated alias for
         // `secondary_color`; after this ticket it reaches the unknown-key
         // arm and is rejected with the handler's standard "unknown field"
         // message. A client that still sends it must be migrated to
         // `secondary_color`.
         assert!(
             patch(json!({ "accent_color": "#0066cc" })).is_err(),
-            "the deprecated alias is rejected (PMS-1443)"
+            "the deprecated alias is rejected"
         );
         assert!(patch(json!({ "primary_color": "red" })).is_err());
         assert!(patch(json!({ "primary_color": "#0066cz" })).is_err());
@@ -591,7 +591,7 @@ mod tests {
         assert!(patch(json!({ "logo_mime": "image/svg+xml" })).is_err());
     }
 
-    /// PMS-896: the organisation website is a link a client clicks, so the
+    /// the organisation website is a link a client clicks, so the
     /// scheme allowlist that protects `companies.website` protects this too.
     #[test]
     fn a_website_is_an_http_url() {
@@ -605,7 +605,7 @@ mod tests {
         );
     }
 
-    /// PMS-896: the organisation submission names its fields `phone` / `email`
+    /// the organisation submission names its fields `phone` / `email`
     /// / `website`, so the message it hands back must not name a branding key
     /// the caller never sent.
     #[test]
@@ -618,7 +618,7 @@ mod tests {
         assert!(err.contains("`email`"), "unexpected: {err}");
     }
 
-    /// PMS-911: what an invoice has to show beyond a trading name.
+    /// what an invoice has to show beyond a trading name.
     ///
     /// `tax_id` gets a length and nothing else on purpose: a rule that accepted
     /// a VAT number and refused an ABN would be worse than no rule, because it
@@ -660,7 +660,7 @@ mod tests {
         );
     }
 
-    /// PMS-1006: exactly three keys, and a refusal that names them, because a
+    /// exactly three keys, and a refusal that names them, because a
     /// typo would otherwise silently leave every document on Classic.
     #[test]
     fn an_invoice_template_is_one_of_three_keys() {
@@ -709,7 +709,7 @@ mod tests {
         }
     }
 
-    /// PMS-1197: a Company row goes through the same table as the tenant's,
+    /// a Company row goes through the same table as the tenant's,
     /// minus the two tenant-level keys, so a portal contact or a staff
     /// company update cannot write an arbitrary `primary_color`, an
     /// off-path `logo_url`, or an unknown key past this validator.

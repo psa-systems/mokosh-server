@@ -1,10 +1,10 @@
-//! PMS-924: the API must not accept or store characters that render as
+//! the API must not accept or store characters that render as
 //! nothing.
 //!
 //! `Acme\u{200B}` and `Acme` are two different rows that look identical in
 //! every list, search result and picker, and a trailing U+200B on an otherwise
 //! valid phone number made the SPA reject it with no visible cause
-//! (MAPPS-581 / MAPPS-582). `sanitize_json_body` strips them from every JSON
+//!. `sanitize_json_body` strips them from every JSON
 //! request body before deserialization; these are the end-to-end pins.
 //!
 //! Pins:
@@ -88,7 +88,7 @@ async fn the_reported_phone_number_is_accepted_and_stored_normalized(pool: PgPoo
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
 
-    // MAPPS-581 verbatim: this value was rejected with "must be a valid phone
+    // verbatim: this value was rejected with "must be a valid phone
     // number" and deleting the invisible trailing character fixed it.
     let resp = app
         .client

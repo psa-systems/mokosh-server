@@ -1,4 +1,4 @@
--- PMS-339: widen tax_rates.rate so a percentage >= 10% can be stored.
+-- widen tax_rates.rate so a percentage >= 10% can be stored.
 --
 -- The column was declared DECIMAL(5, 4) (max magnitude 9.9999), sized as if
 -- the value were a fraction (0.0825). The entire UI contract is a percentage

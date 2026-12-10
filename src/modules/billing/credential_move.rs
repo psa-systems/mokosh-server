@@ -1,7 +1,7 @@
-//! PMS-968: move every gateway credential into the secret provider, once.
+//! move every gateway credential into the secret provider, once.
 //!
 //! Before this, a tenant's payment-provider credential was AES-256-GCM
-//! ciphertext in `payment_gateway_configs.config_encrypted`. PMS-967 built
+//! ciphertext in `payment_gateway_configs.config_encrypted`. An earlier change built
 //! `crate::secrets` so the location is a deployment choice, migration 132 made
 //! the column nullable so a row can say "mine is in the store", and the write
 //! path now puts new credentials there. This is what walks the existing ones
@@ -13,7 +13,7 @@
 //! startup. Writing to the secret provider is a network call when the provider
 //! is Infisical, which no SQL file can make.
 //!
-//! It ran as an hourly [`Job`](crate::scheduler::Job) until PMS-1320, because
+//! It ran as an hourly [`Job`](crate::scheduler::Job) until an earlier change, because
 //! [`Scheduler`](crate::scheduler::Scheduler) fires every registered job once
 //! immediately at startup and the interval came free with that. It is a
 //! one-time move either way, so it now goes through
@@ -24,7 +24,7 @@
 //! ## What it does about failure
 //!
 //! Loudly, and by leaving the row exactly as it was. This is the requirement
-//! PMS-912 named after the Bunyip secrets migration: fail on a credential it
+//! An earlier change named after the Bunyip secrets migration: fail on a credential it
 //! cannot move rather than writing a blank.
 //!
 //! Three things can go wrong and none of them may half-finish a row. The
@@ -61,7 +61,7 @@ impl CredentialMoveOutcome {
     }
 }
 
-/// Walks pre-PMS-968 gateway credentials into the configured secret provider.
+/// Walks earlier gateway credentials into the configured secret provider.
 #[derive(Clone)]
 pub struct GatewayCredentialMover {
     db: Database,
@@ -89,7 +89,7 @@ impl GatewayCredentialMover {
     /// gateway is one row per provider per tenant rather than a bulk table.
     // SPEC-13.136
     pub async fn run_tick(&self) -> AppResult<CredentialMoveOutcome> {
-        // SAFETY (PMS-285): this runs on the BYPASSRLS migrator pool because it
+        // SAFETY: this runs on the BYPASSRLS migrator pool because it
         // is a cross-tenant sweep with no `app.current_tenant` to set - the
         // same shape as the calendar, SLA and billing workers. Every write
         // below re-derives its tenant from the row it just read, and the secret
@@ -145,7 +145,7 @@ impl GatewayCredentialMover {
         let plaintext = crate::utils::crypto::decrypt(ciphertext, &self.encryption_key)?;
         let key = SecretKey::payment_gateway(tenant_id, provider);
 
-        // PMS-1235: `put_if_absent`, not `put`. `upsert_payment_gateway` writes
+        // `put_if_absent`, not `put`. `upsert_payment_gateway` writes
         // a fresh credential to this same address with no DB row lock in
         // common with this job (its own store write happens before it touches
         // the row), so between `run_tick`'s SELECT and this call a concurrent
@@ -199,7 +199,7 @@ impl GatewayCredentialMover {
 
 impl GatewayCredentialMover {
     /// The name this pass is logged under, and the only thing left of the
-    /// `Job` impl it used to carry (PMS-1320). It is handed to
+    /// `Job` impl it used to carry. It is handed to
     /// [`crate::scheduler::one_shot::spawn_once`] at boot rather than
     /// registered on the scheduler: this corrects history once and never
     /// becomes due again, so an hourly interval was a recurring job doing a

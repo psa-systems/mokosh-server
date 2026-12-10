@@ -1,7 +1,7 @@
 //! The deployment's product name.
 //!
 //! One value for the whole process, not one per tenant: it answers "which
-//! deployment is this" (psa.systems vs staging), which is the same answer for
+//! deployment is this" (example.net vs staging), which is the same answer for
 //! every tenant on the box. The store is the system-tenant `tenant_settings`
 //! row owned by [`crate::modules::settings::app_name`]; this module is the
 //! cache every consumer reads.

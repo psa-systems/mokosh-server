@@ -1,4 +1,4 @@
-//! PMS-483: integration tests for the ticket-note attachment surface.
+//! integration tests for the ticket-note attachment surface.
 //!
 //! Pins:
 //!   - Agent: upload a small file to a note, list, download, delete.
@@ -7,15 +7,15 @@
 //! The two portal cases (a same-company contact uploading to a note and
 //! an agent downloading it; a sibling-company contact 404ing on the same
 //! paths; a portal delete not reading the blob) went with the
-//! `/portal/tickets/{id}/notes/{note}/attachments` routes PMS-1025
+//! `/portal/tickets/{id}/notes/{note}/attachments` routes an earlier change
 //! removed. The contact plane attaches at the ticket level only
 //! (`POST /tickets/{id}/attachments`, `portal_attach_file`, covered in
 //! `tests/portal_expanded_caps.rs`); the note-level surface is recorded
-//! on PMS-1064 as coverage the cut removed.
-//!   - PMS-783: a download is cacheable and revalidates to 304. The companion
+//! on an earlier change as coverage the cut removed.
+//!   - An earlier change: a download is cacheable and revalidates to 304. The companion
 //!     pin that the download STREAMS rather than buffering lives in
 //!     `tests/attachment_download_streaming.rs`: its allocation probe is
-//!     process-global and cannot share a binary with other cases (PMS-822).
+//!     process-global and cannot share a binary with other cases.
 
 use crate::common;
 
@@ -143,7 +143,7 @@ async fn oversize_upload_returns_413(pool: PgPool) {
     );
 }
 
-/// PMS-783 F6: the bytes behind one attachment URL never change, so a repeat
+/// the bytes behind one attachment URL never change, so a repeat
 /// view must cost a conditional request, not a re-download.
 #[mokosh_test]
 async fn a_download_is_cacheable_and_revalidates_to_304(pool: PgPool) {

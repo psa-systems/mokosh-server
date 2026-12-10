@@ -9,7 +9,7 @@
 //!
 //! This module ships ONE collector that gathers the running process's
 //! provider state across every kind and renders it two ways: a JSON envelope
-//! for BUNYIP-634 to aggregate, and an HTML admin page for standalone
+//! for an earlier change to aggregate, and an HTML admin page for standalone
 //! deployments with no Bunyip. Same collector, two renderings, so the two
 //! cannot disagree.
 

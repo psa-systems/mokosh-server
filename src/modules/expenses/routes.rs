@@ -1,11 +1,11 @@
-//! HTTP surface for the Bills and Expenses subsystem (MAPPS-1100 Phases
-//! A and B, delegation in MAPPS-1155).
+//! HTTP surface for the Bills and Expenses subsystem (an earlier change Phases
+//! A and B, delegation in an earlier change).
 //!
 //! Phase A: vendors, expense categories. Phase B: the bill and expense
-//! headers with their lifecycle transitions. MAPPS-1155 added the push to
+//! headers with their lifecycle transitions. An earlier change added the push to
 //! Xero or QuickBooks inside `create_bill`, which changes no route here.
 //!
-//! # Who may do what with a claim (PMS-1535)
+//! # Who may do what with a claim
 //!
 //! Everything about vendors, categories and bills is finance's: those are
 //! the MSP's own books. A CLAIM is not. `expenses.user_id` is the person
@@ -26,13 +26,13 @@
 //!
 //! The vendor, expense-category and bill routes are called by
 //! `/settings/vendors`, `/settings/expense-categories` and `/bills` in
-//! mokosh-apps (MAPPS-1157), so the record that exempted them is gone.
+//! mokosh-apps, so the record that exempted them is gone.
 //!
 //! The claim routes are called by `/expenses` in mokosh-apps
-//! (MAPPS-1163), so the record that exempted them is gone with them.
+//!, so the record that exempted them is gone with them.
 //!
 //! The payment routes are called by `/bills/{id}` in mokosh-apps
-//! (MAPPS-1166), so the last record in this file is gone too: every route
+//!, so the last record in this file is gone too: every route
 //! it mounts now has a caller, and `check-route-consumers` checks them
 //! all again.
 
@@ -92,7 +92,7 @@ pub fn expenses_routes(service: ExpensesService) -> Router {
         .route("/bills/{id}", get(get_bill))
         .route("/bills/{id}/approve", post(approve_bill))
         .route("/bills/{id}/void", post(void_bill))
-        // PMS-1536: what the MSP has actually paid. `paid` is reached
+        // what the MSP has actually paid. `paid` is reached
         // through here and nowhere else.
         .route(
             "/bills/{id}/payments",
@@ -323,7 +323,7 @@ async fn record_bill_payment(
     Json(request): Json<RecordBillPaymentRequest>,
 ) -> AppResult<Json<BillWithPayments>> {
     request.validate()?;
-    // PMS-1545: the operator-facing method, which pushes to the provider
+    // the operator-facing method, which pushes to the provider
     // when one holds the bill. The inner `record_bill_payment` is what the
     // webhook receiver calls, so a payment that arrived FROM a provider is
     // never pushed back to it.
@@ -348,7 +348,7 @@ async fn list_bill_payments(
 // ── Expenses ──────────────────────────────────────────────────────────
 
 /// Whose claims this caller may see: `None` for every claim in the tenant,
-/// `Some(their own id)` for everybody else (PMS-1535).
+/// `Some(their own id)` for everybody else.
 ///
 /// `can_manage_billing()` and not `is_admin()`: finance is exactly who
 /// decides claims, and finance is not an admin.
@@ -362,7 +362,7 @@ fn own_claims_only(user: &CurrentUser) -> Option<Uuid> {
 }
 
 /// Refuse a claim that is somebody else's, unless this caller may see
-/// every claim (PMS-1535).
+/// every claim.
 // SPEC-14.77, SPEC-14.78: 403 for another person's claim unless finance-capable.
 fn assert_may_read(user: &CurrentUser, submitter: Uuid) -> AppResult<()> {
     if user.role.can_manage_billing() || submitter == user.id {
@@ -383,7 +383,7 @@ async fn list_expenses(
 ) -> AppResult<Json<PaginatedResponse<Expense>>> {
     pagination.reject_unsupported_sort()?;
     filter.validate()?;
-    // PMS-1535: a claim belongs to the person who made it. Finance sees
+    // a claim belongs to the person who made it. Finance sees
     // every claim because deciding them is their job; everybody else sees
     // their own, and the filter is forced here rather than offered as a
     // query parameter, because a scope a caller can set is a scope a

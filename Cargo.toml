@@ -292,7 +292,7 @@ sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio",
 # Name the `Decimal` type in test fixtures that bind money columns.
 rust_decimal = { version = "1", features = ["db-postgres", "serde"] }
 # Sign a synthetic Stripe webhook (`t=<ts>,v1=<hmac>`) in
-# tests/pms711_stripe_pay_now.rs so the paid/refund paths run through the real
+# tests/stripe_pay_now.rs so the paid/refund paths run through the real
 # signature verification, not a bypass.
 hmac = "0.12"
 sha2 = "0.10"

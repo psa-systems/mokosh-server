@@ -1,4 +1,4 @@
--- PMS-729 phase 2 §6 slice 5: branded outbound emails.
+-- branded outbound emails.
 --
 -- Every transactional email the dispatcher renders now has access to
 -- four tenant-branding placeholders that the notifications service

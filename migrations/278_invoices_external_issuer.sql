@@ -1,4 +1,4 @@
--- MAPPS-1099 scaffold: columns for when an invoice was issued by an external
+-- scaffold: columns for when an invoice was issued by an external
 -- provider (Xero, QuickBooks) rather than by Mokosh.
 --
 -- A tenant that delegates the Invoicing capability to Xero or QuickBooks has
@@ -9,7 +9,7 @@
 -- All three columns are nullable with no default: a row with NULLs is a
 -- Mokosh-issued invoice (the current path), and a row with values is one
 -- the external provider issued. The code that WRITES values here lands in
--- a later phase of MAPPS-1099 (the Xero / QuickBooks clients and the
+-- a later phase of an earlier change (the Xero / QuickBooks clients and the
 -- InvoiceIssuer dispatch). Adding the columns now is schema groundwork;
 -- the migration ships separately from the clients so a later rollback of
 -- the client code does not need to roll back the schema.
@@ -31,8 +31,8 @@ ALTER TABLE invoices
     ADD COLUMN IF NOT EXISTS external_number text;
 
 COMMENT ON COLUMN invoices.external_provider IS
-    'MAPPS-1099: xero or quickbooks when the invoice was issued by that provider; NULL for a Mokosh-issued row.';
+    'xero or quickbooks when the invoice was issued by that provider; NULL for a Mokosh-issued row.';
 COMMENT ON COLUMN invoices.external_invoice_id IS
-    'MAPPS-1099: the external provider''s own id for the invoice row; NULL for a Mokosh-issued row.';
+    'the external provider''s own id for the invoice row; NULL for a Mokosh-issued row.';
 COMMENT ON COLUMN invoices.external_number IS
-    'MAPPS-1099: the human-readable invoice number as the external provider rendered it, so reconciliation matches what the customer sees. NULL for a Mokosh-issued row.';
+    'the human-readable invoice number as the external provider rendered it, so reconciliation matches what the customer sees. NULL for a Mokosh-issued row.';

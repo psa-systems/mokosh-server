@@ -1,4 +1,4 @@
--- PMS-1230: let a sole approver/requester contact be deleted.
+-- let a sole approver/requester contact be deleted.
 --
 -- Migration 143 promised (its own header, lines 18-20) that deleting a
 -- contact who is an approval's sole approver would leave the row intact,
@@ -54,7 +54,7 @@ ALTER TABLE ticket_approvals
         );
 
 COMMENT ON CONSTRAINT ticket_approvals_approver_xor ON ticket_approvals IS
-    'PMS-1230: at most one approver column set. All-NULL means the sole approver contact was deleted; surfaced as "unknown approver".';
+    'at most one approver column set. All-NULL means the sole approver contact was deleted; surfaced as "unknown approver".';
 
 COMMENT ON CONSTRAINT ticket_approvals_requester_xor ON ticket_approvals IS
-    'PMS-1230: at most one requester column set. All-NULL means the sole requester contact was deleted; surfaced as "unknown requester".';
+    'at most one requester column set. All-NULL means the sole requester contact was deleted; surfaced as "unknown requester".';

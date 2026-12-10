@@ -7,7 +7,7 @@
 //! `app.current_tenant` GUC of its own; the belt-and-braces WHERE
 //! keeps cross-tenant reads impossible even if the GUC drifts.
 //!
-//! PMS-929 (prompt 012): a portal role can now be tenant-wide
+//! (prompt 012): a portal role can now be tenant-wide
 //! (`company_id IS NULL`, existing shape) or scoped to a single Company
 //! (`company_id = <uuid>`). The list surface takes `Option<Uuid>`:
 //! `None` returns tenant-wide only (Settings > Contact Roles view), and
@@ -38,7 +38,7 @@ impl PortalRoleService {
         Self { db }
     }
 
-    /// mokosh-contact-login prompt 012 (PMS-929): list the portal roles
+    /// mokosh-contact-login prompt 012: list the portal roles
     /// visible to a given caller scope. `company_id = None` returns
     /// tenant-wide roles only (the Settings > Contact Roles view);
     /// `company_id = Some(cid)` returns the union of tenant-wide roles
@@ -56,7 +56,7 @@ impl PortalRoleService {
         tenant_id: TenantId,
         company_id: Option<Uuid>,
     ) -> AppResult<Vec<PortalRoleSummary>> {
-        // MAPPS-635 E: mirror the LATERAL subquery that `contacts`
+        // mirror the LATERAL subquery that `contacts`
         // service uses so this alternate listing path (the
         // `portal_role_routes` at `/api/v1/portal-roles`) also carries
         // the per-role contacts_count for the Settings > Contact
@@ -144,7 +144,7 @@ impl PortalRoleService {
         })
     }
 
-    /// mokosh-contact-login prompt 012 (PMS-929): create a portal role.
+    /// mokosh-contact-login prompt 012: create a portal role.
     /// `company_id = None` mints a tenant-wide role (Settings > Contact
     /// Roles surface, existing shape); `company_id = Some(cid)` mints a
     /// role scoped to that Company (Company detail page). A scoped
@@ -276,7 +276,7 @@ impl PortalRoleService {
         self.get_role(tenant_id, role_id).await
     }
 
-    /// mokosh-contact-login prompt 012 (PMS-929): update a portal role.
+    /// mokosh-contact-login prompt 012: update a portal role.
     /// Never touches `company_id` (scope is immutable; recreate to
     /// switch scope). A request body carrying `company_id` at the DTO
     /// layer is silently dropped there; this method never accepts a

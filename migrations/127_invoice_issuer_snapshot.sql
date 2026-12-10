@@ -1,10 +1,10 @@
--- PMS-911: the MSP's identity as it stood when the invoice was sent.
+-- the MSP's identity as it stood when the invoice was sent.
 --
 -- An invoice sent to a client carries the MSP's identity, not the platform's.
 -- Those values live in `tenants.branding`, which is a live document an operator
 -- edits, so resolving them at render time means an invoice sent last quarter
 -- reprints under this quarter's name, address and tax number. That contradicts
--- the invoice-immutability rule PMS-953 established: once an invoice is frozen
+-- the invoice-immutability rule an earlier change established: once an invoice is frozen
 -- the customer holds a copy of it, and the only correction is a credit note.
 --
 -- So the values are copied onto the invoice at the moment it freezes. One JSONB
@@ -15,7 +15,7 @@
 ALTER TABLE invoices ADD COLUMN IF NOT EXISTS issuer_snapshot JSONB;
 
 COMMENT ON COLUMN invoices.issuer_snapshot IS
-    'The issuing MSP''s identity frozen at the first transition to `sent`, so a later rebrand cannot change a document a client already holds. NULL for an invoice that has never been sent, and for every invoice sent before PMS-911. Written once and never updated.';
+    'The issuing MSP''s identity frozen at the first transition to `sent`, so a later rebrand cannot change a document a client already holds. NULL for an invoice that has never been sent, and for every invoice sent before an earlier change. Written once and never updated.';
 
 -- NOT backfilled, deliberately, and this is the interesting decision.
 --

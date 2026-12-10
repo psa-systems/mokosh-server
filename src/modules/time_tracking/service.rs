@@ -1,4 +1,4 @@
-//! Time-tracking service. Endpoints land incrementally across PMS-42.
+//! Time-tracking service. Endpoints land incrementally across an earlier change.
 
 use chrono::{Datelike, NaiveDate, Utc};
 use rust_decimal::Decimal;
@@ -16,7 +16,7 @@ use mokosh_types::tickets::BillingStatus;
 // SPEC-14.1: every method opens a tenant-scoped transaction.
 #[derive(Clone)]
 pub struct TimeTrackingService {
-    /// Shared with `work_day.rs`, the PMS-950 half of this service.
+    /// Shared with `work_day.rs`, the half of this service.
     pub(super) db: Database,
 }
 
@@ -26,7 +26,7 @@ impl TimeTrackingService {
     }
 
     // ========================================================================
-    // PMS-50 work types
+    // work types
     // ========================================================================
 
     // SPEC-14.1, SPEC-14.3: tenant-scoped list ordered by sort_order then name.
@@ -210,10 +210,10 @@ impl TimeTrackingService {
     }
 
     // ========================================================================
-    // PMS-44 / PMS-45 time entries
+    // time entries
     // ========================================================================
 
-    /// Compute the worked minutes for an entry. Precedence (PMS-395):
+    /// Compute the worked minutes for an entry. Precedence:
     /// explicit `worked_minutes` > `duration_minutes` > derived from
     /// (start, end). This is the actual time spent and is never rounded.
     // SPEC-14.8: worked minutes precedence and its two 400 errors.
@@ -248,7 +248,7 @@ impl TimeTrackingService {
     ) -> AppResult<(Vec<TimeEntryResponse>, u64)> {
         let offset = pagination.offset() as i64;
         let limit = pagination.limit() as i64;
-        // PMS-145: the data and count queries bind a different number of
+        // the data and count queries bind a different number of
         // leading params (data: $1 tenant, $2 limit, $3 offset -> filters
         // from $4; count: $1 tenant -> filters from $2), so each needs its
         // OWN placeholder numbering. Sharing one where_clause made the count
@@ -288,7 +288,7 @@ impl TimeTrackingService {
         // order_by appends the sort direction to a single column name, so
         // default_field must be a bare column - embedding "DESC" here yielded
         // "ORDER BY date DESC, start_time DESC DESC" and 500'd every list call
-        // (PMS-145). Default direction is already DESC (newest first).
+        //. Default direction is already DESC (newest first).
         // Every allowed sort field lives on time_entries; qualify it with the
         // `te` alias so a `created_at` sort is not ambiguous against the joined
         // tables (each of which also has a created_at).
@@ -349,11 +349,11 @@ impl TimeTrackingService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
-    /// MAPPS-984: sum `duration_minutes` across non-rejected entries matching
+    /// sum `duration_minutes` across non-rejected entries matching
     /// the filter, in one aggregate query. Lets the dashboard "time this
     /// week" widget replace a paged `/time-entries` fetch with one request.
     /// Rejected entries are excluded for the same reason the project/task
-    /// `actual_hours` roll-ups exclude them (PMS-944): a rejected entry is
+    /// `actual_hours` roll-ups exclude them: a rejected entry is
     /// not time worked.
     // SPEC-14.29: rejected entries are excluded; empty sum is 0.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -432,7 +432,7 @@ impl TimeTrackingService {
         if let Some(ticket_id) = request.ticket_id {
             assert_ticket_in_tenant(&mut *tx, tenant_id, ticket_id).await?;
         }
-        // PMS-1662: the project / task FKs are plain REFERENCES (no
+        // the project / task FKs are plain REFERENCES (no
         // composite with tenant_id), so without this check a request
         // body could attach an entry to another tenant's project or
         // task. Mirror the ticket / company / work-type pattern above
@@ -443,7 +443,7 @@ impl TimeTrackingService {
         if let Some(task_id) = request.task_id {
             assert_task_in_tenant(&mut *tx, tenant_id, task_id).await?;
         }
-        // PMS-942: whose time this is, settled before anything is priced. It
+        // whose time this is, settled before anything is priced. It
         // decides whether the entry can be billed at all, so resolving it after
         // `resolve_billing` would mean pricing employee time and then throwing
         // the figure away.
@@ -463,13 +463,13 @@ impl TimeTrackingService {
             request.project_id,
         )?;
 
-        // PMS-395: worked time is the unrounded actual time and is stored
+        // worked time is the unrounded actual time and is stored
         // as-is. Rounding now derives only the billable figure (unless the
         // caller supplies one explicitly), so the worked figure is never
         // mutated to fit the billing increment.
         let worked = Self::compute_minutes(request)?;
         let rounding = default_rounding_rule(&mut *tx, tenant_id).await?;
-        // PMS-942: employee time bills nobody, so an explicit billable figure on
+        // employee time bills nobody, so an explicit billable figure on
         // it is discarded rather than stored and then filtered out downstream.
         let billable = if kind.billable {
             match request.billable_minutes {
@@ -479,7 +479,7 @@ impl TimeTrackingService {
         } else {
             0
         };
-        // PMS-396: reject when this entry would push the user's worked total
+        // reject when this entry would push the user's worked total
         // for the date over the tenant's per-day cap. The SUM runs inside `tx`
         // so it is consistent with the INSERT below.
         let cap_minutes =
@@ -490,7 +490,7 @@ impl TimeTrackingService {
         // total_amount is priced on billable minutes, not worked minutes.
         let (hourly_rate, total) =
             resolve_billing(request.hourly_rate, kind.billable, &defaults, billable);
-        // PMS-951: which contract this time draws against, derived rather than
+        // which contract this time draws against, derived rather than
         // asked for. The contract covering a piece of work follows from the
         // company, and putting a picker in front of the person logging time
         // invites picking the wrong one.
@@ -535,7 +535,7 @@ impl TimeTrackingService {
         .bind(request.task_id)
         .bind(&work_category)
         .bind(kind.kind)
-        // PMS-944: invoiceable on the strength of having been logged. Before
+        // invoiceable on the strength of having been logged. Before
         // this the column took its `not_billed` DEFAULT and only weekly
         // timesheet approval ever moved it, so nothing logged on a tenant with
         // timesheets off could reach an invoice at all.
@@ -562,10 +562,10 @@ impl TimeTrackingService {
         )
         .await?;
         tx.commit().await?;
-        // PMS-951: the hours come off the contract because the work was logged,
-        // which is where PMS-944 put every other consequence of logging it.
+        // the hours come off the contract because the work was logged,
+        // which is where an earlier change put every other consequence of logging it.
         // Approval cannot be the consumption point any more: it is gated behind
-        // the timesheets module (PMS-943), so a tenant with timesheets off would
+        // the timesheets module, so a tenant with timesheets off would
         // never draw a single hour.
         //
         // After the commit, like the approval path it replaces, because
@@ -628,7 +628,7 @@ impl TimeTrackingService {
         let start = request.start_time.or(current.start_time);
         let end = request.end_time.or(current.end_time);
         let is_billable = request.is_billable.unwrap_or(current.is_billable);
-        // PMS-395: worked time precedence - explicit `worked_minutes` >
+        // worked time precedence - explicit `worked_minutes` >
         // `duration_minutes` > derived (start, end) > the entry's current
         // worked figure. This is the actual time spent and is never rounded.
         let worked = if let Some(w) = request.worked_minutes {
@@ -654,11 +654,11 @@ impl TimeTrackingService {
         // only checks existence, not tenant ownership, so a re-association could
         // otherwise point a time entry at another tenant's ticket. RLS hides the
         // row on read-back, but reject up front so the link is never written
-        // (PMS-315 review hardening; same fix applied to mileage_entries).
+        // (an earlier change review hardening; same fix applied to mileage_entries).
         if let Some(ticket_id) = request.ticket_id {
             assert_ticket_in_tenant(&mut *tx, tenant_id, ticket_id).await?;
         }
-        // PMS-1662: the same hole as create for project_id / task_id.
+        // the same hole as create for project_id / task_id.
         if let Some(project_id) = request.project_id {
             assert_project_in_tenant(&mut *tx, tenant_id, project_id).await?;
         }
@@ -671,7 +671,7 @@ impl TimeTrackingService {
         let project_id = request.project_id.or(current.project_id);
         let work_category =
             derive_work_category(request.work_category.as_deref(), ticket_id, project_id)?;
-        // PMS-942: the kind is set once, at create, and an update cannot change
+        // the kind is set once, at create, and an update cannot change
         // it - there is no `entry_kind` or `company_id` on the update request,
         // so an entry cannot be moved between the MSP's books and a client's by
         // editing it. What an update CAN do is attach a ticket to what was
@@ -688,7 +688,7 @@ impl TimeTrackingService {
             is_billable,
         })?;
         let is_billable = kind.billable;
-        // PMS-395: resolve billable minutes. An explicit value wins; otherwise
+        // resolve billable minutes. An explicit value wins; otherwise
         // preserve any previously-stored value so a partial edit does not wipe
         // a hand-set billable figure; failing both, default to the rounded
         // worked time for billable entries (0 for non-billable).
@@ -709,7 +709,7 @@ impl TimeTrackingService {
         } else {
             None
         };
-        // PMS-396: enforce the per-day cap against the TARGET day (the entry may
+        // enforce the per-day cap against the TARGET day (the entry may
         // be moving to a different date), excluding this row from the day sum so
         // an in-place edit is measured against its peers, not itself. The SUM
         // runs inside `tx` for consistency with the UPDATE. The cap is on worked
@@ -721,7 +721,7 @@ impl TimeTrackingService {
             day_minutes_excluding(&mut *tx, tenant_id, current.user_id, target_date, Some(id))
                 .await?;
         enforce_day_cap(existing, worked, cap_minutes)?;
-        // PMS-1232: re-derive the covering block-hours contract for the
+        // re-derive the covering block-hours contract for the
         // entry's (possibly new) date, the same derivation create_time_entry
         // uses. `entry_kind` and `company_id` cannot change on an update, so
         // the date (and a flip of `is_billable`) are the only inputs that can
@@ -779,7 +779,7 @@ impl TimeTrackingService {
         .bind(&work_category)
         .bind(worked)
         .bind(billable)
-        // PMS-944: keep invoiceability in step with billability. Turning an
+        // keep invoiceability in step with billability. Turning an
         // entry non-billable has to take it back out of the invoiceable set,
         // or the row keeps the `ready_to_bill` it was created with and is
         // billed anyway. Passing the current status is what protects an
@@ -808,7 +808,7 @@ impl TimeTrackingService {
         )
         .await?;
         tx.commit().await?;
-        // PMS-951: an edit re-draws from scratch rather than adjusting. Give
+        // an edit re-draws from scratch rather than adjusting. Give
         // back exactly what this entry took, from the period it took it from,
         // and then draw again on the new figures. That is correct for every
         // edit without a case for each: a duration change, a flip to
@@ -829,7 +829,7 @@ impl TimeTrackingService {
         id: Uuid,
         ctx: &AuditCtx,
     ) -> AppResult<()> {
-        // PMS-951: before the row goes, because the row is where the record of
+        // before the row goes, because the row is where the record of
         // what it drew lives. Deleting first would leave the contract short by
         // hours nothing can account for any more.
         self.release_for_entry(tenant_id, id).await?;
@@ -860,7 +860,7 @@ impl TimeTrackingService {
     }
 
     // ========================================================================
-    // PMS-46 timesheets (aggregate over time_entries)
+    // timesheets (aggregate over time_entries)
     // ========================================================================
 
     // SPEC-14.30, SPEC-14.31: status filter, 26-week span cap, weekly rollup.
@@ -871,7 +871,7 @@ impl TimeTrackingService {
         filter: &TimesheetFilter,
         pagination: &PaginationParams,
     ) -> AppResult<(Vec<TimesheetSummaryResponse>, u64)> {
-        // PMS-506: validate the status filter once up front so a
+        // validate the status filter once up front so a
         // malformed query parameter 422s before the SQL even builds.
         let status_filter = match filter.status.as_deref().map(str::trim) {
             None | Some("") | Some("all") => None,
@@ -885,7 +885,7 @@ impl TimeTrackingService {
             }
         };
 
-        // PMS-506: resolve the date span. `from`/`to` (Monday-aligned
+        // resolve the date span. `from`/`to` (Monday-aligned
         // inclusive range) override the legacy `week` field; missing
         // `to` defaults to `from` so a single-week call still works.
         // Cap the span at 26 weeks to keep the scan bounded.
@@ -966,7 +966,7 @@ impl TimeTrackingService {
             SELECT
                 user_id,
                 DATE_TRUNC('week', date)::date AS week_start,
-                -- PMS-395: total_minutes sums worked (actual) time;
+                -- total_minutes sums worked (actual) time;
                 -- billable_minutes sums the independent billed figure. Both
                 -- fall back to duration_minutes for legacy rows that predate
                 -- the worked/billable backfill.
@@ -984,7 +984,7 @@ impl TimeTrackingService {
                     WHEN BOOL_OR(approval_status = 'pending') THEN 'pending'
                     ELSE 'draft'
                 END AS approval_status,
-                -- PMS-506: surface the decision audit so the history
+                -- surface the decision audit so the history
                 -- view can label "Approved by X on Y" / "Rejected
                 -- because Z". approve_week / reject_week run a single
                 -- UPDATE per week, so approved_at + approved_by_id +
@@ -1048,7 +1048,7 @@ impl TimeTrackingService {
     }
 
     // ========================================================================
-    // PMS-47 timesheet submit (state transition over the week's entries)
+    // timesheet submit (state transition over the week's entries)
     // ========================================================================
 
     /// `timesheet_id` is interpreted as a `(user_id, week_start)` pair
@@ -1094,7 +1094,7 @@ impl TimeTrackingService {
 
     /// Withdraw a submitted timesheet: move every still-pending entry in the
     /// week back to 'draft' so the owner can edit and resubmit. Refuses once
-    /// any entry in the week has been approved (PMS-183) - an approved week is
+    /// any entry in the week has been approved - an approved week is
     /// past the point of withdrawal, because a manager has signed it off.
     /// Owner-only is enforced at the route.
     // SPEC-14.33: refused with 409 once any entry of the week is approved.
@@ -1170,14 +1170,14 @@ impl TimeTrackingService {
         // The `pending` guard makes re-approval idempotent: a second call
         // affects no rows. The RETURNING/row collection that used to feed
         // consume_hours is gone (consumption moved to creation per
-        // PMS-944), so the query runs as a plain `execute`.
+        // An earlier change), so the query runs as a plain `execute`.
         sqlx::query(
             r#"
             UPDATE time_entries
             SET approval_status = 'approved',
                 approved_by_id  = $5,
                 approved_at     = NOW(),
-                -- PMS-944: approval no longer touches `billing_status`. PMS-144
+                -- approval no longer touches `billing_status`. An earlier change
                 -- had it flip billable entries to `ready_to_bill` here, which
                 -- made countersigning a timesheet the only route to an invoice;
                 -- an entry is now armed at creation instead. Approval keeps its
@@ -1199,10 +1199,10 @@ impl TimeTrackingService {
         .await?;
         tx.commit().await?;
 
-        // PMS-951: approval is NOT the consumption point any more, and must not
-        // draw a second time. PMS-405 put it here because approval was then the
-        // moment an entry became real; PMS-944 moved that to creation, and
-        // PMS-943 gated approval behind the timesheets module, so leaving it
+        // approval is NOT the consumption point any more, and must not
+        // draw a second time. An earlier change put it here because approval was then the
+        // moment an entry became real; an earlier change moved that to creation, and
+        // An earlier change gated approval behind the timesheets module, so leaving it
         // here meant a tenant with timesheets off never drew an hour and a
         // tenant with them on drew every hour twice - once at creation, once at
         // approval - the moment `contract_id` started being set.
@@ -1210,7 +1210,7 @@ impl TimeTrackingService {
         self.week_summary(tenant_id, user_id, anchor).await
     }
 
-    /// PMS-951: draw this entry's hours against its contract, once.
+    /// draw this entry's hours against its contract, once.
     ///
     /// `hours_consumed IS NULL` is the claim, so a retry, an edit or a second
     /// call cannot draw the same hours twice. Recording the APPLIED hours and
@@ -1221,7 +1221,7 @@ impl TimeTrackingService {
     /// which is most entries: only client work against a company holding a
     /// block-hours contract draws anything.
     ///
-    /// PMS-1220: the candidate read, the balance draw and the billing-status
+    /// the candidate read, the balance draw and the billing-status
     /// stamp used to each commit in their own transaction (the draw ran
     /// inside `ContractsService::consume_hours`'s own `begin`/`commit`), so a
     /// crash or a concurrent edit between any two left the hour-balance
@@ -1276,7 +1276,7 @@ impl TimeTrackingService {
         // The stamp is claimed, not written: `hours_consumed IS NULL` again, so
         // two concurrent creates for one id cannot both record a draw.
         //
-        // PMS-1035: the stamp is also the billing signal. An entry fully
+        // the stamp is also the billing signal. An entry fully
         // inside the allotment becomes `prepaid`, so the time-entry invoice
         // (which bills `ready_to_bill` only) never charges hourly for hours the
         // customer already paid for. An entry that ran past the block keeps
@@ -1321,7 +1321,7 @@ impl TimeTrackingService {
         Ok(())
     }
 
-    /// PMS-951: give back what this entry drew, and forget that it drew.
+    /// give back what this entry drew, and forget that it drew.
     ///
     /// Called before an edit re-draws and before a delete removes the row, so
     /// an entry whose duration, billability or date changed does not leave the
@@ -1338,7 +1338,7 @@ impl TimeTrackingService {
         // and locks the row in the same statement, so only the call that
         // actually clears the stamp gets a row and two of them cannot both
         // credit the same hours back.
-        // PMS-1035: forgetting the draw also forgets what it decided about
+        // forgetting the draw also forgets what it decided about
         // billing. The overage columns go, and a `prepaid` entry is
         // `ready_to_bill` again in full: with no block behind it, its hours
         // are hourly work like any other, and a re-draw (an edit) decides
@@ -1368,7 +1368,7 @@ impl TimeTrackingService {
         .fetch_optional(&mut *tx)
         .await?;
 
-        // PMS-1220: the claim and the give-back share this transaction now,
+        // the claim and the give-back share this transaction now,
         // for the same reason consume_for_entry's draw and stamp do - a
         // crash between the two used to leave the entry's stamp cleared with
         // the balance never credited back.
@@ -1470,7 +1470,7 @@ impl TimeTrackingService {
     }
 
     // ========================================================================
-    // PMS-48 active timers
+    // active timers
     // ========================================================================
 
     // SPEC-14.36: newest timer first.
@@ -1550,7 +1550,7 @@ impl TimeTrackingService {
         if let Some(work_type_id) = request.work_type_id {
             fetch_work_type_defaults(&mut *tx, tenant_id, work_type_id).await?;
         }
-        // PMS-1662: see create_time_entry; project / task FKs are plain
+        // see create_time_entry; project / task FKs are plain
         // REFERENCES on active_timers.
         if let Some(project_id) = request.project_id {
             assert_project_in_tenant(&mut *tx, tenant_id, project_id).await?;
@@ -1628,7 +1628,7 @@ impl TimeTrackingService {
 
         let now = Utc::now();
         let raw = (now - timer.started_at).num_minutes().max(1) as i32;
-        // PMS-1027: the entry is dated by the day it is where the timer's
+        // the entry is dated by the day it is where the timer's
         // OWNER is, not the UTC day. An evening stop in the Americas used to
         // land the entry on tomorrow and draw from next month's block of
         // hours. The owner's zone rather than the caller's, because the entry
@@ -1642,7 +1642,7 @@ impl TimeTrackingService {
             {
                 Some(tz) => tz,
                 None => {
-                    // PMS-1662 F3: an unreadable or missing zone used to
+                    // an unreadable or missing zone used to
                     // silently become UTC and a timer stopped from, say, PST
                     // at 9pm would record a `date` in tomorrow's PST day.
                     // Keep the UTC fallback (stopping a timer with no zone
@@ -1675,7 +1675,7 @@ impl TimeTrackingService {
                 )
             })?,
         };
-        // PMS-942: a company if one can be found, and no company if not.
+        // a company if one can be found, and no company if not.
         //
         // This used to 400 with "Cannot stop timer without an inferable
         // company_id" when the timer named neither a company nor a ticket,
@@ -1721,13 +1721,13 @@ impl TimeTrackingService {
             Some(rule) => apply_rounding(raw, rule),
             None => raw,
         };
-        // PMS-1662 F: a stopped timer is time that was worked, so it
+        // a stopped timer is time that was worked, so it
         // follows the same shape as `create_time_entry`:
-        //   - worked_minutes = the unrounded elapsed figure (PMS-395)
+        //   - worked_minutes = the unrounded elapsed figure
         //   - billable_minutes = derived from worked when billable;
-        //     None when not (PMS-944)
+        //     None when not
         // The INSERT below used to leave both NULL, so a stopped timer
-        // reported no worked total and the day cap (PMS-396) never saw
+        // reported no worked total and the day cap never saw
         // the time.
         let worked_minutes = raw;
         let billable_minutes = if kind.billable {
@@ -1740,7 +1740,7 @@ impl TimeTrackingService {
             None
         };
         let (hourly_rate, total) = resolve_billing(None, kind.billable, &defaults, duration);
-        // PMS-951: a stopped timer draws on the same terms as time typed in.
+        // a stopped timer draws on the same terms as time typed in.
         let contract_id = block_hours_contract_for(
             &mut tx,
             tenant_id,
@@ -1751,7 +1751,7 @@ impl TimeTrackingService {
         )
         .await?;
 
-        // PMS-1662 F: start/end used to be the UTC clock times while
+        // start/end used to be the UTC clock times while
         // `date` was the owner's local day, so a timer run across
         // midnight in the owner's zone had its segment split land on
         // the "wrong" side. Convert to the owner's zone so the time
@@ -1796,7 +1796,7 @@ impl TimeTrackingService {
         .bind(hourly_rate)
         .bind(total)
         .bind(kind.kind)
-        // PMS-944: same rule as the manual path. A stopped timer is time that
+        // same rule as the manual path. A stopped timer is time that
         // was worked, so it is invoiceable on the same terms as time typed in.
         .bind(resolve_billing_status(kind.billable, None))
         .bind(contract_id)
@@ -1814,7 +1814,7 @@ impl TimeTrackingService {
     }
 
     // ========================================================================
-    // PMS-49 time rounding rules
+    // time rounding rules
     // ========================================================================
 
     // SPEC-14.40: default rule first, then by name.
@@ -2096,12 +2096,12 @@ where
         .ok_or_else(|| AppError::NotFound("Ticket".to_string()))
 }
 
-/// PMS-1662: `time_entries.project_id` and `.task_id` are plain `UUID`
+/// `time_entries.project_id` and `.task_id` are plain `UUID`
 /// columns with NO foreign-key constraint (migration 006), so they are
 /// soft pointers: an id that resolves to nothing is accepted, matching
 /// the historical behaviour the integration tests rely on, but an id
 /// that resolves on `projects` / `tasks` in a different tenant 404s
-/// to close the cross-tenant leak PMS-1662 names.
+/// to close the cross-tenant leak an earlier change names.
 pub(crate) async fn assert_project_in_tenant<'e, E>(
     exec: E,
     tenant_id: TenantId,
@@ -2161,7 +2161,7 @@ where
         .ok_or_else(|| AppError::NotFound("Company".to_string()))
 }
 
-/// PMS-942: the two values of `time_entries.entry_kind`.
+/// the two values of `time_entries.entry_kind`.
 pub(crate) const ENTRY_KIND_CLIENT: &str = "client";
 pub(crate) const ENTRY_KIND_EMPLOYEE: &str = "employee";
 
@@ -2184,7 +2184,7 @@ pub(crate) struct ResolvedKind {
 ///
 /// Derived, the rule reads off what the entry is attached to. A ticket, a
 /// project, a task or a contract is client work whatever else is set. Failing
-/// those, the tenant's own internal company (PMS-413) is the signal MAPPS-243
+/// those, the tenant's own internal company is the signal an earlier change
 /// already sends for a General entry, so it means employee time - which is what
 /// lets today's client get the new behaviour without changing a line. No
 /// company at all is employee time, because there is no client to bill.
@@ -2195,7 +2195,7 @@ pub(crate) struct EntryKindInput<'a> {
     /// What the caller asked for, if anything.
     pub requested: Option<&'a str>,
     pub company_id: Option<Uuid>,
-    /// The tenant's own internal company (PMS-413), or `None` on a tenant that
+    /// The tenant's own internal company, or `None` on a tenant that
     /// has none. Compared against `company_id`, never assumed.
     pub own_company_id: Option<Uuid>,
     pub ticket_id: Option<Uuid>,
@@ -2257,7 +2257,7 @@ pub(crate) fn resolve_entry_kind(input: EntryKindInput<'_>) -> AppResult<Resolve
     })
 }
 
-/// PMS-951: the contract a piece of work draws its hours from, or `None`.
+/// the contract a piece of work draws its hours from, or `None`.
 ///
 /// Derived from the company rather than asked for, because the contract
 /// covering a piece of work follows from who it is for, and a picker in front
@@ -2309,7 +2309,7 @@ async fn block_hours_contract_for(
     Ok(found)
 }
 
-/// PMS-951: the fields that decide whether an entry draws, and how much.
+/// the fields that decide whether an entry draws, and how much.
 #[derive(sqlx::FromRow)]
 struct ConsumeCandidateRow {
     contract_id: Option<Uuid>,
@@ -2319,11 +2319,11 @@ struct ConsumeCandidateRow {
     entry_kind: String,
 }
 
-/// PMS-944: whether a time entry is invoiceable, decided by the entry itself.
+/// whether a time entry is invoiceable, decided by the entry itself.
 ///
 /// A billable entry is ready to bill because the work was logged, not because
 /// somebody countersigned it. This is what `MileageTrackingService::create` has
-/// always done; PMS-144 made time the exception by routing `ready_to_bill`
+/// always done; an earlier change made time the exception by routing `ready_to_bill`
 /// through weekly timesheet approval, which is the gate this issue removes. An
 /// entry that is already `billed` keeps that status whatever else changes,
 /// because its invoice line exists and re-arming the row would bill it twice.
@@ -2335,7 +2335,7 @@ pub(crate) fn resolve_billing_status(
     if current == Some(BillingStatus::Billed) {
         return "billed";
     }
-    // PMS-1035: `prepaid` is not sticky the way `billed` is. An edit releases
+    // `prepaid` is not sticky the way `billed` is. An edit releases
     // the draw and draws again, and the re-draw decides whether the entry is
     // still covered; so an update resolves it from billability like a fresh
     // entry and lets `consume_for_entry` re-stamp it.
@@ -2346,7 +2346,7 @@ pub(crate) fn resolve_billing_status(
     }
 }
 
-/// The tenant's own internal company (PMS-413), or `None` on a tenant that has
+/// The tenant's own internal company, or `None` on a tenant that has
 /// none. Read through the caller's tenant-scoped executor.
 async fn own_company_id<'e, E>(exec: E, tenant_id: TenantId) -> AppResult<Option<Uuid>>
 where
@@ -2361,7 +2361,7 @@ where
     )
 }
 
-/// Derive the persisted `work_category` (PMS-394) from an optional
+/// Derive the persisted `work_category` from an optional
 /// client-supplied value and the presence of a ticket / project link.
 ///
 /// When the client omits it, classify from the work item: a ticket makes it
@@ -2403,7 +2403,7 @@ fn derive_work_category(
 /// Sum a user's already-logged minutes for one calendar date, optionally
 /// excluding a single entry (the row being edited). The SUM is read through the
 /// caller's tenant-scoped executor so it stays consistent with the INSERT/UPDATE
-/// in the same transaction (PMS-396). `exclude_id` of `None` matches every row.
+/// in the same transaction. `exclude_id` of `None` matches every row.
 // SPEC-14.16: the user's existing minutes for the date, optionally excluding the edited row.
 async fn day_minutes_excluding<'e, E>(
     exec: E,
@@ -2433,7 +2433,7 @@ where
 }
 
 /// Reject when adding `new_minutes` to a day that already holds `existing` would
-/// exceed the per-day `cap_minutes` (PMS-396). The error names the cap in hours
+/// exceed the per-day `cap_minutes`. The error names the cap in hours
 /// and the minutes still available for the day before this entry.
 // SPEC-14.16: 400 with the cap and the minutes left.
 fn enforce_day_cap(existing: i64, new_minutes: i32, cap_minutes: i32) -> AppResult<()> {
@@ -2503,7 +2503,7 @@ fn apply_rounding(raw_minutes: i32, rule: &RoundingParams) -> i32 {
 }
 
 /// Derive the billable minutes for an entry when the caller does not supply
-/// them (PMS-395). Preserves the pre-change behavior: a billable entry bills
+/// them. Preserves the pre-change behavior: a billable entry bills
 /// the rounded worked time, a non-billable entry bills 0. Rounding only ever
 /// touches this figure now, never the stored worked minutes.
 // SPEC-14.14: rounded worked time for billable entries, 0 otherwise.
@@ -2635,7 +2635,7 @@ struct TimeEntryRow {
 // SPEC-14.27: worked_minutes falls back to duration_minutes.
 impl From<TimeEntryRow> for TimeEntryResponse {
     fn from(r: TimeEntryRow) -> Self {
-        // PMS-1662 F5: an unparseable `billing_status` or `approval_status`
+        // an unparseable `billing_status` or `approval_status`
         // used to map to the enum default via `unwrap_or_default()` with no
         // trace, so corrupt data read as a valid pending/ready-to-bill
         // state. Keep the default fallback (a From impl cannot propagate),
@@ -2678,7 +2678,7 @@ impl From<TimeEntryRow> for TimeEntryResponse {
             start_time: r.start_time,
             end_time: r.end_time,
             duration_minutes: r.duration_minutes,
-            // PMS-395: legacy rows that predate the backfill have NULL
+            // legacy rows that predate the backfill have NULL
             // worked_minutes; fall back to the duration so the worked figure
             // is always present.
             worked_minutes: r.worked_minutes.unwrap_or(r.duration_minutes),
@@ -2689,7 +2689,7 @@ impl From<TimeEntryRow> for TimeEntryResponse {
             project_id: r.project_id,
             task_id: r.task_id,
             company_id: r.company_id,
-            // PMS-942: a row written before migration 119 cannot exist without
+            // a row written before migration 119 cannot exist without
             // the column's DEFAULT, so this only ever falls back for a row read
             // through a query that forgot to select it.
             entry_kind: r
@@ -2720,7 +2720,7 @@ struct TimesheetRow {
     billable_minutes: i64,
     entry_count: i64,
     approval_status: String,
-    // PMS-506: rolled decision audit. NULL on pending weeks.
+    // rolled decision audit. NULL on pending weeks.
     decided_at: Option<chrono::DateTime<chrono::Utc>>,
     decided_by_id: Option<Uuid>,
     rejection_reason: Option<String>,
@@ -2883,7 +2883,7 @@ mod tests {
         assert_eq!(total, None);
     }
 
-    // PMS-942: whose time is this.
+    // whose time is this.
     fn kind(
         requested: Option<&str>,
         company: Option<Uuid>,
@@ -2928,7 +2928,7 @@ mod tests {
         assert_eq!(
             kind(None, Some(own), Some(own), None).unwrap().kind,
             "employee",
-            "the tenant's own internal company is what MAPPS-243 already sends"
+            "the tenant's own internal company is what an earlier change already sends"
         );
         assert_eq!(
             kind(None, Some(client), Some(own), None).unwrap().kind,
@@ -2977,7 +2977,7 @@ mod tests {
         assert!(resolved.billable, "client work keeps what it asked for");
     }
 
-    // PMS-394: work_category derivation.
+    // work_category derivation.
     #[test]
     fn work_category_derived_from_work_item_when_omitted() {
         let tk = Some(Uuid::new_v4());

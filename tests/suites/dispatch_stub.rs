@@ -1,7 +1,7 @@
-//! Integration test for the dispatch board (PMS-58).
+//! Integration test for the dispatch board.
 //!
 //! `/api/v1/dispatch` used to be a self-documenting 501 placeholder
-//! behind PMS-58. It is now a real aggregating endpoint that combines
+//! behind an earlier change. It is now a real aggregating endpoint that combines
 //! appointments (recurring series expanded), weekly availability,
 //! approved time off, and current on-call coverage for a date range.
 //! This test pins the new contract: the four top-level sections must be

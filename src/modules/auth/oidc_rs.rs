@@ -40,13 +40,13 @@ pub struct AtClaims {
     pub exp: i64,
     pub iat: i64,
     /// Bunyip's system role for the user (`subscriber` | `admin`), emitted by
-    /// BUNYIP-66. Older tokens (and the legacy / standalone paths) do not carry
+    /// An earlier change. Older tokens (and the legacy / standalone paths) do not carry
     /// it, so it deserializes to `None`; the RS then keeps the local
     /// `users.role` unchanged. When present, the middleware translates it into
-    /// mokosh's own role taxonomy (see `effective_role_from_bunyip`, PMS-172).
+    /// mokosh's own role taxonomy (see `effective_role_from_bunyip`).
     #[serde(default)]
     pub bunyip_role: Option<String>,
-    /// BUNYIP-673 / 674: the id of the `mokosh_account_grants` row on
+    /// the id of the `mokosh_account_grants` row on
     /// Bunyip this token was minted for. `Some` on a grant-scoped
     /// `at+jwt` (Bunyip's `mint_grant_access_token` populates it),
     /// `None` on every other mint. Kept for observability; the grant
@@ -54,27 +54,27 @@ pub struct AtClaims {
     /// revoke-then-regrant on Bunyip mints a new id.
     #[serde(default)]
     pub mokosh_grant_id: Option<String>,
-    /// BUNYIP-673 / 674: the role the grant carries, as a string in the
-    /// PMS-1162 vocabulary. When present it names the effective role
+    /// the role the grant carries, as a string in the
+    /// vocabulary. When present it names the effective role
     /// the caller acts under for the granted tenant; the identity-level
     /// `bunyip_role` stays on the token unchanged for observability.
     #[serde(default)]
     pub mokosh_grant_role: Option<String>,
-    /// BUNYIP-673 / 674: the Mokosh tenant slug the grant targets. When
+    /// the Mokosh tenant slug the grant targets. When
     /// present, `ensure_principal_usable` consults
     /// `MokoshBunyipGrantService::is_grant_active(sub, this)` against
-    /// the BUNYIP-674 mirror before letting the caller act.
+    /// the mirror before letting the caller act.
     #[serde(default)]
     pub mokosh_grant_account_id: Option<String>,
-    /// PMS-998: the OP session this token was minted under. Present once
-    /// BUNYIP-636 emits it; `None` on every token minted before that, which
+    /// the OP session this token was minted under. Present once
+    /// emits it; `None` on every token minted before that, which
     /// is why the back-channel logout check is a no-op rather than a refusal
     /// when it is absent - a token with no `sid` names no session to have
     /// ended, and treating that as a rejection would 401 every caller the
     /// moment this shipped.
     #[serde(default)]
     pub sid: Option<String>,
-    /// PMS-1458 / BUNYIP-879: standard OIDC `profile` claims, now carried
+    /// standard OIDC `profile` claims, now carried
     /// on the at+jwt (previously userinfo-only). Bunyip emits them when
     /// (a) `profile` is in the token's scope set AND (b) the source
     /// column is non-NULL + non-empty; absent / empty on either side
@@ -82,7 +82,7 @@ pub struct AtClaims {
     /// fed to `refresh_names_from_oidc` so a bunyip-side profile edit
     /// propagates to mokosh's `users` row within one access-token
     /// lifetime, without reintroducing the `/oauth2/userinfo` round-trip
-    /// the PMS-713 fast path exists to skip. `None` on a pre-BUNYIP-879
+    /// the fast path exists to skip. `None` on a earlier
     /// token so a rolling deploy stays correct.
     #[serde(default)]
     pub given_name: Option<String>,
@@ -90,7 +90,7 @@ pub struct AtClaims {
     pub family_name: Option<String>,
 }
 
-/// PMS-998: the claims of an OIDC Back-Channel Logout token
+/// the claims of an OIDC Back-Channel Logout token
 /// (<https://openid.net/specs/openid-connect-backchannel-1_0.html>), as
 /// bunyip mints them in `mint_logout_token`.
 ///
@@ -129,11 +129,11 @@ pub struct LogoutClaims {
 /// first sight of a new `sub` to resolve `email` for JIT-provisioning a row in
 /// `public.users` (the `at+jwt` itself does NOT carry an email claim).
 ///
-/// BUNYIP-141 (slice C of BUNYIP-103) adds the optional `given_name`,
+/// (slice C of an earlier change) adds the optional `given_name`,
 /// `family_name`, and `phone_number` standard OIDC claims. Bunyip emits them
 /// only when the access token's scope set contains `profile` (names) or
 /// `phone`, AND the user has filled them in on bunyip. NULL columns
-/// serialize as absent keys (no empty strings) per BUNYIP-140, so `Option`
+/// serialize as absent keys (no empty strings) per an earlier change, so `Option`
 /// shape is correct for every branch the JIT path needs to consider:
 ///   - key absent (None): scope not requested or column empty -> fall back
 ///   - key present + non-empty: real value to seed into mokosh's row
@@ -141,22 +141,22 @@ pub struct LogoutClaims {
 pub struct UserInfo {
     pub sub: String,
     pub email: Option<String>,
-    /// Whether bunyip has verified this email. The PMS-244 invite flow consumes
+    /// Whether bunyip has verified this email. The invite flow consumes
     /// a pending invite only when this is `true`, so the field is load-bearing.
-    /// Verified (PMS-248): bunyip-api's `/oauth2/userinfo` handler emits
+    /// Verified: bunyip-api's `/oauth2/userinfo` handler emits
     /// `email_verified` from the `users.email_verified` column (set `TRUE` on
     /// email verification); see `bunyip/crates/bunyip-oidc/src/handlers/oidc.rs`.
     /// `Option` so a response that ever omits it deserializes to `None` (treated
     /// as unverified) instead of failing; `userinfo_email_verified_contract`
     /// below pins the expected shape.
     pub email_verified: Option<bool>,
-    /// BUNYIP-141: standard `profile` scope claims. None on absent / empty.
+    /// standard `profile` scope claims. None on absent / empty.
     #[serde(default)]
     pub given_name: Option<String>,
     #[serde(default)]
     pub family_name: Option<String>,
-    /// BUNYIP-141: standard `phone` scope claim. Mokosh PSA does not request
-    /// `phone` today (PMS does not use phone numbers per BUNYIP-103), but
+    /// standard `phone` scope claim. Mokosh PSA does not request
+    /// `phone` today (PMS does not use phone numbers), but
     /// honour the wire shape so a future env change does not need a code
     /// change here. None on absent / empty.
     #[serde(default)]
@@ -195,7 +195,7 @@ pub struct VerifierConfig {
     /// Expected `iss` claim and the host the discovery doc lives on.
     pub issuer: String,
     /// Expected `aud` claim (the RS's own canonical URL, e.g.
-    /// `https://api.msp.a8n.systems`). Must match the `audience` column of the
+    /// `https://api.app.example.com`). Must match the `audience` column of the
     /// bunyip oauth_clients row that issued the token.
     pub audience: String,
     /// JWKS refresh interval. The cache is also force-refreshed on `kid` miss.
@@ -208,7 +208,7 @@ impl VerifierConfig {
     /// `OIDC_ISSUER` + `OIDC_AUDIENCE` are required; both fail-loud so a
     /// misconfigured RS never silently accepts tokens from the wrong issuer.
     ///
-    /// PMS-982: the four values come from the configuration provider. The rule
+    /// the four values come from the configuration provider. The rule
     /// itself lives in [`from_values`](Self::from_values) so it is testable
     /// against a held generation without mutating process-global environment.
     pub fn from_env() -> Result<Self, String> {
@@ -230,17 +230,17 @@ impl VerifierConfig {
         jwks_cache_ttl_secs: Option<String>,
         leeway_seconds: Option<String>,
     ) -> Result<Self, String> {
-        // PMS-1655 F3: a compose key forwarded but unset arrives as
+        // a compose key forwarded but unset arrives as
         // Some("") here, while `providers/status/mod.rs` treats blank
         // as unset. Collapse Some("") to None so a verifier cannot be
         // mounted with an empty issuer or audience.
         let blank_is_unset = |v: Option<String>| v.filter(|s| !s.trim().is_empty());
         let issuer = blank_is_unset(issuer)
-            .ok_or_else(|| "OIDC_ISSUER must be set (e.g. https://api.a8n.systems)".to_string())?
+            .ok_or_else(|| "OIDC_ISSUER must be set (e.g. https://api.example.com)".to_string())?
             .trim_end_matches('/')
             .to_string();
         let audience = blank_is_unset(audience).ok_or_else(|| {
-            "OIDC_AUDIENCE must be set (e.g. https://api.msp.a8n.systems)".to_string()
+            "OIDC_AUDIENCE must be set (e.g. https://api.app.example.com)".to_string()
         })?;
         let jwks_cache_ttl_secs =
             config::parse::parse_optional(&keys::OIDC_JWKS_CACHE_TTL_SECS, jwks_cache_ttl_secs)?
@@ -278,7 +278,7 @@ pub struct Verifier {
     /// (thundering herd). Refresh logic re-checks the cache under this lock
     /// and skips the fetch if a peer already refreshed.
     refresh_lock: Arc<Mutex<()>>,
-    /// MAPPS-337: serialized timestamp of the last `force_refresh_jwks`
+    /// serialized timestamp of the last `force_refresh_jwks`
     /// run. Any caller asking to force-refresh within
     /// `force_refresh_cooldown_secs` of the last attempt gets a no-op
     /// (cache miss falls through to `UnknownKid` -> Unauthorized) so a
@@ -294,7 +294,7 @@ pub enum VerifyError {
     Malformed(String),
     /// Signature does not validate against any cached JWK.
     InvalidSignature,
-    /// MAPPS-337: header `kid` is not in the cached JWKS. Distinguished
+    /// header `kid` is not in the cached JWKS. Distinguished
     /// from `InvalidSignature` so the retry path can force a JWKS refresh
     /// only when there is reason to (a new key rotation), not on every
     /// garbage-signature spray attack. Keeping these merged amplified
@@ -330,7 +330,7 @@ impl std::fmt::Display for VerifyError {
 
 impl std::error::Error for VerifyError {}
 
-/// MAPPS-337: minimum time between two `force_refresh_jwks` calls. A
+/// minimum time between two `force_refresh_jwks` calls. A
 /// genuine key rotation only happens every few months in practice; the
 /// 60s cooldown leaves room for legitimate rotations to be observed
 /// quickly while bounding the amplification factor of an attacker
@@ -344,7 +344,7 @@ impl Verifier {
             config,
             http: reqwest::Client::builder()
                 .timeout(std::time::Duration::from_secs(5))
-                // MAPPS-337: the JWKS / discovery fetches are server-to-OP
+                // the JWKS / discovery fetches are server-to-OP
                 // calls that MUST land on the configured issuer host. A
                 // misconfigured / hijacked DNS or a malicious 302 from
                 // the issuer could otherwise chase the redirect chain
@@ -376,7 +376,7 @@ impl Verifier {
             .ok_or_else(|| VerifyError::Malformed("missing kid".into()))?;
 
         // First try with the cached JWKS; on unknown-kid, force a refresh and
-        // retry once. MAPPS-337: ONLY UnknownKid retries; an InvalidSignature
+        // retry once. ONLY UnknownKid retries; an InvalidSignature
         // for a known kid means the token is forged or corrupted and
         // refreshing JWKS will not help, so do not amplify load against the
         // OP's JWKS endpoint on every junk-token attempt.
@@ -390,7 +390,7 @@ impl Verifier {
         }
     }
 
-    /// PMS-998: validate a back-channel logout token against the same JWKS
+    /// validate a back-channel logout token against the same JWKS
     /// the access-token path uses.
     ///
     /// The differences from [`Self::verify_at_jwt`] are all forced by the
@@ -467,7 +467,7 @@ impl Verifier {
     /// unreachable: the local users row is still created with email=NULL, and
     /// a subsequent call refreshes it.
     ///
-    /// PMS-1658: every failure here used to collapse to `None` with no
+    /// every failure here used to collapse to `None` with no
     /// trace (`.ok()?`), so an OP outage was indistinguishable from "no
     /// userinfo endpoint discovered" and the login flow left no breadcrumb
     /// for the operator. Log each stage's failure at warn; the return
@@ -526,7 +526,7 @@ impl Verifier {
         self.ensure_cache().await?;
         let guard = self.cache.read().await;
         let cache = guard.as_ref().expect("ensure_cache populated");
-        // MAPPS-337: missing kid surfaces as `UnknownKid`, not
+        // missing kid surfaces as `UnknownKid`, not
         // `InvalidSignature`. The retry-on-UnknownKid path in
         // `verify_at_jwt` is the only place that triggers a JWKS
         // force-refresh, so this signal is load-bearing for cache
@@ -581,7 +581,7 @@ impl Verifier {
     /// peer already refreshed (the cache's `refreshed_at` advanced) while we
     /// waited for the lock, skip the redundant network fetch.
     ///
-    /// MAPPS-337: also enforce a cooldown between sequential force-refresh
+    /// also enforce a cooldown between sequential force-refresh
     /// calls. The `refresh_lock` already coalesces concurrent calls, but
     /// sequential calls (an attacker spraying tokens with novel kid
     /// values over a window) would still hit the OP's JWKS endpoint
@@ -742,8 +742,8 @@ mod tests {
         assert!(pem.trim_end().ends_with("-----END PUBLIC KEY-----"));
     }
 
-    /// PMS-248: pin the consuming side of the bunyip `/oauth2/userinfo`
-    /// contract. The PMS-244 invite flow gates on `email_verified`, so a real
+    /// pin the consuming side of the bunyip `/oauth2/userinfo`
+    /// contract. The invite flow gates on `email_verified`, so a real
     /// verified login must deserialize to `Some(true)`. The exact JSON mirrors
     /// bunyip-api's userinfo handler.
     #[test]
@@ -782,7 +782,7 @@ mod tests {
         assert_eq!(missing.email_verified, None);
     }
 
-    /// PMS-1458 / BUNYIP-879: a bunyip at+jwt whose scope set includes
+    /// a bunyip at+jwt whose scope set includes
     /// `profile` and whose user has first_name / last_name set carries
     /// both as top-level JSON claims (via bunyip's flattened `extra`
     /// map). The RS deserializes them into the two new `AtClaims`
@@ -806,10 +806,10 @@ mod tests {
         assert_eq!(claims.family_name.as_deref(), Some("Lovelace"));
     }
 
-    /// Rolling-deploy safety: a token minted by a bunyip without BUNYIP-879
+    /// Rolling-deploy safety: a token minted by a bunyip without an earlier change
     /// still deserializes cleanly, with both profile fields `None`. The
     /// name-refresh drift check sees `None` hints and takes its no-op path,
-    /// so behavior is identical to pre-BUNYIP-879 for every placed user
+    /// so behavior is identical to earlier for every placed user
     /// until bunyip's rev lands.
     #[test]
     fn at_claims_deserialize_without_profile_names() {
@@ -822,13 +822,12 @@ mod tests {
             "exp": 1_700_000_000i64,
             "iat": 1_699_999_000i64,
         });
-        let claims: AtClaims =
-            serde_json::from_value(body).expect("deserialize pre-BUNYIP-879 at+jwt");
+        let claims: AtClaims = serde_json::from_value(body).expect("deserialize earlier at+jwt");
         assert_eq!(claims.given_name, None);
         assert_eq!(claims.family_name, None);
     }
 
-    /// PMS-982: the rule is tested against values rather than by mutating the
+    /// the rule is tested against values rather than by mutating the
     /// process environment, which under a held configuration generation would
     /// not have been seen and under a concurrent runner raced its siblings.
     #[test]
@@ -859,7 +858,7 @@ mod tests {
 
         // A set-but-unparseable knob is now a boot error naming the
         // variable and its raw value, rather than silently keeping the
-        // built-in default (PMS-1577).
+        // built-in default.
         let err = VerifierConfig::from_values(
             Some("https://issuer".into()),
             Some("https://rs".into()),

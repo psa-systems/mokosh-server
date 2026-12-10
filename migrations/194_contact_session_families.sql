@@ -1,4 +1,4 @@
--- PMS-1062: a contact session belongs to a rotation family.
+-- a contact session belongs to a rotation family.
 --
 -- `POST /api/v1/contact/auth/refresh` rotates a refresh token by
 -- revoking the presented row and minting a new one, and before this

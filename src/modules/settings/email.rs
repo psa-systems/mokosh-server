@@ -1,8 +1,8 @@
-//! DB-backed SMTP email settings (PMS-638, first slice of PMS-636).
+//! DB-backed SMTP email settings (first slice of an earlier change).
 //!
 //! Moves the SMTP mailer configuration out of `SMTP_*` env vars into a single
 //! DB-backed admin setting, resolved at boot and hot-swapped on change. Scope
-//! decision (PMS-636): one SYSTEM config stored on the default tenant
+//! decision: one SYSTEM config stored on the default tenant
 //! (`Uuid::from_u128(1)`), not per-tenant. Env stays the fallback: any field
 //! absent from the DB row keeps its [`MailerConfig::from_env`] value, and no DB
 //! row at all is identical to today's env-only behaviour.
@@ -68,7 +68,7 @@ pub struct EmailSettingsInput {
     pub password: Option<String>,
 }
 
-/// PMS-788: address for `POST /settings/email/test-send`. Sends a one-off test
+/// address for `POST /settings/email/test-send`. Sends a one-off test
 /// message through the live mailer so email can be exercised without going
 /// through a password reset.
 #[derive(Debug, Deserialize)]
@@ -171,7 +171,7 @@ pub async fn resolve_mailer_config(db: &Database, enc_key: &[u8; 32]) -> AppResu
 /// Rebuild the mailer from current settings and swap it into the shared handle,
 /// so the change takes effect on every consumer without a restart.
 ///
-/// PMS-1013: the process's selected [`EmailProviderKind`] decides which mailer
+/// the process's selected [`EmailProviderKind`] decides which mailer
 /// implementation the rebuild produces. The DB settings shape the SMTP
 /// transport ONLY; a deployment on `log` cannot swap to SMTP through a settings
 /// write, and a deployment on `smtp` cannot silently degrade to `log` when the
@@ -187,7 +187,7 @@ pub async fn rebuild_and_swap(
     let cfg = resolve_mailer_config(db, enc_key).await?;
     let kind = selected_kind().unwrap_or({
         // Nothing recorded the kind - the test suites reach here, and the
-        // pre-PMS-1013 shape has to keep working: infer smtp when the resolved
+        // earlier shape has to keep working: infer smtp when the resolved
         // config has a host and log when it does not, then swap the same
         // mailer the operator would have seen before.
         if cfg.host.is_some() {
@@ -257,10 +257,10 @@ pub async fn put_email_settings(
     // password) would be saved and then panic the next boot, where the
     // rebuild is `.expect`-ed in main.
     //
-    // PMS-1013: validate against the process's selected provider kind. On a
+    // validate against the process's selected provider kind. On a
     // deployment with `MAIL_PROVIDER=smtp`, a settings write that clears the
     // host is refused now instead of appearing to succeed and then failing
-    // the rebuild it triggers. Falls back to the pre-PMS-1013 shape when no
+    // the rebuild it triggers. Falls back to the earlier shape when no
     // kind is recorded (the test suites, or a code path that skips boot
     // wiring). Building is cheap (no network) and rejects the write with the
     // underlying error.

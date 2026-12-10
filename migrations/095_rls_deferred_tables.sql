@@ -1,4 +1,4 @@
--- PMS-683 (tail): complete the fail-closed RLS backstop begun in
+-- (tail): complete the fail-closed RLS backstop begun in
 -- 094_rls_quotes_backstop.sql. That migration covered only the two GUC-safe
 -- tables (quotes, quote_sequences) and left the remaining 11 tenant-scoped
 -- tables in the tests/rls_coverage.rs allowlist because their feature services

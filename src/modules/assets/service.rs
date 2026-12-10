@@ -11,7 +11,7 @@
 //! would put credentials in a system they do not already have open. The
 //! reveal audit trail is the control that made storing them acceptable.
 //! Migration 250's `COMMENT ON TABLE credential_vault` records the same
-//! stance on the table, and the reconciliation is written up on PSA-13.
+//! stance on the table, and the reconciliation is written up on an earlier change.
 
 use rust_decimal::Decimal;
 use uuid::Uuid;
@@ -68,7 +68,7 @@ pub struct AssetsService {
 }
 
 impl AssetsService {
-    // PMS-188: the zero-key `new()` constructor was removed. Every asset
+    // the zero-key `new()` constructor was removed. Every asset
     // secret (credential_vault, configuration_item) must be encrypted under
     // the configured key, so the only constructor takes that key explicitly.
     // SPEC-15.1078: the only constructor takes the key
@@ -76,7 +76,7 @@ impl AssetsService {
         Self { db, encryption_key }
     }
 
-    /// PMS-936: expose the shared `Database` handle so the routes layer
+    /// expose the shared `Database` handle so the routes layer
     /// can run a small follow-up UPDATE (stamp `tickets.asset_id`
     /// after `create_portal_ticket`) without duplicating the pool
     /// wiring. Prefer the service's typed methods for anything
@@ -85,7 +85,7 @@ impl AssetsService {
         &self.db
     }
 
-    // PMS-73 asset types ------------------------------------------------------
+    // asset types ------------------------------------------------------
     // SPEC-15.1022, SPEC-15.1081, SPEC-15.1079
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_asset_types(
@@ -275,7 +275,7 @@ impl AssetsService {
         Ok(())
     }
 
-    // PMS-1490 assets exists pre-flight -------------------------------------
+    // assets exists pre-flight -------------------------------------
     /// Returns the subset of `serials` that already belong to an asset at
     /// the given company in this tenant. Case-insensitive match (the hardware
     /// vendors vary); the returned strings preserve the request's casing by
@@ -335,7 +335,7 @@ impl AssetsService {
         Ok(existing)
     }
 
-    // PMS-74 assets CRUD ------------------------------------------------------
+    // assets CRUD ------------------------------------------------------
     // SPEC-15.1027, SPEC-15.1028, SPEC-15.1079
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_assets(
@@ -344,7 +344,7 @@ impl AssetsService {
         filter: &AssetFilter,
         pagination: &PaginationParams,
     ) -> AppResult<(Vec<AssetResponse>, u64)> {
-        // PMS-336: the assets table is aliased `a` so the SELECT can LEFT
+        // the assets table is aliased `a` so the SELECT can LEFT
         // JOIN companies for company_name; qualify every condition with
         // `a.` so columns (tenant_id, status, ...) are unambiguous across
         // the join. The COUNT query reuses the same aliased clause.
@@ -405,12 +405,12 @@ impl AssetsService {
             conditions.push(format!("a.end_of_life < ${idx}"));
             idx += 1;
         }
-        // PMS-344 follow-up: free-text name match for the AssetPicker.
+        // free-text name match for the AssetPicker.
         // ILIKE on name, mirroring CompanyFilter / TicketFilter free-text
         // search; without this the picker's `?q=...` was silently
         // dropped, so the dropdown listed every asset regardless of
         // typed text.
-        // PMS-894: also match the serial number. The SPA's asset list searches
+        // also match the serial number. The SPA's asset list searches
         // both, so a search moved server-side on name alone loses the field an
         // operator is most likely to paste in - the operator types a serial,
         // gets nothing, and concludes the asset is not there.
@@ -473,13 +473,13 @@ impl AssetsService {
                       NULLIF(TRIM(CONCAT(ac.first_name, ' ', ac.last_name)), '') AS contact_name,
                       a.status, a.manufacturer, a.model, a.serial_number,
                       a.purchase_date, a.purchase_price, a.warranty_expiry, a.end_of_life,
-                      -- PMS-454: CMDB expansion columns. INET cast to text so the
+                      -- CMDB expansion columns. INET cast to text so the
                       -- sqlx FromRow target stays String. Assigned-user name is
                       -- resolved via the same join pattern company_name uses.
                       a.assigned_user_id, NULLIF(TRIM(CONCAT(au.first_name, ' ', au.last_name)), '') AS assigned_user_name,
                       a.ip_address::text AS ip_address, a.hostname, a.mac_address,
                       a.installed_date, a.department, a.in_transit_ticket_id,
-                      -- PMS-456: per-CI lifecycle stage. Free-text VARCHAR(50).
+                      -- per-CI lifecycle stage. Free-text VARCHAR(50).
                       a.itil_lifecycle_stage,
                       a.license_vendor, a.license_seat_count, a.license_expiry,
                       a.tags, a.notes,
@@ -542,7 +542,7 @@ impl AssetsService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
-    /// PMS-1486 (asset search v2): the structured-filter sibling of
+    /// (asset search v2): the structured-filter sibling of
     /// `list_assets`. `q` lowers to one ILIKE against `search_haystack`
     /// (migration 267); every `filters` entry lowers to its own clause
     /// via the private `WhereBuilder` helper below. Returns the same
@@ -645,7 +645,7 @@ impl AssetsService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
-    /// PMS-1486: companion to `search_assets`. Returns per-facet value
+    /// companion to `search_assets`. Returns per-facet value
     /// counts under the same filter set the search is applied to, so
     /// the SPA's sidebar renders "next pill worth adding" without a
     /// second round trip per facet. The named canned-view counts
@@ -751,7 +751,7 @@ impl AssetsService {
         request: &CreateAssetRequest,
         ctx: &AuditCtx,
     ) -> AppResult<AssetResponse> {
-        // PMS-1496: a caller-supplied tag is a defect, not data. The server
+        // a caller-supplied tag is a defect, not data. The server
         // owns every tag it issues so a technician who wrote one down can
         // still find the asset tomorrow. The SPA already hides the field,
         // but refuse here too so the import path stays the only entry that
@@ -765,7 +765,7 @@ impl AssetsService {
         let id = Uuid::new_v4();
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let asset_tag = reserve_asset_tags(&mut tx, tenant_id, 1).await?.remove(0);
-        // PMS-454: INSERT now carries the eight CMDB-expansion columns.
+        // INSERT now carries the eight CMDB-expansion columns.
         // `ip_address` is text on the wire; Postgres ::inet cast at write
         // time validates the format and rejects garbage. NULL on any
         // omitted field keeps the column at the schema default.
@@ -840,7 +840,7 @@ impl AssetsService {
         self.get_asset(tenant_id, id).await
     }
 
-    /// PMS-1492 phase 3 MR1: fan-out create. Resolves a catalog model
+    /// fan-out create. Resolves a catalog model
     /// into one "defaults" record, inserts N asset rows in one
     /// transaction with per-row overrides applied, writes one audit row
     /// per asset, bumps the model's `uses_count`, and returns the full
@@ -864,7 +864,7 @@ impl AssetsService {
         performer: Uuid,
         request: &BulkCreateAssetsRequest,
     ) -> AppResult<Vec<AssetResponse>> {
-        // PMS-1496: per-serial `asset_tag` is a caller-supplied value and
+        // per-serial `asset_tag` is a caller-supplied value and
         // the create plane does not accept them. The server issues one
         // tag per asset below.
         if let Some(bad) = request
@@ -1015,7 +1015,7 @@ impl AssetsService {
         };
         let department = effective_department.or_else(|| defaults.default_department.clone());
 
-        // PMS-1496: one tag per serial, reserved in one counter bump so
+        // one tag per serial, reserved in one counter bump so
         // the batch is numbered contiguously and no later `create_asset`
         // can slip a tag in between.
         let asset_tags =
@@ -1130,10 +1130,10 @@ impl AssetsService {
 
         tx.commit().await?;
 
-        // PMS-1517: fetch the full response set in one batched read instead
+        // fetch the full response set in one batched read instead
         // of calling `get_asset` once per created row. The join shape
         // mirrors `get_asset`'s and the predicate is `a.id = ANY($2)`,
-        // following the pattern PMS-806 and PMS-1499 already established.
+        // following the pattern an earlier change already established.
         // Postgres gives no row-order guarantee for `= ANY`, so the rows
         // are keyed into a `HashMap` and emitted in `created_ids` order.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -1239,7 +1239,7 @@ impl AssetsService {
         request: &UpdateAssetRequest,
     ) -> AppResult<AssetResponse> {
         let prior = self.get_asset(tenant_id, id).await?;
-        // PMS-1496: tags are read-only once assigned. Reject any attempt
+        // tags are read-only once assigned. Reject any attempt
         // to change the tag through the regular update path; delete and
         // recreate is the documented remediation for a wrong tag.
         if request.asset_tag.is_some() {
@@ -1250,14 +1250,14 @@ impl AssetsService {
         }
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         // Snapshot before/after so the audit row records the field-level
-        // before -> after diff, not just the action (PMS-204).
+        // before -> after diff, not just the action.
         let before: Option<serde_json::Value> =
             sqlx::query_scalar("SELECT to_jsonb(a) FROM assets a WHERE tenant_id = $1 AND id = $2")
                 .bind(tenant_id)
                 .bind(id)
                 .fetch_optional(&mut *tx)
                 .await?;
-        // PMS-454: UPDATE covers the eight CMDB-expansion columns. Each
+        // UPDATE covers the eight CMDB-expansion columns. Each
         // `COALESCE($n, ...)` leaves the existing value alone when the
         // SPA omits the field in a partial PUT. The IP arrives as text
         // and is `::inet` cast at write time so a bad value raises a
@@ -1285,7 +1285,7 @@ impl AssetsService {
                 contact_id = COALESCE($7, contact_id),
                 status = COALESCE(
                     $8,
-                    -- PMS-1664: PATCH compares case-insensitively below;
+                    -- PATCH compares case-insensitively below;
                     -- the PUT branch does the same so a stage of "Retired"
                     -- or "RETIRED" implies retired status consistently.
                     CASE WHEN lower($23) = 'retired' THEN 'retired' ELSE status END
@@ -1357,7 +1357,7 @@ impl AssetsService {
         // Persist the before -> after diff as a JSON array of {field, old, new}
         // so the asset detail page can show the actual content of the edit.
         //
-        // PMS-1664 finding: a serialize failure used to store Null with no
+        // a serialize failure used to store Null with no
         // trace, so the asset detail page would show "no changes" for an
         // edit that did happen. Keep the Null fallback (the audit row
         // itself must still write) but WARN with the asset id + error.
@@ -1388,7 +1388,7 @@ impl AssetsService {
         self.get_asset(tenant_id, id).await
     }
 
-    /// PMS-1487: partial update with explicit null semantics. The SPA's
+    /// partial update with explicit null semantics. The SPA's
     /// inline-edit drawer sends one PATCH per blurred field with ONLY
     /// the keys it changed; `None` on an outer `Option<Option<T>>`
     /// means "leave the column untouched", `Some(None)` means "write
@@ -1408,7 +1408,7 @@ impl AssetsService {
         performer: Uuid,
         request: &PatchAssetRequest,
     ) -> AppResult<AssetResponse> {
-        // PMS-1496: a patch cannot touch asset_tag either. The create path
+        // a patch cannot touch asset_tag either. The create path
         // owns issuance; a wrong tag is remediated by delete + recreate.
         if request.asset_tag.is_some() {
             return Err(AppError::validation_field(
@@ -1454,7 +1454,7 @@ impl AssetsService {
             push(&mut qb, &mut first, &mut touched, "asset_type_id");
             qb.push_bind(v);
         }
-        // PMS-1476: a lifecycle_stage=retired flip implies status=retired
+        // a lifecycle_stage=retired flip implies status=retired
         // unless the caller explicitly sent its own status. The SPA's
         // inline-edit drawer PATCHes one field per blur, so the common
         // path is "set lifecycle_stage, send nothing else"; without this
@@ -1604,7 +1604,7 @@ impl AssetsService {
             "updated"
         };
         // Same shape as the matching audit log in `update_asset`: WARN
-        // on a serialize failure, keep the Null fallback (PMS-1664).
+        // on a serialize failure, keep the Null fallback.
         let changes =
             match serde_json::to_value(crate::modules::audit::field_changes(&before, &after)) {
                 Ok(v) => v,
@@ -1641,7 +1641,7 @@ impl AssetsService {
         performer: Uuid,
     ) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // PMS-188: record the deletion in asset_audit_log before the row is
+        // record the deletion in asset_audit_log before the row is
         // gone, in the same tx as the delete so a rollback drops both and a
         // vault deletion is never untraceable. The asset_id FK column is not
         // declared with ON DELETE, so insert the audit row first.
@@ -1667,7 +1667,7 @@ impl AssetsService {
         Ok(())
     }
 
-    // PMS-75 relationships ----------------------------------------------------
+    // relationships ----------------------------------------------------
     // SPEC-15.1043
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_asset_relationships(
@@ -1686,7 +1686,7 @@ impl AssetsService {
         .fetch_one(&mut *tx)
         .await?;
 
-        // PMS-1664: without ORDER BY, LIMIT/OFFSET paged against whatever
+        // without ORDER BY, LIMIT/OFFSET paged against whatever
         // physical order Postgres returned, so two calls with the same
         // `(page, per_page)` could serve different rows and a given edge
         // could appear on two pages or none. Order by id for a stable key
@@ -1716,7 +1716,7 @@ impl AssetsService {
         request: &CreateAssetRelationshipRequest,
         ctx: &AuditCtx,
     ) -> AppResult<AssetRelationshipResponse> {
-        // PMS-1664: the bare INSERT used to accept any UUID the caller
+        // the bare INSERT used to accept any UUID the caller
         // supplied, so a parent or child id naming a foreign-tenant row
         // either silently linked across tenants (if the FK resolved) or
         // raised 23503 as a 500. The same INSERT also accepted any string
@@ -1796,7 +1796,7 @@ impl AssetsService {
         })
     }
 
-    /// PMS-475: walk `asset_relationships` recursively from
+    /// walk `asset_relationships` recursively from
     /// `asset_id` to build the CI impact-graph the SPA's CI Map tab
     /// renders. `direction` selects upstream (callers / dependents),
     /// downstream (dependencies / hosted), or both. `requested_depth`
@@ -1883,7 +1883,7 @@ impl AssetsService {
         Ok(())
     }
 
-    // PMS-76 configuration items ---------------------------------------------
+    // configuration items ---------------------------------------------
     // SPEC-15.1048
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     /// List configuration items WITHOUT decrypting their values. The
@@ -1985,7 +1985,7 @@ impl AssetsService {
         let encrypted = crate::utils::crypto::encrypt(&request.value, &self.encryption_key)?;
         let id = Uuid::new_v4();
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // PMS-1664: a bare INSERT used to fall through to a 23503 (500) on an
+        // a bare INSERT used to fall through to a 23503 (500) on an
         // unknown asset, which the caller had to tell apart from a real 500.
         // Refuse with a named 404 after the tenant-scoped existence check.
         let exists: bool = sqlx::query_scalar(
@@ -2060,7 +2060,7 @@ impl AssetsService {
         Ok(())
     }
 
-    // PMS-77 credential vault ------------------------------------------------
+    // credential vault ------------------------------------------------
     // SPEC-15.1052
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     /// List vault credentials WITHOUT decrypting secrets. Username,
@@ -2112,7 +2112,7 @@ impl AssetsService {
         Ok((items, total as u64))
     }
 
-    /// PMS-800: list every credential a company owns, across its assets
+    /// list every credential a company owns, across its assets
     /// AND the company-scoped ones (`asset_id IS NULL`). Returns the same
     /// `CredentialSummary` shape as `list_credentials` with no secret
     /// material; reveals still go through the audited single-credential
@@ -2225,7 +2225,7 @@ impl AssetsService {
             None => None,
         };
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // PMS-1664: a `fetch_optional` that returned None used to flow straight
+        // a `fetch_optional` that returned None used to flow straight
         // into the INSERT with company_id NULL, and the outcome then depended
         // on whether the FK resolved against a foreign-tenant row (silent
         // cross-tenant link) or a missing one (500 at commit). Fetch the row
@@ -2269,7 +2269,7 @@ impl AssetsService {
         .execute(&mut *tx)
         .await?;
 
-        // PMS-117 audit: snapshot the new row WITHOUT the encrypted secret
+        // audit: snapshot the new row WITHOUT the encrypted secret
         // columns, so the audit trail records who created which credential
         // but never the secret material itself.
         let after: Option<serde_json::Value> = sqlx::query_scalar(
@@ -2281,7 +2281,7 @@ impl AssetsService {
         .bind(id)
         .fetch_optional(&mut *tx)
         .await?;
-        // PMS-139: audit_write is a cross-module hub still on Uuid (swept last);
+        // audit_write is a cross-module hub still on Uuid (swept last);
         // unwrap the TenantId at the boundary.
         audit_write(
             &mut *tx,
@@ -2319,7 +2319,7 @@ impl AssetsService {
         id: Uuid,
         ctx: &AuditCtx,
     ) -> AppResult<()> {
-        // PMS-117 audit: snapshot before deleting, omitting the encrypted
+        // audit: snapshot before deleting, omitting the encrypted
         // secret columns. Mutation + audit row share one transaction so a
         // rollback drops both.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -2341,7 +2341,7 @@ impl AssetsService {
         if n == 0 {
             return Err(AppError::NotFound("Credential".to_string()));
         }
-        // PMS-139: audit_write is a cross-module hub still on Uuid (swept last);
+        // audit_write is a cross-module hub still on Uuid (swept last);
         // unwrap the TenantId at the boundary.
         audit_write(
             &mut *tx,
@@ -2358,9 +2358,9 @@ impl AssetsService {
         Ok(())
     }
 
-    // PMS-78 audit log read --------------------------------------------------
+    // audit log read --------------------------------------------------
     //
-    // Previously hard-capped at `LIMIT 500` in a single SELECT. PMS-127
+    // Previously hard-capped at `LIMIT 500` in a single SELECT. An earlier change
     // replaced the hard cap with the standard pagination clamp
     // (`PaginationParams::MAX_PER_PAGE = 100`), so a single response is
     // bounded *more strictly* than before. A caller can still enumerate
@@ -2448,15 +2448,15 @@ struct AssetRow {
     asset_tag: Option<String>,
     name: String,
     asset_type_id: Uuid,
-    // PMS-1481: resolved from the LEFT JOIN on asset_types.
+    // resolved from the LEFT JOIN on asset_types.
     asset_type_name: Option<String>,
     company_id: Uuid,
-    // PMS-336: resolved from the LEFT JOIN on companies. NULL only if the
+    // resolved from the LEFT JOIN on companies. NULL only if the
     // company row is missing; populated for every real asset.
     company_name: Option<String>,
     site_id: Option<Uuid>,
     contact_id: Option<Uuid>,
-    // MAPPS-1071: resolved from the LEFT JOIN on contacts.
+    // resolved from the LEFT JOIN on contacts.
     contact_name: Option<String>,
     status: Option<String>,
     manufacturer: Option<String>,
@@ -2466,7 +2466,7 @@ struct AssetRow {
     purchase_price: Option<Decimal>,
     warranty_expiry: Option<chrono::NaiveDate>,
     end_of_life: Option<chrono::NaiveDate>,
-    // PMS-454: CMDB expansion columns. The IP comes back as String
+    // CMDB expansion columns. The IP comes back as String
     // because the SELECT casts INET to text - sqlx's INET type pulls in
     // the `ipnetwork` feature and the SPA reads it as a string anyway.
     assigned_user_id: Option<Uuid>,
@@ -2477,13 +2477,13 @@ struct AssetRow {
     installed_date: Option<chrono::NaiveDate>,
     department: Option<String>,
     in_transit_ticket_id: Option<Uuid>,
-    // PMS-456: ITIL CI lifecycle stage.
+    // ITIL CI lifecycle stage.
     itil_lifecycle_stage: Option<String>,
-    // PMS-454: licence section (QA-expanded scope).
+    // licence section (QA-expanded scope).
     license_vendor: Option<String>,
     license_seat_count: Option<i32>,
     license_expiry: Option<chrono::NaiveDate>,
-    // PMS-1487: surfaced on the wire for the inline-edit drawer.
+    // surfaced on the wire for the inline-edit drawer.
     tags: Option<Vec<String>>,
     notes: Option<String>,
     created_at: chrono::DateTime<chrono::Utc>,
@@ -2539,7 +2539,7 @@ struct RelRow {
     relationship_type: String,
 }
 
-/// PMS-475: traversal direction for [`AssetsService::compute_impact_graph`].
+/// traversal direction for [`AssetsService::compute_impact_graph`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImpactDirection {
     /// Walk parent_asset_id => child_asset_id (what this asset is
@@ -2690,7 +2690,7 @@ impl From<AuditRow> for AssetAuditLogResponse {
     }
 }
 
-// -- PMS-1486 asset-search helpers ------------------------------------------
+// -- asset-search helpers ------------------------------------------
 //
 // A query-builder-ish helper that threads one Vec of serde_json::Value
 // bindings through the count + list + facet queries, so every scope-
@@ -2727,7 +2727,7 @@ impl SearchWhereBuilder {
     }
 
     fn push_clause(&mut self, prefix: &str) {
-        // PMS-1664 F16: the previous `if let Some(last) = ...` +
+        // the previous `if let Some(last) = ...` +
         // `let _ = last;` carried no logic - the comment itself
         // notes "Simpler: just push a new clause string". Drop the
         // dead branch.
@@ -2939,9 +2939,9 @@ async fn facet_uuid_counts(
 }
 
 /// Default `AST-NNN` prefix. Hard-coded for now; a tenant-level override
-/// (per PMS-1496's "configurable prefix" note) can land as a follow-up
+/// (per an earlier change's "configurable prefix" note) can land as a follow-up
 /// once a tenant setting is wired - the single call site here contains it.
-/// PMS-1664: the closed set of relationship types `create_asset_relationship`
+/// the closed set of relationship types `create_asset_relationship`
 /// accepts. The models.rs doc comment on `CreateAssetRelationshipRequest`
 /// already names this set; the service now refuses anything else with a 400
 /// instead of writing a free-text value the DB happens to accept.
@@ -2953,7 +2953,7 @@ const ASSET_TAG_PREFIX: &str = "AST-";
 /// grow naturally.
 const ASSET_TAG_WIDTH: usize = 3;
 
-/// PMS-1496: reserve `count` consecutive asset tags for `tenant_id` and
+/// reserve `count` consecutive asset tags for `tenant_id` and
 /// return them formatted. Atomic on the counter row via `INSERT ... ON
 /// CONFLICT DO UPDATE RETURNING`; the first call per tenant seeds the
 /// counter from the maximum numeric suffix already present in the

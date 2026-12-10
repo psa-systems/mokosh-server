@@ -1,10 +1,10 @@
--- MAPPS-498 (MAPPS-496 stage 1): bidirectional users <-> identities sync.
+-- (an earlier change stage 1): bidirectional users <-> identities sync.
 --
 -- Migration 128 installed `users_sync_to_identity`, an AFTER
 -- INSERT/UPDATE trigger on `users` that mirrors writes to
 -- `identities` + `tenant_memberships`. It goes only one direction.
 --
--- Under MAPPS-496 the plan is to migrate application writers off
+-- Under an earlier change the plan is to migrate application writers off
 -- `users` and onto `identities`. Without a back-mirror, any UPDATE on
 -- `identities.<per-human column>` would leave every matching `users`
 -- row stale and break any legacy reader still hitting `users`. This

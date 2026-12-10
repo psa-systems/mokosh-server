@@ -1,4 +1,4 @@
--- PMS-410: per-user theme preferences.
+-- per-user theme preferences.
 --
 -- NULL means "unset" for both columns, matching the legacy behaviour so
 -- existing users see no change. The accent catalog lives in the SPA;

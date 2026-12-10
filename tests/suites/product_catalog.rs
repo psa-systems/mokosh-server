@@ -1,4 +1,4 @@
-//! PMS-955: the product catalog, and what a document does with a link to it.
+//! the product catalog, and what a document does with a link to it.
 //!
 //! The tests that matter here are the ones about time. A catalog is only safe
 //! to edit if editing it cannot reach backwards into documents already written,
@@ -127,14 +127,14 @@ async fn the_catalog_refuses_a_second_row_for_the_same_product(pool: PgPool) {
 
 /// The load-bearing test. A catalog that reached into documents already written
 /// would re-price last year's invoices the day somebody corrected a typo in a
-/// price, and an issued invoice is immutable (PMS-953).
+/// price, and an issued invoice is immutable.
 #[mokosh_test]
 async fn changing_a_catalog_price_does_not_reprice_a_document(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
 
     let product_id = a_product(&app, &token, "Licence", "100").await;
@@ -198,7 +198,7 @@ async fn a_sold_product_is_retired_rather_than_deleted(pool: PgPool) {
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
 
     let unsold = a_product(&app, &token, "Never sold", "10").await;
@@ -267,7 +267,7 @@ async fn a_sold_product_is_retired_rather_than_deleted(pool: PgPool) {
     assert_eq!(refused_line.status(), reqwest::StatusCode::BAD_REQUEST);
 }
 
-/// PMS-1002: the response says whether anything has sold the product, so a
+/// the response says whether anything has sold the product, so a
 /// client can show it and withhold Delete where the FK would refuse it. The
 /// flag is advisory and the FK stays the guard, which the test above pins.
 #[mokosh_test]
@@ -389,7 +389,7 @@ async fn a_foreign_product_is_refused_and_no_line_is_written(pool: PgPool) {
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
 
     // A product belonging to nobody this caller can see.
@@ -450,7 +450,7 @@ async fn a_line_with_no_product_is_unaffected(pool: PgPool) {
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
 
     let resp = app
@@ -489,7 +489,7 @@ async fn replacing_the_lines_keeps_the_product_link(pool: PgPool) {
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
 
     let first = a_product(&app, &token, "First", "10").await;
@@ -591,7 +591,7 @@ async fn replacing_the_lines_keeps_the_product_link(pool: PgPool) {
     assert_eq!(dec(&still["total"]), Decimal::from(40));
 }
 
-/// PMS-1660: the products list wrapped `q` as `%q%` without escaping
+/// the products list wrapped `q` as `%q%` without escaping
 /// `%` or `_`. A user searching for literal `%` in a sale-item name
 /// matched every row instead of their match. After the fix, both the
 /// pattern and the SQL carry `ESCAPE '\'` so a metacharacter in the

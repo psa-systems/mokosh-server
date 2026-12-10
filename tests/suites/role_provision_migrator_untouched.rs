@@ -1,4 +1,4 @@
-//! PMS-1469: healing `mokosh_app`'s password does not re-password the migrator.
+//! healing `mokosh_app`'s password does not re-password the migrator.
 //!
 //! `roles_probe` can only answer `AppPasswordMismatch` after the migrator
 //! credential has already connected, so by the time that arm runs, the one
@@ -11,7 +11,7 @@
 //!
 //! Needs a real Postgres because the claim is about what Postgres still
 //! accepts after the statements run, not about which strings we generated
-//! (`db::provision::pms_1469_tests` covers the strings). Driven through
+//! (`db::provision::tkt_1469_tests` covers the strings). Driven through
 //! `provision_statements` against throwaway roles rather than through
 //! `provision_roles`, which reads process-global environment that `cargo test`
 //! shares across threads, and which would ALTER the cluster-wide real roles.
@@ -25,15 +25,15 @@ use sqlx::PgPool;
 use std::str::FromStr;
 
 /// The password the migrator role actually holds, and keeps.
-const MIGRATOR_STORED: &str = "pms1469-the-one-database-url-has";
+const MIGRATOR_STORED: &str = "tkt1469-the-one-database-url-has";
 /// What `MOKOSH_MIGRATOR_PASSWORD` has drifted to. Nothing may write this.
-const MIGRATOR_DRIFTED: &str = "pms1469-the-one-the-env-var-says";
+const MIGRATOR_DRIFTED: &str = "tkt1469-the-one-the-env-var-says";
 /// The app password being reconciled, which is the point of the pass.
-const APP_NEW: &str = "pms1469-the-new-app-password";
-const APP_OLD: &str = "pms1469-the-old-app-password";
+const APP_NEW: &str = "tkt1469-the-new-app-password";
+const APP_OLD: &str = "tkt1469-the-old-app-password";
 
 /// A connection string for `role` with `password`, against the database this
-/// test is already talking to. Same shape as PMS-1423's, so the suite works in
+/// test is already talking to. Same shape as an earlier change's, so the suite works in
 /// the dev container and on a runner without either knowing the other's host.
 fn url_for(role: &str, password: &str) -> String {
     let base = std::env::var("DATABASE_URL").expect("DATABASE_URL is set wherever this suite runs");
@@ -48,12 +48,12 @@ fn url_for(role: &str, password: &str) -> String {
 
 /// Create a login role with a known password and CONNECT on this database.
 ///
-/// Uuid-named, as PMS-1423 learned the hard way: roles are CLUSTER-wide while
+/// Uuid-named, as an earlier change learned the hard way: roles are CLUSTER-wide while
 /// the test database is not, so a name derived from the database collides with
 /// whatever an interrupted run left behind.
 async fn create_role(pool: &PgPool, password: &str) -> String {
     let id = uuid::Uuid::new_v4().simple().to_string();
-    let role = format!("pms1469_{}", &id[..16]);
+    let role = format!("tkt1469_{}", &id[..16]);
     sqlx::query(&format!(
         "CREATE ROLE {role} LOGIN PASSWORD '{}'",
         password.replace('\'', "''")
@@ -95,7 +95,7 @@ async fn drop_role(pool: &PgPool, role: &str) {
         .execute(pool)
         .await
     {
-        eprintln!("PMS-1469: left role {role} behind ({e}); drop it by hand if it accumulates");
+        eprintln!("left role {role} behind ({e}); drop it by hand if it accumulates");
     }
 }
 

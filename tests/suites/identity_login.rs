@@ -1,4 +1,4 @@
-//! MAPPS-492 (MAPPS-474 phase 3): email-only login + tenant picker.
+//! email-only login + tenant picker.
 //!
 //! - Login with no tenant hint auto-scopes when the identity has one
 //!   membership.
@@ -121,7 +121,7 @@ async fn email_only_login_with_single_membership_auto_scopes(pool: PgPool) {
 #[mokosh_test]
 async fn email_only_login_with_multiple_memberships_returns_picker(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
-    let other_tenant = insert_tenant(&pool, "Second Tenant", "second-mapps492").await;
+    let other_tenant = insert_tenant(&pool, "Second Tenant", "second-tests492").await;
     insert_user_row(&pool, other_tenant, &email, "manager").await;
     let app = common::boot(pool).await;
 
@@ -188,11 +188,11 @@ async fn email_only_login_with_wrong_password_returns_401(pool: PgPool) {
     assert_eq!(resp.status(), reqwest::StatusCode::UNAUTHORIZED);
 }
 
-/// MAPPS-497 item 4 (PMS-502 identity extension): a TOTP step, once
+/// item 4 (an earlier change identity extension): a TOTP step, once
 /// accepted by the identity-first branch, cannot be replayed against
 /// the same identity within its ~60s window. The second POST with the
 /// same code must 401, matching how the tenant-hint MFA branch has
-/// enforced anti-replay since PMS-502.
+/// enforced anti-replay since an earlier change.
 #[mokosh_test]
 async fn identity_first_mfa_burns_totp_step(pool: PgPool) {
     // Seed a fresh identity with MFA enabled and a known secret so we
@@ -265,7 +265,7 @@ async fn identity_first_mfa_burns_totp_step(pool: PgPool) {
 #[mokosh_test]
 async fn select_tenant_with_valid_identity_token_returns_session(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
-    let other_tenant = insert_tenant(&pool, "Second Tenant", "second-mapps492").await;
+    let other_tenant = insert_tenant(&pool, "Second Tenant", "second-tests492").await;
     insert_user_row(&pool, other_tenant, &email, "manager").await;
     let app = common::boot(pool).await;
 
@@ -312,7 +312,7 @@ async fn select_tenant_with_valid_identity_token_returns_session(pool: PgPool) {
 async fn select_tenant_with_wrong_tenant_returns_404(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
     // Force a picker branch so we get an identity_token.
-    let other_tenant = insert_tenant(&pool, "Second Tenant", "second-mapps492").await;
+    let other_tenant = insert_tenant(&pool, "Second Tenant", "second-tests492").await;
     insert_user_row(&pool, other_tenant, &email, "manager").await;
     let app = common::boot(pool).await;
 
@@ -356,7 +356,7 @@ async fn select_tenant_with_bogus_token_returns_401(pool: PgPool) {
 async fn tenant_hint_login_still_works_unchanged(pool: PgPool) {
     // Existing shape: caller supplies tenant_slug -> tenant-hint path
     // runs, identity-first is not entered. Guards the compat contract
-    // of MAPPS-492 (see phase-3 spec: existing tests keep passing).
+    // of an earlier change (see phase-3 spec: existing tests keep passing).
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
     let app = common::boot(pool).await;
 
@@ -374,7 +374,7 @@ async fn tenant_hint_login_still_works_unchanged(pool: PgPool) {
     assert!(!body["access_token"].as_str().unwrap().is_empty());
 }
 
-// MAPPS-551: identity-first login verifies against each membership's
+// identity-first login verifies against each membership's
 // users.password_hash, not identities.password_hash. An identity with
 // TWO memberships whose users rows carry DIFFERENT password hashes must
 // auto-scope to the tenant whose users row password matches the caller's
@@ -394,7 +394,7 @@ async fn identity_first_finds_the_matching_membership_when_hashes_diverged(pool:
     let tenant_a = Uuid::new_v4();
     sqlx::query(
         "INSERT INTO tenants (id, name, slug, kind, status) \
-         VALUES ($1, 'A', 'a-mapps551', 'org', 'active')",
+         VALUES ($1, 'A', 'a-tests551', 'org', 'active')",
     )
     .bind(tenant_a)
     .execute(&pool)
@@ -416,7 +416,7 @@ async fn identity_first_finds_the_matching_membership_when_hashes_diverged(pool:
     let tenant_b = Uuid::new_v4();
     sqlx::query(
         "INSERT INTO tenants (id, name, slug, kind, status) \
-         VALUES ($1, 'B', 'b-mapps551', 'org', 'active')",
+         VALUES ($1, 'B', 'b-tests551', 'org', 'active')",
     )
     .bind(tenant_b)
     .execute(&pool)
@@ -450,7 +450,7 @@ async fn identity_first_finds_the_matching_membership_when_hashes_diverged(pool:
     assert_eq!(
         body_a["user"]["tenant_id"].as_str().unwrap(),
         tenant_a.to_string(),
-        "MAPPS-551: password A auto-scoped to tenant A"
+        "password A auto-scoped to tenant A"
     );
 
     // Login with password B: auto-scope to tenant B.
@@ -464,6 +464,6 @@ async fn identity_first_finds_the_matching_membership_when_hashes_diverged(pool:
     assert_eq!(
         body_b["user"]["tenant_id"].as_str().unwrap(),
         tenant_b.to_string(),
-        "MAPPS-551: password B auto-scoped to tenant B"
+        "password B auto-scoped to tenant B"
     );
 }

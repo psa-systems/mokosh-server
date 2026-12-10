@@ -1,4 +1,4 @@
-//! MAPPS-1099 Phase 1b/1c: external invoice-issuer clients.
+//! An earlier change Phase 1b/1c: external invoice-issuer clients.
 //!
 //! One module per provider, matching the `src/modules/billing/provider/`
 //! shape the payment-provider plane already uses. Each client is
@@ -12,8 +12,8 @@
 //!
 //! Why no `issue_invoice` stub on `BillingService`: a route or a service
 //! method that returns `NotImplemented` for an installed integration is the
-//! "advertises what the build cannot deliver" anti-pattern MAPPS-1098 and
-//! MAPPS-1102 enforce against. Callers go through the dispatch instead.
+//! "advertises what the build cannot deliver" anti-pattern an earlier change and
+//! enforce against. Callers go through the dispatch instead.
 
 pub mod quickbooks;
 pub mod xero;

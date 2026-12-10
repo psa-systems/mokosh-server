@@ -1,4 +1,4 @@
-//! PMS-1060: a contact sees only the quotes that were issued to it.
+//! a contact sees only the quotes that were issued to it.
 //!
 //! The dual-plane quote reads (`GET /api/v1/quotes`, `/quotes/{id}`,
 //! `/quotes/{id}/pdf`, taking a contact bearer through
@@ -13,7 +13,7 @@
 //! which are those rules.
 //!
 //! Self-contained rather than on `tests/common`'s contact helper, because
-//! that helper lands with the PMS-1031 port; the seed here writes the row
+//! that helper lands with the port; the seed here writes the row
 //! the way `grant_portal_access` leaves it.
 
 use crate::common;

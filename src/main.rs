@@ -33,12 +33,12 @@ pub struct AppConfig {
     /// On both deployed environments this is the APEX, not the mokosh-apps
     /// SPA: bunyip-web hosts the login UI there, so this is the apex
     /// byte-for-byte
-    /// (staging `https://a8n.systems`, prod `https://psa.systems`). Do not
+    /// (staging `https://example.com`, prod `https://example.net`). Do not
     /// reuse it as a base for links to mokosh-apps pages - use
     /// [`AppConfig::spa_base_url`].
     pub client_origin: String,
     /// Browser origin of the mokosh-apps SPA
-    /// (`https://msp.a8n.systems`, `https://msp.psa.systems`), the base for
+    /// (`https://app.example.com`, `https://app.example.net`), the base for
     /// emailed links to pages that exist ONLY in mokosh-apps.
     ///
     /// Separate from [`AppConfig::client_origin`] and from `BASE_URL`, both of
@@ -58,7 +58,7 @@ pub struct AppConfig {
     /// goes nowhere, or to a noreply address, is worse than no link.
     pub abuse_contact_email: Option<String>,
     /// This deployment's own public API base
-    /// (`https://api.msp.a8n.systems`), used to make the tenant logo absolute
+    /// (`https://api.app.example.com`), used to make the tenant logo absolute
     /// for a mail client, which cannot resolve a relative `src`.
     ///
     /// Deliberately NOT derived from `base_url` or `spa_base_url`: on every
@@ -69,8 +69,8 @@ pub struct AppConfig {
     /// All origins permitted to make credentialed CORS requests against
     /// the API. Defaults to `[client_origin]` if `CORS_ORIGIN` is unset.
     /// Set via the `CORS_ORIGIN` env var as a comma-separated list (e.g.
-    /// staging `https://msp.a8n.systems,https://a8n.systems`, prod
-    /// `https://msp.psa.systems,https://psa.systems`).
+    /// staging `https://app.example.com,https://example.com`, prod
+    /// `https://app.example.net,https://example.net`).
     pub cors_origins: Vec<String>,
     /// Shared secret Bunyip signs its `account_deleted` webhook
     /// payload with. Bunyip signs every outbound webhook with ONE service-wide
@@ -250,7 +250,7 @@ const ESSENTIAL_DEPLOYMENT_REQUIREMENTS: &[DeploymentRequirement] = &[
                   invoice pay). An unset value falls to localhost and every emailed \
                   link lands nowhere.",
         options: &[],
-        example: "BASE_URL=https://a8n.systems",
+        example: "BASE_URL=https://example.com",
     },
     DeploymentRequirement {
         name: "CLIENT_ORIGIN",
@@ -260,7 +260,7 @@ const ESSENTIAL_DEPLOYMENT_REQUIREMENTS: &[DeploymentRequirement] = &[
                   origin check. Silently defaulting to localhost lets the popup \
                   round-trip fail in a way that reads as a login bug.",
         options: &[],
-        example: "CLIENT_ORIGIN=https://a8n.systems",
+        example: "CLIENT_ORIGIN=https://example.com",
     },
     DeploymentRequirement {
         name: "SPA_BASE_URL",
@@ -271,7 +271,7 @@ const ESSENTIAL_DEPLOYMENT_REQUIREMENTS: &[DeploymentRequirement] = &[
                   where bunyip serves - not mokosh-apps - so every one of these \
                   links lands on bunyip's 404.",
         options: &[],
-        example: "SPA_BASE_URL=https://msp.a8n.systems",
+        example: "SPA_BASE_URL=https://app.example.com",
     },
 ];
 
@@ -1274,7 +1274,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // expired rows from the owner outbox and grantee inbox.
     let grant_invitations_sweep =
         mokosh_server::modules::auth::grant_invitations_worker::GrantInvitationsExpirySweep::new(
-            // SAFETY (PMS-285): no RLS on `mokosh_grant_invitations` (see
+            // SAFETY: no RLS on `mokosh_grant_invitations` (see
             // migration 267 header). The sweep is a cross-tenant job: it
             // UPDATEs every tenant's pending rows past expiry on a single
             // pass, so the bare pool is the correct one.
@@ -1730,7 +1730,7 @@ mod tests {
     // entry added without justification is a change the list intends to
     // refuse; adding one deliberately means updating this test in the same PR.
     #[test]
-    fn the_essential_set_is_exactly_the_pms_1160_five() {
+    fn the_essential_set_is_exactly_the_five() {
         let names: Vec<&str> = ESSENTIAL_DEPLOYMENT_REQUIREMENTS
             .iter()
             .map(|r| r.name)

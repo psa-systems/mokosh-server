@@ -1,4 +1,4 @@
-//! PMS-1303: `ContactSyncEngine::run` applies records in chunks that share
+//! `ContactSyncEngine::run` applies records in chunks that share
 //! one `begin_with_tenant` transaction instead of opening one per record.
 //!
 //! This file pins the chunk boundary with a `sqlx::query` tracing recorder
@@ -6,7 +6,7 @@
 //! process-global, so this file holds exactly ONE test on purpose. The
 //! assertion counts `BEGIN` events during a 500-record sync and compares
 //! them against `CHUNK_SIZE`, so a regression that re-opens one
-//! transaction per record (the pre-PMS-1303 shape) fails loud.
+//! transaction per record (the earlier shape) fails loud.
 
 use crate::common;
 
@@ -150,7 +150,7 @@ fn person(index: usize) -> SourceContact {
     }
 }
 
-/// 500 is five times the pre-PMS-1303 CHECKPOINT_EVERY, chosen so the
+/// 500 is five times the earlier CHECKPOINT_EVERY, chosen so the
 /// chunk count is not 1 (a 25-record sync could land in a single chunk
 /// and hide a regression that reverted to per-record transactions).
 const RECORDS: usize = 500;

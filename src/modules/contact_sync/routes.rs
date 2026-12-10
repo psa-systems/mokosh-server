@@ -170,7 +170,7 @@ async fn get_connection(
 struct AuthorizeResponse {
     /// Where to send the admin's browser. The SPA navigates to it rather than
     /// the server redirecting, so the page can warn first: this is the moment
-    /// a customer's personal data starts moving into a shared system (PSA-70 K).
+    /// a customer's personal data starts moving into a shared system.
     authorize_url: String,
 }
 

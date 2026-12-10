@@ -1,11 +1,11 @@
-//! PMS-591: receiver for Bunyip's `account_deleted` webhook.
+//! receiver for Bunyip's `account_deleted` webhook.
 //!
-//! Bunyip's BUNYIP-211 webhook dispatcher fires
+//! Bunyip's an earlier change webhook dispatcher fires
 //! `POST {app.webhook_url}` with body
 //! `{"event":"account_deleted","user_id":"<uuid>","timestamp":"<rfc3339>"}`
 //! and header `X-Webhook-Signature: <hex hmac_sha256(body, shared_secret)>`
 //! whenever a Bunyip account is deleted. Mokosh's mirrored user row is keyed
-//! by `users.id = <bunyip sub>` per the PMS-295 cutover, so the same UUID
+//! by `users.id = <bunyip sub>` per the cutover, so the same UUID
 //! that bunyip sends in `user_id` addresses the mokosh row directly - no
 //! `bunyip_sub` column needed.
 //!
@@ -25,7 +25,7 @@
 //! resolves to `NotFound` and returns 401.
 //!
 //! Idempotent: a replay of the same payload no-ops (already-tombstoned user
-//! returns 200 without re-executing the tx). BUNYIP-211's 3-attempt retry
+//! returns 200 without re-executing the tx). An earlier change's 3-attempt retry
 //! budget can therefore hammer the endpoint safely.
 //!
 //! Route: `POST /api/v1/bunyip/webhooks/account-deleted`. Wired outside the
@@ -57,7 +57,7 @@ pub struct BunyipWebhookState {
     pub webhook_secret: Vec<u8>,
 }
 
-/// BUNYIP-211's payload shape. Only `event` + `user_id` are load-bearing;
+/// An earlier change's payload shape. Only `event` + `user_id` are load-bearing;
 /// `timestamp` is captured but not authenticated beyond the HMAC over the
 /// wire bytes.
 #[derive(Debug, Deserialize)]
@@ -105,7 +105,7 @@ pub async fn account_deleted(
 
     // 4. Idempotent tombstone. A missing user is 200 (Bunyip may have deleted
     //    a user that never signed into mokosh); an already-tombstoned user is
-    //    200 (BUNYIP-211's retry budget can replay). Only a genuinely-live user
+    //    200 (an earlier change's retry budget can replay). Only a genuinely-live user
     //    triggers the tx.
     soft_delete(&state.pool, payload.user_id).await?;
 
@@ -160,7 +160,7 @@ async fn soft_delete(pool: &PgPool, user_id: Uuid) -> AppResult<()> {
     let Some((tenant_id, deleted_at)) = existing else {
         // User row was never mirrored into mokosh (they signed up on Bunyip
         // but never authenticated to mokosh). Nothing to tombstone; report
-        // success so BUNYIP-211 does not retry into an audit-log row.
+        // success so an earlier change does not retry into an audit-log row.
         return Ok(());
     };
 
@@ -237,20 +237,20 @@ async fn soft_delete(pool: &PgPool, user_id: Uuid) -> AppResult<()> {
     Ok(())
 }
 
-// -- BUNYIP-674: mokosh_grant_changed receiver -------------------------------
+// -- mokosh_grant_changed receiver -------------------------------
 
 use super::mokosh_bunyip_grants::MokoshBunyipGrantService;
 
 const EVENT_MOKOSH_GRANT_CHANGED: &str = "mokosh_grant_changed";
 
-/// BUNYIP-674 payload shape. Every field the Bunyip emitter names is
+/// payload shape. Every field the Bunyip emitter names is
 /// present here; the wire contract is pinned in
 /// `crates/bunyip-domain/src/services/webhook.rs` (see the
 /// `mokosh_grant_changed_payload_carries_the_documented_fields` test).
 ///
 /// `role` is `Some` on a `granted` event and `None` on a `revoked` one.
 ///
-/// Ordering (PMS-1295): `at` is the event's time and the row keeps the
+/// Ordering: `at` is the event's time and the row keeps the
 /// newest one as `event_at`. An event applies only when its `at` is
 /// strictly newer than the stored value, so a late `granted` after a
 /// `revoked`, a duplicate delivery or a replayed body changes nothing.
@@ -344,7 +344,7 @@ pub async fn mokosh_grant_changed(
     )
     .await?;
 
-    // BUNYIP-674 option B (phase 3): the mirror gate is what stops a
+    // option B (phase 3): the mirror gate is what stops a
     // revoked grantee's next request, so this tombstone is defence in
     // depth: it also removes the placement row from lists that scan
     // `users` inside the tenant (member rosters, notification
@@ -463,7 +463,7 @@ mod tests {
         );
     }
 
-    /// BUNYIP-674: the full `mokosh_grant_changed` payload the Bunyip
+    /// the full `mokosh_grant_changed` payload the Bunyip
     /// emitter documents decodes here. A wire-shape change on Bunyip
     /// that this receiver has not caught up to would fail this test
     /// with a serde error, not silently mishandle the event.

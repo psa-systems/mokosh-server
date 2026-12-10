@@ -1,4 +1,4 @@
-//! PMS-935: extended scope-matrix suite covering the entities added
+//! extended scope-matrix suite covering the entities added
 //! by the prompt 013 sweep - contracts, assets, projects - plus the
 //! ticket-notes redaction, the new dashboard summary endpoint, and
 //! the `PUT /contact/auth/me` profile self-edit. Shape matrix mirrors
@@ -176,7 +176,7 @@ async fn seed_asset(pool: &PgPool, tenant_id: Uuid, company_id: Uuid, name: &str
             sqlx::query("INSERT INTO asset_types (id, tenant_id, name) VALUES ($1, $2, $3)")
                 .bind(id)
                 .bind(tenant_id)
-                .bind("PMS-935 default")
+                .bind("default")
                 .execute(pool)
                 .await
                 .expect("seed asset_type");
@@ -241,7 +241,7 @@ async fn contracts_list_scoped_to_contact_company(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-935: contact with contracts:read must 200 on /contracts"
+        "contact with contracts:read must 200 on /contracts"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     let items = body["data"].as_array().expect("data array");
@@ -249,12 +249,12 @@ async fn contracts_list_scoped_to_contact_company(pool: PgPool) {
         assert_eq!(
             row["company_id"].as_str(),
             Some(own_company.to_string().as_str()),
-            "PMS-935: /contracts for a contact must only return their Company's rows"
+            "/contracts for a contact must only return their Company's rows"
         );
     }
     assert!(
         !items.is_empty(),
-        "PMS-935: expected the seeded MINE contract in the response"
+        "expected the seeded MINE contract in the response"
     );
 }
 
@@ -276,7 +276,7 @@ async fn contracts_get_foreign_company_returns_404(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::NOT_FOUND,
-        "PMS-935: cross-Company contract must 404, not 403 (no enumeration)"
+        "cross-Company contract must 404, not 403 (no enumeration)"
     );
 }
 
@@ -296,7 +296,7 @@ async fn contracts_list_without_cap_returns_403(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::FORBIDDEN,
-        "PMS-935: contact without contracts:read must 403"
+        "contact without contracts:read must 403"
     );
 }
 
@@ -315,7 +315,7 @@ async fn contracts_list_staff_bypass_returns_200(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-935: staff callers keep 200 on /contracts after the sweep"
+        "staff callers keep 200 on /contracts after the sweep"
     );
 }
 
@@ -338,7 +338,7 @@ async fn contracts_cross_tenant_returns_404(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::NOT_FOUND,
-        "PMS-935: cross-tenant contract lookup MUST 404, never 200"
+        "cross-tenant contract lookup MUST 404, never 200"
     );
 }
 
@@ -365,7 +365,7 @@ async fn assets_list_scoped_to_contact_company(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-935: contact with assets:read must 200 on /assets"
+        "contact with assets:read must 200 on /assets"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     let items = body["data"].as_array().expect("data array");
@@ -373,12 +373,12 @@ async fn assets_list_scoped_to_contact_company(pool: PgPool) {
         assert_eq!(
             row["company_id"].as_str(),
             Some(own_company.to_string().as_str()),
-            "PMS-935: /assets for a contact must only return their Company's rows"
+            "/assets for a contact must only return their Company's rows"
         );
     }
     assert!(
         !items.is_empty(),
-        "PMS-935: expected the seeded MINE asset in the response"
+        "expected the seeded MINE asset in the response"
     );
 }
 
@@ -399,7 +399,7 @@ async fn assets_get_foreign_company_returns_404(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::NOT_FOUND,
-        "PMS-935: cross-Company asset must 404, not 403"
+        "cross-Company asset must 404, not 403"
     );
 }
 
@@ -418,7 +418,7 @@ async fn assets_list_without_cap_returns_403(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::FORBIDDEN,
-        "PMS-935: contact without assets:read must 403"
+        "contact without assets:read must 403"
     );
 }
 
@@ -437,7 +437,7 @@ async fn assets_list_staff_bypass_returns_200(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-935: staff callers keep 200 on /assets"
+        "staff callers keep 200 on /assets"
     );
 }
 
@@ -464,7 +464,7 @@ async fn projects_list_scoped_to_contact_company(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-935: contact with projects:read must 200 on /projects"
+        "contact with projects:read must 200 on /projects"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     let items = body["data"].as_array().expect("data array");
@@ -472,12 +472,12 @@ async fn projects_list_scoped_to_contact_company(pool: PgPool) {
         assert_eq!(
             row["company_id"].as_str(),
             Some(own_company.to_string().as_str()),
-            "PMS-935: /projects for a contact must only return their Company's rows"
+            "/projects for a contact must only return their Company's rows"
         );
     }
     assert!(
         !items.is_empty(),
-        "PMS-935: expected the seeded MINE project in the response"
+        "expected the seeded MINE project in the response"
     );
 }
 
@@ -498,7 +498,7 @@ async fn projects_get_foreign_company_returns_404(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::NOT_FOUND,
-        "PMS-935: cross-Company project must 404, not 403"
+        "cross-Company project must 404, not 403"
     );
 }
 
@@ -517,7 +517,7 @@ async fn projects_list_without_cap_returns_403(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::FORBIDDEN,
-        "PMS-935: contact without projects:read must 403"
+        "contact without projects:read must 403"
     );
 }
 
@@ -536,7 +536,7 @@ async fn projects_list_staff_bypass_returns_200(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-935: staff callers keep 200 on /projects"
+        "staff callers keep 200 on /projects"
     );
 }
 
@@ -581,7 +581,7 @@ async fn seed_ticket_with_two_notes(
     )
     .bind(ticket_id)
     .bind(tenant_id)
-    .bind(format!("PMS935-{}", &ticket_id.simple().to_string()[..8]))
+    .bind(format!("TKT935-{}", &ticket_id.simple().to_string()[..8]))
     .bind("note redaction ticket")
     .bind(default_status)
     .bind(default_priority)
@@ -640,7 +640,7 @@ async fn ticket_notes_staff_sees_internal_and_public(pool: PgPool) {
     assert_eq!(
         kinds,
         vec!["internal", "public"],
-        "PMS-935: staff GET must return both internal and public notes"
+        "staff GET must return both internal and public notes"
     );
 }
 
@@ -671,11 +671,11 @@ async fn ticket_notes_contact_sees_public_only(pool: PgPool) {
         .collect();
     assert!(
         !kinds.contains(&"internal"),
-        "PMS-935: internal notes must NEVER reach a contact caller (got {kinds:?})"
+        "internal notes must NEVER reach a contact caller (got {kinds:?})"
     );
     assert!(
         kinds.contains(&"public"),
-        "PMS-935: contact GET must surface the public note (got {kinds:?})"
+        "contact GET must surface the public note (got {kinds:?})"
     );
 }
 
@@ -792,29 +792,26 @@ async fn dashboard_summary_two_company_isolation(pool: PgPool) {
     assert_eq!(
         a["open_tickets"].as_i64(),
         Some(5),
-        "PMS-935: contact of A must see 5 open tickets"
+        "contact of A must see 5 open tickets"
     );
     assert_eq!(
         a["unpaid_invoices"].as_i64(),
         Some(2),
-        "PMS-935: contact of A must see 2 unpaid invoices"
+        "contact of A must see 2 unpaid invoices"
     );
     assert_eq!(
         b["open_tickets"].as_i64(),
         Some(3),
-        "PMS-935: contact of B must see 3 open tickets"
+        "contact of B must see 3 open tickets"
     );
     assert_eq!(
         b["unpaid_invoices"].as_i64(),
         Some(0),
-        "PMS-935: contact of B must see 0 unpaid invoices"
+        "contact of B must see 0 unpaid invoices"
     );
     // Sanity: recent_activity is present and honours the 10-item cap.
     let a_feed = a["recent_activity"].as_array().expect("recent_activity");
-    assert!(
-        a_feed.len() <= 10,
-        "PMS-935: recent_activity must be capped at 10"
-    );
+    assert!(a_feed.len() <= 10, "recent_activity must be capped at 10");
 }
 
 #[mokosh_test]
@@ -833,7 +830,7 @@ async fn dashboard_summary_requires_contact_bearer(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::UNAUTHORIZED,
-        "PMS-935: staff bearer must 401 on the contact-only dashboard endpoint"
+        "staff bearer must 401 on the contact-only dashboard endpoint"
     );
 }
 
@@ -857,12 +854,12 @@ async fn contact_self_edit_persists_first_name(pool: PgPool) {
         .send()
         .await
         .expect("put me");
-    assert_eq!(resp.status(), StatusCode::OK, "PMS-935: happy path 200");
+    assert_eq!(resp.status(), StatusCode::OK, "happy path 200");
     let body: serde_json::Value = resp.json().await.expect("json");
     assert_eq!(
         body["first_name"].as_str(),
         Some("Wanda"),
-        "PMS-935: response must reflect the new first_name"
+        "response must reflect the new first_name"
     );
 
     // GET /me must return the same value.
@@ -879,7 +876,7 @@ async fn contact_self_edit_persists_first_name(pool: PgPool) {
     assert_eq!(
         me["first_name"].as_str(),
         Some("Wanda"),
-        "PMS-935: /me must round-trip the update"
+        "/me must round-trip the update"
     );
 }
 
@@ -976,7 +973,7 @@ async fn contact_self_edit_does_not_bleed_to_sibling_contact(pool: PgPool) {
     assert_eq!(
         me_b["first_name"].as_str(),
         Some("Original"),
-        "PMS-935: /me for sibling must return their OWN row, unchanged by A's update"
+        "/me for sibling must return their OWN row, unchanged by A's update"
     );
 }
 
@@ -998,7 +995,7 @@ async fn contact_self_edit_without_cap_returns_403(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::FORBIDDEN,
-        "PMS-935: contact without settings:manage_own must 403 on PUT /me"
+        "contact without settings:manage_own must 403 on PUT /me"
     );
 }
 
@@ -1024,7 +1021,7 @@ async fn contact_me_carries_company_id(pool: PgPool) {
     assert_eq!(
         me["company_id"].as_str(),
         Some(company_id.to_string().as_str()),
-        "PMS-935: ContactMe.company_id must be populated so the SPA can \
+        "ContactMe.company_id must be populated so the SPA can \
          build scoped URLs without a round-trip"
     );
 }

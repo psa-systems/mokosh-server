@@ -1,4 +1,4 @@
--- PMS-1546: columns for the provider's copy of a credit note.
+-- columns for the provider's copy of a credit note.
 --
 -- A credit note corrects an invoice the customer holds, and for a
 -- delegated invoice the copy the customer holds is the PROVIDER's
@@ -20,14 +20,14 @@
 -- an accountant reconciles against.
 --
 -- No index: nothing looks a credit note up by its external id. The
--- invoice webhook (MAPPS-1136) resolves invoices, and PMS-1543's
+-- invoice webhook resolves invoices, and an earlier change's
 -- reconciliation reads the provider's running total rather than matching
 -- documents, so an index here would be one nothing queries.
 --
 -- No allocation column. Whether the provider applied the credit to its
 -- copy of the invoice is the provider's own state, readable there, and a
 -- local boolean would be a second home for it that nothing keys on
--- (PMS-1543 made the same call about a payment id).
+-- (an earlier change made the same call about a payment id).
 
 ALTER TABLE credit_notes
     ADD COLUMN IF NOT EXISTS external_provider text,
@@ -35,11 +35,11 @@ ALTER TABLE credit_notes
     ADD COLUMN IF NOT EXISTS external_number text;
 
 COMMENT ON COLUMN credit_notes.external_provider IS
-    'PMS-1546: xero or quickbooks when the provider holds a copy of this credit note; NULL for a Mokosh-only row.';
+    'xero or quickbooks when the provider holds a copy of this credit note; NULL for a Mokosh-only row.';
 COMMENT ON COLUMN credit_notes.external_credit_note_id IS
-    'PMS-1546: the provider''s own id for its credit document (Xero CreditNoteID, QuickBooks CreditMemo Id); NULL for a Mokosh-only row.';
+    'the provider''s own id for its credit document (Xero CreditNoteID, QuickBooks CreditMemo Id); NULL for a Mokosh-only row.';
 COMMENT ON COLUMN credit_notes.external_number IS
-    'PMS-1546: the credit note number as the provider rendered it, so reconciliation matches what the customer sees. NULL for a Mokosh-only row.';
+    'the credit note number as the provider rendered it, so reconciliation matches what the customer sees. NULL for a Mokosh-only row.';
 
 -- A QuickBooks sales line carries an `ItemRef` and the call is refused
 -- without one, so a credit note line delegated to QuickBooks has to name
@@ -54,4 +54,4 @@ CREATE INDEX IF NOT EXISTS idx_credit_note_lines_product
     ON credit_note_lines (product_id) WHERE product_id IS NOT NULL;
 
 COMMENT ON COLUMN credit_note_lines.product_id IS
-    'PMS-1546: the catalogue product this line credits, needed to resolve the QuickBooks ItemRef; NULL when the line names none.';
+    'the catalogue product this line credits, needed to resolve the QuickBooks ItemRef; NULL when the line names none.';

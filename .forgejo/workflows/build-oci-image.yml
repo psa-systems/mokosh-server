@@ -8,7 +8,7 @@
 #   `:vX.Y.Z`.
 # - A manual `workflow_dispatch` dry-runs unless `dry_run: false`.
 #
-# PMS-1730 moved the publisher off `develop`: develop runs the heavy test
+# An earlier change moved the publisher off `develop`: develop runs the heavy test
 # gate but owns no registry tag, and `main` owns `:latest`. A develop -> main
 # merge is what promotes the staging build into production; running the
 # publisher on both would double the buildx time.
@@ -47,7 +47,7 @@ on:
         type: string
         default: ""
 
-# PMS-1633: collapse back-to-back main pushes (only the newest `:latest`
+# collapse back-to-back main pushes (only the newest `:latest`
 # matters) but NEVER cancel a tag build. Each v* tag maps to one commit whose
 # published image is required, and a cancelled tag run leaves the registry
 # missing that version. Group includes the ref so tag runs are already
@@ -65,15 +65,15 @@ jobs:
     # main and version tags are the publishing refs. main writes :latest;
     # tag runs publish :vX.Y.Z. A workflow_dispatch from any other ref
     # still reaches the resolver, which rejects an unknown ref.
-    # SPEC-10.49.7, SPEC-10.40: main and v* tags are the publishing refs (PMS-1730).
+    # SPEC-10.49.7, SPEC-10.40: main and v* tags are the publishing refs.
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     # Base label: the musl compile happens inside `docker buildx`, so the runner
     # only needs docker, nu and git. Nothing compiles natively here.
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
 
-    # Backstop, not a target (PMS-829): 10 green runs took 6.3-20.5 minutes,
+    # Backstop, not a target: 10 green runs took 6.3-20.5 minutes,
     # median 14.8. The headroom is for a cold `type=gha` cache, where the
-    # dependency layer recompiles ~330 crates (PMS-781); the wedge this bounds
+    # dependency layer recompiles ~330 crates; the wedge this bounds
     # is a registry or cache round trip that never returns.
     timeout-minutes: 45
     permissions:
@@ -115,7 +115,7 @@ jobs:
           # - push main      -> latest  (publishes :latest; main owns it)
           # - dispatch       -> dry-run (operator opts in with dry_run: false)
           # - anything else  -> error
-          # PMS-1730 flipped the publisher off `develop` and onto `main`: the
+          # An earlier change flipped the publisher off `develop` and onto `main`: the
           # develop -> main merge promotes a staging-tested commit into the
           # production image. A push to develop cannot reach this job at all
           # (see the `if:` guard above); develop still runs the heavy test
@@ -153,7 +153,7 @@ jobs:
       # oci-build/Dockerfile), so without these args build.rs falls back to
       # "unknown" / "v<crate-version>" and the deployed image cannot be
       # identified per commit - the E2E deploy-sync gate ends up polling for
-      # a hash that never appears (PMS-140).
+      # a hash that never appears.
       # SPEC-10.43: git metadata passed to the Docker build as build args
       - name: Resolve build metadata
         shell: nu {0}
@@ -170,12 +170,12 @@ jobs:
 
       # SPEC-10.44: docker-container driver, needed for cache export
       - name: Set up buildx builder
-        # PMS-1638: delegate to the shared composite in common/.forgejo/
+        # delegate to the shared composite in common/.forgejo/
         # actions/setup-buildx (idempotent create-or-reuse, per-job naming,
         # bootstrap retry on a slow BuildKit). The `docker-container`
         # driver is required for any cache export (`type=gha,mode=max`);
         # the default `docker` driver only carries inline metadata and
-        # misses the dependency-build layer (GOV-20).
+        # misses the dependency-build layer.
         uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/setup-buildx@main
         with:
           name: build-oci-image
@@ -208,7 +208,7 @@ jobs:
           # keyed by ACTIONS_CACHE_URL / ACTIONS_RUNTIME_TOKEN from the
           # runtime-env step above. type=registry round-tripped ~1.7 GiB over
           # the WAN every build and 499'd on slow-upload runners; type=gha
-          # talks to act_runner's on-LAN cache server instead (governance GOV-20).
+          # talks to act_runner's on-LAN cache server instead (governance an earlier change).
           let cache_from = "type=gha"
           # mode=max keeps the dependency-build layer; ignore-error keeps a
           # cache hiccup (or a disabled runner cache) from failing the build.

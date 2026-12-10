@@ -1,4 +1,4 @@
--- PMS-259: reserve the system-shared, read-only lookup class.
+-- reserve the system-shared, read-only lookup class.
 --
 -- Editable lookup tables are isolated per personal tenant and seeded at
 -- provisioning (see `TenantService::copy_default_config` and
@@ -19,7 +19,7 @@
 --
 -- Recreate the `tenant_isolation` policy on every `tenant_id` table, adding a
 -- `tenant_id IS NULL` read clause so system-shared rows are readable regardless
--- of the `app.current_tenant` GUC. PMS-257 (038_rls_fail_closed.sql) already
+-- of the `app.current_tenant` GUC. An earlier change (038_rls_fail_closed.sql) already
 -- flipped this policy fail-closed and added WITH CHECK; that posture is
 -- PRESERVED here. The only change is the extra `tenant_id IS NULL` disjunct on
 -- the read (USING) side. WITH CHECK is deliberately NOT widened to allow

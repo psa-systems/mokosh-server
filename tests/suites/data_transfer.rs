@@ -1,4 +1,4 @@
-//! Round-trip integration test for tenant data export -> import (PMS-647 / PMS-648).
+//! Round-trip integration test for tenant data export -> import.
 //!
 //! Seeds a uniquely-named company + an FK-referencing contact into the default
 //! tenant (which is also pre-populated with sample data), exports the whole

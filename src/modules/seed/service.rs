@@ -311,7 +311,7 @@ impl SeedService {
                RETURNING id"#,
         )
         .bind(tenant_id)
-        // SAFETY (PMS-285 / PMS-692): the demo-seed claim flips a flag on the
+        // SAFETY: the demo-seed claim flips a flag on the
         // caller's own `tenants` row. `tenants` is the RLS-exempt isolation root
         // (migration 038), so this is safe on the app pool with no GUC; the
         // per-tenant seed writes that follow set the tenant GUC via
@@ -337,7 +337,7 @@ impl SeedService {
     /// tickets) through the real service create paths, in FK-dependency order.
     /// Audit rows are attributed to the visiting user.
     ///
-    /// SAFETY (PMS-139/PMS-285): the demo seeder is a trusted system actor that
+    /// SAFETY: the demo seeder is a trusted system actor that
     /// seeds a known tenant id (claimed via `try_claim` in `run`, or an
     /// emptiness-checked tenant in `load_demo_data`), not user input, so every
     /// call bridges into the tenant-scoped services through

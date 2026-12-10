@@ -1,6 +1,6 @@
--- PMS-923: images an article can embed.
+-- images an article can embed.
 --
--- Numbered 115, not 114: PMS-922's `kb_article_drafts` is 114 on its own
+-- Numbered 115, not 114: An earlier change's `kb_article_drafts` is 114 on its own
 -- branch. `scripts/check-migration-prefixes.nu` requires the prefixes to be
 -- unique, so two follow-ups split from the same parent cannot both claim one.
 --
@@ -20,7 +20,7 @@
 -- "Routing model" section of CLAUDE.md alongside the other public handlers,
 -- because anyone holding the URL can fetch the image even for an `internal`
 -- article. The alternative, minting a short-lived signed URL at render time,
--- touches the renderer and is noted in PMS-923 rather than assumed here.
+-- touches the renderer and is noted in an earlier change rather than assumed here.
 
 CREATE TABLE kb_article_attachments (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

@@ -1,9 +1,9 @@
 #!/usr/bin/env nu
 
-# Keep transactional email body copy in the templates, not in Rust (PMS-700).
+# Keep transactional email body copy in the templates, not in Rust.
 #
 # `notification_templates` owns the copy for every dispatcher-delivered mail
-# (seeded by migrations 021 / 023 / 028 / 096). Before PMS-700, `Mailer` also
+# (seeded by migrations 021 / 023 / 028 / 096). Before an earlier change, `Mailer` also
 # carried hard-coded `send_password_reset` / `send_welcome` bodies with the same
 # wording, so which document a recipient received depended on whether the
 # dispatcher was wired. Those helpers are gone; this check fails loud if the
@@ -13,7 +13,7 @@
 # when it does.
 
 # SPEC-10.173: fails if any of these 8 phrases appears anywhere under src/.
-# PMS-789 rewrote the product name in both bodies to `{{app_name}}` (migration
+# rewrote the product name in both bodies to `{{app_name}}` (migration
 # 116), so the current copy is listed alongside the pre-789 wording. Dropping
 # the old lines would stop catching a reintroduction of the literal, which is
 # now doubly wrong: the name is operator-settable, so hardcoding it in Rust
@@ -29,7 +29,7 @@ const PHRASES = [
     "Welcome to Mokosh"
 ]
 
-# PMS-1198 (CF-9): unlike the auth mails above, the ticket-note body is a
+# (CF-9): unlike the auth mails above, the ticket-note body is a
 # DELIBERATE second copy. `TicketService`'s no-dispatcher fallback (older test
 # fixtures; no `NotificationsService` wired up) has no template to read, so it
 # hand-builds the same sentence the seeded `ticket.note_added` template

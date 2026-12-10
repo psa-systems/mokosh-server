@@ -1,4 +1,4 @@
--- PMS-1129: an @mention in a KB comment notifies the person once.
+-- an @mention in a KB comment notifies the person once.
 --
 -- `kb_comment_mentions` is the once-only guard: one row per (comment, user),
 -- written when a comment is created or edited and the body names the user,

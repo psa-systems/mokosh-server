@@ -1,6 +1,6 @@
-//! PMS-1430: the Google OAuth client is the host's, and no tenant holds one.
+//! the Google OAuth client is the host's, and no tenant holds one.
 //!
-//! PMS-1264 stored one client on the system tenant; PMS-1340 gave every tenant
+//! An earlier change stored one client on the system tenant; an earlier change gave every tenant
 //! its own and made the two a ladder. Both put a Google Cloud console
 //! walkthrough in front of a customer, and the per-tenant version put it in front
 //! of every customer. Which Google application this installation authenticates as
@@ -43,7 +43,7 @@ fn host_client() -> OauthClient {
 /// Asserted as "indistinguishable from a path that never existed" rather than
 /// against a status code, because the code is not the point and is not even
 /// constant: this router's fallback serves GET, so an unmatched path answers 404
-/// to a GET and 405 to anything else. What MAPPS-977 needs to know is that the
+/// to a GET and 405 to anything else. What an earlier change needs to know is that the
 /// surface is gone, not forbidden, so the retired path is compared against a
 /// nonsense one under the same method.
 #[mokosh_test]
@@ -220,7 +220,7 @@ async fn the_migration_statement_clears_every_stored_id(pool: PgPool) {
     assert_eq!(kept, 1, "the DELETE took a setting it was not aimed at");
 }
 
-/// PMS-1430: a connection made under a client that is no longer in force is
+/// a connection made under a client that is no longer in force is
 /// asked to reconnect, and the card says so.
 ///
 /// This is the one unavoidable cost of moving the client. Google binds a refresh

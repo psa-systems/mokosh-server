@@ -1,4 +1,4 @@
--- PMS-988: application-tier secret storage for the database provider.
+-- application-tier secret storage for the database provider.
 --
 -- The tenant tier (`secrets`, migration numbers earlier in this repo) keys on
 -- (tenant_id, name) and holds per-tenant integration credentials. This table

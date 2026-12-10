@@ -23,11 +23,11 @@ impl ProjectsService {
     }
 
     // ========================================================================
-    // PMS-53 projects CRUD
+    // projects CRUD
     // ========================================================================
 
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
-    /// PMS-894: tenant-wide project totals in one round trip.
+    /// tenant-wide project totals in one round trip.
     ///
     /// Two aggregates over the same table, kept in one transaction so the
     /// counts and the sum describe the same instant - a client rendering them
@@ -76,7 +76,7 @@ impl ProjectsService {
         // $2 limit + $3 offset, so filters bind at $4+; the count query has
         // $1 tenant only, so filters bind at $2+. (Sharing one clause made
         // the count query reference $4/$5 with only 3 binds -> 500. Same
-        // bug class as PMS-145.)
+        // bug class as an earlier change.)
         // SPEC-7.410: both data and count queries scope to tenant_id = $1
         // SPEC-7.443: independently-numbered placeholders per query, so an added filter never reuses an index between the two
         let mut data_conds = vec!["tenant_id = $1".to_string()];
@@ -101,7 +101,7 @@ impl ProjectsService {
             data_idx += 1;
             count_idx += 1;
         }
-        // PMS-895: name search. Last, so the placeholder numbering above is
+        // name search. Last, so the placeholder numbering above is
         // untouched; the binds below go in this same order, which is the
         // invariant this whole parallel-clause dance exists to hold.
         // SPEC-7.445: q filters name ILIKE '%<q>%', applied as the last optional condition in both queries
@@ -112,7 +112,7 @@ impl ProjectsService {
         let where_clause = data_conds.join(" AND ");
         let count_where = count_conds.join(" AND ");
         // Bare column only (order_by appends the direction); "created_at DESC"
-        // produced "... DESC DESC" -> 500 (PMS-145).
+        // produced "... DESC DESC" -> 500.
         // SPEC-7.444: default sort is created_at; order_by rejects any key outside mokosh_types::sort::PROJECTS
         let order_by = pagination.order_by("created_at", mokosh_types::sort::PROJECTS)?;
         let query = format!(
@@ -131,7 +131,7 @@ impl ProjectsService {
                        AND u.tenant_id = projects.tenant_id) AS project_manager_name,
                    start_date,
                    target_end_date, actual_end_date, budget_hours, budget_amount,
-                   -- PMS-944: see the note on the task query. Approval is no
+                   -- see the note on the task query. Approval is no
                    -- longer the gate on anything, so a project's actuals count
                    -- every live entry rather than only countersigned ones.
                    -- SPEC-7.440: actual_hours sums duration_minutes/60.0 over non-rejected time entries
@@ -198,7 +198,7 @@ impl ProjectsService {
             ) VALUES (
                 $1, $2, $3, $4, $5, $6, $7, $8,
                 -- Resolve the lookup id from the legacy string so new rows
-                -- carry project_type_id too (PMS-322); NULL if the tenant has
+                -- carry project_type_id too; NULL if the tenant has
                 -- no matching type row.
                 -- SPEC-7.435: project_type_id is resolved from the legacy project_type string, NULL if no matching project_types row
                 (SELECT id FROM project_types WHERE tenant_id = $2 AND name = $8),
@@ -268,7 +268,7 @@ impl ProjectsService {
                        AND u.tenant_id = projects.tenant_id) AS project_manager_name,
                    start_date,
                    target_end_date, actual_end_date, budget_hours, budget_amount,
-                   -- PMS-944: see the note on the task query. Approval is no
+                   -- see the note on the task query. Approval is no
                    -- longer the gate on anything, so a project's actuals count
                    -- every live entry rather than only countersigned ones.
                    COALESCE((SELECT SUM(te.duration_minutes) FROM time_entries te
@@ -300,7 +300,7 @@ impl ProjectsService {
         request: &UpdateProjectRequest,
         ctx: &AuditCtx,
     ) -> AppResult<ProjectResponse> {
-        // Mutation + audit row in one transaction (PMS-184), so the project
+        // Mutation + audit row in one transaction, so the project
         // Overview's edits are captured in the change-history feed just like
         // tasks and tickets.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -314,7 +314,7 @@ impl ProjectsService {
         .await?;
 
         // SPEC-7.447: every field uses COALESCE($n, column), so an omitted field in the request leaves the stored value unchanged
-        // PMS-1679: except the four the edit modal can blank, which are double
+        // except the four the edit modal can blank, which are double
         // options: `$16`-`$19` say whether each was sent, so an explicit null
         // clears the column instead of COALESCE keeping it.
         let affected = sqlx::query(
@@ -372,9 +372,9 @@ impl ProjectsService {
         .fetch_optional(&mut *tx)
         .await?;
 
-        // PMS-139: audit_write is a cross-module hub still on Uuid (swept last);
+        // audit_write is a cross-module hub still on Uuid (swept last);
         // unwrap the TenantId at the boundary.
-        // PMS-349: skip the audit entry when the only change is task-list
+        // skip the audit entry when the only change is task-list
         // checkbox flips in the description (a checklist toggle, not an edit).
         // SPEC-7.449: a description-only change that is purely a checklist checkbox toggle writes no audit row
         if !crate::modules::audit::is_task_marker_only_change(&before, &after) {
@@ -412,7 +412,7 @@ impl ProjectsService {
     }
 
     // ========================================================================
-    // PMS-54 project phases CRUD
+    // project phases CRUD
     // ========================================================================
 
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -446,7 +446,7 @@ impl ProjectsService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
-    /// PMS-399: pre-flight guard for the child-create/attach paths. A task or
+    /// pre-flight guard for the child-create/attach paths. A task or
     /// phase must not be attached to a project whose `status = 'cancelled'`
     /// (British spelling, matching the migration 007 CHECK set). Runs inside
     /// the caller's tenant-scoped tx so the status read and the subsequent
@@ -587,7 +587,7 @@ impl ProjectsService {
     }
 
     // ========================================================================
-    // PMS-55 task statuses
+    // task statuses
     // ========================================================================
 
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -722,7 +722,7 @@ impl ProjectsService {
     }
 
     // ========================================================================
-    // PMS-322 project types CRUD. Mirrors task_statuses, plus: one default per
+    // project types CRUD. Mirrors task_statuses, plus: one default per
     // tenant (setting a new default clears the prior in the same tx), system
     // rows cannot be deleted, and a delete blocked by a referencing project FK
     // surfaces as a 409 instead of a 500.
@@ -896,7 +896,7 @@ impl ProjectsService {
     }
 
     // ========================================================================
-    // PMS-56 tasks CRUD
+    // tasks CRUD
     // ========================================================================
 
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -931,8 +931,8 @@ impl ProjectsService {
                         WHERE u.id = tasks.assigned_to_id
                           AND u.tenant_id = tasks.tenant_id) AS assigned_to_name,
                       estimated_hours,
-                      -- SPEC-7.488: actual_hours and logged_hours are computed identically, summing duration_minutes/60.0 for every time entry whose approval_status is not 'rejected' (PMS-944: approval state is not a fact about whether the work happened)
-                      -- PMS-944: actual hours are the hours worked. They used
+                      -- SPEC-7.488: actual_hours and logged_hours are computed identically, summing duration_minutes/60.0 for every time entry whose approval_status is not 'rejected' (approval state is not a fact about whether the work happened)
+                      -- actual hours are the hours worked. They used
                       -- to count only `approved` time, which reads zero on a
                       -- tenant with timesheets off, because nothing there ever
                       -- reaches that state. `logged_hours` beside it always
@@ -974,7 +974,7 @@ impl ProjectsService {
         let id = Uuid::new_v4();
         // SPEC-7.1064: today is the caller's own-timezone date and is computed before the project guard
         // SPEC-7.483: an omitted due_date defaults from today + N business days, where N is the project's default_due_business_days override (0 disables it) if set, else the tenant-wide scheduling default; a supplied due_date is used as-is
-        // PMS-345: when no due date is given, fall back to the standard due
+        // when no due date is given, fall back to the standard due
         // date (today + N business days; N = 0 disables it). The offset is
         // sourced from the project first - its `default_due_business_days`
         // override (where a value of 0 disables the default for this project)
@@ -1003,7 +1003,7 @@ impl ProjectsService {
                         .await?
                     }
                 };
-                // PMS-1027: counted from today where the caller is, not the
+                // counted from today where the caller is, not the
                 // UTC day.
                 (n > 0).then(|| {
                     crate::utils::datetime::add_business_days(
@@ -1041,8 +1041,8 @@ impl ProjectsService {
         .await?;
 
         // SPEC-7.485: the Create audit row is written in the same transaction as the INSERT, before = NULL
-        // PMS-318: emit the Create audit row inside the same tx as the INSERT
-        // (mirrors update_task above and the PMS-117 create_user pattern) so the
+        // emit the Create audit row inside the same tx as the INSERT
+        // (mirrors update_task above and the create_user pattern) so the
         // task's change-history feed shows the create event, and a rollback
         // drops both the task and its audit row together. `before` is NULL on a
         // create; `after` snapshots the inserted row via to_jsonb.
@@ -1085,7 +1085,7 @@ impl ProjectsService {
                         WHERE u.id = tasks.assigned_to_id
                           AND u.tenant_id = tasks.tenant_id) AS assigned_to_name,
                       estimated_hours,
-                      -- PMS-944: actual hours are the hours worked. They used
+                      -- actual hours are the hours worked. They used
                       -- to count only `approved` time, which reads zero on a
                       -- tenant with timesheets off, because nothing there ever
                       -- reaches that state. `logged_hours` beside it always
@@ -1121,7 +1121,7 @@ impl ProjectsService {
         ctx: &AuditCtx,
     ) -> AppResult<TaskResponse> {
         // SPEC-7.492: before/after snapshots are taken inside one transaction, for the audit diff
-        // Mutation + audit row in one transaction (PMS-184, mirrors the
+        // Mutation + audit row in one transaction (mirrors the
         // tickets path): snapshot the row before and after with `to_jsonb`
         // so the change-history feed can diff which columns moved, and write
         // the audit entry on the same tx so a rollback drops both.
@@ -1134,12 +1134,12 @@ impl ProjectsService {
                 .await?;
 
         // SPEC-7.493: an effective start/due range combining the request's supplied fields with the stored row's existing values is validated before the UPDATE runs, so a partial PUT cannot invert the range against unsupplied stored dates
-        // PMS-398: a partial PUT can invert the start/due range against the
+        // a partial PUT can invert the start/due range against the
         // stored row even when the request alone passes the per-request
         // validator (which only sees the fields the caller supplied). Combine
         // each requested value with the stored one (request wins, else the
         // `before` snapshot) and reject an inverted effective range before the
-        // UPDATE runs, mirroring the appointment range guard (PMS-343).
+        // UPDATE runs, mirroring the appointment range guard.
         let stored_date = |key: &str| -> Option<chrono::NaiveDate> {
             before
                 .as_ref()
@@ -1147,7 +1147,7 @@ impl ProjectsService {
                 .and_then(|v| v.as_str())
                 .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
         };
-        // SPEC-7.1060, PMS-1679: an absent date is the stored one; an explicit
+        // SPEC-7.1060, an earlier change: an absent date is the stored one; an explicit
         // null is no date at all, so it cannot invert the range.
         let effective_start = request
             .start_date
@@ -1159,7 +1159,7 @@ impl ProjectsService {
             ));
         }
 
-        // SPEC-7.494: every field except completed_at, start_date and due_date uses COALESCE($n, column), so an omitted field in the request leaves the stored value unchanged; the two dates are cleared by an explicit null (PMS-1679)
+        // SPEC-7.494: every field except completed_at, start_date and due_date uses COALESCE($n, column), so an omitted field in the request leaves the stored value unchanged; the two dates are cleared by an explicit null
         // SPEC-7.495: completed_at is inferred from the supplied status_id's is_completed flag via a CASE, not a second read: moving to a completed status stamps it (if not already stamped), moving to a non-completed status clears it, and an omitted status_id leaves it untouched
         // When the new status is completed, stamp completed_at; clearing
         // back to non-completed clears it. Two reads (status flag check)
@@ -1219,7 +1219,7 @@ impl ProjectsService {
                 .await?;
 
         // SPEC-7.498: unlike update_project's task-marker-only skip, every task update writes an audit row, with no equivalent description-only exemption
-        // PMS-139: audit_write is a cross-module hub still on Uuid (swept last);
+        // audit_write is a cross-module hub still on Uuid (swept last);
         // unwrap the TenantId at the boundary.
         audit_write(
             &mut *tx,
@@ -1255,7 +1255,7 @@ impl ProjectsService {
     }
 
     // ========================================================================
-    // PMS-57 task dependencies (with cycle detection)
+    // task dependencies (with cycle detection)
     // ========================================================================
 
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]

@@ -1,14 +1,14 @@
 //! The Bunyip provider: reads a host secret bunyip holds on the suite's
-//! behalf (PMS-1537).
+//! behalf.
 //!
 //! bunyip is the suite's identity provider and already holds the facts every
 //! product shares. One of them is the Google OAuth client a hosted Mokosh uses
-//! to sync a customer's contacts: PMS-1430 made it an application-tier secret,
+//! to sync a customer's contacts: An earlier change made it an application-tier secret,
 //! and until now an operator set it in bunyip for bunyip's own use and then
 //! pasted the same pair into Mokosh's declared provider. Two homes for one
 //! value, and two chances to rotate only one of them.
 //!
-//! BUNYIP-983 put that pair behind `GET /v1/host/secrets/{KEY}`, so this
+//! An earlier change put that pair behind `GET /v1/host/secrets/{KEY}`, so this
 //! provider reads it from there and the paste goes away.
 //!
 //! ## One key, two governed secrets
@@ -29,9 +29,9 @@
 //! implements `authorization_code` and `refresh_token` only, so there is no
 //! machine bearer to obtain. `client_credentials` is a registration marker its
 //! machine endpoints check while authenticating the Basic credential directly,
-//! which is how the mailer relay has worked since BUNYIP-602. The credential is
+//! which is how the mailer relay has worked since an earlier change. The credential is
 //! its own registration with its own one-key allow-list, so a leak of it
-//! exposes this pair and nothing else (BUNYIP-855 D9).
+//! exposes this pair and nothing else.
 //!
 //! ## Read-only, on purpose
 //!
@@ -131,7 +131,7 @@ fn read_var(name: &str) -> String {
 }
 
 /// A credential, read file-first: `{NAME}_FILE` is the compose-secret form the
-/// environment provider already insists on (PMS-988), because a plain
+/// environment provider already insists on, because a plain
 /// `NAME=value` in a compose `environment:` block is visible to
 /// `docker inspect` and to every child process.
 // SPEC-3.1008: credential read file-first ({NAME}_FILE), unreadable file logged at error then plain

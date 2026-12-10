@@ -1,4 +1,4 @@
-//! MAPPS-1099 Phase 2b-rest: Mokosh -> external invoice-issuer mapping
+//! An earlier change Phase 2b-rest: Mokosh -> external invoice-issuer mapping
 //! service.
 //!
 //! A delegated invoice carries three ids the local path never cared
@@ -37,7 +37,7 @@ pub struct CompanyMapping {
 }
 
 /// One row of `invoice_issuer_vendor_mappings`: a Mokosh vendor maps to
-/// the vendor a bill is raised against in the provider (MAPPS-1155).
+/// the vendor a bill is raised against in the provider.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct VendorMapping {
     pub id: Uuid,
@@ -48,7 +48,7 @@ pub struct VendorMapping {
 }
 
 /// One row of `invoice_issuer_user_mappings`: a member of the tenant maps
-/// to the contact the provider knows them as (PMS-1541).
+/// to the contact the provider knows them as.
 ///
 /// A reimbursement names the person who was paid back, and Xero refuses a
 /// bank transaction with no `Contact` at all.
@@ -63,7 +63,7 @@ pub struct UserMapping {
 
 /// One row of `invoice_issuer_expense_account_mappings`: a Mokosh
 /// expense category maps to the ledger account a delegated bill line
-/// posts to (MAPPS-1155).
+/// posts to.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct ExpenseAccountMapping {
     pub id: Uuid,
@@ -177,7 +177,7 @@ impl InvoiceIssuerMappingService {
     }
 
     // SPEC-13.1073
-    /// Resolve the external vendor id for one Mokosh vendor (MAPPS-1155).
+    /// Resolve the external vendor id for one Mokosh vendor.
     ///
     /// The bill half of [`Self::get_customer_mapping`]. A bill names a
     /// vendor over there the way an invoice names a customer, and the
@@ -260,7 +260,7 @@ impl InvoiceIssuerMappingService {
 
     // SPEC-13.1073
     /// Resolve the ledger account for each expense category one bill
-    /// touches (MAPPS-1155).
+    /// touches.
     ///
     /// Batched for the same reason [`Self::get_product_mappings`] is:
     /// one round trip for the whole bill, and a category absent from the
@@ -347,7 +347,7 @@ impl InvoiceIssuerMappingService {
     }
 
     // SPEC-13.1074
-    /// The provider account a reimbursement is paid from (PMS-1541).
+    /// The provider account a reimbursement is paid from.
     ///
     /// Read from the `integrations` row rather than a mapping table,
     /// because one value per tenant per provider is what it is; it lives
@@ -378,7 +378,7 @@ impl InvoiceIssuerMappingService {
 
     // SPEC-13.1073
     /// Resolve the provider contact for one member of the tenant
-    /// (PMS-1541).
+    ///.
     ///
     /// One per reimbursement rather than a batch: a claim names one
     /// submitter, where a bill names one vendor and many categories.

@@ -1,4 +1,4 @@
--- PMS-974: a ticket's change history includes the edits made to its notes.
+-- a ticket's change history includes the edits made to its notes.
 --
 -- A note edit is audited as `entity_type = 'ticket_notes'` with the note's id
 -- in `entity_id`, so the per-record history read (`entity_type = 'tickets'

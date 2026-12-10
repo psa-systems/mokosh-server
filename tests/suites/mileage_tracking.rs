@@ -1,4 +1,4 @@
-//! Integration tests for PMS-315: mileage entries (Log Time "Mileage" mode).
+//! Integration tests for an earlier change: mileage entries (Log Time "Mileage" mode).
 //!
 //! Covers:
 //! - CRUD over `/api/v1/mileage-entries` (create, get, list, update, delete).
@@ -27,7 +27,7 @@ use mokosh_test::mokosh_test;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-// PMS-318 sweep: create_mileage_entry now writes a Create audit row, so the
+// sweep: create_mileage_entry now writes a Create audit row, so the
 // service signature carries an AuditCtx. A default ctx suffices for tests.
 fn actx() -> AuditCtx {
     AuditCtx {
@@ -381,7 +381,7 @@ async fn mileage_entries_are_tenant_isolated(pool: PgPool) {
     assert!(svc.get_mileage_entry(ta, entry_a.id).await.is_ok());
 }
 
-/// PMS-315 review hardening: update_mileage_entry validates a re-associated
+/// review hardening: update_mileage_entry validates a re-associated
 /// ticket_id against the tenant, exactly like create. A ticket that is not the
 /// tenant's (here a non-existent id stands in for any out-of-tenant ticket,
 /// which RLS makes indistinguishable from absent) is rejected before the row
@@ -441,7 +441,7 @@ async fn update_mileage_entry_rejects_foreign_ticket(pool: PgPool) {
     );
 }
 
-/// PMS-318 sweep: creating a mileage entry writes a `create` audit row in the
+/// sweep: creating a mileage entry writes a `create` audit row in the
 /// same tx as the INSERT, so the entry's change-history pane surfaces the
 /// create event. The row is entity-scoped, has no `before` snapshot, captures
 /// the inserted row in `after`, and records the ctx user as actor.

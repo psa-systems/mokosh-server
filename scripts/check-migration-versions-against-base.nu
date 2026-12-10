@@ -4,14 +4,14 @@
 
 # SPEC-10.354: exit codes and filters
 
-# PMS-1402: catch a prefix collision that only appears after the merge.
+# catch a prefix collision that only appears after the merge.
 #
 # `common/scripts/check-migration-versions.nu` scans the migrations
 # directory on the current checkout. On a `pull_request` run that is
 # the PR branch, so two branches both picking the same prefix (e.g.
 # both opening 300_foo.sql and 300_bar.sql) each pass alone and only
 # collide when the second one lands. The post-merge push-to-main
-# trigger that caught this before DEV-612 removed it (which rolled
+# trigger that caught this before an earlier change removed it (which rolled
 # the check.yml compile+test cost on every merge) is not coming back
 # as-is; this guard reads the base ref's migration list, unions the
 # PR branch's, and re-asserts prefix uniqueness over the merged set

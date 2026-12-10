@@ -1,4 +1,4 @@
-//! PMS-450 AC3: integration test for inbound email attachments.
+//! integration test for inbound email attachments.
 //!
 //! Drives the real `POST /api/v1/email-intake` surface with a seeded
 //! intake token + contact and asserts:
@@ -69,7 +69,7 @@ async fn email_intake_stores_attachments(pool: PgPool) {
     .await
     .expect("seed contact");
 
-    let bearer = "pms450-attach-token";
+    let bearer = "tkt450-attach-token";
     sqlx::query(
         r#"INSERT INTO tenant_intake_tokens (tenant_id, kind, token_hash, label)
            VALUES ($1, 'email_intake', $2, 'attachment test gateway')"#,
@@ -87,7 +87,7 @@ async fn email_intake_stores_attachments(pool: PgPool) {
 
     // Create path: one valid attachment plus one with a garbage base64
     // payload. Only the valid one is stored; the intake still succeeds.
-    let original_message_id = "<pms450-attach-1@example.com>";
+    let original_message_id = "<tkt450-attach-1@example.com>";
     let created: Value = app
         .client
         .post(app.url("/api/v1/email-intake"))
@@ -160,7 +160,7 @@ async fn email_intake_stores_attachments(pool: PgPool) {
         .post(app.url("/api/v1/email-intake"))
         .bearer_auth(bearer)
         .json(&serde_json::json!({
-            "message_id": "<pms450-attach-reply@example.com>",
+            "message_id": "<tkt450-attach-reply@example.com>",
             "from_email": "dana@example.com",
             "subject": "Re: Screenshot attached",
             "body_text": "And here is a second file.",

@@ -1,4 +1,4 @@
--- PMS-257: flip the tenant_isolation RLS policy fail-closed, add WITH CHECK,
+-- flip the tenant_isolation RLS policy fail-closed, add WITH CHECK,
 -- and FORCE row level security so the table owner is no longer exempt.
 --
 -- Background
@@ -34,7 +34,7 @@
 -- create or alter them (doing so would collide across databases sharing a
 -- cluster). Provisioning the unprivileged application role and pointing the app
 -- connection at it is a deployment step; until every read path runs through
--- `begin_with_tenant` (parent PMS-255) the application still connects as the
+-- `begin_with_tenant` (parent an earlier change) the application still connects as the
 -- bypassing role and relies on explicit `WHERE tenant_id = $1` filters, so this
 -- flip is a no-op for the running app and safe to land now. The regression in
 -- tests/rls_isolation.rs proves the fail-closed behaviour against an explicitly

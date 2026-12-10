@@ -1,4 +1,4 @@
-//! PMS-953: credit notes, the correction path an issued invoice never had.
+//! credit notes, the correction path an issued invoice never had.
 //!
 //! Before this, `update_invoice` refused every edit once an invoice was frozen
 //! and nothing anywhere wrote `void` or `written_off`, so an MSP that sent a
@@ -8,7 +8,7 @@
 //! charge inside a credit, and moving the status ladder for invoices that have
 //! no credits at all.
 //!
-//! PMS-1333 took one rule back out. Crediting used to be what wrote `void`,
+//! An earlier change took one rule back out. Crediting used to be what wrote `void`,
 //! which read a credited invoice as a cancelled one; it is not, so a credit
 //! that clears the balance now settles the invoice to `paid` and voiding is
 //! `POST /invoices/{id}/void`, its own act with its own preconditions.
@@ -31,7 +31,7 @@ async fn sent_invoice(
     amount: &str,
 ) -> (uuid::Uuid, String) {
     let company_id = common::seed_company(pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(pool, company_id).await;
     let invoice_id = draft_invoice(app, token, company_id, amount).await;
     send_invoice(app, token, &invoice_id).await;
@@ -180,9 +180,9 @@ async fn a_credit_reduces_the_balance_without_editing_the_invoice(pool: PgPool) 
     );
 }
 
-/// PMS-1333: crediting an invoice for its whole total does NOT void it.
+/// crediting an invoice for its whole total does NOT void it.
 ///
-/// PMS-953 made crediting the writer of `void`, the status nothing could
+/// An earlier change made crediting the writer of `void`, the status nothing could
 /// reach. That read a credited invoice as a cancelled one, and it is not: the
 /// document stood, the customer holds it, and the credit note is the
 /// correction. The balance reaches zero, so the invoice lands on `paid`, which
@@ -215,7 +215,7 @@ async fn crediting_the_whole_balance_does_not_void_the_invoice(pool: PgPool) {
     );
 }
 
-/// PMS-1333: a partial credit on a sent invoice leaves it sent, with the
+/// a partial credit on a sent invoice leaves it sent, with the
 /// balance reduced by exactly the credit. The case either side of the one
 /// above, and the one an MSP hits most.
 #[mokosh_test]
@@ -235,7 +235,7 @@ async fn a_partial_credit_leaves_a_sent_invoice_sent(pool: PgPool) {
     assert_eq!(dec(&after["balance_due"]), Decimal::from(750));
 }
 
-/// PMS-1333: and a voided invoice cannot then be credited. Voiding says the
+/// and a voided invoice cannot then be credited. Voiding says the
 /// document never stood, so there is no charge for a credit note to correct.
 #[mokosh_test]
 async fn a_voided_invoice_refuses_a_credit_note(pool: PgPool) {
@@ -269,7 +269,7 @@ async fn a_voided_invoice_refuses_a_credit_note(pool: PgPool) {
     );
 }
 
-/// PMS-1226: the void threshold is the invoice's full total, not the already-
+/// the void threshold is the invoice's full total, not the already-
 /// paid remainder. `INV-000042`, total 100.00, fully paid: a 5.00 goodwill
 /// credit note (a post-payment adjustment `create_credit_note` documents as
 /// intended) must not void it, because `i.total - p.paid` is already zero and
@@ -348,7 +348,7 @@ async fn voiding_a_credit_note_restores_the_balance(pool: PgPool) {
         .await
         .expect("credit note JSON");
     let note_id = note["id"].as_str().expect("credit note id").to_string();
-    // PMS-1333: settled by the credit, not cancelled by it.
+    // settled by the credit, not cancelled by it.
     assert_eq!(
         get_invoice(&app, &token, &invoice_id).await["status"].as_str(),
         Some("paid")
@@ -424,7 +424,7 @@ async fn a_credit_cannot_exceed_what_is_left_to_credit(pool: PgPool) {
 
     let after = get_invoice(&app, &token, &invoice_id).await;
     assert_eq!(dec(&after["amount_credited"]), Decimal::from(1000));
-    // PMS-1333: credited to zero across two notes is still settled, not void.
+    // credited to zero across two notes is still settled, not void.
     assert_eq!(after["status"].as_str(), Some("paid"));
 }
 
@@ -483,7 +483,7 @@ async fn a_draft_invoice_is_refused_because_it_can_still_be_edited(pool: PgPool)
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
     let invoice_id = draft_invoice(&app, &token, company_id, "1000").await;
 
@@ -578,7 +578,7 @@ async fn an_invoice_with_no_credits_behaves_exactly_as_before(pool: PgPool) {
 /// The QA dataset now carries a corrected invoice, not only invoices that went
 /// out right the first time. A `void` status and a non-zero `amount_credited`
 /// are states no other seeded row reaches, so without this the seed exercises
-/// every billing path except the one PMS-953 added.
+/// every billing path except the one an earlier change added.
 ///
 /// It also runs the seed, which nothing else in the suite does: the credited
 /// invoice has to be created, sent and credited in sequence through three
@@ -603,7 +603,7 @@ async fn the_qa_seed_carries_a_credited_invoice(pool: PgPool) {
         .await
         .expect("qa seed");
     assert_eq!(report.credit_notes, 1, "one credited invoice, {report}");
-    // PMS-955: the catalog is seeded before the invoices, and the credited
+    // the catalog is seeded before the invoices, and the credited
     // invoice's line sells the first product in it.
     assert_eq!(report.products, 3, "{report}");
 

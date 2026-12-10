@@ -1,6 +1,6 @@
-//! PMS-1016: an invoice knows who it is for from the moment it exists.
+//! an invoice knows who it is for from the moment it exists.
 //!
-//! `resolve_invoice_recipient` (PMS-992) falls back to the company's
+//! `resolve_invoice_recipient` falls back to the company's
 //! `default_billing_contact_id` at send time, but no create path did, so a
 //! draft carried `billing_contact_id: null` for an invoice that would in fact
 //! be emailed to that contact. `GET /invoices/{id}` named nobody and the live

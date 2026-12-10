@@ -1,4 +1,4 @@
--- PMS-1486 (asset search v2, phase 1): one haystack column covering every
+-- (asset search v2, phase 1): one haystack column covering every
 -- field an operator pastes into the search box, plus the two facet
 -- indexes the structured-filter endpoint reads.
 --
@@ -73,4 +73,4 @@ CREATE INDEX idx_assets_end_of_life
 -- adding a column does not require a new GRANT on the table.
 
 COMMENT ON COLUMN assets.search_haystack IS
-    'PMS-1486: STORED generated column concatenating every field the free-text search matches on. One pg_trgm GIN above indexes it; serving reads via `search_haystack ILIKE $N`.';
+    'STORED generated column concatenating every field the free-text search matches on. One pg_trgm GIN above indexes it; serving reads via `search_haystack ILIKE $N`.';

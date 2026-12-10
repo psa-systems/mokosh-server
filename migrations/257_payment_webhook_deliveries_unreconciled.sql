@@ -1,6 +1,6 @@
--- PMS-1432: `outcome` gains a fifth value, `unreconciled`, for a delivery that
+-- `outcome` gains a fifth value, `unreconciled`, for a delivery that
 -- verified and dispatched but whose reconciliation `record_gateway_payment`
--- itself refused (the `Draft|Pending` guard, PMS-999/PMS-1444, or the invoice
+-- itself refused (the `Draft|Pending` guard, an earlier change, or the invoice
 -- having been deleted between checkout and webhook). Before this, the
 -- `PaymentSucceeded` arm left `outcome` at its `"accepted"` default regardless
 -- of whether a `payments` row was actually written, so a refused

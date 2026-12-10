@@ -1,4 +1,4 @@
--- PMS-1492 (asset catalog + bulk order, phase 3, MR3): the signature
+-- (asset catalog + bulk order, phase 3, MR3): the signature
 -- detector's materialised view, read by the SPA's "You have N identical
 -- X" banner.
 --
@@ -69,4 +69,4 @@ GRANT SELECT, MAINTAIN ON asset_signature_candidates_mv TO mokosh_app;
 REFRESH MATERIALIZED VIEW asset_signature_candidates_mv;
 
 COMMENT ON MATERIALIZED VIEW asset_signature_candidates_mv IS
-    'PMS-1492 phase 3 MR3: hot-pattern detector for the signature banner. Refreshed every 60s by the asset_signature_detector job.';
+    'hot-pattern detector for the signature banner. Refreshed every 60s by the asset_signature_detector job.';

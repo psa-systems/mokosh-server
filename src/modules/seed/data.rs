@@ -1,4 +1,4 @@
-//! Demo-data payloads seeded into a brand-new account (PMS-157, PMS-710).
+//! Demo-data payloads seeded into a brand-new account.
 //!
 //! The demo CONTENT (company / contact / ticket / project / SLA names, titles,
 //! descriptions) lives in the committed `demo_seed.json` bundle, embedded at
@@ -9,7 +9,7 @@
 //! without touching Rust; the load is create-only and non-destructive, distinct
 //! from the wipe-and-replace `data_transfer` import.
 //!
-//! PMS-710 widened the set from one company / two contacts / three tickets to a
+//! An earlier change widened the set from one company / two contacts / three tickets to a
 //! small but connected PSA example - two companies, four contacts, one service
 //! SLA (attached to a company), two projects (one with a phase and a task), and
 //! five tickets - so a new production account can see how the objects relate.
@@ -160,7 +160,7 @@ pub fn demo_companies(sla_policy_id: Uuid) -> Vec<CreateCompanyRequest> {
         .collect()
 }
 
-/// Index of the demo contact that shows off the PMS-806 collections: linked to
+/// Index of the demo contact that shows off the collections: linked to
 /// BOTH bundle companies and carrying two phone types, so the feature is
 /// visible in demo data instead of only in tests.
 pub const fn demo_multi_company_contact_index() -> usize {
@@ -170,7 +170,7 @@ pub const fn demo_multi_company_contact_index() -> usize {
 /// The demo contacts, each linked to its bundle company via `company_ids`
 /// (indexed by the contact's `company_index`).
 ///
-/// One contact (see [`demo_multi_company_contact_index`]) drives the PMS-806
+/// One contact (see [`demo_multi_company_contact_index`]) drives the earlier change
 /// child lists directly; the rest keep the scalar `company_id` / `phone` shape,
 /// so the bundle exercises both write paths.
 // SPEC-15.2060
@@ -343,7 +343,7 @@ mod tests {
 
     #[test]
     fn demo_seed_bundle_parses_to_the_expected_shape() {
-        // The embedded bundle must parse and carry exactly the PMS-710 baseline
+        // The embedded bundle must parse and carry exactly the baseline
         // the seed service + integration tests expect, so a malformed edit is
         // caught in CI, not at seed time.
         let seed = demo_seed();
@@ -375,7 +375,7 @@ mod tests {
         let contacts = demo_contacts(&company_ids);
         assert_eq!(contacts.len(), 4);
         assert_eq!(contacts[0].first_name, "Alice");
-        // PMS-806: every contact except the multi-company demo one keeps the
+        // every contact except the multi-company demo one keeps the
         // scalar single-company shape.
         assert!(contacts
             .iter()
@@ -384,7 +384,7 @@ mod tests {
             .filter(|(i, _)| *i != demo_multi_company_contact_index())
             .all(|(_, (dto, src))| dto.company_id == Some(company_ids[src.company_index])));
 
-        // PMS-806: the demo bundle ships one contact linked to BOTH companies
+        // the demo bundle ships one contact linked to BOTH companies
         // and carrying two phone types, so the feature is visible in demo data.
         let multi = &contacts[demo_multi_company_contact_index()];
         assert!(

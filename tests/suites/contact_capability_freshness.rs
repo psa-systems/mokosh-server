@@ -1,4 +1,4 @@
-//! PMS-985: a portal role assigned or revoked in the staff admin takes
+//! a portal role assigned or revoked in the staff admin takes
 //! effect for the contact on their very next request.
 //!
 //! The reported symptom was that the change only appeared after the
@@ -263,7 +263,7 @@ async fn assigning_a_role_lands_on_the_contacts_next_request(pool: PgPool) {
     assert_eq!(
         ticket_list_status(&app, &token).await,
         StatusCode::OK,
-        "PMS-985: the role the admin just assigned must apply to the very next request \
+        "the role the admin just assigned must apply to the very next request \
          on the same token, with no restart and no re-login"
     );
 }
@@ -292,15 +292,15 @@ async fn revoking_a_role_lands_on_the_contacts_next_request(pool: PgPool) {
     assert_eq!(
         ticket_list_status(&app, &token).await,
         StatusCode::FORBIDDEN,
-        "PMS-985: the role the admin just removed must stop applying on the very next \
+        "the role the admin just removed must stop applying on the very next \
          request, not after the 15-minute access-token TTL"
     );
 }
 
-/// The dashboard is the site PMS-985 actually fixed.
+/// The dashboard is the site an earlier change actually fixed.
 ///
 /// `GET /contact/dashboard/summary` gates each tile on the caller's
-/// capabilities (MAPPS-705). It used to read them from the JWT, so the
+/// capabilities. It used to read them from the JWT, so the
 /// first screen a contact lands on kept reporting zero open tickets
 /// after the admin had granted `tickets:read` - the exact "I gave them
 /// the role and they still cannot see anything" report.
@@ -331,14 +331,14 @@ async fn the_dashboard_counts_what_the_role_grants_right_now(pool: PgPool) {
     assert_eq!(
         dashboard_open_tickets(&app, &token).await,
         4,
-        "PMS-985: the tile must fill on the next request after the grant, on the same token"
+        "the tile must fill on the next request after the grant, on the same token"
     );
 
     set_roles_as_admin(&app, &pool, &staff_token, contact_id, &["Billing Contact"]).await;
     assert_eq!(
         dashboard_open_tickets(&app, &token).await,
         0,
-        "PMS-985: and it must empty again on the next request after the revoke"
+        "and it must empty again on the next request after the revoke"
     );
 }
 
@@ -356,8 +356,8 @@ async fn the_dashboard_counts_what_the_role_grants_right_now(pool: PgPool) {
 ///    already enforced globally by
 ///    `deployment_mode_email::only_the_auth_service_and_the_startup_wiring_know_the_deployment_mode`;
 ///    this narrower scan names the capability-path files so a
-///    deployment-mode branch introduced there fails against PMS-985's
-///    own suite rather than only against PMS-904's.
+///    deployment-mode branch introduced there fails against an earlier change's
+///    own suite rather than only against an earlier change's.
 #[test]
 fn the_capability_read_path_is_deployment_mode_independent() {
     assert_eq!(
@@ -382,7 +382,7 @@ fn the_capability_read_path_is_deployment_mode_independent() {
             !src.contains("DeploymentMode") && !src.contains("MOKOSH_DEPLOYMENT_MODE"),
             "{path} consults the deployment mode. What a contact may do is the same \
              question in every deployment; a branch here means standalone and SaaS can \
-             disagree about it, which is precisely what PMS-985 was asked to rule out."
+             disagree about it, which is precisely what an earlier change was asked to rule out."
         );
     }
 }
@@ -405,7 +405,7 @@ fn a_contact_session_carries_no_capability_snapshot() {
         .expect("ContactSession struct body");
     assert!(
         !session.contains("caps"),
-        "PMS-985: ContactSession must not carry a capability set. It would be the set as \
+        "ContactSession must not carry a capability set. It would be the set as \
          it stood when the token was minted, and an admin can change the assignment a \
          second later; every decision reads `portal_roles` for the request instead."
     );

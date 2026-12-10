@@ -1,6 +1,6 @@
-//! PMS-969: PayPal "Pay Now" reconciliation, end to end, against a stub.
+//! PayPal "Pay Now" reconciliation, end to end, against a stub.
 //!
-//! Mirrors `tests/pms711_stripe_pay_now.rs` and drives the real
+//! Mirrors `tests/stripe_pay_now.rs` and drives the real
 //! `POST /api/v1/paypal/webhooks/{tenant_id}` route through the NOBYPASSRLS
 //! app role (`boot_rls`). Two things PayPal does differently from Stripe shape
 //! the suite. Verification is a call to PayPal rather than a local HMAC, so the
@@ -106,7 +106,7 @@ fn stub_base() -> &'static str {
         });
         let base = rx.recv().expect("stub base");
         std::env::set_var("PAYPAL_API_BASE", &base);
-        // PMS-982: the provider asks the configuration seam for the base, and
+        // the provider asks the configuration seam for the base, and
         // the generation is resolved and held, so the `set_var` above is not
         // seen until it is rebuilt. Refreshed here rather than left to
         // `common::boot`, because the stub's port is only known now and a case
@@ -133,7 +133,7 @@ async fn seed_paypal_gateway(pool: &sqlx::PgPool) {
     .execute(pool)
     .await
     .expect("seed paypal gateway");
-    // PMS-1312: the connected fact is `integrations.status` now, so a seeded
+    // the connected fact is `integrations.status` now, so a seeded
     // gateway needs the row that makes it connected, the way migration 256 gave
     // one to every gateway a deployment already had.
     common::connect_seeded_gateway(pool, DEFAULT_TENANT_ID, "paypal", true).await;
@@ -387,11 +387,11 @@ async fn a_delivery_on_the_wrong_providers_route_is_refused(pool: sqlx::PgPool) 
     assert_eq!(resp.status(), reqwest::StatusCode::UNAUTHORIZED);
 }
 
-/// PMS-1179: activating PayPal leaves Stripe active, and the invoice offers
+/// activating PayPal leaves Stripe active, and the invoice offers
 /// both.
 ///
-/// This test asserted the opposite until PMS-1179. One active gateway per
-/// tenant was the placeholder PMS-969 left while only one provider was
+/// This test asserted the opposite until an earlier change. One active gateway per
+/// tenant was the placeholder an earlier change left while only one provider was
 /// serveable and nobody could name which one a payment should use; the pay
 /// request names it now, so two actives is a tenant offering a choice.
 #[mokosh_test]

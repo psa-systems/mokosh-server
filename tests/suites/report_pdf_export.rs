@@ -1,6 +1,6 @@
-//! PMS-876: the report export serves PDF as well as CSV.
+//! the report export serves PDF as well as CSV.
 //!
-//! PMS-99 shipped the CSV half and closed, so the PDF half had no owning issue
+//! An earlier change shipped the CSV half and closed, so the PDF half had no owning issue
 //! for months and the handler's own doc comment pointed at a closed one. These
 //! tests pin the second format on every report that has a first, and pin the
 //! two things a new output format most easily gets wrong: a permission gate
@@ -16,7 +16,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 /// Every registry key `GET /reports/{key}/export` serves. Seven, not the five
-/// PMS-876 was written against: `projects` and `clients` joined the registry
+/// An earlier change was written against: `projects` and `clients` joined the registry
 /// afterwards.
 const EXPORTABLE: &[&str] = &[
     "dashboard",
@@ -90,7 +90,7 @@ async fn every_exportable_report_serves_a_pdf(pool: PgPool) {
     }
 }
 
-/// PMS-1200: `pdf_for_billing` used to print a raw `Decimal` with
+/// `pdf_for_billing` used to print a raw `Decimal` with
 /// `.to_string()`, so a whole-dollar total read as `1200` with no `.00` and
 /// no currency. It now goes through the promoted `money()` formatter like
 /// every other money value this repo renders.
@@ -120,11 +120,11 @@ async fn billing_pdf_prints_money_through_the_shared_formatter(pool: PgPool) {
     let text = extracted_text(&body);
     assert!(
         text.contains("1200.00 USD"),
-        "PMS-1200: a whole-dollar total must render as 1200.00 USD, not a bare 1200: {text}"
+        "a whole-dollar total must render as 1200.00 USD, not a bare 1200: {text}"
     );
     assert!(
         !text.contains("Invoiced: 1200\n") && !text.contains("Invoiced 1200"),
-        "PMS-1200: the raw Decimal must not appear unformatted: {text}"
+        "the raw Decimal must not appear unformatted: {text}"
     );
 }
 
@@ -174,9 +174,9 @@ async fn the_format_is_matched_case_insensitively(pool: PgPool) {
     assert_eq!(header(&headers, "content-type"), Some("application/pdf"));
 }
 
-/// mokosh-apps' `DownloadButton` (MAPPS-641) reads the filename the server
+/// mokosh-apps' `DownloadButton` reads the filename the server
 /// sets in `Content-Disposition` for both formats of this export, so the CSV
-/// branch carries the same header the PDF branch does (PMS-1417).
+/// branch carries the same header the PDF branch does.
 #[mokosh_test]
 async fn the_csv_export_carries_a_content_disposition(pool: PgPool) {
     let (_id, email, pw) = common::seed_admin(&pool).await;
@@ -196,7 +196,7 @@ async fn the_csv_export_carries_a_content_disposition(pool: PgPool) {
     assert!(!body.is_empty());
 }
 
-/// PMS-1418: every exported PDF states when it was generated, in the same
+/// every exported PDF states when it was generated, in the same
 /// place regardless of whether it already carries its own date-range
 /// subtitle. Before this, `pdf_for_dashboard`, `pdf_for_billing`,
 /// `pdf_for_projects` and `pdf_for_clients` printed no date at all.
@@ -217,7 +217,7 @@ async fn every_exported_pdf_states_when_it_was_generated(pool: PgPool) {
     }
 }
 
-/// PMS-1418: the billing PDF states whether it covers one client or all of
+/// the billing PDF states whether it covers one client or all of
 /// them, even though `BillingReportResponse` (and the PDF export it feeds)
 /// never printed a scope before.
 #[mokosh_test]
@@ -272,7 +272,7 @@ fn extracted_text(bytes: &[u8]) -> String {
         .join("\n")
 }
 
-/// PMS-1196: `pdf_for_tickets`'s "Assignee" column and `pdf_for_time`'s "User"
+/// `pdf_for_tickets`'s "Assignee" column and `pdf_for_time`'s "User"
 /// column used to print the raw `Uuid`, while the CSV export of the same data
 /// honestly wrote `assignee_id` / `user_id`. Both now resolve a display name,
 /// with the CSV export left untouched (it still writes the ids under their id
@@ -325,7 +325,7 @@ async fn pdf_columns_name_the_user_instead_of_printing_a_uuid(pool: PgPool) {
 
     // A time entry logged by the same admin, so `pdf_for_time`'s "Minutes by
     // user" table has a resolvable user to name, and the "Minutes by work
-    // type" table (PMS-1207) has a resolvable work type to name.
+    // type" table has a resolvable work type to name.
     let (work_type_id, work_type_name): (Uuid, String) =
         sqlx::query_as("SELECT id, name FROM work_types WHERE tenant_id = $1 LIMIT 1")
             .bind(common::DEFAULT_TENANT_ID)
@@ -374,7 +374,7 @@ async fn pdf_columns_name_the_user_instead_of_printing_a_uuid(pool: PgPool) {
     );
     assert!(
         time_text.contains(&work_type_name),
-        "time PDF should name the work type (PMS-1207): {time_text}"
+        "time PDF should name the work type: {time_text}"
     );
     assert!(
         !time_text.contains(&work_type_uuid_shaped),

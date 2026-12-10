@@ -1,6 +1,6 @@
 #!/usr/bin/env nu
 
-# Resolvable-path guard for the config files an operator reads (PMS-855).
+# Resolvable-path guard for the config files an operator reads.
 #
 # .env.example and compose.dev.yml carried four comments pointing at a `docs/`
 # subdirectory of SMTP setup notes that has never existed in this repo at any

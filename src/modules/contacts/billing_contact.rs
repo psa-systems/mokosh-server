@@ -1,7 +1,7 @@
-//! PMS-1000: who a document is addressed to, defined once.
+//! who a document is addressed to, defined once.
 //!
 //! Two flows send a customer a document they are asked to act on: an invoice
-//! (PMS-993) and a quote. Both answer the same two questions - is this contact
+//! and a quote. Both answer the same two questions - is this contact
 //! allowed to be the recipient for this company, and who is the recipient when
 //! the caller named nobody - and both got them wrong in their own way. The
 //! invoice path bound `billing_contact_id` straight from the request with no
@@ -23,7 +23,7 @@ use crate::utils::error::{AppError, AppResult};
 /// Validate that `contact_id` is a contact of `company_id` in this tenant.
 ///
 /// Membership accepts either carrier, because both are live: the legacy
-/// `contacts.company_id` scalar (which PMS-806 keeps as the mirror of the
+/// `contacts.company_id` scalar (which an earlier change keeps as the mirror of the
 /// primary link) and a `contact_companies` row for a contact who works at
 /// several companies.
 // SPEC-15.114: recipient must be a contact of this company

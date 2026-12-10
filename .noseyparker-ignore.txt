@@ -1,4 +1,4 @@
-# PMS-1286: paths whose scanner findings are provably false positives.
+# paths whose scanner findings are provably false positives.
 # One sentence per entry naming WHY the exclusion is safe. A real secret
 # in any of these paths is the same incident class a scan on a clean path
 # would catch (SPEC-10.165); files are listed individually rather than widening a parent

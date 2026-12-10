@@ -1,4 +1,4 @@
-//! PMS-960: a KB attachment is addressed by its tenant, and the files that were
+//! a KB attachment is addressed by its tenant, and the files that were
 //! written before that are walked over to it.
 //!
 //! The interesting cases are all about a deployment that already has images on
@@ -83,7 +83,7 @@ async fn upload(app: &common::TestApp, token: &str, article: &str) -> Uuid {
     body["id"].as_str().expect("an id").parse().expect("a uuid")
 }
 
-/// Put an already-uploaded attachment back where the pre-PMS-960 code would
+/// Put an already-uploaded attachment back where the earlier code would
 /// have written it, file and ledger row both, so the mover has something real
 /// to find.
 async fn pretend_it_predates_the_move(pool: &PgPool, id: Uuid) {

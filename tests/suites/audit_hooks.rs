@@ -1,4 +1,4 @@
-//! Integration tests: billing + contracts audit-log hooks (PMS-117).
+//! Integration tests: billing + contracts audit-log hooks.
 //!
 //! These exercise the in-transaction `audit_write` path wired into the
 //! billing and contracts CRUD mutations. Each test drives the real HTTP

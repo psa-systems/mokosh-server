@@ -1,4 +1,4 @@
--- PMS-196: schema-level data-integrity hardening that could not be made by
+-- schema-level data-integrity hardening that could not be made by
 -- editing already-shipped migrations (024/028/004), because sqlx validates the
 -- checksum of every previously-applied migration on `migrate run` and a
 -- modified file aborts startup (now fatally, see src/main.rs). The team's

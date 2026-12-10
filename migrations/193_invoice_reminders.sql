@@ -1,4 +1,4 @@
--- PMS-1037: a reminder worker mails the customer on a schedule once an
+-- a reminder worker mails the customer on a schedule once an
 -- invoice is past due.
 --
 -- Overdue itself is derived on every read (`status IN ('sent',

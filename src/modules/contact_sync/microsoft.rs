@@ -10,7 +10,7 @@
 //!   <https://learn.microsoft.com/en-us/graph/api/contact-delta>
 //! * `GET /v1.0/me/contactFolders`, for the folder picker and its counts.
 //!   Microsoft Graph has no `labels`; `contactFolders` is the equivalent
-//!   grouping and PSA-70 E's "which groups to import" selection re-uses the
+//!   grouping and an earlier change E's "which groups to import" selection re-uses the
 //!   same shape with "folder" as the user-facing word. Reference:
 //!   <https://learn.microsoft.com/en-us/graph/api/user-list-contactfolders>
 //!
@@ -28,11 +28,11 @@
 //! * A stale delta token (Graph answers `410 Gone` with `syncStateNotFound`
 //!   or a `400 BadRequest` naming an invalid token) is not an error: the
 //!   client reads everything again and says so in `was_full_resync`
-//!   (PSA-70 I).
+//!   .
 //! * `429` and `503` are retried with exponential backoff and full jitter,
 //!   honouring `Retry-After`; still refused after
 //!   [`RetryPolicy::max_attempts`], it is [`SourceError::Throttled`], never
-//!   a failure (PSA-70 I).
+//!   a failure.
 //! * `401` and a `403` that is not a rate limit is
 //!   [`SourceError::Unauthorized`]: the grant or its scope is gone and a
 //!   human has to reconnect.

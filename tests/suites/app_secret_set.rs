@@ -1,4 +1,4 @@
-//! PMS-1441: the write `provider-set` performs, against a real database.
+//! the write `provider-set` performs, against a real database.
 //!
 //! The unit tests in `src/cli/providers.rs` drive every refusal and the
 //! read-back contract with in-memory providers, which is the right place for
@@ -44,7 +44,7 @@ async fn a_written_secret_is_served_by_the_next_load(pool: PgPool) {
         "the fixture must start without this secret or the test proves nothing"
     );
 
-    let client_id = "pms1441.apps.googleusercontent.com";
+    let client_id = "tkt1441.apps.googleusercontent.com";
     load(&pool)
         .await
         .set(ID, client_id)
@@ -108,7 +108,7 @@ async fn a_provider_loaded_before_the_write_does_not_see_it(pool: PgPool) {
 
     load(&pool)
         .await
-        .set(ID, "pms1441.apps.googleusercontent.com")
+        .set(ID, "tkt1441.apps.googleusercontent.com")
         .await
         .expect("write through a different handle");
 

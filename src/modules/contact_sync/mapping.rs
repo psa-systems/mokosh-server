@@ -1,6 +1,6 @@
-//! PMS-1213 (PSA-70 F): a source contact, as Mokosh can hold it.
+//! a source contact, as Mokosh can hold it.
 //!
-//! This is the ONE canonical-to-Mokosh mapping (PMS-1288). It reads only the
+//! This is the ONE canonical-to-Mokosh mapping. It reads only the
 //! canonical [`SourceContact`]; which source fed a field, and under what name,
 //! is the table in `provider`.
 //!
@@ -11,18 +11,18 @@
 //! | `given_name` (`N` given) | `first_name` | Primary name. |
 //! | `family_name` (`N` family) | `last_name` | Primary name. Empty for a single-name person. |
 //! | `display_name` (`FN`) | `first_name` | Only when there is no given or family name: a single-name or display-only record keeps its whole name rather than being split by a guess. |
-//! | `emails` (`EMAIL`) | `email` | **Primary email wins** (PSA-70, decided): the first, which each source orders primary first (Google's primary flag, vCard `PREF`). Every other address is DROPPED and counted in [`MappedContact::dropped`]. |
+//! | `emails` (`EMAIL`) | `email` | **Primary email wins** (decided): the first, which each source orders primary first (Google's primary flag, vCard `PREF`). Every other address is DROPPED and counted in [`MappedContact::dropped`]. |
 //! | `phones` (`TEL`) | `contact_phones` | All kept, typed: `mobile`, `work`, `home`, `*Fax` to `fax`, anything else to `other`. Stored as the source's E.164 `canonical` when present, else the formatting-stripped number; a number that is neither valid E.164 nor plain digits is DROPPED rather than failing the contact. |
-//! | `organization` (`ORG`) | `company_name` | Free text only. NEVER a `companies` row (PSA-70 G); a matching company is a suggestion for a human. |
+//! | `organization` (`ORG`) | `company_name` | Free text only. NEVER a `companies` row; a matching company is a suggestion for a human. |
 //! | `title` (`TITLE`) | `title` | |
 //! | `department` (`ORG` second unit) | `department` | |
-//! | `group_ids` (`CATEGORIES`) | `tags` | The opt-in label filter (PSA-70 E): a record carrying no selected label is not imported. The names of the SELECTED labels it carries are added to `tags` by the sync; an unselected label is never stored. |
+//! | `group_ids` (`CATEGORIES`) | `tags` | The opt-in label filter: a record carrying no selected label is not imported. The names of the SELECTED labels it carries are added to `tags` by the sync; an unselected label is never stored. |
 //! | `note` (`NOTE`) | `notes` | Lockable like the rest. Line breaks kept. Google does not feed it (see `provider`). |
-//! | `photo` (`PHOTO`) | none | DROPPED and counted, and never fetched: a URI in an uploaded file can name any address (PMS-805). |
-//! | `dropped_properties` (`ADR`, `BDAY`, ...) | none | Counted, so the preview says what the record leaves behind. Contacts have no address table (PSA-70 audit). |
+//! | `photo` (`PHOTO`) | none | DROPPED and counted, and never fetched: a URI in an uploaded file can name any address. |
+//! | `dropped_properties` (`ADR`, `BDAY`, ...) | none | Counted, so the preview says what the record leaves behind. Contacts have no address table (an earlier change audit). |
 //!
 //! Every text value passes [`sanitize_invisible`], the rule every JSON request
-//! body gets (PMS-924), because an imported file never passes through that
+//! body gets, because an imported file never passes through that
 //! middleware and a zero-width space in a name is the same silent-mismatch bug
 //! whichever way it arrived.
 //!
@@ -437,7 +437,7 @@ mod tests {
         assert_eq!(map_contact(&s).company_name.as_deref(), Some("Acme Ltd"));
     }
 
-    /// PMS-1288: a record shaped the way a vCard reader builds one maps
+    /// a record shaped the way a vCard reader builds one maps
     /// through the same function as a Google one. The remote photo is carried
     /// as text and reported, never followed; a custom email label survives on
     /// the canonical record; `ADR` is counted as left behind; `NOTE` lands in
@@ -486,7 +486,7 @@ mod tests {
         assert!(map_contact(&s).dropped.iter().any(|d| d == "photo"));
     }
 
-    /// Imported text never passed the PMS-924 request-body middleware, so the
+    /// Imported text never passed the request-body middleware, so the
     /// mapping applies the same rule: a zero-width space in a name or a note is
     /// gone before it can defeat a match or a search.
     #[test]

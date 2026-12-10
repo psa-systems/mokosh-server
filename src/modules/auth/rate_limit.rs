@@ -1,9 +1,9 @@
 //! Rate limiting for the auth endpoints: per-(IP, email-lowercased) for the
 //! unauthenticated ones (`/auth/login`, `/auth/forgot-password`), and
 //! per-(IP, user id) for the authenticated password re-auth
-//! ([`ReauthRateLimiter`], PMS-881).
+//! ([`ReauthRateLimiter`]).
 //!
-//! Audit F2 (P0) closeout / PMS-4 AC2 (login) and PMS-680 (forgot-password).
+//! Audit F2 (P0) closeout / an earlier change AC2 (login) and an earlier change (forgot-password).
 //! Two keyed buckets are consulted on every attempt: one keyed by source IP
 //! (covers NAT'd offices where several users legitimately act inside the same
 //! minute), one keyed by lowercased email (the account-level cap). Either being
@@ -95,11 +95,11 @@ fn seconds_until(
     secs.max(1)
 }
 
-/// MAPPS-677: bound how many `POST /invoices/{id}/pay` mints one caller (or
+/// bound how many `POST /invoices/{id}/pay` mints one caller (or
 /// one invoice) can trigger per window.
 ///
 /// The SPA already disables the Pay Now button while a mint round-trip is in
-/// flight (MAPPS-668 `pay_saving`), so a normal user cannot double-click into
+/// flight (an earlier change `pay_saving`), so a normal user cannot double-click into
 /// two checkout sessions. This limiter is the server side of the same posture,
 /// against a caller who bypasses the button (curl, dev tools, a stolen
 /// bearer): a runaway loop hits 429 before it hits the payment provider
@@ -113,7 +113,7 @@ fn seconds_until(
 /// a restart and do not coordinate across replicas.
 ///
 /// The FINANCIAL correctness backstop is unchanged and lives elsewhere: the
-/// PMS-711 webhook idempotency (`gateway_transaction_id` UNIQUE) prevents a
+/// webhook idempotency (`gateway_transaction_id` UNIQUE) prevents a
 /// double-recorded payment. This limiter is abuse resistance, not
 /// idempotency.
 pub type UuidLimiter = RateLimiter<Uuid, DefaultKeyedStateStore<Uuid>, DefaultClock>;
@@ -170,7 +170,7 @@ impl PayInvoiceRateLimiter {
 const REAUTH_WINDOW: Duration = Duration::from_secs(60);
 
 /// Failure-counted limiter for the authenticated password re-auth on
-/// `PUT /auth/me/password` and `POST /auth/me/mfa/disable` (PMS-881, audit F6).
+/// `PUT /auth/me/password` and `POST /auth/me/mfa/disable` (audit F6).
 ///
 /// Two things it does that [`AuthRateLimiter`] cannot, both required here.
 /// Budget is spent by a FAILED re-auth only, so a user who types their password
@@ -373,7 +373,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-677: the per-caller bucket blocks once a single caller has spent
+    /// the per-caller bucket blocks once a single caller has spent
     /// its quota, so a bot hammering `/pay` from one bearer hits 429 before
     /// it hits the payment provider.
     #[test]
@@ -392,7 +392,7 @@ mod tests {
         assert!(limiter.check(Uuid::new_v4(), Uuid::new_v4()).is_ok());
     }
 
-    /// MAPPS-677: the per-invoice bucket blocks once ONE invoice has been
+    /// the per-invoice bucket blocks once ONE invoice has been
     /// minted enough times, even when the calls come from many callers, so a
     /// coordinated grind on one invoice's checkout still trips.
     #[test]
@@ -412,7 +412,7 @@ mod tests {
         assert!(limiter.check(Uuid::new_v4(), Uuid::new_v4()).is_ok());
     }
 
-    /// MAPPS-677: `check` is charged on every call regardless of downstream
+    /// `check` is charged on every call regardless of downstream
     /// success. There is no `record_failure` split like [`ReauthRateLimiter`]
     /// has, because the goal is bounding MINTS, not bounding failed mints -
     /// a provider that refuses one still cost latency + log volume.
@@ -430,7 +430,7 @@ mod tests {
     }
 }
 
-/// PMS-1299 (audit F7c): a per-user hourly budget for the authenticated
+/// (audit F7c): a per-user hourly budget for the authenticated
 /// endpoints that send mail to a caller-supplied address, so a signed-in user
 /// cannot use the mailer as an unbounded relay. Same in-memory, per-replica
 /// caveat as the sibling limiters.
@@ -462,7 +462,7 @@ impl UserMailLimiter {
 /// Sends per user per hour on `issue_request_link` and `email_invoice`.
 pub const USER_MAIL_PER_HOUR: u32 = 20;
 
-/// PMS-1299 (audit F7b): requests per minute per client IP across the merged
+/// (audit F7b): requests per minute per client IP across the merged
 /// `/api/v1/public` router.
 pub const PUBLIC_API_PER_MIN: u32 = 60;
 
@@ -509,7 +509,7 @@ pub async fn public_ip_limit(
     }
 }
 
-/// PMS-1506: requests per minute per client IP across the grant-invitation
+/// requests per minute per client IP across the grant-invitation
 /// by-token routes (`/grants/invitations/by-token/{token}` and its
 /// `/accept` and `/decline` siblings). Matches `RequestFormLimiter`'s
 /// default: loose enough that a real caller resolving a link and then
@@ -567,7 +567,7 @@ pub async fn grant_invitation_token_limit(
 }
 
 #[cfg(test)]
-mod pms_1506_tests {
+mod user_mail_budget_tests {
     use super::*;
     use axum::{body::Body, http::Request, routing::get, Router};
     use tower::ServiceExt;
@@ -596,7 +596,7 @@ mod pms_1506_tests {
 }
 
 #[cfg(test)]
-mod pms_1299_tests {
+mod public_router_budget_tests {
     use super::*;
     use axum::{body::Body, http::Request, routing::get, Router};
     use tower::ServiceExt;

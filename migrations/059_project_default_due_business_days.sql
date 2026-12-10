@@ -1,4 +1,4 @@
--- PMS-345: per-project override of the standard due date.
+-- per-project override of the standard due date.
 --
 -- The tenant-wide setting `scheduling/default_due_business_days` supplies a
 -- default due date (today + N business days) for new tasks that are created

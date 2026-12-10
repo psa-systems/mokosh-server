@@ -49,7 +49,7 @@ Two rows differ from `self-hosted`, and both reflect what the deployed SaaS
 instance actually runs today: authentication mounts bunyip alongside the legacy
 local path (`create_api_router` already does this when the mode is `saas`,
 until local is deprecated), and email uses `smtp` because the deployment
-sets `SMTP_HOST` explicitly (nc-01: `mail.psa.systems`), so
+sets `SMTP_HOST` explicitly (in production: `mail.example.net`), so
 `MailerConfig::from_env` selects `SmtpMailer` on every real boot. An audit of
 the deployment's configuration moved the email row onto that confirmed value.
 

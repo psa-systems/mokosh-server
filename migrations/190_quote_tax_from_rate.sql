@@ -1,4 +1,4 @@
--- PMS-1038: a quote's tax is derived from the tenant's rate, the PMS-1029
+-- a quote's tax is derived from the tenant's rate, the earlier change
 -- shape on quotes.
 --
 -- `quotes.tax_amount` was a number the caller supplied, and the customer

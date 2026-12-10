@@ -1,4 +1,4 @@
-//! PMS-471: scheduled dashboard delivery worker.
+//! scheduled dashboard delivery worker.
 //!
 //! Ticks the `scheduled_dashboards` queue: picks `is_active = true`
 //! rows whose `next_run_at <= NOW()`, renders a snapshot of the
@@ -10,7 +10,7 @@
 //! the cadence so a single bad row does not stall the next firing.
 //!
 //! The "materialise" step is intentionally shallow at v1: the
-//! SPA-side widget surface (PMS-453 phase 2a) is being built in
+//! SPA-side widget surface (an earlier changea) is being built in
 //! parallel and there is no server-side widget execute path to drive
 //! yet. The snapshot today is a name + the widget keys from the
 //! layout JSONB; once 2a lands the worker can swap in a richer
@@ -18,7 +18,7 @@
 //!
 //! Locks rows via `SELECT ... FOR UPDATE SKIP LOCKED` so multiple
 //! replicas can drain in parallel without double-sending. Mirrors
-//! the scheduled_reports worker pattern from PMS-478.
+//! the scheduled_reports worker pattern from an earlier change.
 
 use std::sync::Arc;
 
@@ -252,7 +252,7 @@ impl Job for ScheduledDashboardsWorker {
 /// for the email body. v1 surfaces the dashboard name + the widget
 /// keys the SPA stored - enough for the recipient to know what got
 /// scheduled without having to click through. The richer widget
-/// render replaces this once PMS-453 phase 2a lands.
+/// render replaces this once an earlier changea lands.
 fn render_snapshot(name: &str, layout: &serde_json::Value) -> String {
     let mut out = format!("Snapshot of dashboard: {name}\n\n");
     let widgets = extract_widget_keys(layout);
@@ -271,7 +271,7 @@ fn render_snapshot(name: &str, layout: &serde_json::Value) -> String {
 // SPEC-15.1649
 /// Pull a flat list of widget keys / labels out of the SPA-owned
 /// `layout` blob. The blob is opaque to the server; the shape the SPA
-/// actually writes (PMS-453) is
+/// actually writes is
 /// `{ "widgets": [{"widget_key": "...", "grid_col": 1, ...}, ...] }`,
 /// and these hand-authored shapes are also accepted:
 ///   - `{ "widgets": [{"key": "..."}, ...] }`
@@ -327,7 +327,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// The exact document the SPA's `WidgetSpec` serialises (PMS-770).
+    /// The exact document the SPA's `WidgetSpec` serialises.
     #[test]
     fn snapshot_lists_widget_keys() {
         let layout = json!({

@@ -1,7 +1,7 @@
-# CardDAV contact sync: design (PMS-1292)
+# CardDAV contact sync: design
 
-Status: **design only, nothing built.** Part of PSA-70 (the vCard addendum).
-Written 2026-09-21 against `main` after PMS-1288, PMS-1289 and PMS-1290
+Status: **design only, nothing built.** Part of an earlier change (the vCard addendum).
+Written 2026-09-21 against `main` after an earlier change
 merged. This is a decision record for the build issues that would follow it,
 and it goes stale the day the first of them lands.
 
@@ -9,7 +9,7 @@ and it goes stale the day the first of them lands.
 
 CardDAV (RFC 6352) is one client for iCloud, Fastmail, Nextcloud and most
 self-hosted contact servers. Every card it serves is a vCard, so the reader
-from PMS-1289 (`contact_sync::vcard`) parses it unchanged.
+from an earlier change (`contact_sync::vcard`) parses it unchanged.
 
 - **The canonical model and the provider interface need no change.**
   `SourceContact` and `ContactSyncProvider` take it as they are. There is one
@@ -23,7 +23,7 @@ from PMS-1289 (`contact_sync::vcard`) parses it unchanged.
 - **iCloud has no third-party OAuth.** The credential is an Apple ID plus an
   app-specific password, stored only through `SecretProvider`.
 - **Google stays on the People API.** Google does serve CardDAV, but the People
-  API exposes contact groups, which the opt-in selection depends on (PSA-70 E).
+  API exposes contact groups, which the opt-in selection depends on.
 
 Estimated build: four server issues and one apps issue, roughly one and a half
 to two weeks for one developer. The breakdown is at the end.
@@ -44,7 +44,7 @@ to two weeks for one developer. The breakdown is at the end.
 | `provider::SourceContact` | None. A card is a vCard; `vcard::read_vcards` already produces this. |
 | `provider::ContactSyncProvider` | None. `list_groups`, `changes_since` and the default `lists_everything() == true` are what CardDAV is: an address book IS the whole directory, so absence from a full read is a deletion, exactly as for Google. |
 | `mapping`, `matching`, `sync::ContactSyncEngine` | None. |
-| `contact_sync_connections` | `CHECK (provider IN ('google', 'vcard', 'carddav'))`, plus one recommended nullable column, `collection_url`. `account_email` holds the username. `sync_token` holds the DAV sync token. `selected_groups` holds group ids as for Google. The live index keeps one CardDAV account per tenant, the PSA-70 B decision. |
+| `contact_sync_connections` | `CHECK (provider IN ('google', 'vcard', 'carddav'))`, plus one recommended nullable column, `collection_url`. `account_email` holds the username. `sync_token` holds the DAV sync token. `selected_groups` holds group ids as for Google. The live index keeps one CardDAV account per tenant, the decision. |
 | `contact_sync_links`, `_candidates`, `_runs`, `_suppressions` | None. |
 | `secrets::SecretKind::ContactSync { provider, connection_id }` | None. The app password is stored under `provider = "carddav"`, the key the Google refresh token already uses. |
 | `vcard` reader | Expose group cards (`KIND:group`, `X-ADDRESSBOOKSERVER-KIND:group`) with their UID, name and members. Today it counts them in `group_cards` and drops them. |
@@ -108,7 +108,7 @@ through `vcard::read_vcards` under the same `Limits`, one card at a time.
   policy, and never by id.
 - **`etag` is the DAV `getetag`.** An unchanged etag is the engine's existing
   "nothing to do".
-- **Deletions are flagged, never deleted** (PSA-70 I), unchanged.
+- **Deletions are flagged, never deleted**, unchanged.
 
 ## Groups and the selection
 
@@ -141,7 +141,7 @@ and it is cheap, because group edits are rare.
   password (an iCloud app-specific password, or a Fastmail or Nextcloud app
   password) is stored through `SecretProvider` under
   `SecretKey::contact_sync(tenant, "carddav", connection_id)`. It never goes in
-  a column, a log, an audit row or an error body. The PMS-968 ordering applies:
+  a column, a log, an audit row or an error body. The ordering applies:
   mint the id, store the secret, then insert the row.
 - **The collection URL is not a secret,** so it goes in the recommended
   `collection_url` column rather than in the secret payload. Settings shows it,
@@ -170,7 +170,7 @@ with the most redirects in it (discovery is built on them).
 - A self-hosted Nextcloud on a private network is refused by default. The
   operator escape hatch is `OUTBOUND_PRIVATE_ALLOWLIST`, as for a private RMM,
   and the refusal message should say so.
-- The residual PMS-805 names still applies: DNS rebinding between the screen
+- The residual an earlier change names still applies: DNS rebinding between the screen
   and the connect is not covered without an IP-pinned connector.
 - A card's `PHOTO` or `URL` is never fetched, as in the file import. The reader
   cannot make requests, and a source-scan test already proves it.
@@ -204,7 +204,7 @@ be the code's.
   consent dialog states what moves, as the Google one does.
 - **After connecting,** the Google import wizard's selection, review and run
   steps apply unchanged. The review queue and provenance already name the
-  source per record (MAPPS-916), so a `carddav` provider needs only its name
+  source per record, so a `carddav` provider needs only its name
   in `provider_name`.
 
 ## Testing
@@ -219,7 +219,7 @@ be the code's.
   deletion, a group-card edit forcing a full read, a revoked password, and a
   redirect to a private address being refused.
 - **Real-account verification** against iCloud, Fastmail and Nextcloud, the
-  PMS-1216 and PMS-1291 shape.
+  shape.
 
 ## Building it
 
@@ -227,13 +227,13 @@ be the code's.
 |---|---|---|---|
 | WebDAV client and discovery | server | `quick-xml` (a new dependency; nothing XML-shaped is in the graph today, and it has no dependencies of its own), a read-only request builder, redirect-by-hop through the gate, discovery to a collection list, the source-scan test | largest, about 4 days |
 | `CarddavProvider` | server | `sync-collection` with truncation and refused-token handling, the `PROPFIND` fallback, `multiget` batching, group cards and categories, group-card deltas as full reads; the `vcard` reader exposing group cards | about 3 days |
-| Connect, credential and runner | server | migration (CHECK, `collection_url`, granted per PMS-1265), connect and disconnect routes, `SecretKind` use, `carddav_contacts_enabled`, the runner choosing a source by provider | about 2 days |
+| Connect, credential and runner | server | migration (CHECK, `collection_url`, granted), connect and disconnect routes, `SecretKind` use, `carddav_contacts_enabled`, the runner choosing a source by provider | about 2 days |
 | Radicale in CI | server | pinned binary in `integration.yml`, the integration suite above | about 1 day |
 | CardDAV card | apps | connect form with presets, address book picker, reuse of the import wizard | about 2 days |
 
 ## Open questions
 
-- **One CardDAV account per tenant** follows the live index and PSA-70 B. An
+- **One CardDAV account per tenant** follows the live index and an earlier change B. An
   MSP wanting iCloud and Nextcloud at once would need that index relaxed for
   `carddav`. That is not a reason to build it now.
 - **Several address books in one account** (Nextcloud) are one pick at

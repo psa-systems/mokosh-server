@@ -1,4 +1,4 @@
--- PMS-1448: contact_sync's snapshot() runs a correlated subquery per contact
+-- contact_sync's snapshot() runs a correlated subquery per contact
 -- row (`SELECT co.name FROM contact_companies cc ... WHERE cc.contact_id = c.id`),
 -- the same shape already served by `idx_contact_phones_contact` for the sibling
 -- phone-number subquery. `idx_contact_companies_company` leads with

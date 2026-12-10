@@ -311,7 +311,7 @@ impl KbAttachmentService {
     /// Metadata for an id, for the PUBLIC read path: enough to answer a
     /// conditional request and set headers without opening the blob.
     ///
-    /// SAFETY (PMS-285 / PMS-923): this runs on the BYPASSRLS migrator pool
+    /// SAFETY: this runs on the BYPASSRLS migrator pool
     /// because it has no tenant to set the `app.current_tenant` GUC to. The
     /// caller presents an attachment id and nothing else; there is no session,
     /// so there is no tenant context to derive. That is the same shape

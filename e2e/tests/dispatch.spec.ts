@@ -2,7 +2,7 @@ import { expect, test } from '../lib/fixtures';
 import { routes } from '../lib/api';
 import { enableModule } from '../lib/factories';
 
-// Dispatch board read smoke (PMS-155). The dispatch view aggregates
+// Dispatch board read smoke. The dispatch view aggregates
 // appointments, availability, time-off, and on-call coverage for a date range.
 // It is served under the tenant-gated `calendar` module (enabled first) and
 // REQUIRES both `from` and `to` RFC 3339 query params (it 400s without them).

@@ -2,7 +2,7 @@
 //!
 //! Scope follows the decision the email settings already took: one SYSTEM
 //! value stored on the default tenant (`Uuid::from_u128(1)`), not one per
-//! tenant. "This deployment is psa.systems" is a property of the box, and
+//! tenant. "This deployment is example.net" is a property of the box, and
 //! the loudest consumer - the catch-all 404 page - is unauthenticated and
 //! has no tenant to scope a lookup to.
 //!

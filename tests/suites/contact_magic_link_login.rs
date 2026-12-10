@@ -1,8 +1,8 @@
-//! mokosh-contact-login prompt 010 (PMS-918): end-to-end tests for
+//! mokosh-contact-login prompt 010: end-to-end tests for
 //! the magic-link login.
 //!
-//! One policy runs through the whole file (MAPPS-637, retested under
-//! PMS-1065): a login link is scoped to ONE Company by `portal_id` or
+//! One policy runs through the whole file (retested under
+//! An earlier change): a login link is scoped to ONE Company by `portal_id` or
 //! slug, and no token ever unlocks more than one contact. So the
 //! finder drops a request that names neither, and a redeem whose token
 //! matches two contacts is an invalid link rather than a picker.
@@ -432,7 +432,7 @@ async fn redeem_single_match_auto_mints_session(pool: PgPool) {
     assert_eq!(resp.status(), reqwest::StatusCode::OK);
 }
 
-/// MAPPS-637: multi-match is an invalid-link outcome, not a picker.
+/// multi-match is an invalid-link outcome, not a picker.
 /// Two Companies under the same email + same tenant. The response is
 /// the generic 400 the expired and revoked branches produce, carries
 /// no candidate payload of any kind, and the intent is consumed so the
@@ -473,17 +473,17 @@ async fn redeem_multi_match_returns_invalid_link(pool: PgPool) {
     assert_eq!(
         resp.status(),
         reqwest::StatusCode::BAD_REQUEST,
-        "MAPPS-637: a token matching more than one contact must be refused as an invalid link"
+        "a token matching more than one contact must be refused as an invalid link"
     );
     let body: serde_json::Value = resp.json().await.expect("redeem JSON");
     assert_eq!(
         body["error"]["message"].as_str(),
         Some("This link is invalid or has expired"),
-        "MAPPS-637: multi-match must be indistinguishable from an expired link, got {body}"
+        "multi-match must be indistinguishable from an expired link, got {body}"
     );
     assert!(
         body["auto"].is_null() && body["candidates"].is_null(),
-        "MAPPS-637: the refusal must carry no session and no candidate payload, got {body}"
+        "the refusal must carry no session and no candidate payload, got {body}"
     );
 
     // The intent is spent, so a second click cannot re-present it.
@@ -495,7 +495,7 @@ async fn redeem_multi_match_returns_invalid_link(pool: PgPool) {
             .expect("read intent");
     assert!(
         used.is_some(),
-        "MAPPS-637: a multi-match redeem must consume the intent"
+        "a multi-match redeem must consume the intent"
     );
 }
 
@@ -585,10 +585,10 @@ async fn redeem_revoked_between_mint_and_click_returns_400(pool: PgPool) {
     );
 }
 
-/// PMS-1077: a contact with MFA on completes the magic-link login on the
+/// a contact with MFA on completes the magic-link login on the
 /// second POST. The first POST (no code) is the `mfa_required` pre-signal
 /// and leaves the intent unconsumed; a wrong code is a 401 that ticks the
-/// PMS-501 counter and leaves it live; the right code consumes it and
+/// counter and leaves it live; the right code consumes it and
 /// mints; the replay afterwards is the generic 400.
 #[mokosh_test]
 async fn mfa_on_the_magic_link_completes_on_the_second_post(pool: PgPool) {
@@ -706,7 +706,7 @@ async fn mfa_on_the_magic_link_completes_on_the_second_post(pool: PgPool) {
     assert_eq!(replay.status(), reqwest::StatusCode::BAD_REQUEST);
 }
 
-/// PMS-1077: a recovery code completes the magic-link login too, once.
+/// a recovery code completes the magic-link login too, once.
 #[mokosh_test]
 async fn a_recovery_code_completes_the_magic_link_once(pool: PgPool) {
     let (contact_id, _co_id, _slug) = seed_portal_contact(&pool, "recover@mcl.example").await;
@@ -774,7 +774,7 @@ async fn a_recovery_code_completes_the_magic_link_once(pool: PgPool) {
     assert_eq!(again.status(), reqwest::StatusCode::UNAUTHORIZED);
 }
 
-// MAPPS-637 (pinned here under PMS-1065): the multi-Company picker is
+// (pinned here under an earlier change): the multi-Company picker is
 // gone, so this file has no Select section. Its route, the selection
 // JWT and the candidate DTOs were all retired with it, and the four
 // cases that drove them were deleted rather than rewritten: there is
@@ -945,7 +945,7 @@ async fn redeem_single_match_with_no_password_returns_setup_url(pool: PgPool) {
     );
 }
 
-/// MAPPS-637: a login-link request that names neither `portal_id` nor
+/// a login-link request that names neither `portal_id` nor
 /// a slug is dropped, and a KNOWN email is dropped exactly as an
 /// unknown one is. The cross-tenant `SELECT DISTINCT c.tenant_id ...
 /// WHERE LOWER(c.email) = LOWER($1)` fan-out that used to mint one
@@ -985,7 +985,7 @@ async fn login_link_without_slug_for_a_known_email_mints_nothing(pool: PgPool) {
     assert_eq!(
         resp.status(),
         reqwest::StatusCode::NO_CONTENT,
-        "MAPPS-637: the drop must answer 204, the same as any other finder submission"
+        "the drop must answer 204, the same as any other finder submission"
     );
 
     let intent_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM portal_login_intents")
@@ -994,7 +994,7 @@ async fn login_link_without_slug_for_a_known_email_mints_nothing(pool: PgPool) {
         .expect("count intents");
     assert_eq!(
         intent_count, 0,
-        "MAPPS-637: a request naming no portal_id and no slug must mint zero intents, \
+        "a request naming no portal_id and no slug must mint zero intents, \
          even for an email that is on file"
     );
 
@@ -1007,7 +1007,7 @@ async fn login_link_without_slug_for_a_known_email_mints_nothing(pool: PgPool) {
     .expect("count notifications after");
     assert_eq!(
         mail_after, mail_before,
-        "MAPPS-637: the retired fan-out must queue no login-link mail"
+        "the retired fan-out must queue no login-link mail"
     );
 }
 

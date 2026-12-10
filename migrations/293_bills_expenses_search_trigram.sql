@@ -1,4 +1,4 @@
--- PMS-1561 F3: `list_bills` and `list_expenses` ILIKE their `q` filter
+-- `list_bills` and `list_expenses` ILIKE their `q` filter
 -- against `bills.bill_number`, `vendors.name`, `expenses.notes` and
 -- `expense_lines.description` (src/modules/expenses/service.rs). `search_pattern`
 -- wraps a non-empty `q` in `%...%`, a leading wildcard no btree index can

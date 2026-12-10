@@ -1,4 +1,4 @@
-//! PMS-1000: a quote cannot be sent to nobody.
+//! a quote cannot be sent to nobody.
 //!
 //! `send_quote` committed the `approved -> sent` transition and then called
 //! `mail_quote_to_client`, which returned early when the quote named no
@@ -6,7 +6,7 @@
 //! was stamped `sent_at`, showed as delivered on the staff page, and nobody
 //! was ever told. The customer's silence was the only other signal.
 //!
-//! The recipient is settled before the transition now, the shape PMS-992 gave
+//! The recipient is settled before the transition now, the shape an earlier change gave
 //! the invoice send: an explicit contact if the quote names one, else the
 //! company's billing contact, written back onto the quote; and a 409 naming
 //! the company when neither yields anybody.

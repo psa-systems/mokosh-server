@@ -1,6 +1,6 @@
-//! Integration test for the notifications module (PMS-92).
+//! Integration test for the notifications module.
 //!
-//! Covers the gaps the PMS-85 story verification surfaced:
+//! Covers the gaps the story verification surfaced:
 //!   * `user_notification_preferences` actually suppresses channels at
 //!     dispatch time (not just CRUD-stored).
 //!   * `notifications.status` is bound explicitly on insert (no silent
@@ -12,18 +12,18 @@
 //!     not the plaintext config that was POSTed (zero-key regression
 //!     guard).
 //!   * Every migration-seeded template stores real newlines and only
-//!     flat placeholders (PMS-702 regression guard).
+//!     flat placeholders (an earlier change regression guard).
 //!   * A rule with no template writes no `notifications` row, and the
-//!     rules endpoint rejects a template-less rule (PMS-701).
+//!     rules endpoint rejects a template-less rule.
 //!   * An authored `body_html` reaches the mailer as the HTML alternative,
-//!     and a NULL one still sends single-part plain text (PMS-700).
+//!     and a NULL one still sends single-part plain text.
 //!   * The seeded transactional greetings read correctly with and without a
-//!     recipient name (PMS-774).
+//!     recipient name.
 //!   * `POST /notifications/preview` renders exactly what `dispatch` would
-//!     send, writes nothing, and stays inside the caller's tenant (PMS-808).
+//!     send, writes nothing, and stays inside the caller's tenant.
 //!   * A row left claimed (`status = 'sending'`) by a tick that died is
 //!     retried once its claim expires, and a live claim is left alone
-//!     (PMS-782). The rest of PMS-782 lives in
+//!     . The rest of an earlier change lives in
 //!     `tests/notification_dispatch_query_budget.rs` and
 //!     `tests/notification_worker_transactions.rs`, which each need a
 //!     process-global tracing subscriber.
@@ -289,7 +289,7 @@ async fn channel_config_is_encrypted_at_rest(pool: PgPool) {
     // Distinctive plaintext we can grep for in the persisted bytes.
     // If `config_encrypted` is stored verbatim (zero-key regression),
     // this exact substring will appear.
-    let secret_marker = "PMS92-not-encrypted-canary-token";
+    let secret_marker = "TKT92-not-encrypted-canary-token";
     let create_resp = app
         .client
         .post(app.url("/api/v1/notification-channels"))
@@ -324,7 +324,7 @@ async fn channel_config_is_encrypted_at_rest(pool: PgPool) {
     );
 }
 
-/// PMS-701: a rule with no template used to dispatch a row with a
+/// a rule with no template used to dispatch a row with a
 /// synthetic subject and the serialized dispatch context as its body.
 /// Such a rule must now write nothing at all, and the API must refuse to
 /// create one.
@@ -336,7 +336,7 @@ async fn rule_without_template_dispatches_nothing_and_cannot_be_created(pool: Pg
     let tenant_id = common::DEFAULT_TENANT_ID;
     let event_type = "test.template_less_rule";
 
-    // Legacy shape: a rule row with a NULL template_id (PMS-386-era rules
+    // Legacy shape: a rule row with a NULL template_id (an earlier change-era rules
     // predate templates, so this state exists in the wild).
     sqlx::query(
         r#"
@@ -438,7 +438,7 @@ fn placeholder_keys(text: &str) -> Vec<&str> {
     keys
 }
 
-/// PMS-702: migration 023 seeded its templates with plain single-quoted
+/// migration 023 seeded its templates with plain single-quoted
 /// literals (so `\n` was stored as backslash + n and the mail arrived as
 /// one long line) and dotted placeholders that `render_template`'s flat
 /// `context.get` can never resolve. Migration 096 rewrites those rows;
@@ -480,7 +480,7 @@ async fn seeded_templates_have_real_newlines_and_flat_placeholders(pool: PgPool)
     }
 }
 
-/// PMS-774: every transactional message opens the same way, and reads
+/// every transactional message opens the same way, and reads
 /// correctly when the recipient's name is not known.
 ///
 /// Migration 106 moved the greeting word into `forms.request_link` and
@@ -548,7 +548,7 @@ async fn the_seeded_greetings_read_correctly_without_a_name(pool: PgPool) {
     }
 }
 
-/// PMS-700: `dispatch` selected `body_html` but never read it, and `deliver`
+/// `dispatch` selected `body_html` but never read it, and `deliver`
 /// only ever called the plain-text send, so every authored HTML body was
 /// dropped. The rendered HTML must now ride the `notifications` row and reach
 /// the mailer as the HTML alternative; a template with a NULL `body_html`
@@ -697,7 +697,7 @@ async fn dispatch_carries_rendered_body_html_to_the_mailer(pool: PgPool) {
 
 /// Seed one email template + one active rule for `event_type` under
 /// `tenant_id`, shaped like the request-form link the SPA previews
-/// (PMS-808): the company name comes from the context, the link only
+///: the company name comes from the context, the link only
 /// exists at send time. Returns the template id.
 async fn seed_preview_rule(pool: &PgPool, tenant_id: Uuid, event_type: &str) -> Uuid {
     let template_id = Uuid::new_v4();
@@ -764,7 +764,7 @@ async fn preview(
         .clone()
 }
 
-/// PMS-808: the preview must be what `dispatch` renders, not a second
+/// the preview must be what `dispatch` renders, not a second
 /// copy of the rendering that can drift from it, and asking for it must
 /// leave the queue exactly as it was.
 #[mokosh_test]
@@ -900,7 +900,7 @@ async fn preview_renders_what_dispatch_sends_and_queues_nothing(pool: PgPool) {
     );
 }
 
-/// PMS-808: no active rule means no email would be sent at all, which is
+/// no active rule means no email would be sent at all, which is
 /// a real answer an operator wants before clicking Send, not an error.
 #[mokosh_test]
 async fn preview_of_an_event_with_no_rule_is_an_empty_array(pool: PgPool) {
@@ -923,7 +923,7 @@ async fn preview_of_an_event_with_no_rule_is_an_empty_array(pool: PgPool) {
     );
 }
 
-/// PMS-808: the preview reads templates and rules through
+/// the preview reads templates and rules through
 /// `begin_with_tenant` like every other template read, so it cannot show
 /// one tenant what another tenant's mail says.
 #[mokosh_test]
@@ -980,7 +980,7 @@ async fn preview_cannot_read_another_tenants_templates(pool: PgPool) {
     );
 }
 
-/// PMS-782: a tick claims its batch by flipping rows to `sending` with a
+/// a tick claims its batch by flipping rows to `sending` with a
 /// bounded claim (`next_attempt_at = NOW() + the claim timeout`) and only then
 /// sends, so a worker that dies mid-tick leaves rows claimed. A later tick must
 /// pick those rows back up once the claim has expired, and must leave a claim
@@ -1047,7 +1047,7 @@ async fn a_stale_claim_is_retried_and_a_live_one_is_left_alone(pool: PgPool) {
     );
 }
 
-/// PMS-1171: the footer sentence is complete whether or not the tenant set a
+/// the footer sentence is complete whether or not the tenant set a
 /// support address.
 ///
 /// Asserted on the RENDERED row rather than on the template, because a
@@ -1071,7 +1071,7 @@ async fn a_tenant_with_no_support_address_gets_a_whole_footer_sentence(pool: PgP
     // produced `Reply to .` in a delivered message.
     sqlx::query("UPDATE tenants SET name = $2, branding = '{}'::jsonb WHERE id = $1")
         .bind(tenant_id)
-        .bind("Niceguy IT")
+        .bind("Example MSP")
         .execute(&pool)
         .await
         .expect("clear branding");
@@ -1132,7 +1132,7 @@ async fn a_tenant_with_no_support_address_gets_a_whole_footer_sentence(pool: PgP
     .expect("fetch rendered row");
 
     assert!(
-        body.contains("Sent on behalf of Niceguy IT."),
+        body.contains("Sent on behalf of Example MSP."),
         "the footer must name the MSP: {body}"
     );
     assert!(
@@ -1149,7 +1149,7 @@ async fn a_tenant_with_no_support_address_gets_a_whole_footer_sentence(pool: PgP
     );
 }
 
-/// PMS-1237 finding 2: `notification_rules.conditions` is validated,
+/// `notification_rules.conditions` is validated,
 /// persisted and returned by the API, but the dispatcher never consulted it
 /// when deciding whether a rule should fire. A rule scoped to
 /// `{"priority": "high"}` must only fire for a dispatch whose context names
@@ -1249,7 +1249,7 @@ async fn a_rule_scoped_by_conditions_only_fires_for_a_matching_context(pool: PgP
     );
 }
 
-/// PMS-1237 finding 3: the notification worker's recipient-email lookup had
+/// the notification worker's recipient-email lookup had
 /// no active-status filter, unlike every other recipient-expansion site in
 /// the codebase, so an offboarded user kept receiving tenant mail.
 #[mokosh_test]
@@ -1330,7 +1330,7 @@ async fn an_inactive_user_is_excluded_from_email_dispatch(pool: PgPool) {
     );
 }
 
-/// PMS-1237 finding 4: a recipient named by both a user id and their own
+/// a recipient named by both a user id and their own
 /// email address was deduped within each list but not across them, so they
 /// received the same channel twice.
 #[mokosh_test]

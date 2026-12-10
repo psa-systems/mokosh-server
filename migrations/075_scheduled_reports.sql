@@ -1,6 +1,6 @@
--- PMS-478 / PMS-457 phase 3: scheduled report delivery.
+-- scheduled report delivery.
 --
--- PMS-457 phase 1 shipped the saved-report definitions; PMS-477
+-- phase 1 shipped the saved-report definitions; an earlier change
 -- (phase 2) added the executor. Phase 3 turns "the operator
 -- explicitly clicked Run" into "this report goes out weekly to
 -- alice@". The schedule rows are owned by the requesting user (a

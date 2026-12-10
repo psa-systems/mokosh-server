@@ -1,4 +1,4 @@
--- PMS-681: record the wall-clock time of a user's last password change so an
+-- record the wall-clock time of a user's last password change so an
 -- access token minted before it can be rejected immediately, closing the
 -- up-to-1h window where a stateless access token outlived a password reset.
 --

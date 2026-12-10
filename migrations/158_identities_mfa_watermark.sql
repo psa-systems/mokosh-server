@@ -1,6 +1,6 @@
--- MAPPS-497 item 4 (PMS-502 identity-level extension): add the TOTP
+-- item 4 (an earlier change identity-level extension): add the TOTP
 -- anti-replay watermark to `identities` so the phase-3 identity-first
--- login path (MAPPS-492) can burn the accepted step, matching the
+-- login path can burn the accepted step, matching the
 -- per-tenant `users.mfa_last_used_step` shape.
 --
 -- Without this, the same TOTP code stays replayable against

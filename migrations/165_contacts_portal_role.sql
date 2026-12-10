@@ -1,8 +1,8 @@
--- MAPPS-554: contacts.portal_role
+-- contacts.portal_role
 --
 -- Persists whether a portal-enabled contact is the tenant's portal
 -- OWNER (provisioned by TenantService::create_tenant post-554) or a
--- SUB-USER added via the existing PMS-729 invite_colleague endpoint.
+-- SUB-USER added via the existing an earlier change invite_colleague endpoint.
 -- Pre-554 contacts stay at NULL: agent-flipped is_portal_user rows
 -- from before this migration have no owner/user distinction yet, and
 -- the portal itself does not gate any behavior on the column today

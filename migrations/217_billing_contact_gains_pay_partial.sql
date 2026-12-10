@@ -1,4 +1,4 @@
--- MAPPS-673: grant `invoices:pay_partial` to the built-in Billing Contact
+-- grant `invoices:pay_partial` to the built-in Billing Contact
 -- role, so a portal contact that already holds `invoices:pay` can mint a
 -- partial-amount checkout as well as a full-balance one.
 --

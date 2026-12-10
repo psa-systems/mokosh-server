@@ -1,4 +1,4 @@
-//! MAPPS-1155: `create_bill` through the delegated issuer, end to end.
+//! `create_bill` through the delegated issuer, end to end.
 //!
 //! The bill half of `invoice_issuer_delegation`, and the same harness: the
 //! two provider clients point at an axum stub on `127.0.0.1:0`, every
@@ -48,7 +48,7 @@ use uuid::Uuid;
 const XERO_CONTACT: &str = "3f6c6a2e-9d41-4a39-9f6a-6d1a1c2b3d4e";
 const QBO_VENDOR: &str = "56";
 const QBO_ACCOUNT: &str = "7";
-/// PMS-1545: the account a payment leaves, which PMS-1541 put on the
+/// the account a payment leaves, which an earlier change put on the
 /// integration row. Its own copy rather than a shared one: a suite that
 /// reaches into another suite's constants couples two files that are
 /// otherwise independent.
@@ -65,7 +65,7 @@ const QBO_BANK_ACCOUNT: &str = "35";
 struct Calls {
     bills: Vec<Value>,
     refuse_with: Option<StatusCode>,
-    /// PMS-1545: every payment the provider was told about. Counting them
+    /// every payment the provider was told about. Counting them
     /// is half the point: the inbound path must add none.
     payments: Vec<Value>,
     /// When set, the payment endpoints answer this status instead.
@@ -107,7 +107,7 @@ async fn quickbooks_bill(State(stub): State<Stub>, Json(body): Json<Value>) -> i
     )
 }
 
-/// `PUT /Payments` (PMS-1545): Xero attaches the payment to the document
+/// `PUT /Payments`: Xero attaches the payment to the document
 /// it settles.
 async fn xero_payment(State(stub): State<Stub>, Json(body): Json<Value>) -> impl IntoResponse {
     let mut calls = stub.lock().unwrap();
@@ -123,7 +123,7 @@ async fn xero_payment(State(stub): State<Stub>, Json(body): Json<Value>) -> impl
     )
 }
 
-/// `POST /billpayment` (PMS-1545): QuickBooks keeps it as its own
+/// `POST /billpayment`: QuickBooks keeps it as its own
 /// document, linked to the bill.
 async fn quickbooks_bill_payment(
     State(stub): State<Stub>,
@@ -214,7 +214,7 @@ async fn service_with_dispatch(
     (expenses, db, secrets)
 }
 
-/// The deployment's applications, as a fixture supplies them (MAPPS-1139:
+/// The deployment's applications, as a fixture supplies them (an earlier change:
 /// the client id and secret are the HOST's, so they come from here rather
 /// than from a tenant's blob).
 fn fixture_apps() -> mokosh_server::modules::billing::invoice_issuer_app::IssuerApps {
@@ -735,9 +735,9 @@ async fn a_categoryless_line_is_refused_for_quickbooks(pool: PgPool) {
     assert_eq!(bill_count(&pool).await, 0, "and no local row was written");
 }
 
-// ── Paying a delegated bill (PMS-1545) ───────────────────────────────────
+// ── Paying a delegated bill ───────────────────────────────────
 
-/// The account a reimbursement or a payment leaves, as PMS-1541 stores it
+/// The account a reimbursement or a payment leaves, as an earlier change stores it
 /// on the integration row.
 async fn set_payment_account(pool: &PgPool, provider: &str, account: &str) {
     sqlx::query(
@@ -986,7 +986,7 @@ async fn paying_a_local_bill_calls_nothing(pool: PgPool) {
 /// An inbound payment is never pushed back out, even on a service that
 /// HAS a dispatcher.
 ///
-/// The loop PMS-1543 and this ticket could have made between them. It is
+/// The loop an earlier change and this ticket could have made between them. It is
 /// prevented by which method each caller holds: the receiver calls the
 /// inner writer, the route calls `pay_bill`. This asserts the inner one
 /// stays silent rather than trusting the wiring to stay as it is.

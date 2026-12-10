@@ -1,4 +1,4 @@
--- PMS-1214 (PSA-70 phase 4): unlink, disconnect and removal of imported data.
+-- unlink, disconnect and removal of imported data.
 --
 -- Migration 220 already carries the lock table and the tombstone column. What
 -- it cannot say is WHY a link stopped, whether the import made the contact or
@@ -9,7 +9,7 @@
 -- 1. Whether the import created the contact or linked an existing one
 -- ============================================================================
 --
--- Removing a person's imported data (PSA-70 K) deletes a contact the import
+-- Removing a person's imported data deletes a contact the import
 -- CREATED, and leaves a contact that was already in the CRM, only removing
 -- its link. The two are indistinguishable after the fact without this.
 -- Nullable because a link written before the column has no honest answer, and
@@ -24,7 +24,7 @@ ALTER TABLE contact_sync_links
 --
 -- `unlinked` is a person choosing to stop syncing one contact, which the next
 -- sync must respect rather than re-link by email a minute later.
--- `disconnected` is the connection going away (PSA-70 J): every contact stays
+-- `disconnected` is the connection going away: every contact stays
 -- as a local record, and the link row stays as its provenance, still naming
 -- the provider and the account it came from.
 ALTER TABLE contact_sync_links

@@ -1,4 +1,4 @@
--- PMS-128 split: invoices + invoice lines + payments + payment-gateway configs + tax rates.
+-- invoices + invoice lines + payments + payment-gateway configs + tax rates.
 
 -- ============================================================================
 -- BILLING & INVOICING

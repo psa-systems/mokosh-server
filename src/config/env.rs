@@ -94,7 +94,7 @@ mod tests {
     /// registry key uses and no test sets, so it cannot race a sibling.
     #[test]
     fn an_absent_variable_has_no_value() {
-        assert_eq!(EnvProvider.get("PMS982_NAME_THAT_IS_NEVER_SET"), None);
-        assert!(!EnvProvider.has("PMS982_NAME_THAT_IS_NEVER_SET"));
+        assert_eq!(EnvProvider.get("TKT982_NAME_THAT_IS_NEVER_SET"), None);
+        assert!(!EnvProvider.has("TKT982_NAME_THAT_IS_NEVER_SET"));
     }
 }

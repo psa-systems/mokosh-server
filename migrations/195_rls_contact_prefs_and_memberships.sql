@@ -1,10 +1,10 @@
--- PMS-1040: bring `contact_notification_preferences` and
+-- bring `contact_notification_preferences` and
 -- `tenant_memberships` under the fail-closed `tenant_isolation` backstop
--- that `tests/rls_coverage.rs` (PMS-683 / PMS-874) enforces.
+-- that `tests/rls_coverage.rs` enforces.
 --
 -- Both tables arrived from the contact-login line of work after the
 -- coverage guard's allowlist had been emptied, and the guard did not run
--- on `main` (integration.yml fires only on pull_request, DEV-612, and
+-- on `main` (integration.yml fires only on pull_request, an earlier change, and
 -- `cargo test --tests` stops at the first failing binary), so they landed
 -- uncovered. Three sibling tables from the same line stay uncovered on
 -- purpose and are named on the exemption lists in that test file instead:
@@ -34,7 +34,7 @@
 -- (src/modules/notifications/service.rs), which runs on
 -- `begin_with_tenant`, so it is GUC-safe.
 --
--- tenant_memberships: reader audit (PMS-1040 acceptance criterion)
+-- tenant_memberships: reader audit (an earlier change acceptance criterion)
 -- ---------------------------------------------------------------
 -- Migration 157's header claims both identity-plane tables are read "on
 -- the migrator pool with no tenant GUC". That claim is what this issue

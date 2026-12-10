@@ -42,7 +42,7 @@ const logs = new WeakMap<Page, MainFrameResponseLog>();
 /// body for non-2xx) on `page`. Idempotent per page. Attach before the
 /// navigation you care about; responses that arrive earlier are not replayed.
 ///
-/// PMS-721: without this, a login that parks on `/oauth2/authorize` is
+/// without this, a login that parks on `/oauth2/authorize` is
 /// indistinguishable in the CI log from a redirect that was never followed or
 /// a selector that drifted, because fj cannot download the Playwright trace.
 export function mainFrameResponseLog(page: Page): MainFrameResponseLog {
@@ -104,7 +104,7 @@ export type ApiErrorLog = {
 };
 
 // SPEC-10.348: API 4xx/5xx trail
-/// Record every response from `apiBaseURL` with a 4xx/5xx status (PMS-1461).
+/// Record every response from `apiBaseURL` with a 4xx/5xx status.
 /// `mainFrameResponseLog` above only sees main-frame document navigations,
 /// but the SPA is a WASM app whose pages render from background XHR/fetch
 /// calls, not navigations - a selector that goes empty because its backing

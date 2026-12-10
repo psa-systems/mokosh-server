@@ -1,14 +1,14 @@
 //! Integration tests for the `settings` module + the cross-cutting
-//! module-gating behaviour from PMS-113.
+//! module-gating behaviour from an earlier change.
 //!
 //! Covers:
-//! - PMS-113 AC1: tenant_settings round-trip via /api/v1/settings/:category/:key;
+//! - An earlier change AC1: tenant_settings round-trip via /api/v1/settings/:category/:key;
 //!   per-(category, key) value validation; unknown pairs accepted as-is.
-//! - PMS-113 AC2: module-config round-trip on both surfaces and proof that
+//! - An earlier change AC2: module-config round-trip on both surfaces and proof that
 //!   the tenants-API surface delegates to the same row as the settings-API.
-//! - PMS-113 AC3: a disabled module returns 404 from its own routes; flipping
+//! - An earlier change AC3: a disabled module returns 404 from its own routes; flipping
 //!   it back enables them again.
-//! - PMS-113 AC4: missing module-config row returns a soft default.
+//! - An earlier change AC4: missing module-config row returns a soft default.
 
 use crate::common;
 
@@ -107,7 +107,7 @@ async fn tenant_setting_unknown_category_accepted_with_warn(pool: PgPool) {
     );
 }
 
-/// PMS-396 AC1: the `time_tracking/max_hours_per_day` cap accepts an integer in
+/// the `time_tracking/max_hours_per_day` cap accepts an integer in
 /// 1..=24 and 422s on out-of-range or non-integer values.
 #[mokosh_test]
 async fn max_hours_per_day_value_validation(pool: PgPool) {
@@ -300,7 +300,7 @@ async fn module_config_settings_surface_round_trip(pool: PgPool) {
 
 /// PUT on the tenants-API surface, GET on the settings-API surface.
 /// Both hit the same row in `module_config` because the tenants
-/// handlers delegate to SettingsService (PMS-113 AC2).
+/// handlers delegate to SettingsService.
 #[mokosh_test]
 async fn module_config_tenants_surface_delegates_to_settings(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
@@ -375,7 +375,7 @@ async fn module_config_get_missing_returns_soft_default(pool: PgPool) {
 
 /// Disable the billing module via PUT; a subsequent GET on a billing
 /// route returns 404; flipping it back lets traffic through again.
-/// Pins the `RequireModuleEnabled` extractor and the entire PMS-113
+/// Pins the `RequireModuleEnabled` extractor and the entire an earlier change
 /// AC3 wiring (extractor + Extension layer + sweep).
 #[mokosh_test]
 async fn disabled_module_returns_404_on_route_access(pool: PgPool) {
@@ -477,7 +477,7 @@ async fn enabled_module_response_unchanged(pool: PgPool) {
     assert!(body["meta"].is_object());
 }
 
-// --- PMS-1041: the five dual-plane invoice routes keep the module gate ------
+// --- the five dual-plane invoice routes keep the module gate ------
 
 /// The dual-plane conversion swapped `RequireBilling` + `RequireFinance` on
 /// five invoice handlers for `RequireCallerContext` plus an inline helper that
@@ -603,7 +603,7 @@ async fn disabled_billing_404s_every_dual_plane_invoice_route(pool: PgPool) {
     );
 }
 
-/// PMS-1041: the module check runs BEFORE the role check, so a disabled
+/// the module check runs BEFORE the role check, so a disabled
 /// module is a 404 for every staff role rather than a 403 for the roles the
 /// finance gate would have refused. That ordering is what stacking
 /// `RequireBilling` ahead of `RequireFinance` produced, and it is what keeps a
@@ -666,7 +666,7 @@ async fn disabled_billing_404s_a_non_finance_role_rather_than_403(pool: PgPool) 
     }
 }
 
-/// PMS-1280: the deployment-wide settings belong to the deployment's
+/// the deployment-wide settings belong to the deployment's
 /// operator. An admin of another organisation is refused on all six routes;
 /// the system tenant's admin keeps them.
 #[mokosh_test]
@@ -756,7 +756,7 @@ async fn only_the_deployment_operator_touches_deployment_settings(pool: PgPool) 
     }
 }
 
-// --- PMS-1350: personal (appearance) vs administrative settings ------------
+// --- personal (appearance) vs administrative settings ------------
 
 #[mokosh_test]
 async fn non_admin_can_read_and_write_a_personal_setting(pool: PgPool) {

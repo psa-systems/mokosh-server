@@ -1,4 +1,4 @@
--- PMS-929 (mokosh-contact-login prompt 012): let a portal role be scoped
+-- (mokosh-contact-login prompt 012): let a portal role be scoped
 -- to a single Company inside a tenant, alongside the existing tenant-wide
 -- roles seeded by migration 142.
 --

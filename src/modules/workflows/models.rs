@@ -1,4 +1,4 @@
-//! PMS-448: workflow rule DTOs.
+//! workflow rule DTOs.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -10,13 +10,13 @@ use validator::Validate;
 /// `invoice.paid`) can land without a schema migration; the service
 /// gates which ones the executor knows how to fire.
 pub const TRIGGER_TICKET_CREATED: &str = "ticket.created";
-/// PMS-448 phase 2: fires when a ticket's `status_id` moves.
+/// fires when a ticket's `status_id` moves.
 /// Conditions can match on the new ticket dimensions plus
 /// `from_status_id` / `to_status_id` so a rule can target only
 /// "moved into 'in-progress'" (route to a senior tech) or "moved
 /// into 'closed'" (auto-add a follow-up note).
 pub const TRIGGER_TICKET_STATUS_CHANGED: &str = "ticket.status_changed";
-/// PMS-448 phase 2: fires when a ticket's `priority_id` moves.
+/// fires when a ticket's `priority_id` moves.
 /// Same shape as status_changed: conditions add `from_priority_id`
 /// / `to_priority_id` so a rule can react specifically to escalations.
 pub const TRIGGER_TICKET_PRIORITY_CHANGED: &str = "ticket.priority_changed";

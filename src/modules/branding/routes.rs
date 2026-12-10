@@ -1,11 +1,11 @@
-//! MAPPS-618/622 (mokosh-branding prompt 002): HTTP wiring for the
+//! (mokosh-branding prompt 002): HTTP wiring for the
 //! branding asset uploads. Four router builders (staff-tenant,
 //! staff-company, contact-company, public) sharing the parameterized
 //! [`BrandingAssetStore`], each mounted under the appropriate nested
 //! prefix.
 //!
 //! - Staff tenant: `PUT/DELETE /tenants/current/branding/{asset}` for
-//!   the MSP defaults (mount under `/api/v1`). The MAPPS-429
+//!   the MSP defaults (mount under `/api/v1`). The earlier change
 //!   `/tenants/current/logo` route stays live for backwards-compat;
 //!   the new `.../branding/logo` route writes the SAME file so both
 //!   entry points converge on one location.
@@ -15,7 +15,7 @@
 //!   contact-plane self-Company writes, gated on
 //!   `settings:manage_company_branding`.
 //! - Public: `GET /companies/{id}/{asset}` + `GET /tenants/{id}/{asset}`
-//!   (the tenant `/logo` variant duplicates the MAPPS-429 route to
+//!   (the tenant `/logo` variant duplicates the route to
 //!   land on the same file; favicon/background are new).
 
 use axum::body::Body;
@@ -53,7 +53,7 @@ pub struct StaffBrandingState {
 /// - Per-tenant defaults (`role.is_admin()` gate).
 pub fn staff_routes(db: Database) -> Router {
     let store = BrandingAssetStore::from_env();
-    // PMS-1233: each route accepts all three `BrandAssetKind`s through the
+    // each route accepts all three `BrandAssetKind`s through the
     // `{asset}` segment, and `store` only picks the per-kind cap once the
     // body is already buffered, so the route's `DefaultBodyLimit` has to
     // cover the largest of the three for its scope.
@@ -68,7 +68,7 @@ pub fn staff_routes(db: Database) -> Router {
         .max_bytes_for_scope(AssetScope::Tenant(Uuid::nil()))
         .expect("branding max-bytes config invalid");
     let state = StaffBrandingState {
-        // PMS-1234: gives the tenant-logo write path (only) a ledger, the
+        // gives the tenant-logo write path (only) a ledger, the
         // same way `TenantLogoStore::with_ledger` does.
         store: Arc::new(store.with_ledger(db.clone())),
         db,
@@ -212,7 +212,7 @@ pub fn contact_routes(
     contact_service: Arc<crate::modules::contact_portal::ContactAuthService>,
 ) -> Router {
     let store = BrandingAssetStore::from_env();
-    // PMS-1233: see the matching comment in `staff_routes`.
+    // see the matching comment in `staff_routes`.
     let company_max_bytes = store
         .max_bytes_for_scope(AssetScope::Company {
             tenant: Uuid::nil(),
@@ -294,7 +294,7 @@ pub struct PublicBrandingState {
 pub fn public_routes(db: Database) -> Router {
     let state = PublicBrandingState {
         db: db.clone(),
-        // PMS-1246: the tenant-logo branch of `BrandingAssetStore::stat`
+        // the tenant-logo branch of `BrandingAssetStore::stat`
         // reads the `files` ledger for its size, so this reader needs the
         // same ledger the writers do, not the ledger-less store the doc
         // comment on `ledger` describes for "the public read router" from
@@ -303,8 +303,8 @@ pub fn public_routes(db: Database) -> Router {
     };
     Router::new()
         .route("/companies/{company_id}/{asset}", get(serve_company_asset))
-        // MAPPS-622: tenant favicon + background public serving. The
-        // `/tenants/{id}/logo` route already exists via MAPPS-429; the
+        // tenant favicon + background public serving. The
+        // `/tenants/{id}/logo` route already exists via an earlier change; the
         // new route registration here routes it as well, but since
         // both handlers read from the same file location + same
         // branding JSONB keys the two entry points converge on
@@ -322,7 +322,7 @@ async fn serve_company_asset(
 ) -> AppResult<Response> {
     let kind =
         BrandAssetKind::from_segment(&asset).ok_or_else(|| AppError::not_found("asset kind"))?;
-    // PMS-1397: resolve the owning tenant alongside the stored mime so
+    // resolve the owning tenant alongside the stored mime so
     // the storage layer can address the asset under its tenant.
     let row: Option<(Uuid, Option<String>)> = sqlx::query_as(&format!(
         "SELECT tenant_id, branding->>'{}' FROM companies WHERE id = $1",
@@ -362,7 +362,7 @@ async fn serve_tenant_asset(
     serve_asset(&state.store, scope, kind, &mime, &headers).await
 }
 
-/// PMS-1246: streamed rather than buffered whole into memory, mirroring
+/// streamed rather than buffered whole into memory, mirroring
 /// `knowledge_base::attachments::get_public_attachment`. A matching
 /// `If-None-Match` gets a 304 with no blob read at all; see
 /// `BrandingAssetStore::stat` for what the ETag is built from and its
@@ -580,7 +580,7 @@ async fn verify_company_in_tenant(
     Ok(())
 }
 
-/// PMS-1199: gate on `settings:manage_company_branding` through the one
+/// gate on `settings:manage_company_branding` through the one
 /// shared `CallerContext::require_capability` check, rather than a fifth
 /// hand-rolled load-and-check shape. `RequireContactAuth` does not go
 /// through `CallerContext`, so this wraps the session the same way

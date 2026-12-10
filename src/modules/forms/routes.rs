@@ -275,7 +275,7 @@ mod tests {
     /// to be 405 so a typo that unmounts the whole path cannot pass.
     #[tokio::test]
     async fn retired_routes_stay_unmounted() {
-        let pool = PgPool::connect_lazy("postgres://unused:unused@127.0.0.1:1/unused")
+        let pool = PgPool::connect_lazy("postgres://<unused>:<unused>@127.0.0.1:1/unused")
             .expect("lazy pool builds without connecting");
         let router = forms_routes(
             FormsService::new(Database::from_pool(pool)),

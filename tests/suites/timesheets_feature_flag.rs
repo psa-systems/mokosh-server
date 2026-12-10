@@ -1,4 +1,4 @@
-//! PMS-943: timesheets are a per-tenant feature, and on a one-person MSP they
+//! timesheets are a per-tenant feature, and on a one-person MSP they
 //! do not exist.
 //!
 //! The interesting half is the OFF state, because "not reachable" has to mean
@@ -302,7 +302,7 @@ async fn a_later_invitation_does_not_re_enable_a_deliberate_off(pool: PgPool) {
 }
 
 /// Break tracking is off until an employer says otherwise, and it is a tenant
-/// setting because the employee taking the break is the MSP's. PMS-950 reads it.
+/// setting because the employee taking the break is the MSP's. An earlier change reads it.
 #[mokosh_test]
 async fn break_tracking_defaults_off_and_is_settable(pool: PgPool) {
     let db = Database::from_pool(pool.clone());

@@ -1,4 +1,4 @@
-//! PMS-729: dev-only fixture seeder for the client-portal login flow.
+//! dev-only fixture seeder for the client-portal login flow.
 //!
 //! Inserts a handful of tenants + one portal-enabled contact per tenant so
 //! a developer can exercise the host-derived tenant login end-to-end
@@ -38,7 +38,7 @@ pub const PORTAL_DEV_PASSWORD: &str = "portal-dev-password-1234";
 /// The dev password every seeded agent user carries. Same posture as
 /// [`PORTAL_DEV_PASSWORD`]: dev-only, printed in the seed summary so a
 /// developer can sign into the agent panel of the fixture tenant and
-/// exercise the "grant portal access" flow (MAPPS-396). The agent panel
+/// exercise the "grant portal access" flow. The agent panel
 /// mints a `/portal/set-password?token=...` email through the tenant's
 /// own `auth.welcome` template, so both halves have to exist for the
 /// end-to-end wire to reach mailpit.
@@ -61,7 +61,7 @@ const SEEDED_EVENT_TYPES: &[&str] = &[
     "sla.breached",
     "auth.password_reset",
     "auth.welcome",
-    // PMS-1140: the portal-side halves. Without these a fixture tenant's
+    // the portal-side halves. Without these a fixture tenant's
     // customer gets no password-reset mail in mailpit at all, which is the
     // silence this seed exists to prevent.
     "auth.portal_password_reset",
@@ -177,7 +177,7 @@ pub async fn portal_dev_seed(pool: &PgPool) -> anyhow::Result<PortalDevSeedRepor
         let tenant_id = upsert_tenant(pool, &spec, &mut inserted)
             .await
             .with_context(|| format!("seed tenant '{}'", spec.slug))?;
-        // MAPPS-396: copy the default tenant's notification templates +
+        // copy the default tenant's notification templates +
         // rules into the fixture tenant so `auth.welcome` (the setup-link
         // email) has a row to render from. Without this, the dispatcher
         // silently drops the send and no mail lands in mailpit, which
@@ -191,7 +191,7 @@ pub async fn portal_dev_seed(pool: &PgPool) -> anyhow::Result<PortalDevSeedRepor
         upsert_portal_contact(pool, tenant_id, company_id, &spec, &mut inserted)
             .await
             .with_context(|| format!("seed portal contact for tenant '{}'", spec.slug))?;
-        // MAPPS-396: an agent user under the fixture tenant so a dev can
+        // an agent user under the fixture tenant so a dev can
         // actually sign into the agent panel and click "Grant portal
         // access" on a contact. Skipped for suspended tenants (they
         // exercise the fail-closed path on purpose).
@@ -237,7 +237,7 @@ fn fixture_specs() -> Vec<FixtureSpec> {
             slug: "acme",
             display_name: "Acme MSP",
             status: "active",
-            // PMS-729 phase 2 §6: full branding surface so a dev flow
+            // full branding surface so a dev flow
             // exercises every field the SPA reads (logo, primary
             // color, support contact, welcome copy, footer). Logo +
             // favicon use data-URIs so the seed does not depend on
@@ -479,8 +479,8 @@ fn derive_agent_name(slug: &str) -> (String, String) {
 /// Insert a portal-enabled contact under the tenant + company. Keyed by
 /// `(tenant_id, email)` so re-running does not create duplicates but
 /// also does NOT rehash / reset an existing dev password.
-/// PMS-1069: `contacts.company_id` is a mirror of the primary
-/// `contact_companies` row (PMS-806), so the fixture writes the link through
+/// `contacts.company_id` is a mirror of the primary
+/// `contact_companies` row, so the fixture writes the link through
 /// `ensure_primary_company_link` rather than the mirror alone. A seeded contact
 /// that loses its company on the first edit is a fixture that reproduces the
 /// bug rather than the product.

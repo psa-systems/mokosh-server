@@ -1,4 +1,4 @@
--- PMS-1244: verify one token hash per redemption, not one per row.
+-- verify one token hash per redemption, not one per row.
 --
 -- `password_reset_tokens.token_hash` and `portal_setup_tokens.token_hash` are
 -- salted Argon2 hashes, which cannot be equality-matched: `idx_portal_setup_

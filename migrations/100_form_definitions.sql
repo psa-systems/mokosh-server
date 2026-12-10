@@ -1,6 +1,6 @@
--- PMS-731: form definitions with per-field validation.
+-- form definitions with per-field validation.
 --
--- The substrate the PMS-730 MACD request flow is built on: define a
+-- The substrate the earlier change MACD request flow is built on: define a
 -- form, describe its ordered field set, validate a submission field by
 -- field, and store the submission tenant-scoped.
 --
@@ -10,7 +10,7 @@
 -- column bolted on by an error-swallowing ALTER. The reusable part is four
 -- lines; the part the request flow needs does not exist there at all.
 --
--- Scope is bounded by the MACD field list reviewed on PMS-731. The field
+-- Scope is bounded by the MACD field list reviewed on an earlier change. The field
 -- TYPES and the validation RULES below are exactly those that list needs and
 -- nothing more:
 --   types: text, textarea, email, date, select, boolean
@@ -29,11 +29,11 @@ CREATE TABLE form_definitions (
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     -- Operator-facing name, shown in the picker ("New starter").
     name VARCHAR(200) NOT NULL,
-    -- Stable machine key used in URLs and by the PMS-730 magic link, so a
+    -- Stable machine key used in URLs and by the magic link, so a
     -- renamed form does not invalidate links already issued to clients.
     slug VARCHAR(100) NOT NULL,
     description TEXT,
-    -- PMS-730's "KB article selected by the requested change type". The
+    -- An earlier change's "KB article selected by the requested change type". The
     -- mapping lives HERE rather than in a separate change-type table because
     -- this row IS the request-type vocabulary: one definition per request
     -- type, so the mapping is a column, not a join. ON DELETE SET NULL
@@ -131,13 +131,13 @@ CREATE TABLE form_submissions (
     -- The validated answers, keyed by `form_fields.name`. JSONB rather than a
     -- row per value: RLS attaches to the TABLE via tenant_id and is indifferent
     -- to the payload's shape, so normalising buys nothing here, and nothing in
-    -- the PMS-730 acceptance criteria queries across submissions by individual
-    -- field value. Normalise later if PMS-732 reporting actually needs it.
+    -- the acceptance criteria queries across submissions by individual
+    -- field value. Normalise later if an earlier change reporting actually needs it.
     payload JSONB NOT NULL,
-    -- Set once the PMS-730 magic-link flow lands; NULL for a submission made
+    -- Set once the magic-link flow lands; NULL for a submission made
     -- through the authenticated agent surface.
     submitted_by_contact_id UUID REFERENCES contacts(id) ON DELETE SET NULL,
-    -- Set once a submission has been turned into a ticket (PMS-730), so the
+    -- Set once a submission has been turned into a ticket, so the
     -- conversion is idempotent and the request is traceable to its ticket.
     ticket_id UUID REFERENCES tickets(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

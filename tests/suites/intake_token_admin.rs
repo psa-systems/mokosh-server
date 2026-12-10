@@ -1,4 +1,4 @@
-//! PMS-450 phase 2: integration test for the admin intake-token CRUD.
+//! integration test for the admin intake-token CRUD.
 //!
 //! Pins the guarantees that matter for an operator-facing credential
 //! surface:

@@ -1,4 +1,4 @@
-//! Reading and writing `feature_toggles` rows (PMS-1414).
+//! Reading and writing `feature_toggles` rows.
 //!
 //! The registry is [`super::registry::Feature`]; this module only stores and
 //! resolves states, and holds the process-wide snapshot every read path uses.
@@ -85,7 +85,7 @@ impl std::fmt::Debug for FeatureSnapshot {
 
 /// Every stored row, newest key order, including keys no variant matches.
 ///
-/// SAFETY (PMS-285): `feature_toggles` is deployment-wide and carries no
+/// SAFETY: `feature_toggles` is deployment-wide and carries no
 /// `tenant_id`, so there is no RLS policy and no tenant GUC to set. The same
 /// shape as `app_secrets` and `app_config`.
 // SPEC-15.2103
@@ -131,7 +131,7 @@ pub async fn set(
         .map(|row| row.enabled)
         .unwrap_or(false);
 
-    // SAFETY (PMS-285): deployment-wide write addressed to the system tenant,
+    // SAFETY: deployment-wide write addressed to the system tenant,
     // the documented `from_trusted` case for an operator handler that is not
     // acting as a member of a tenant. The same shape as `settings::email`.
     let tenant = TenantId::from_trusted(SYSTEM_TENANT_ID);
@@ -163,7 +163,6 @@ pub async fn set(
             "event": "feature_toggle.set",
             "key": feature.key(),
             "enabled": enabled,
-            "issue": feature.issue(),
         })),
     )
     .await?;

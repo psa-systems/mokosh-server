@@ -1,11 +1,11 @@
--- MAPPS-650 / PMS-946: rename the visible "Portal ID" copy in the
+-- rename the visible "Portal ID" copy in the
 -- `auth.portal_grant` email to "Company ID". Internal placeholder
 -- name `{{portal_id}}` stays unchanged so the render context on the
 -- server (see `ContactService::send_grant_email`) needs no code
 -- change; only the surrounding template body flips vocab.
 --
 -- David explicitly asked for "Company ID" as the user-facing name
--- during the 2026-08-27 standup (see PMS-946): the CRM's top-level
+-- during the 2026-08-27 standup: the CRM's top-level
 -- client entity is already called a Company, and "Company ID" reads
 -- customer-neutral without leaking MSP jargon.
 --

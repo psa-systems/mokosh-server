@@ -2,7 +2,7 @@ import { expect, test } from '../lib/fixtures';
 import { routes } from '../lib/api';
 import { createCompany } from '../lib/factories';
 
-// Audit-log read (PMS-155). The audit log is read-only (rows are written by the
+// Audit-log read. The audit log is read-only (rows are written by the
 // service/middleware on successful mutations, not by a create endpoint), and
 // the list route is admin-only. The spec performs a real mutation - creating a
 // company - then asserts the audit log surfaces a matching `create` entry for

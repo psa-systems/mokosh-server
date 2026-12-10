@@ -1,4 +1,4 @@
--- PMS-791 / MAPPS-461: add updated_at to team_members so role changes are
+-- add updated_at to team_members so role changes are
 -- audit-trackable without delete + re-insert.
 --
 -- The existing shared trigger function is `update_updated_at_column` (see

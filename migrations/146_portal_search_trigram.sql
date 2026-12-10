@@ -1,4 +1,4 @@
--- Post-PMS-729 code-review finding #6: pg_trgm indexes for portal search.
+-- later code-review finding #6: pg_trgm indexes for portal search.
 --
 -- portal_search runs one SELECT per (tickets, invoices, quotes, KB)
 -- section on every keystroke; the finding folded the paired COUNT into

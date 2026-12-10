@@ -7,7 +7,7 @@
 //! capability strings fail-closed at create-time so the DB never
 //! carries garbage that would silently disable a permission check.
 //!
-//! # The effective-permission read path (PMS-985)
+//! # The effective-permission read path
 //!
 //! A contact's effective capability set is the union of
 //! `portal_roles.capabilities` over every `contact_role_assignments`
@@ -45,7 +45,7 @@
 //! from the mokosh workspace. Never grants `companies:*` or
 //! `contacts:create`: those stay staff-only by construction.
 //!
-//! PMS-936 (foundation pass): the following five per-tab granular
+//! (foundation pass): the following five per-tab granular
 //! capabilities land in this migration slice as the highest-value
 //! subset of the full ~26 proposed catalog. The remaining ~21 caps are
 //! deferred to per-tab follow-up tickets and MUST land in NEW
@@ -55,7 +55,7 @@
 //! - `tickets:attach_download` (download attachments on tickets scoped
 //!   to the Company)
 //! - `tickets:request_service` (submit a service-request form; the
-//!   `forms:submit` cap that once overlapped it was retired in PMS-1064
+//!   `forms:submit` cap that once overlapped it was retired in an earlier change
 //!   with the portal router, since the public magic-link form flow is
 //!   the customer-facing submit)
 //! - `tickets:mark_all_read` (bulk-clear notification badges on tickets)
@@ -92,19 +92,19 @@ pub const TICKETS_READ: &str = "tickets:read";
 pub const TICKETS_WRITE: &str = "tickets:write";
 /// Post a public comment on an existing ticket. Cannot post internal notes.
 pub const TICKETS_COMMENT: &str = "tickets:comment";
-/// PMS-936: reopen a resolved or closed ticket so the MSP works on it again.
+/// reopen a resolved or closed ticket so the MSP works on it again.
 /// The server clears `closed_at` / `resolved_at`, flips the status back to
 /// the tenant's default, and appends a public audit note.
 pub const TICKETS_REOPEN: &str = "tickets:reopen";
-/// PMS-936: attach a file (JSON base64 body) to an existing ticket the
+/// attach a file (JSON base64 body) to an existing ticket the
 /// caller's Company owns. Row is stamped with `created_by_contact_id`.
 pub const TICKETS_ATTACH_FILE: &str = "tickets:attach_file";
-/// PMS-937: correct the title or description on a ticket the calling
+/// correct the title or description on a ticket the calling
 /// contact opened themselves. Cannot change status, priority, or
 /// assignee (staff owns those); the route silently strips any
 /// non-editable field from the body.
 pub const TICKETS_EDIT_OWN: &str = "tickets:edit_own";
-/// PMS-937: ask the MSP for formal approval on a ticket (approve
+/// ask the MSP for formal approval on a ticket (approve
 /// out-of-scope work, sign off on a resolution). Inserts a
 /// `ticket_approvals` row with `requested_by_contact_id` set so the
 /// SPA can render the requester as a portal contact rather than an
@@ -115,7 +115,7 @@ pub const TICKETS_REQUEST_APPROVAL: &str = "tickets:request_approval";
 pub const INVOICES_READ: &str = "invoices:read";
 /// Trigger a payment checkout (Stripe / Paddle) for an outstanding invoice.
 pub const INVOICES_PAY: &str = "invoices:pay";
-/// MAPPS-673: pay a chosen amount below `balance_due` instead of the full
+/// pay a chosen amount below `balance_due` instead of the full
 /// balance. Gated separately from [`INVOICES_PAY`] so a Support Contact
 /// role can never mint a partial-payment checkout, and so an operator can
 /// grant "full pay only" without also granting split payments.
@@ -127,11 +127,11 @@ pub const INVOICES_PAY: &str = "invoices:pay";
 /// `balance_due` still needs [`INVOICES_PAY`], which is what a full-pay
 /// caller who does not hold this cap is allowed to send.
 pub const INVOICES_PAY_PARTIAL: &str = "invoices:pay_partial";
-/// PMS-936: download the rendered PDF of an invoice scoped to the
+/// download the rendered PDF of an invoice scoped to the
 /// caller's Company. Gated separately from `invoices:read` so a
 /// role can see invoice totals in the SPA without pulling the PDF.
 pub const INVOICES_DOWNLOAD_PDF: &str = "invoices:download_pdf";
-/// MAPPS-674: save, list, remove and set-default the caller's own
+/// save, list, remove and set-default the caller's own
 /// payment methods (Stripe PaymentMethods today, PayPal Reference
 /// Transactions later). Gated separately from
 /// [`SETTINGS_MANAGE_OWN`] so a role can be granted profile edit
@@ -151,7 +151,7 @@ pub const PAYMENT_METHODS_MANAGE_OWN: &str = "payment_methods:manage_own";
 pub const QUOTES_READ: &str = "quotes:read";
 /// Accept or decline a quote on behalf of the Company.
 pub const QUOTES_ACCEPT: &str = "quotes:accept";
-/// PMS-936: download the rendered PDF of a quote scoped to the caller's
+/// download the rendered PDF of a quote scoped to the caller's
 /// Company. Same rationale as `invoices:download_pdf`.
 pub const QUOTES_DOWNLOAD_PDF: &str = "quotes:download_pdf";
 
@@ -159,7 +159,7 @@ pub const QUOTES_DOWNLOAD_PDF: &str = "quotes:download_pdf";
 pub const CONTRACTS_READ: &str = "contracts:read";
 /// View assets (CIs) scoped to the contact's own Company.
 pub const ASSETS_READ: &str = "assets:read";
-/// PMS-936: file a new ticket linked to a specific asset the caller's
+/// file a new ticket linked to a specific asset the caller's
 /// Company owns. Creates the ticket via the standard ticket-create path
 /// with `asset_id` set and `source = 'portal'`.
 pub const ASSETS_REPORT_ISSUE: &str = "assets:report_issue";
@@ -169,14 +169,14 @@ pub const PROJECTS_READ: &str = "projects:read";
 pub const KB_READ: &str = "kb:read";
 /// Read notifications addressed to the contact.
 pub const NOTIFICATIONS_READ: &str = "notifications:read";
-/// PMS-1084: list the approvals the MSP addressed to the contact
+/// list the approvals the MSP addressed to the contact
 /// (`ticket_approvals.approver_contact_id`) and approve or reject
 /// each once. The other side of [`TICKETS_REQUEST_APPROVAL`], which
 /// is the contact asking; this is the contact answering.
 pub const APPROVALS_DECIDE: &str = "approvals:decide";
 /// Edit own profile + password + MFA + own sessions.
 pub const SETTINGS_MANAGE_OWN: &str = "settings:manage_own";
-/// MAPPS-618 (mokosh-branding prompt 002): edit the caller's own
+/// (mokosh-branding prompt 002): edit the caller's own
 /// Company branding overrides (logo, favicon, background, colors,
 /// display name, support contact block). Scope-checked server-side:
 /// the endpoint derives the target Company from `caller.company_id`,
@@ -235,7 +235,7 @@ pub const ALL_CAPABILITIES: &[&str] = &[
     CONTACTS_MANAGE_SUB_USER,
 ];
 
-/// PMS-1118: the capability set each built-in portal role holds, the
+/// the capability set each built-in portal role holds, the
 /// union every seed migration has produced (171 inserted, 179, 180 and
 /// 197 appended, 199 backfilled). `TenantService::seed_builtin_portal_roles`
 /// binds these for a new tenant, so a tenant created today holds what
@@ -315,7 +315,7 @@ pub const BUILTIN_ROLES: &[(&str, &[&str], &str)] = &[
     ("Read-Only", BUILTIN_READ_ONLY, BUILTIN_READ_ONLY_KEY),
 ];
 
-/// PMS-1187: one area a contact can ask for access to.
+/// one area a contact can ask for access to.
 ///
 /// The AREA is what a customer asks for, and it is deliberately not a
 /// capability: somebody who wants to see their invoices should not have to
@@ -389,7 +389,7 @@ pub const ACCESS_AREAS: &[AccessArea] = &[
         granting_role: "Read-Only",
         granting_role_key: BUILTIN_READ_ONLY_KEY,
     },
-    // MAPPS-780: the Payment Methods page (MAPPS-674) had no area to ask for,
+    // the Payment Methods page had no area to ask for,
     // so a contact without the capability was shown its internal name,
     // `payment_methods:manage_own`, instead of a way to request it. There is
     // no read half to this area: managing their own saved methods is the whole
@@ -426,7 +426,7 @@ pub fn validate_capabilities(caps: &[String]) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// MAPPS-780: every area can actually be granted.
+    /// every area can actually be granted.
     ///
     /// Granting a request assigns `granting_role`, and a request is refused
     /// once `read_capability` is held. If a role did not carry the capability
@@ -523,14 +523,14 @@ mod tests {
         assert!(validate_capabilities(&[]).is_ok());
     }
 
-    /// PMS-1118: the seed migrations are immutable SQL literals, so this
+    /// the seed migrations are immutable SQL literals, so this
     /// canary holds their per-role capability strings and checks two
     /// things: every string is a real capability (a mismatch the other
     /// way renders as an unknown capability in the UI), and the union
     /// each role's migrations produced is exactly the constant the code
     /// seed binds for a new tenant. A migration that appends a
     /// capability without adding it to the constant fails here, which is
-    /// the gap PMS-1118 closed: 179, 180 and 197 had each patched
+    /// the gap an earlier change closed: 179, 180 and 197 had each patched
     /// existing rows while new tenants kept 171's sets.
     #[test]
     fn builtin_roles_match_the_seed_migrations() {
@@ -562,24 +562,24 @@ mod tests {
             "kb:read",
             "notifications:read",
         ];
-        // Migration 179 (PMS-936): appends.
+        // Migration 179: appends.
         let billing_179 = &["invoices:download_pdf", "quotes:download_pdf"];
         let support_179 = &[
             "tickets:reopen",
             "tickets:attach_file",
             "assets:report_issue",
         ];
-        // Migration 180 (PMS-937): appends.
+        // Migration 180: appends.
         let support_180 = &["tickets:edit_own", "tickets:request_approval"];
-        // Migration 197 (PMS-1084): appends.
+        // Migration 197: appends.
         let support_197 = &["approvals:decide"];
-        // Migration 199 (PMS-1118) re-appends the unions above and adds
+        // Migration 199 re-appends the unions above and adds
         // nothing, so it has no entry of its own.
-        // Migration 217 (MAPPS-673): appends `invoices:pay_partial` to
+        // Migration 217: appends `invoices:pay_partial` to
         // Billing Contact so a portal contact holding the built-in role
         // can mint a partial-amount checkout as well as a full one.
         let billing_217 = &["invoices:pay_partial"];
-        // Migration 219 (MAPPS-674): appends `payment_methods:manage_own` to
+        // Migration 219: appends `payment_methods:manage_own` to
         // Billing Contact so a portal contact holding the built-in role can
         // save and remove their own cards (Stripe SetupIntent flow).
         let billing_219 = &["payment_methods:manage_own"];

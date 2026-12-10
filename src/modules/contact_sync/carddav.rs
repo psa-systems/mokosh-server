@@ -1,4 +1,4 @@
-//! PMS-1341: the CardDAV half of contact sync, for iCloud.
+//! the CardDAV half of contact sync, for iCloud.
 //!
 //! Apple publishes no OAuth scope for contacts, so an iCloud connection is an
 //! Apple ID and an app-specific password over CardDAV (RFC 6352) against
@@ -7,7 +7,7 @@
 //! this module exists at all; what comes OUT of it is the same
 //! [`SourceContact`](super::provider::SourceContact) every other source
 //! produces, because a CardDAV payload is vCard and the vCard reader is already
-//! the one canonical parser (PMS-1288).
+//! the one canonical parser.
 //!
 //! # The shape of the protocol, and what this reads of it
 //!
@@ -33,7 +33,7 @@
 //! helpers. That split is what makes this testable without Apple: the fixtures
 //! in `tests/fixtures/carddav/` are real-shaped `multistatus` bodies, and the
 //! parser tests below read them directly. It is the same bargain the S3 provider
-//! made with its SigV4 signer (PMS-958), for the same reason: a protocol
+//! made with its SigV4 signer, for the same reason: a protocol
 //! implementation nobody can test offline is one nobody changes with confidence.
 //!
 //! # What this refuses to guess
@@ -41,8 +41,8 @@
 //! A 401 is reported as its own thing, because it is the one failure an admin can
 //! act on: an app-specific password is revoked from the Apple ID's own settings
 //! page and Apple gives no warning here, so "the password was rejected" and "the
-//! server is unreachable" must not arrive as the same message (PMS-1341's
-//! acceptance criterion, and the shape PMS-1181 settled for a payment gateway).
+//! server is unreachable" must not arrive as the same message (an earlier change's
+//! acceptance criterion, and the shape an earlier change settled for a payment gateway).
 
 use std::collections::BTreeMap;
 
@@ -128,7 +128,7 @@ pub fn parse_multistatus(xml: &str) -> SourceResult<MultiStatus> {
     let mut path: Vec<String> = Vec::new();
     let mut text = String::new();
     let mut in_resource_type = false;
-    // PMS-1341: an empty result is the dangerous answer here, so the parser has
+    // an empty result is the dangerous answer here, so the parser has
     // to know it read a whole `multistatus` and not merely reach the end of
     // something. `changes_since` reports a full read as the WHOLE address book
     // (`lists_everything`), and the sync engine treats a linked contact absent
@@ -446,11 +446,11 @@ impl CardDavClient {
             return Err(SourceError::Unauthorized);
         }
         // 429 by number rather than `StatusCode::TOO_MANY_REQUESTS`, the way
-        // `google::request` spells it: `check-rate-limit-helper` (PMS-773) fails
+        // `google::request` spells it: `check-rate-limit-helper` fails
         // any file under `src/` that names that constant, because its job is to
         // stop a second hand-rolled 429 RESPONSE, and what this reads is
         // somebody else's status code. Do not tidy it back into the constant.
-        // PMS-1663 finding: `is_server_error()` used to map every 5xx
+        // `is_server_error()` used to map every 5xx
         // (500, 502, 504, 508, ...) to `Throttled`, so a genuine server
         // fault read as "rate limited, retry later" and never surfaced
         // as a hard failure. Narrow to the retry-after codes the DAV
@@ -595,7 +595,7 @@ impl CardDavClient {
         if status == reqwest::StatusCode::UNAUTHORIZED {
             return Err(SourceError::Unauthorized);
         }
-        // PMS-1663 finding: narrow Throttled to 429 + 503 (same reason
+        // narrow Throttled to 429 + 503 (same reason
         // the `dav` fn above states).
         if status.as_u16() == 429 || status.as_u16() == 503 {
             return Err(SourceError::Throttled);

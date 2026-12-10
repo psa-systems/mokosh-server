@@ -1,4 +1,4 @@
-//! PMS-1128: staff discussion on a knowledge base article.
+//! staff discussion on a knowledge base article.
 //!
 //! - a technician opens a thread, an admin replies, the tree comes back two
 //!   deep and oldest first, with names and never bare ids
@@ -11,7 +11,7 @@
 //!   edited or resolved again, and its replies survive
 //! - an anchored root records the article's current version, is stored and
 //!   returned byte-identical, and a malformed anchor is 422 naming the
-//!   field (PMS-1130)
+//!   field
 //! - a contact holding `kb:read` on a published public article gets 401 on
 //!   every comment route: there is no customer-visible comment
 
@@ -494,7 +494,7 @@ async fn a_contact_never_sees_a_comment(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-1129: @mentions notify once
+// @mentions notify once
 // ============================================================================
 
 async fn mention_rows(
@@ -708,7 +708,7 @@ async fn no_mention_no_row_and_an_inactive_user_is_not_named(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-1130: the anchor's shape
+// the anchor's shape
 // ============================================================================
 
 /// A full selector round-trips as given; each shape rule answers 422 naming
@@ -739,7 +739,7 @@ async fn an_anchor_is_kept_as_given_and_a_malformed_one_names_its_field(pool: Pg
     assert_eq!(created["anchor"], full, "stored and returned as given");
     assert_eq!(created["anchor_version"].as_i64(), Some(1));
 
-    // PMS-924: every string in a JSON body is trimmed before any handler
+    // every string in a JSON body is trimmed before any handler
     // sees it, so context that is only whitespace arrives empty and a quote
     // loses its edge whitespace. Pinned so the client's resolver is written
     // against what the server actually keeps.

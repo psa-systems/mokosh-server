@@ -1,4 +1,4 @@
-//! Integration tests for the projects + tasks module (PMS-51).
+//! Integration tests for the projects + tasks module.
 //!
 //! Covers the full delivery flow the story calls for: project CRUD with
 //! budget-vs-actual, ordered phases, hierarchical tasks with per-tenant
@@ -103,7 +103,7 @@ async fn project_phase_task_dependency_flow(pool: PgPool) {
     assert!(created.status().is_success(), "create project should 2xx");
     let project: serde_json::Value = created.json().await.expect("project JSON");
     let project_id = project["id"].as_str().expect("project id").to_string();
-    // Owning company name is resolved via the LEFT join (PMS-335), so a
+    // Owning company name is resolved via the LEFT join, so a
     // consumer can render the client without a second lookup.
     assert_eq!(
         project["company_name"].as_str(),
@@ -132,7 +132,7 @@ async fn project_phase_task_dependency_flow(pool: PgPool) {
         .iter()
         .find(|p| p["id"].as_str() == Some(project_id.as_str()))
         .expect("project appears in the filtered list");
-    // The list query resolves company_name too (PMS-335), so the list view
+    // The list query resolves company_name too, so the list view
     // can show a Company column.
     assert_eq!(
         listed_project["company_name"].as_str(),
@@ -198,7 +198,7 @@ async fn project_phase_task_dependency_flow(pool: PgPool) {
         0.0,
         "no time -> 0 actual hours"
     );
-    // PMS-1481: the status label and its is_completed flag ride along, so the
+    // the status label and its is_completed flag ride along, so the
     // SPA no longer pairs status_id against a separate `/task-statuses` fetch.
     assert!(
         parent["status_name"].as_str().is_some(),
@@ -300,7 +300,7 @@ async fn project_phase_task_dependency_flow(pool: PgPool) {
     );
 }
 
-// PMS-361: the create form exposes the same status/date/manager fields the
+// the create form exposes the same status/date/manager fields the
 // edit form does, so a project can be born "active" (and with a manager and
 // dates) in one submission instead of create-then-edit. Prove every such
 // field set on POST /projects round-trips into the row and back out on read.
@@ -354,7 +354,7 @@ async fn create_accepts_status_dates_and_manager(pool: PgPool) {
         created["project_manager_id"].as_str(),
         Some(admin_id.to_string().as_str())
     );
-    // PMS-1481: manager name rides along on every read.
+    // manager name rides along on every read.
     assert_eq!(created["project_manager_name"].as_str(), Some("Test Admin"));
     assert_eq!(created["start_date"].as_str(), Some("2026-01-05"));
     assert_eq!(created["target_end_date"].as_str(), Some("2026-06-30"));
@@ -385,13 +385,13 @@ async fn create_accepts_status_dates_and_manager(pool: PgPool) {
     assert!(unassigned["project_manager_name"].is_null());
 }
 
-// AC5, as rewritten by PMS-944: a time entry linked to a task or project rolls
+// AC5, as rewritten by an earlier change: a time entry linked to a task or project rolls
 // into actual hours and amount as soon as it is logged. It used to pin the
-// opposite ("and not before"), because PMS-144 made approval the gate on
+// opposite ("and not before"), because an earlier change made approval the gate on
 // everything. With approval confined to timesheets, a tenant with the flag off
 // never reaches 'approved', so the old rule would have shown every project on
 // such a tenant running at zero actuals for ever.
-/// PMS-1481 - a task carries both status display name and assignee name on
+/// a task carries both status display name and assignee name on
 /// list + get so the SPA renders a row without secondary lookups.
 #[mokosh_test]
 async fn task_response_resolves_status_and_assignee_names(pool: PgPool) {
@@ -547,7 +547,7 @@ async fn logged_time_rolls_into_actuals(pool: PgPool) {
 
     // Approval still exists for the timesheet, and running it must leave the
     // actuals exactly where they were: it is no longer what makes time count.
-    // Submit the week first (PMS-183: entries start as draft and must be
+    // Submit the week first (entries start as draft and must be
     // submitted before a manager can approve them).
     let submit = post(
         &app,
@@ -596,9 +596,9 @@ async fn logged_time_rolls_into_actuals(pool: PgPool) {
     );
 }
 
-/// PMS-329, narrowed by PMS-944: a task exposes `logged_hours` next to
-/// `actual_hours`, and both now count every non-rejected entry. PMS-329 had
-/// `actual_hours` count approved time only, which is the rule PMS-944 removed;
+/// An earlier change, narrowed by an earlier change: a task exposes `logged_hours` next to
+/// `actual_hours`, and both now count every non-rejected entry. An earlier change had
+/// `actual_hours` count approved time only, which is the rule an earlier change removed;
 /// what is left of the distinction is that rejecting still drops an entry from
 /// both. The approval transitions are driven directly in SQL so the test pins
 /// the rollup SELECT, not the timesheet state machine.
@@ -762,7 +762,7 @@ async fn projects_routes_require_auth_and_never_501(pool: PgPool) {
     }
 }
 
-/// PMS-184: editing a task and a project each write an in-transaction audit
+/// editing a task and a project each write an in-transaction audit
 /// row (entity_type + entity_id + the changed columns), which the per-record
 /// history endpoint then surfaces. Asserted directly against `audit_log` so
 /// this stays independent of the history-read endpoint (delivered separately).
@@ -857,7 +857,7 @@ async fn task_and_project_edits_write_audit_rows(pool: PgPool) {
     );
 }
 
-/// PMS-318: creating a task writes a `create` audit row in the same tx as the
+/// creating a task writes a `create` audit row in the same tx as the
 /// INSERT, so the task's change-history pane surfaces the create event. The
 /// row is entity-scoped, has no `before` snapshot, captures the inserted row
 /// in `after`, and records the creating user as actor.
@@ -918,7 +918,7 @@ async fn create_task_writes_create_audit_row(pool: PgPool) {
     assert_eq!(user_id, Some(admin_id), "actor is the creating user");
 }
 
-/// PMS-318 AC3: the create audit row shares the task INSERT's transaction.
+/// the create audit row shares the task INSERT's transaction.
 /// Forcing the audit write to fail strictly after the INSERT (here a ctx whose
 /// `user_id` violates the `audit_log -> users` FK) rolls the whole transaction
 /// back, so neither the task nor an audit row survives.
@@ -1005,7 +1005,7 @@ async fn create_task_audit_failure_rolls_back_the_task(pool: PgPool) {
     assert_eq!(audit_count, 0, "no create audit row survives the rollback");
 }
 
-/// PMS-399: a cancelled project rejects task and phase creation with 409, the
+/// a cancelled project rejects task and phase creation with 409, the
 /// status check runs before any insert, and a missing project is 404. An active
 /// project still accepts both children (the guard scopes strictly to the
 /// create/attach paths and never blocks an open project).
@@ -1132,7 +1132,7 @@ async fn cancelled_project_rejects_task_and_phase_creation(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-322: project_types lookup table + CRUD.
+// project_types lookup table + CRUD.
 // ============================================================================
 
 /// The migration seeds client/internal as system defaults; the lookup has full
@@ -1327,7 +1327,7 @@ async fn project_type_new_default_clears_prior(pool: PgPool) {
     assert_eq!(defaults[0]["name"].as_str(), Some("managed-services"));
 }
 
-/// PMS-323: the partial unique index `idx_project_types_one_default` makes a
+/// the partial unique index `idx_project_types_one_default` makes a
 /// second `is_default = true` row in the same tenant impossible at the DB
 /// layer, independent of the service guard. The default tenant already has the
 /// seeded `client` row as default, so a direct insert of a second default
@@ -1423,7 +1423,7 @@ async fn project_type_duplicate_name_conflicts(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-324: project create/edit input validation.
+// project create/edit input validation.
 //
 // Reproduces the "Budget Hours request failed" 422 (the client posts budgets
 // as JSON numbers, which the server's Decimal field rejected) and pins the
@@ -1580,7 +1580,7 @@ async fn project_input_validation(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-316: oversized-budget rejection + company display-text safety.
+// oversized-budget rejection + company display-text safety.
 //
 // The budget fields back onto DECIMAL(12, 2) (amount) and DECIMAL(10, 2)
 // (hours). Before the budget range check, an extreme value reached Postgres
@@ -1696,7 +1696,7 @@ async fn project_oversized_budget_and_safe_company_id(pool: PgPool) {
     );
 }
 
-/// PMS-894: tenant-wide project totals in one request.
+/// tenant-wide project totals in one request.
 ///
 /// The SPA's project list computed its Active / On hold / Completed cards and
 /// its budget sum from the rows it had fetched, so past the server's default
@@ -1787,10 +1787,10 @@ async fn project_summary_totals_the_tenant_not_a_page(pool: PgPool) {
     );
 }
 
-/// PMS-895: `?q=` matches the project name, and the count agrees with the page.
+/// `?q=` matches the project name, and the count agrees with the page.
 ///
 /// The SPA's project list searched names in the browser. Paging it server-side
-/// (MAPPS-546) without this would have left the search box filtering whichever
+/// without this would have left the search box filtering whichever
 /// page happened to be loaded and presenting that as the whole answer - the
 /// failure mode that is worse than no filter, because the control appears to
 /// work.
@@ -1875,7 +1875,7 @@ async fn put(
         .expect("send PUT")
 }
 
-/// PMS-1679: `start_date`, `target_end_date`, `budget_hours` and
+/// `start_date`, `target_end_date`, `budget_hours` and
 /// `budget_amount` were single options written as `COALESCE($n, col)`, so the
 /// edit modal's `null` for a blanked field was read as "unchanged" and the
 /// value stayed. Absent must keep, null must clear, a value must set.
@@ -1971,7 +1971,7 @@ async fn a_project_update_clears_a_blanked_date_or_budget(pool: PgPool) {
     );
 }
 
-/// PMS-1679: the same for a task's `start_date` and `due_date`.
+/// the same for a task's `start_date` and `due_date`.
 #[mokosh_test]
 async fn a_task_update_clears_a_blanked_date(pool: PgPool) {
     let (_admin_id, email, pw) = common::seed_admin(&pool).await;

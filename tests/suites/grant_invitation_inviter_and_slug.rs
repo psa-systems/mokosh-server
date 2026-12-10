@@ -1,4 +1,4 @@
-//! PMS-1499: `InvitationMetadata` carries the inviter display name,
+//! `InvitationMetadata` carries the inviter display name,
 //! and every `InvitationResponse` shape carries the granted tenant's
 //! slug. Both are resolved server-side with one join each; a lookup
 //! that cannot find the inviter / tenant row leaves the field `None`.
@@ -77,7 +77,7 @@ async fn insert_invitation(
 
 #[mokosh_test]
 async fn by_token_response_carries_inviter_name_when_user_resolves(pool: PgPool) {
-    let tenant_id = seed_tenant_with_slug(&pool, "acme-pms1499", "Acme PMS-1499").await;
+    let tenant_id = seed_tenant_with_slug(&pool, "acme-tkt1499", "Acme an earlier change").await;
     let inviter_bunyip = Uuid::new_v4();
     seed_bunyip_user(
         &pool,
@@ -99,7 +99,7 @@ async fn by_token_response_carries_inviter_name_when_user_resolves(pool: PgPool)
         .expect("by-token GET");
     assert_eq!(resp.status(), reqwest::StatusCode::OK);
     let body: Value = resp.json().await.expect("body");
-    assert_eq!(body["mokosh_account_slug"].as_str(), Some("acme-pms1499"));
+    assert_eq!(body["mokosh_account_slug"].as_str(), Some("acme-tkt1499"));
     assert_eq!(body["inviter_name"].as_str(), Some("Alice Carter"));
 }
 
@@ -143,7 +143,7 @@ async fn owner_outbox_rows_carry_tenant_slug(pool: PgPool) {
         .await
         .expect("admin tenant slug");
     // Insert an invitation row by hand (bypasses the directory stub).
-    insert_invitation(&pool, admin_tenant, admin_bunyip, "pms1499@example.com").await;
+    insert_invitation(&pool, admin_tenant, admin_bunyip, "tkt1499@example.com").await;
 
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &admin_email, &admin_pw).await;
@@ -164,7 +164,7 @@ async fn owner_outbox_rows_carry_tenant_slug(pool: PgPool) {
     assert_eq!(
         rows[0]["tenant_slug"].as_str(),
         Some(slug.as_str()),
-        "owner outbox row must carry tenant_slug per PMS-1499"
+        "owner outbox row must carry tenant_slug per an earlier change"
     );
 }
 
@@ -179,7 +179,7 @@ async fn create_response_carries_tenant_slug(pool: PgPool) {
         .post(app.url("/api/v1/grants/invitations"))
         .bearer_auth(&token)
         .json(&json!({
-            "invitee_email": "pms1499-create@example.com",
+            "invitee_email": "tkt1499-create@example.com",
             "role": "admin",
         }))
         .send()
@@ -189,6 +189,6 @@ async fn create_response_carries_tenant_slug(pool: PgPool) {
     let body: Value = resp.json().await.expect("body");
     assert!(
         body["tenant_slug"].as_str().is_some(),
-        "create response must carry tenant_slug per PMS-1499: {body}"
+        "create response must carry tenant_slug per an earlier change: {body}"
     );
 }

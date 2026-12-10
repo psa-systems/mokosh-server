@@ -1,4 +1,4 @@
-//! MAPPS-1100 Phases A + B, plus delegation: the writer for the Bills
+//! An earlier change Phases A + B, plus delegation: the writer for the Bills
 //! and Expenses subsystem.
 //!
 //! Phase A shipped the leaf lookups (`vendors`, `expense_categories`).
@@ -6,9 +6,9 @@
 //! bills (`draft -> approved -> paid`, `void`) and expenses
 //! (`draft -> submitted -> approved -> reimbursed`, `rejected`), each
 //! atomic with its lines in one transaction. Delegation to Xero /
-//! QuickBooks has since shipped on both sides: bills (MAPPS-1155) and
-//! reimbursed expense claims (PMS-1541), both on the OAuth + webhook
-//! infrastructure MAPPS-1099 shipped.
+//! QuickBooks has since shipped on both sides: bills and
+//! reimbursed expense claims, both on the OAuth + webhook
+//! infrastructure an earlier change shipped.
 //!
 //! Every mutation runs inside `begin_with_tenant` and writes an
 //! `audit_log` row in the same transaction, matching the billing
@@ -106,7 +106,7 @@ impl From<ExpenseCategory> for ExpenseCategoryResponse {
 #[derive(Clone)]
 pub struct ExpensesService {
     db: Database,
-    /// MAPPS-1155: the dispatcher that raises a bill in the provider a
+    /// the dispatcher that raises a bill in the provider a
     /// tenant delegated Bills and expenses to. `None` on every test
     /// harness and QA seeder, so a build that does not opt in keeps the
     /// local path byte for byte; wired on the serving instance after
@@ -123,7 +123,7 @@ impl ExpensesService {
         }
     }
 
-    /// Opt this instance into delegated bills (MAPPS-1155).
+    /// Opt this instance into delegated bills.
     ///
     /// The same shape `BillingService::with_invoice_dispatch` uses, for
     /// the same reason: an instance built without it runs the local path
@@ -494,12 +494,12 @@ impl ExpensesService {
     // match its line set exactly.
 
     /// Bills for this tenant, narrowed by status and by free text
-    /// (PMS-1539).
+    ///.
     ///
     /// The count uses the same predicate as the page, so `total`
     /// describes the filtered set: a count over every bill beside a
     /// filtered page would page an operator into empty pages and
-    /// misreport how many matched, which is why MAPPS-1167 could not do
+    /// misreport how many matched, which is why an earlier change could not do
     /// this client-side.
     ///
     /// `q` matches the bill's own number and the vendor's name. The
@@ -683,10 +683,10 @@ impl ExpensesService {
         let totals = BillTotals::from_lines(&request.lines);
         let id = Uuid::new_v4();
 
-        // MAPPS-1155: when the tenant has delegated Bills and expenses, the
+        // when the tenant has delegated Bills and expenses, the
         // provider holds the bill, and it is raised there BEFORE anything
         // local is written, so a provider that refuses leaves no row
-        // behind. Outside the transaction for the reason MAPPS-1134 put
+        // behind. Outside the transaction for the reason an earlier change put
         // the invoice push outside its own: an HTTP round trip inside a
         // write transaction holds its locks for the length of somebody
         // else's outage.
@@ -772,7 +772,7 @@ impl ExpensesService {
         .bind(totals.tax_minor)
         .bind(totals.total_minor)
         .bind(request.notes.as_deref())
-        // MAPPS-1155: NULL on the local path, which is every row on a
+        // NULL on the local path, which is every row on a
         // deployment that has not delegated. The pair records who holds
         // the bill of record, and the local row keeps every other column
         // it already had: nothing about the Mokosh bill changes because a
@@ -880,7 +880,7 @@ impl ExpensesService {
         Ok(after)
     }
 
-    /// Record one payment the MSP made against a bill (PMS-1536).
+    /// Record one payment the MSP made against a bill.
     ///
     /// The four refusals, each for its own reason:
     ///
@@ -997,7 +997,7 @@ impl ExpensesService {
     }
 
     /// The delegated bill one provider id names, for the webhook receiver
-    /// (PMS-1543).
+    ///.
     ///
     /// The bill half of `BillingService::delegated_invoice`, and keyed the
     /// same way: tenant, provider and the provider's own id. Returns the
@@ -1025,7 +1025,7 @@ impl ExpensesService {
     }
 
     /// Record what the provider says it has paid against a delegated bill
-    /// (PMS-1543).
+    ///.
     ///
     /// Reconciles rather than appends: the caller passes the provider's
     /// RUNNING total, and this writes the difference against what Mokosh
@@ -1117,11 +1117,11 @@ impl ExpensesService {
     }
 
     /// Record a payment an operator is making, and tell the provider when
-    /// it holds the bill (PMS-1545).
+    /// it holds the bill.
     ///
     /// The outer half of [`Self::record_bill_payment`], which stays the
     /// one writer and is deliberately NOT the thing that pushes. The
-    /// inbound receiver calls the inner method (PMS-1543), so a payment
+    /// inbound receiver calls the inner method, so a payment
     /// that arrived FROM a provider can never be pushed back to it: the
     /// loop is prevented by which method each caller holds rather than by
     /// a flag somebody has to set correctly. A test asserts the inner one
@@ -1153,7 +1153,7 @@ impl ExpensesService {
                     bill.external_bill_id.as_deref(),
                 ) {
                     (Some(provider), Some(external_id)) => {
-                        // PMS-1662 F17: a provider string the current
+                        // a provider string the current
                         // build does not know used to silently fall
                         // through to the local path, so a bill issued
                         // through a provider that was later removed from
@@ -1201,7 +1201,7 @@ impl ExpensesService {
         };
 
         // The provider's own payment id goes in the note rather than a
-        // column of its own. PMS-1543 reconciles against the provider's
+        // column of its own. An earlier change reconciles against the provider's
         // running total, so nothing keys on this id; what it is for is a
         // human holding two ledgers, and a migration for a value only a
         // person reads is a column every consumer then has to learn.
@@ -1263,11 +1263,11 @@ impl ExpensesService {
     // `draft -> submitted -> approved -> reimbursed`, with `rejected`
     // as a terminal off-ramp from `submitted`. `reimbursed` is terminal
     // and immutable: a correction is a reversing expense per the
-    // MAPPS-1100 scoping, mirroring the invoice amendment pattern in
-    // PMS-1334.
+    // scoping, mirroring the invoice amendment pattern in
+    // An earlier change.
 
     /// Claims for this tenant, or for one submitter within it
-    /// (PMS-1535).
+    ///.
     ///
     /// `submitter` is `None` for a caller who may see everyone's claims
     /// and `Some(user_id)` for everyone else. The filter is a parameter
@@ -1275,12 +1275,12 @@ impl ExpensesService {
     /// agree: a total over every claim beside a page of one person's
     /// would page a technician through claims they cannot read.
     /// Claims for this tenant or for one submitter, narrowed by status and
-    /// by free text (PMS-1539).
+    /// by free text.
     ///
     /// `q` matches the claim's notes and its lines' descriptions, because
     /// a claim has no number of its own: what somebody remembers is what
     /// it was for, and that is written on the lines. The submitter scope
-    /// from PMS-1535 applies first, so a filter can only narrow what that
+    /// from an earlier change applies first, so a filter can only narrow what that
     /// caller could already see.
     // SPEC-14.76: submitter scope, status and q narrowing; the count shares the predicate.
     pub async fn list_expenses(
@@ -1568,14 +1568,14 @@ impl ExpensesService {
     /// refuses every outbound move from it.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id, expense_id = %id))]
     /// Mark a claim paid back, and record it in the provider when the
-    /// tenant delegated Bills and expenses (PMS-1541).
+    /// tenant delegated Bills and expenses.
     ///
     /// The push happens here and not on create, because a claim becomes
     /// the MSP's money LEAVING when it is paid back: a draft or submitted
     /// claim is an internal document the provider has no business holding,
     /// and a rejected one must never reach the ledger at all.
     ///
-    /// Before the write transaction, for the reason MAPPS-1134 put the
+    /// Before the write transaction, for the reason an earlier change put the
     /// invoice push outside its own: a provider that refuses leaves the
     /// claim `approved`, which is the state somebody can retry from, and
     /// an HTTP round trip inside a write transaction holds its locks for
@@ -1599,7 +1599,7 @@ impl ExpensesService {
                 // lock free with the status unchanged, or (once
                 // `transition_expense` has taken it and committed) finds
                 // the status no longer `approved` and refuses before ever
-                // reaching the external call (PMS-1547). Committing right
+                // reaching the external call. Committing right
                 // away, rather than holding this lock across the wire call
                 // below, is what keeps that call off the row lock.
                 let mut lock_tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -1656,7 +1656,7 @@ impl ExpensesService {
     /// `transition_expense`'s own check and by `reimburse_expense`'s
     /// earlier pre-check, so the two cannot drift and so a lock taken here
     /// is what a concurrent caller's own call to this helper blocks on
-    /// (PMS-1547), not a plain unlocked read that could still see the
+    ///, not a plain unlocked read that could still see the
     /// pre-transition status.
     // SPEC-14.79, SPEC-14.80: row lock and the 409 refusal for a disallowed source status.
     async fn lock_and_assert_status(
@@ -1684,7 +1684,7 @@ impl ExpensesService {
             // Checked before `allowed_from` because it holds for every
             // target, including one a future transition might allow. The
             // wording comes from the shared function so this branch and
-            // the generic one cannot drift (PMS-1538).
+            // the generic one cannot drift.
             return Err(AppError::Conflict(expense_transition_refusal(
                 &before.status,
                 to,
@@ -1747,7 +1747,7 @@ impl ExpensesService {
         .bind(approver_val)
         .bind(approved_at)
         .bind(reimbursed_at)
-        // PMS-1541: COALESCE rather than a plain assignment, so the four
+        // COALESCE rather than a plain assignment, so the four
         // transitions that are not a reimbursement cannot blank a pair
         // somebody else wrote. NULL on every local path, which is every
         // claim on a deployment that has not delegated.
@@ -1802,7 +1802,7 @@ pub struct BillLineInput {
     pub description: String,
     /// Quantity in hundredths, matching the schema and the invoice-line
     /// convention (so 1.25 = 125). A non-positive quantity is degenerate
-    /// (PMS-1550).
+    ///.
     #[validate(range(min = 1))]
     pub quantity_hundredths: i64,
     #[validate(range(min = 0))]
@@ -1845,7 +1845,7 @@ pub struct ExpenseLineInput {
 }
 
 /// What a provider says it has paid against one delegated bill
-/// (PMS-1543).
+///.
 ///
 /// A named value rather than four parameters: the running total and the id
 /// it belongs to have to travel together, and a caller passing them
@@ -1860,7 +1860,7 @@ pub struct ExternalBillPaymentReport<'a> {
     pub paid_on: NaiveDate,
 }
 
-/// The three figures the webhook receiver reconciles against (PMS-1543).
+/// The three figures the webhook receiver reconciles against.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct DelegatedBillRow {
     pub id: Uuid,
@@ -1870,7 +1870,7 @@ pub struct DelegatedBillRow {
     pub currency: String,
 }
 
-/// `POST /bills/{id}/payments` (PMS-1536).
+/// `POST /bills/{id}/payments`.
 // SPEC-14.70: payment_method 1..=20 characters here, closed set in the service.
 #[derive(Debug, Clone, Deserialize, Serialize, Validate)]
 pub struct RecordBillPaymentRequest {
@@ -1915,9 +1915,9 @@ pub struct ExpenseWithLines {
     pub lines: Vec<ExpenseLine>,
 }
 
-/// Why a bill cannot make this move, and what to do instead (PMS-1538).
+/// Why a bill cannot make this move, and what to do instead.
 ///
-/// PMS-977's rule for every refusal on this surface: "cannot be moved"
+/// An earlier change's rule for every refusal on this surface: "cannot be moved"
 /// leaves the operator holding a document and no next step. The sibling
 /// invoice-amendment path distinguishes its terminal states the same way,
 /// and the `reimbursed` branch in `transition_expense` already did.
@@ -1948,7 +1948,7 @@ fn bill_transition_refusal(from: &str, to: &str) -> String {
     }
 }
 
-/// Why a claim cannot make this move, and what to do instead (PMS-1538).
+/// Why a claim cannot make this move, and what to do instead.
 ///
 /// Each arm names the step that is missing rather than the step that
 /// failed, because the caller is holding a claim and wants to know what to
@@ -1988,7 +1988,7 @@ fn expense_transition_refusal(from: &str, to: &str) -> String {
 }
 
 /// A `%q%` pattern for an ILIKE, or `None` when nothing was typed
-/// (PMS-1539).
+///.
 ///
 /// Blank and whitespace-only collapse to `None` rather than to `%%`: a
 /// `q=` left on the URL by a cleared search box would otherwise be a
@@ -2018,7 +2018,7 @@ const BILL_PAYMENT_METHODS: [&str; 7] = [
 ];
 
 /// The ONE writer of `bills.paid_minor` and of `bills.status` on the paid
-/// edge (PMS-1536, the rule PMS-953 states for invoices).
+/// edge (the rule an earlier change states for invoices).
 ///
 /// Derives both from the payment rows rather than adjusting a counter: a
 /// running total nudged by each caller drifts the first time one of them
@@ -2233,7 +2233,7 @@ async fn insert_expense_lines(
 mod tests {
     use super::{bill_transition_refusal, expense_transition_refusal};
 
-    /// Every refusal names a next step, which is what PMS-977 asks of this
+    /// Every refusal names a next step, which is what an earlier change asks of this
     /// surface: a message that only says "cannot" leaves the operator
     /// holding a document and nothing to press.
     ///
@@ -2308,7 +2308,7 @@ mod tests {
         assert!(message.contains("Approve it first"), "{message}");
     }
 
-    /// A reimbursed claim keeps the wording it already had (PMS-1538's
+    /// A reimbursed claim keeps the wording it already had (an earlier change's
     /// third criterion), and now keeps it from one place.
     #[test]
     fn the_reimbursed_message_is_unchanged_and_shared() {

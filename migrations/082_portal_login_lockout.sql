@@ -1,4 +1,4 @@
--- PMS-501: persistent portal-login brute-force defence.
+-- persistent portal-login brute-force defence.
 --
 -- The portal login path (`POST /api/v1/portal/auth/login`) had no
 -- failed-attempt accounting, so an attacker could grind unlimited

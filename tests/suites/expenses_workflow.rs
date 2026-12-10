@@ -1,11 +1,11 @@
-//! MAPPS-1100 Phase B workflow test: create vendor -> create bill ->
+//! An earlier change Phase B workflow test: create vendor -> create bill ->
 //! approve bill -> create expense -> submit -> approve -> reimburse
 //! (immutable thereafter).
 //!
 //! Pins the lifecycle every leaf in the subsystem has to carry: an
 //! `approved` bill cannot be re-approved, a `rejected` expense cannot
 //! be reimbursed, and a `reimbursed` expense refuses every further
-//! transition (per the MAPPS-1100 scoping that reimbursement is
+//! transition (per the scoping that reimbursement is
 //! terminal and a correction is a reversing expense).
 
 use crate::common;
@@ -140,7 +140,7 @@ async fn vendor_bill_expense_reimburse_workflow(pool: PgPool) {
     let reapprove_msg = conflict_message(reapprove);
     assert!(
         reapprove_msg.contains("already") && reapprove_msg.contains("approved"),
-        "PMS-1538: re-approving a bill must name the specific state, not a bare \
+        "re-approving a bill must name the specific state, not a bare \
          from/to message: {reapprove_msg:?}"
     );
 
@@ -152,15 +152,15 @@ async fn vendor_bill_expense_reimburse_workflow(pool: PgPool) {
     assert_eq!(voided.status, "void");
 
     // Void a void bill: refuses with a remedy (raise a new bill), not a
-    // bare "cannot move from void to void." (PMS-1538).
+    // bare "cannot move from void to void.".
     let revoid_msg = conflict_message(svc.void_bill(tenant, bill.bill.id, &ctx()).await);
     assert!(
         revoid_msg.contains("void") && revoid_msg.to_ascii_lowercase().contains("new bill"),
-        "PMS-1538: voiding an already-void bill must say to raise a new bill: {revoid_msg:?}"
+        "voiding an already-void bill must say to raise a new bill: {revoid_msg:?}"
     );
 
     // A paid bill refuses to move with a credit/adjustment remedy, not a
-    // bare from/to message (PMS-1538). `paid` is not yet reachable through
+    // bare from/to message. `paid` is not yet reachable through
     // any service transition, so the status is set directly for this check.
     sqlx::query("UPDATE bills SET status = 'paid' WHERE id = $1")
         .bind(bill.bill.id)
@@ -170,7 +170,7 @@ async fn vendor_bill_expense_reimburse_workflow(pool: PgPool) {
     let paid_msg = conflict_message(svc.void_bill(tenant, bill.bill.id, &ctx()).await);
     assert!(
         paid_msg.contains("paid") && paid_msg.to_ascii_lowercase().contains("credit"),
-        "PMS-1538: moving a paid bill must name the paid state and a credit/adjustment \
+        "moving a paid bill must name the paid state and a credit/adjustment \
          remedy: {paid_msg:?}"
     );
 
@@ -192,7 +192,7 @@ async fn vendor_bill_expense_reimburse_workflow(pool: PgPool) {
     assert_eq!(submitted.status, "submitted");
 
     // Reimburse before approve is a conflict, and the refusal names the
-    // step that is missing rather than reciting both states (PMS-1538).
+    // step that is missing rather than reciting both states.
     // This pair had fallen through to "no remedy is defined yet", and it is
     // the one somebody actually hits: finance opens a submitted claim and
     // tries to pay it back before anybody approved it.
@@ -202,7 +202,7 @@ async fn vendor_bill_expense_reimburse_workflow(pool: PgPool) {
     );
     assert!(
         too_early_msg.contains("Approve it first"),
-        "PMS-1538: the refusal names the next step: {too_early_msg:?}"
+        "the refusal names the next step: {too_early_msg:?}"
     );
     assert!(
         !too_early_msg.starts_with("Cannot move"),
@@ -274,7 +274,7 @@ async fn rejected_expense_cannot_be_reimbursed(pool: PgPool) {
     );
     assert!(
         reimburse_msg.contains("rejected") && reimburse_msg.to_ascii_lowercase().contains("new"),
-        "PMS-1538: a rejected expense cannot be reimbursed, and the refusal must say to \
+        "a rejected expense cannot be reimbursed, and the refusal must say to \
          file a new expense: {reimburse_msg:?}"
     );
 }
@@ -292,14 +292,14 @@ async fn draft_expense_cannot_be_approved(pool: PgPool) {
     assert_eq!(expense.expense.status, "draft");
 
     // Approving a draft that has not been submitted refuses with a
-    // "submit it first" remedy, not a bare from/to message (PMS-1538).
+    // "submit it first" remedy, not a bare from/to message.
     let msg = conflict_message(
         svc.approve_expense(tenant, expense.expense.id, admin_id, &ctx())
             .await,
     );
     assert!(
         msg.to_ascii_lowercase().contains("submit"),
-        "PMS-1538: approving an unsubmitted expense must say to submit it first: {msg:?}"
+        "approving an unsubmitted expense must say to submit it first: {msg:?}"
     );
 }
 

@@ -1,4 +1,4 @@
-//! PMS-1310: the integrations framework, through the API.
+//! the integrations framework, through the API.
 //!
 //! The unit tests in `modules::integrations::registry` and `::service` cover the
 //! registry's shape and the subset rule as pure functions. What needs a database
@@ -7,7 +7,7 @@
 //! and that the catalog a client renders agrees with what the server will
 //! accept.
 //!
-//! PMS-1571 took the four per-provider routes out, so three cases went with
+//! An earlier change took the four per-provider routes out, so three cases went with
 //! them. `a_provider_the_registry_does_not_know_is_a_404` pinned
 //! `parse_provider`'s message listing the known providers, and there is no
 //! handler left to parse a provider at all.
@@ -35,24 +35,24 @@ use sqlx::PgPool;
 /// Xero's connection is managed by this subsystem (`ConnectionHome::Integrations`),
 /// so it is the provider the write paths are exercised against.
 ///
-/// MAPPS-1121: those paths now REFUSE it, because this build has no Xero client
+/// those paths now REFUSE it, because this build has no Xero client
 /// and nothing reads what it would be delegated. That is not a gap in this
-/// suite, it is the subsystem's current truth: after MAPPS-1098 moved the
+/// suite, it is the subsystem's current truth: after an earlier change moved the
 /// payment providers to Settings > Payment Gateways, every provider still on
 /// this surface is either planned (QuickBooks, Xero) or managed elsewhere
 /// (Google, Microsoft 365), so nothing here can be connected at all. The
 /// success-path cases this file used to run against Xero return when
-/// MAPPS-1099 Phase A ships `billing/provider/xero.rs` and the registry entry
+/// An earlier change Phase A ships `billing/provider/xero.rs` and the registry entry
 /// flips to `Built`; they are in this file's history to restore from.
 const MANAGED_HERE: &str = "xero";
-/// Google's connection still lives in `contact_sync_connections` until PMS-1315
+/// Google's connection still lives in `contact_sync_connections` until an earlier change
 /// moves it, so it is the provider every refusal is exercised through. It was
-/// Stripe until PMS-1312 brought the payment providers over, and the refusal has
+/// Stripe until an earlier change brought the payment providers over, and the refusal has
 /// to keep being exercised against whichever provider is still outside: the
 /// message is what an operator gets back, and there is nothing else that tells
 /// them where to go instead.
 const MANAGED_ELSEWHERE: &str = "google";
-/// Microsoft 365 joined it in MAPPS-1121: its Graph client shipped (MAPPS-1101)
+/// Microsoft 365 joined it in an earlier change: its Graph client shipped
 /// and its connection is the Entra consent round trip that writes
 /// `contact_sync_connections`, so this surface is the wrong one for it too.
 const ALSO_ELSEWHERE: &str = "microsoft";
@@ -78,7 +78,7 @@ fn entry<'a>(entries: &'a [Value], provider: &str) -> &'a Value {
 
 /// A path this surface does not serve, whatever method asked for it.
 ///
-/// PMS-1571: two statuses, because the app-level fallback in
+/// two statuses, because the app-level fallback in
 /// `create_api_router` is `get(not_a_frontend)` - a GET-only method router. A
 /// path no route matches therefore answers 404 to a GET (that handler's own
 /// HTML page, not the JSON envelope) and 405 to anything else, since the
@@ -138,10 +138,10 @@ async fn row_count(pool: &PgPool, provider: &str) -> i64 {
         .expect("count integrations")
 }
 
-/// MAPPS-1129: `configurable_here` agrees with what the write route actually
+/// `configurable_here` agrees with what the write route actually
 /// does, for every provider in the catalog.
 ///
-/// PMS-1571: what it does now is not exist. The field has to stay false while
+/// what it does now is not exist. The field has to stay false while
 /// that is true, and the day a provider takes `CredentialHome::Integration`
 /// both have to move together - the route comes back and the field goes true
 /// for that provider. This is that pairing at the HTTP level;
@@ -153,8 +153,8 @@ async fn row_count(pool: &PgPool, provider: &str) -> i64 {
 /// checkboxes, Connect/Disconnect, the poll interval - exactly where it
 /// believes a change is accepted, and before this field it believed that
 /// wherever `managed_elsewhere` was absent. Stripe's connection home IS this
-/// subsystem since PMS-1312, so it carries no `managed_elsewhere`, and
-/// MAPPS-1122 put it back in this list; the page offered an admin checkboxes
+/// subsystem since an earlier change, so it carries no `managed_elsewhere`, and
+/// An earlier change put it back in this list; the page offered an admin checkboxes
 /// whose every tick came back 404.
 ///
 /// Asserted against the route's own answer rather than against a list of
@@ -193,7 +193,7 @@ async fn the_catalog_says_which_providers_the_write_route_will_take(pool: PgPool
             takes_it,
             "{provider} says configurable_here={configurable} and PUT answered {}; a client \
              renders its controls off this field, so the two disagreeing is a control that \
-             404s (MAPPS-1129)",
+             404s",
             put.status()
         );
         if !configurable {
@@ -203,7 +203,7 @@ async fn the_catalog_says_which_providers_the_write_route_will_take(pool: PgPool
     assert_eq!(
         refused,
         entries.len(),
-        "PMS-1571: every provider is configured on its own surface, so none of them is \
+        "every provider is configured on its own surface, so none of them is \
          configurable here and the per-provider routes are gone. A provider that WAS \
          configurable needs those routes back in the same change, which is why this counts \
          rather than sampling"
@@ -235,13 +235,13 @@ async fn the_catalog_lists_every_provider_before_anything_is_connected(pool: PgP
             "microsoft",
             "icloud"
         ],
-        "MAPPS-1122: the panel lists the whole registry. MAPPS-1098 filtered the payment \
+        "the panel lists the whole registry. An earlier change filtered the payment \
          providers out of this list as well as out of the write routes, which left the page \
          unable to answer what an organization is connected to; the write routes still \
          refuse them, asserted below"
     );
 
-    // MAPPS-1122: every listed provider says where it is set up, or says
+    // every listed provider says where it is set up, or says
     // nothing when there is nowhere to send an operator yet. Asserted as a
     // table, because the failure worth catching is one provider pointing at
     // another's page: `CredentialHome::ContactSync` names one surface for
@@ -252,7 +252,7 @@ async fn the_catalog_lists_every_provider_before_anything_is_connected(pool: PgP
         ("google", Some("contact_sync_google")),
         ("icloud", Some("contact_sync_icloud")),
         ("microsoft", Some("contact_sync_microsoft")),
-        // MAPPS-1153: both issuers have their own page now, which is where
+        // both issuers have their own page now, which is where
         // the consent round trip starts and where the mappings live.
         ("quickbooks", Some("invoice_issuer_quickbooks")),
         ("xero", Some("invoice_issuer_xero")),
@@ -273,12 +273,12 @@ async fn the_catalog_lists_every_provider_before_anything_is_connected(pool: PgP
 
     let xero = entry(&entries, MANAGED_HERE);
     assert_eq!(xero["status"], "not_connected");
-    // MAPPS-1121: the fact the page needs and could not derive. Xero is listed
+    // the fact the page needs and could not derive. Xero is listed
     // so its capabilities can be named; Google's client exists, so the two
     // differ here even though neither can be connected on this surface.
     assert_eq!(
         xero["available"], true,
-        "MAPPS-1153: the client, the consent flow, the mapping surface and the settings page \
+        "the client, the consent flow, the mapping surface and the settings page \
          all exist now, which is what `available` has always meant"
     );
     assert_eq!(
@@ -289,7 +289,7 @@ async fn the_catalog_lists_every_provider_before_anything_is_connected(pool: PgP
     assert_eq!(
         entry(&entries, ALSO_ELSEWHERE)["available"],
         true,
-        "MAPPS-1101 shipped the Microsoft Graph client"
+        "An earlier change shipped the Microsoft Graph client"
     );
     assert_eq!(
         xero["enabled_capabilities"]
@@ -316,7 +316,7 @@ async fn the_catalog_lists_every_provider_before_anything_is_connected(pool: PgP
     );
     assert!(
         xero.get("polling").is_none_or(|p| p.is_null()),
-        "PMS-1583: nothing paces Xero's poll off integrations.poll_interval_minutes, so it \
+        "nothing paces Xero's poll off integrations.poll_interval_minutes, so it \
          declares no polling cadence: {xero}"
     );
 
@@ -331,7 +331,7 @@ async fn the_catalog_lists_every_provider_before_anything_is_connected(pool: PgP
         elsewhere["managed_elsewhere"]["configured_at"], "Settings > Contact sync",
         "the page is told where to go instead"
     );
-    // PMS-1315: and no issue pointer. The field named the ticket that would
+    // and no issue pointer. The field named the ticket that would
     // bring this connection under the integrations surface, and the answer
     // turned out to be that it stays where the flow that creates it lives.
     assert!(
@@ -348,10 +348,10 @@ async fn the_catalog_lists_every_provider_before_anything_is_connected(pool: PgP
 /// Nothing on this surface can be connected, and the catalog says where each
 /// provider IS set up.
 ///
-/// MAPPS-1121 asserted the two refusal reasons were different from each other,
+/// An earlier change asserted the two refusal reasons were different from each other,
 /// because an operator acts on them differently: a planned provider waits on
 /// us, a provider managed elsewhere waits on the operator to open another
-/// page. PMS-1571 removed the routes that carried those reasons, so the half
+/// page. An earlier change removed the routes that carried those reasons, so the half
 /// that matters to an operator is read where it is actually rendered - the
 /// catalog's `setup` - and the half that matters to this subsystem is that
 /// the paths are gone and a request to one writes nothing.
@@ -467,7 +467,7 @@ async fn no_provider_can_be_connected_here_and_the_catalog_says_where_each_one_i
 /// A row left by an earlier build can still be disconnected, and disconnecting
 /// deletes its credential.
 ///
-/// This is the state a tenant who connected QuickBooks before MAPPS-1121 is in:
+/// This is the state a tenant who connected QuickBooks before an earlier change is in:
 /// a `connected` row and a stored credential for a provider that was never able
 /// to use either. `disconnect` is deliberately not gated on the build state, so
 /// the button that clears both still works, and this is what says so.
@@ -504,7 +504,7 @@ async fn a_row_left_by_an_earlier_build_can_still_be_disconnected(pool: PgPool) 
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
 
-    // PMS-1571: this route is gone, so the 404 is its absence rather than a
+    // this route is gone, so the 404 is its absence rather than a
     // refusal naming another page. That distinction is the reason the second
     // half of this case exists and always did.
     let response = app
@@ -563,7 +563,7 @@ async fn a_row_left_by_an_earlier_build_can_still_be_disconnected(pool: PgPool) 
     );
 }
 
-// MAPPS-1121 removed four cases here, all of which drove a write path through
+// An earlier change removed four cases here, all of which drove a write path through
 // Xero: the credential never reaching the row or the audit trail, narrowing a
 // delegation to empty while staying connected, disconnect keeping the row, and
 // a capability change on a provider that was never connected. Every one of them
@@ -571,10 +571,10 @@ async fn a_row_left_by_an_earlier_build_can_still_be_disconnected(pool: PgPool) 
 // has no Xero client. The rules survive: `resolve_capabilities` and the
 // credential-home split are unit-tested in `modules::integrations::service`,
 // disconnect's row-and-credential handling is covered above against a row an
-// earlier build left, and the rest come back with MAPPS-1099 Phase A, out of
+// earlier build left, and the rest come back with an earlier change Phase A, out of
 // this file's history.
 //
-// PMS-1571 removed two more for the same reason one layer up: there is no
+// An earlier change removed two more for the same reason one layer up: there is no
 // route to drive. `a_provider_managed_elsewhere_cannot_be_connected_here`
 // asserted that a credential for Google reached neither the row nor the
 // secrets provider, and the case above now asserts that for every provider
@@ -586,11 +586,11 @@ async fn a_row_left_by_an_earlier_build_can_still_be_disconnected(pool: PgPool) 
 /// Tenant scoping, through the app rather than through the policy alone: one
 /// tenant's row is invisible to the other, in both directions.
 ///
-/// MAPPS-1121: the rows are seeded rather than connected, because no provider
+/// the rows are seeded rather than connected, because no provider
 /// on this surface can be connected any more. What is being asserted is the
 /// policy, not the write path, so seeding costs the case nothing: `boot_rls`
 /// still runs the reads as the unprivileged `mokosh_app` posture, which is the
-/// only way this says anything about RLS at all (PMS-285).
+/// only way this says anything about RLS at all.
 #[mokosh_test]
 async fn one_tenants_integration_is_invisible_to_another(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
@@ -633,7 +633,7 @@ async fn one_tenants_integration_is_invisible_to_another(pool: PgPool) {
         .send()
         .await
         .expect("disconnect across tenants");
-    // PMS-1571: the route is gone, so this says less than it did - the
+    // the route is gone, so this says less than it did - the
     // isolation it was asserting is the LIST above, which is where this case
     // earns its keep. Kept as the statement that no path on this surface lets
     // one tenant touch another's row.
@@ -649,7 +649,7 @@ async fn one_tenants_integration_is_invisible_to_another(pool: PgPool) {
 
 /// Every capability a row reports is renderable and the list is never empty.
 ///
-/// MAPPS-1121: this used to finish by connecting with exactly the set the row
+/// this used to finish by connecting with exactly the set the row
 /// advertised, which was the sharp end of it: the row offering something the
 /// server would refuse. That half cannot run while no provider is connectable,
 /// and it returns with the first built one. What is left still catches the
@@ -681,7 +681,7 @@ async fn every_capability_a_row_reports_is_renderable(pool: PgPool) {
     );
 }
 
-/// MAPPS-1122: a provider whose connection lives in contact sync reports the
+/// a provider whose connection lives in contact sync reports the
 /// state contact sync is actually in.
 ///
 /// This is the defect the panel existed around rather than solved. `compose`
@@ -704,7 +704,7 @@ async fn a_contact_sync_provider_reports_the_state_contact_sync_is_in(pool: PgPo
         .expect("the seeded admin's tenant");
 
     // google: connected and syncing. icloud: the provider asked us to wait,
-    // which is not a broken integration (PSA-70 J). microsoft: the grant was
+    // which is not a broken integration. microsoft: the grant was
     // revoked, which is the one state with something for a human to do.
     for (provider, is_active, sync_status, disconnected) in [
         ("google", true, "success", false),
@@ -762,10 +762,10 @@ async fn a_contact_sync_provider_reports_the_state_contact_sync_is_in(pool: PgPo
     );
 }
 
-/// MAPPS-1131: what a contact-sync provider is DELEGATED comes from contact
+/// what a contact-sync provider is DELEGATED comes from contact
 /// sync too, and it takes both halves.
 ///
-/// MAPPS-1122 moved the status to the owning subsystem and stopped there. These
+/// An earlier change moved the status to the owning subsystem and stopped there. These
 /// three providers have no `integrations` row at all - `ConnectionHome::Elsewhere`,
 /// so two tables cannot disagree about one fact - which left
 /// `enabled_capabilities` permanently empty, and a tenant actively syncing
@@ -843,7 +843,7 @@ async fn a_contact_sync_provider_reports_what_it_is_actually_delegated(pool: PgP
     );
 
     // The row that is not an integration. `contact_sync_connections` holds a
-    // vcard row per tenant since PMS-1290; it has no registry entry, so it is
+    // vcard row per tenant since an earlier change; it has no registry entry, so it is
     // neither listed nor asked for a switch it does not have.
     sqlx::query(
         "INSERT INTO contact_sync_connections (tenant_id, provider, account_email, is_active) \
@@ -865,7 +865,7 @@ async fn a_contact_sync_provider_reports_what_it_is_actually_delegated(pool: PgP
     );
 }
 
-/// PMS-1525: migration 283 clears the capability from the rows that carry it,
+/// migration 283 clears the capability from the rows that carry it,
 /// and leaves `payments` alone.
 ///
 /// The row is seeded the way a deployment actually has it and then given the
@@ -934,7 +934,7 @@ async fn a_stripe_row_no_longer_claims_an_invoicing_delegation(pool: PgPool) {
 
 /// A disconnected contact-sync row reads as disconnected, not as never set up.
 ///
-/// Contact sync KEEPS the row when an admin disconnects (PSA-70 J), because the
+/// Contact sync KEEPS the row when an admin disconnects, because the
 /// contacts it imported stay and their provenance has to keep naming where they
 /// came from. The panel has to tell that apart from a tenant that never
 /// connected, which is the same distinction `integrations.status` draws for the

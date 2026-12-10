@@ -21,7 +21,7 @@ export default defineConfig({
   // SPEC-10.201: list plus html (never auto-opened).
   reporter: [['list'], ['html', { open: 'never' }]],
   // No top-level baseURL: SPA vs API have different hosts on the canonical
-  // deployment (msp.a8n.systems vs api.msp.a8n.systems). Each project picks
+  // deployment (app.example.com vs api.app.example.com). Each project picks
   // the right one in its own `use:` block.
   // SPEC-10.202: trace/screenshot/video each retained or captured on failure only.
   use: {
@@ -52,7 +52,7 @@ export default defineConfig({
       name: 'setup',
       testMatch: /global\.setup\.ts$/,
       dependencies: ['preflight'],
-      // Run setup in FIREFOX, not chromium, and PMS-1408 keeps it there on
+      // Run setup in FIREFOX, not chromium, and an earlier change keeps it there on
       // purpose rather than while waiting for something. The bearer this project
       // persists is read off the OIDC `/oauth2/token` response and is
       // browser-agnostic, so capturing it in a second engine buys no coverage;
@@ -63,9 +63,9 @@ export default defineConfig({
       // never touched a browser.
       use: { ...devices['Desktop Firefox'], baseURL: env.baseURL },
     },
-    // 2. Browser-driven coverage across all three engines (PMS-423). Each
+    // 2. Browser-driven coverage across all three engines. Each
     //    project runs the SPA-driven specs - auth/session (`auth.spec.ts`) and
-    //    form-validation (`form-validation.spec.ts`, PMS-518 AC7) - against a
+    //    form-validation (`form-validation.spec.ts`) - against a
     //    different browser the opensuse-dev runner pre-bakes (chromium /
     //    firefox / webkit). These specs do their own SPA login, so they never
     //    invalidate the API token and do not depend on `setup`; they depend on
@@ -73,11 +73,11 @@ export default defineConfig({
     //    form and assert on the DOM / URL transitions, not request-context API
     //    state, and use the SPA host the human-facing app is served on.
     //
-    //    PMS-1408 corrected what this said about which specs run:
+    //    An earlier change corrected what this said about which specs run:
     //    `form-validation.spec.ts` is NOT `test.fixme`, it is `test.skip` on
-    //    chromium alone (DEV-756: that runner has no fonts, which the job's
+    //    chromium alone (that runner has no fonts, which the job's
     //    `fc-list` line now reports) and runs on firefox and webkit; only
-    //    `auth.spec.ts`'s logout test is `test.fixme` (PMS-148). So the per-email
+    //    `auth.spec.ts`'s logout test is `test.fixme`. So the per-email
     //    login rate limit (5/min, `src/modules/auth/routes.rs`) is already a live
     //    cross-browser concern rather than a future one, which is why
     //    form-validation is ONE test with ONE login rather than a login per case:
@@ -88,9 +88,9 @@ export default defineConfig({
       testMatch: /(auth|form-validation)\.spec\.ts$/,
       dependencies: ['preflight'],
       // --disable-dev-shm-usage routes chromium's shared memory to /tmp instead
-      // of /dev/shm. PMS-1408: defence in depth, not the fix. The runners now
-      // pass --shm-size=2g (DEV-396) and the crash this flag was credited with
-      // turned out to be a missing font package (DEV-756), so nothing here
+      // of /dev/shm. defence in depth, not the fix. The runners now
+      // pass --shm-size=2g and the crash this flag was credited with
+      // turned out to be a missing font package, so nothing here
       // depends on it - but 64 MB is still the container default, and a
       // workstation or a runner that has not taken the config keeps working with
       // it. It costs nothing, so it stays.
@@ -112,7 +112,7 @@ export default defineConfig({
       dependencies: ['preflight'],
       use: { ...devices['Desktop Safari'], baseURL: env.baseURL },
     },
-    // 2b. Browser-level reference-list selector coverage (PMS-1461): Log
+    // 2b. Browser-level reference-list selector coverage: Log
     //    time, rate cards, appointment technician assignment and project
     //    task status, with the shared `request` fixture replaced by a raw
     //    API context for seeding. Runs in ONE engine only (firefox, the
@@ -140,7 +140,7 @@ export default defineConfig({
       dependencies: ['setup'],
       use: { baseURL: env.apiBaseURL },
     },
-    // 4. External-service exclusion guard (PMS-608). Carries the `@external`
+    // 4. External-service exclusion guard. Carries the `@external`
     //    tag, so the production run's `--grep-invert @external` (see
     //    .forgejo/workflows/e2e.yml) drops it on prod and keeps it on
     //    staging/PR/push. It reads only E2E_ENVIRONMENT (no auth/tenant), so it

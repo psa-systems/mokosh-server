@@ -1,4 +1,4 @@
--- Reseed the notification templates migration 023 inserted (PMS-702).
+-- Reseed the notification templates migration 023 inserted.
 --
 -- Two defects made every one of those templates unusable:
 --

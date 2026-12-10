@@ -1,4 +1,4 @@
-//! PMS-475 / PMS-456 phase 2: integration test for the CI impact-graph
+//! integration test for the CI impact-graph
 //! traversal at `GET /api/v1/assets/{id}/impact`.
 //!
 //! Pins four guarantees:

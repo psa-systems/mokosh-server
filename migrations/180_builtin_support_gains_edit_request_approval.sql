@@ -1,4 +1,4 @@
--- PMS-937: extend the built-in Support Contact portal role with the
+-- extend the built-in Support Contact portal role with the
 -- two new granular caps this ticket introduces so the role the SPA
 -- renders out of the box gains contact-owned ticket editing and the
 -- contact-initiated approval-request surface.

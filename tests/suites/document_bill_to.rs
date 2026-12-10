@@ -1,6 +1,6 @@
-//! PMS-1001: the document names the person it was sent to.
+//! the document names the person it was sent to.
 //!
-//! PMS-993 routed an invoice to a billing contact and PMS-1004 gave the
+//! An earlier change routed an invoice to a billing contact and an earlier change gave the
 //! document a "Bill to" block, but the two did not meet: `update_invoice`
 //! resolved the recipient from the company's default pointer and never wrote it
 //! down, so an invoice created without a contact was emailed to a person and
@@ -105,7 +105,7 @@ async fn draft_invoice(app: &common::TestApp, token: &str, company_id: Uuid) -> 
 }
 
 async fn send_invoice(app: &common::TestApp, token: &str, invoice_id: &str, _skip_email: bool) {
-    // PMS-1462: `skip_email` is gone; every call site here attested to a
+    // `skip_email` is gone; every call site here attested to a
     // hand-delivered send, so this bulk helper issues an `other` delivery
     // regardless of the (now-ignored) parameter.
     let resp = app
@@ -141,7 +141,7 @@ async fn pdf(app: &common::TestApp, token: &str, path: &str) -> (StatusCode, Vec
 
 /// The defect itself: an invoice the caller named no contact for is emailed to
 /// the company's default billing contact, so the document has to name that
-/// person. Since PMS-1016 the create path resolves that same pointer, so the
+/// person. Since an earlier change the create path resolves that same pointer, so the
 /// draft already carries the recipient and the send keeps it rather than
 /// filling it in; either way the document names whoever was emailed.
 #[mokosh_test]
@@ -158,7 +158,7 @@ async fn a_sent_invoice_names_the_person_it_was_emailed_to(pool: PgPool) {
     assert_eq!(
         invoice_contact(&pool, &invoice_id).await,
         Some(contact_id),
-        "PMS-1016: the create resolves the company's pointer, so the draft \
+        "the create resolves the company's pointer, so the draft \
          already names who it is for"
     );
 
@@ -208,7 +208,7 @@ async fn reassigning_the_billing_role_does_not_change_an_issued_invoice(pool: Pg
     let (_, after) = pdf(&app, &token, &format!("/api/v1/invoices/{invoice_id}/pdf")).await;
     assert_eq!(after, stored, "the stored document is served unchanged");
 
-    // Then force a live render, which is what a document issued before PMS-959
+    // Then force a live render, which is what a document issued before an earlier change
     // gets, and prove the source of the name is the invoice and not the pointer.
     std::fs::remove_file(document_path(&invoice_id)).expect("drop the stored document");
     let (status, rendered) = pdf(&app, &token, &format!("/api/v1/invoices/{invoice_id}/pdf")).await;
@@ -305,7 +305,7 @@ async fn a_credit_note_names_the_contact_of_the_invoice_it_corrects(pool: PgPool
 }
 
 /// A statement names the company's CURRENT billing contact, because it stores
-/// nothing and renders from today (PMS-954), exactly as its branding does.
+/// nothing and renders from today, exactly as its branding does.
 #[mokosh_test]
 async fn a_statement_names_the_companys_current_billing_contact(pool: PgPool) {
     install_test_attachment_env();

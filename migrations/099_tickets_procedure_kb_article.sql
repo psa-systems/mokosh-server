@@ -1,14 +1,14 @@
--- PMS-730 groundwork: KB article as the PROCEDURE for working a ticket.
+-- groundwork: KB article as the PROCEDURE for working a ticket.
 --
 -- The MACD request flow needs the person working a ticket to have the
 -- procedure attached: "this is a new-starter add, here is the article
 -- describing how we perform one". That is a different relation from the
 -- one migration 068 already added, and it deliberately does not reuse it.
 --
--- 068 (`tickets.source_kb_article_id`, PMS-452) records the article a
+-- 068 (`tickets.source_kb_article_id`) records the article a
 -- ticket was opened FROM: the SPA's article surface offers "Open ticket
 -- about this article", stamps that column, and
--- `KnowledgeBaseService::list_top_ticket_driving_articles` (PMS-485)
+-- `KnowledgeBaseService::list_top_ticket_driving_articles`
 -- counts those stamps to answer "which articles drive the most tickets",
 -- i.e. where the docs are FAILING the user. Stamping the same column
 -- when we attach a procedure would fold every MACD request into that
@@ -20,7 +20,7 @@
 -- ON DELETE SET NULL mirrors 068: retiring an article leaves existing
 -- tickets intact and only drops the linkage.
 --
--- The partial index serves PMS-732's aggregation ("tracked time by
+-- The partial index serves an earlier change's aggregation ("tracked time by
 -- request type, surfaced on the article"), which reads every ticket
 -- carrying a given procedure article. Partial so the overwhelming
 -- majority of tickets, which have no procedure attached, stay out of it.

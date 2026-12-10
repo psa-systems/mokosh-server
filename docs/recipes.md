@@ -11,10 +11,10 @@ just check-tree-ownership    # fail if the working tree contains any path not ow
 just pre-push                # check.yml's cargo checks except doc tests (fmt/clippy/compile/unit), no scope guard, in the dev `server` container [from common]
 
 # Dev stack
-just dev [args]             # start the Traefik-routed dev stack (args go to `docker compose up`, e.g. --build --detach)
+just dev [args]             # start the dev stack (args go to `docker compose up`, e.g. --build --detach)
 just dev-infisical [args]   # start Infisical and its Postgres sidecar (compose profile: infisical)
 just dev-s3 [args]          # start a MinIO object store and point the blank STORAGE_S3_* keys in .env at it (compose profile: s3)
-just dev-seed-portal        # seed the PMS-729 client-portal fixture tenants + contacts into the running dev DB (idempotent, dev-only)
+just dev-seed-portal        # seed the client-portal fixture tenants + contacts into the running dev DB (idempotent, dev-only)
 just down                   # stop the dev stack (volumes preserved)
 just dev-clean              # stop the stack, remove this repo's volumes and target/, delete .env (keeps .env.infisical)
 just dev-clean-all          # everything dev-clean does, plus remove this repo's images and prune its buildx cache
@@ -83,7 +83,7 @@ just lint                   # run clippy with warnings as errors
 just run [args]             # run locally with cargo, forwarding any args (e.g. `just run pr list`)
 just typecheck              # type-check without producing artifacts
 
-# Configuration docs (PMS-1442)
+# Configuration docs
 just config-docs            # regenerate docs/configuration.md's Recently added changelog and Required / Added in columns
 just config-since <version> [--json] # every configuration change after <version>, each with its level: won't start, feature off, or unmarked (pre-upgrade checklist)
 
@@ -103,6 +103,6 @@ just psa-sweep-finish BUNDLED SKIPPED="" # run the per-repo gate, push the aggre
 
 `ensure-env` is the one `[private]` recipe: it generates `.env` on first run and is a dependency of the recipes that need it, so it never has to be run by hand.
 
-`just check` plus `just pre-push` together cover every step of `.forgejo/workflows/check.yml` except its doc tests, which are CI-only since PMS-786; neither covers it alone. Recipes marked `[from common]` are imported from the `psa-systems/common` submodule rather than defined here, and are configured through the variables at the top of the justfile; `check-justfile` fails the build if one is redefined locally. [`dev-docs/local-vs-ci-checks.md`](dev-docs/local-vs-ci-checks.md) maps the workflow onto the recipes step by step and states why `check-docker`, `test-integration`, `verify-demo` and `test-e2e` stay outside the umbrella.
+`just check` plus `just pre-push` together cover every step of `.forgejo/workflows/check.yml` except its doc tests, which are CI-only since an earlier change; neither covers it alone. Recipes marked `[from common]` are imported from the `psa-systems/common` submodule rather than defined here, and are configured through the variables at the top of the justfile; `check-justfile` fails the build if one is redefined locally. [`dev-docs/local-vs-ci-checks.md`](dev-docs/local-vs-ci-checks.md) maps the workflow onto the recipes step by step and states why `check-docker`, `test-integration`, `verify-demo` and `test-e2e` stay outside the umbrella.
 
 Release mechanics, from the version bump to the published tag, are on [`architecture.md`](architecture.md).

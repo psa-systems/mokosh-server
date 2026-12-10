@@ -1,6 +1,6 @@
 ---
 
-# Cache warmup after merge (PMS-1252).
+# Cache warmup after merge.
 #
 # `check.yml` and `integration.yml` trigger only on `pull_request` into
 # main. forgejo-runner's `getWriteIsolationKey` gives a `pull_request`
@@ -10,7 +10,7 @@
 # every run in the repository can read. So no pull-request run ever
 # writes to the shared scope and every new pull request starts cold.
 #
-# DEV-612's push-to-main gate was deleted to stop re-running the pull-
+# An earlier change's push-to-main gate was deleted to stop re-running the pull-
 # request's own compile + test suites against a merged tree that was
 # usually byte-identical. That cost is real; the pull request is the
 # merge gate and the merged tree gets its own fresh compile out of
@@ -19,7 +19,7 @@
 # and sets the same `shared-key` the pull-request jobs set so a
 # subsequent pull request restores it.
 #
-# Replaces `scripts/check-single-build.nu`. DEV-612's real concern was
+# Replaces `scripts/check-single-build.nu`. An earlier change's real concern was
 # re-RUNNING the suites after merge; the warm jobs run neither tests
 # nor the heavier guard scripts, so a push-to-main compile here does
 # not re-trip the "same tree twice" symptom. See
@@ -41,7 +41,7 @@ on:
       - develop
       - main
 
-# PMS-1633: back-to-back merges only need the newest warm; drop in-flight runs
+# back-to-back merges only need the newest warm; drop in-flight runs
 # against the same ref so the shared cache reflects the latest main.
 # SPEC-10.334
 concurrency:
@@ -89,7 +89,7 @@ jobs:
         # step. The run itself still primes the fingerprint check.yml's
         # doc-test step reuses on a PR, which is the point of this workflow.
         #
-        # PMS-1635: clippy flags MUST match check.yml exactly, or the warm
+        # clippy flags MUST match check.yml exactly, or the warm
         # fills a smaller fingerprint set than the PR run restores (the
         # mokosh-types workspace crate's test target in particular). No
         # separate `cargo check` because clippy drives the same compile path.
@@ -132,7 +132,7 @@ jobs:
 
       # SPEC-10.329
       - name: Cache cargo-nextest tarball
-        # PMS-1641: see check.yml's matching step for the rationale.
+        # see check.yml's matching step for the rationale.
         # Key literal MUST match the three cargo-nextest sites across
         # integration.yml, integration-unsupported.yml and this file,
         # or they restore different caches on a bump.

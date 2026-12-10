@@ -1,4 +1,4 @@
-//! PMS-1492 phase 3 MR1: asset catalog + bulk-create.
+//! asset catalog + bulk-create.
 //!
 //! Gated behind `Feature::AssetsCatalog`; every test flips the toggle on
 //! via the admin HTTP endpoint (same shape `tests/feature_toggles.rs`
@@ -309,7 +309,7 @@ async fn bulk_create_fans_out_and_bumps_uses_count(pool: PgPool) {
     assert_eq!(qa_001["end_of_life"], "2031-01-15");
     // Auto-named "{manufacturer} {model} #{serial}" when no per-row name.
     assert_eq!(qa_001["name"], "Dell Latitude 5450 #QA-001");
-    // PMS-1496: every row gets a unique auto-generated tag; the batch of
+    // every row gets a unique auto-generated tag; the batch of
     // three plus the single reserved a contiguous AST-001..AST-004 range.
     let mut tags: Vec<&str> = rows
         .iter()
@@ -319,7 +319,7 @@ async fn bulk_create_fans_out_and_bumps_uses_count(pool: PgPool) {
     assert_eq!(tags, vec!["AST-001", "AST-002", "AST-003", "AST-004"]);
 }
 
-/// PMS-1496 - per-serial `asset_tag` is rejected at the DTO; the server
+/// per-serial `asset_tag` is rejected at the DTO; the server
 /// owns issuance for the bulk-create fan-out too.
 #[mokosh_test]
 async fn bulk_create_rejects_caller_supplied_asset_tag(pool: PgPool) {
@@ -817,7 +817,7 @@ async fn seed_migration_populates_default_tenant_catalog(pool: PgPool) {
     );
 }
 
-/// PMS-1664: the typeahead wrapped the user-typed `q` as `%{q}%` without
+/// the typeahead wrapped the user-typed `q` as `%{q}%` without
 /// escaping `%` or `_`, so a user searching for a literal `%` or `_`
 /// matched every row (or every single-char row) instead of just their
 /// own. After the fix the service escapes both and `ESCAPE '\'` on the

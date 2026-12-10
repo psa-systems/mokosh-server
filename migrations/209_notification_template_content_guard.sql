@@ -1,4 +1,4 @@
--- PMS-1117: apply the guarded-content-UPDATE assertion (migration 208) to
+-- apply the guarded-content-UPDATE assertion (migration 208) to
 -- notification_templates first, since `auth.password_reset` and
 -- `auth.welcome` are the two rows migrations 139 and 152 silently missed.
 --
@@ -29,7 +29,7 @@ BEGIN
     PERFORM mokosh_assert_content_rows_matched(
         reset_rows, (SELECT count(*) FROM notification_templates
                       WHERE event_type = 'auth.password_reset' AND channel_type = 'email'),
-        'auth.password_reset (email) seeded rows must carry a non-empty subject and body (PMS-1117)');
+        'auth.password_reset (email) seeded rows must carry a non-empty subject and body');
 
     SELECT count(*) INTO welcome_rows
     FROM notification_templates
@@ -40,5 +40,5 @@ BEGIN
     PERFORM mokosh_assert_content_rows_matched(
         welcome_rows, (SELECT count(*) FROM notification_templates
                         WHERE event_type = 'auth.welcome' AND channel_type = 'email'),
-        'auth.welcome (email) seeded rows must carry a non-empty subject and body (PMS-1117)');
+        'auth.welcome (email) seeded rows must carry a non-empty subject and body');
 END $$;

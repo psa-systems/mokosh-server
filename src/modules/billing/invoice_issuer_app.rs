@@ -1,15 +1,15 @@
-//! MAPPS-1139: the host's Xero and QuickBooks OAuth applications.
+//! the host's Xero and QuickBooks OAuth applications.
 //!
 //! Which Xero application this Mokosh installation authenticates as is a
-//! property of the deployment, not of a tenant. That is PMS-1430's
-//! conclusion for Google and MAPPS-1101's for Microsoft 365, and the
+//! property of the deployment, not of a tenant. That is an earlier change's
+//! conclusion for Google and an earlier change's for Microsoft 365, and the
 //! reasoning transfers without modification: a tenant-owned client costs
 //! the tenant a developer-console walkthrough before they can issue a
 //! single invoice, an application left unverified is capped and warned
 //! about, and competing products ship one vendor-owned verified
 //! application that the MSP connects to by pressing a button.
 //!
-//! MAPPS-1099's credential blob did the opposite, holding a `client_id`
+//! An earlier change's credential blob did the opposite, holding a `client_id`
 //! and `client_secret` per tenant. Nothing had been deployed on it: the
 //! feature flag defaults off everywhere, no tenant holds a blob, and
 //! `ProviderBuild::Planned` keeps both providers off every surface. So the
@@ -17,7 +17,7 @@
 //! secret into a form.
 //!
 //! Both halves of a pair are governed secrets, never an id in
-//! configuration beside a governed secret, for PMS-1430's stated reason:
+//! configuration beside a governed secret, for an earlier change's stated reason:
 //! they would resolve from different providers and a mismatched pair fails
 //! at the provider with an error nobody can place. A half-configured host
 //! is a boot error naming the missing key, because there is no next rung to
@@ -176,7 +176,7 @@ mod tests {
         )
     }
 
-    /// The three outcomes PMS-1430 names, per provider.
+    /// The three outcomes an earlier change names, per provider.
     #[test]
     fn a_pair_is_configured_absent_or_an_error_and_never_half_a_client() {
         let none = IssuerApps::from_app_secrets(&secrets(&[])).expect("no pair is not an error");

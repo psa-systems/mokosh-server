@@ -1,9 +1,9 @@
-//! Company-scoped list filtering verification suite (PMS-401).
+//! Company-scoped list filtering verification suite.
 //!
-//! The frontend company context cards (MAPPS-249 / c2-viewall-scoped-fe)
+//! The frontend company context cards (an earlier change / c2-viewall-scoped-fe)
 //! fetch company-scoped previews by passing `?company_id={id}` to the
 //! global list endpoints (`/tickets`, `/contracts`, `/projects`,
-//! `/assets`, `/invoices`). PMS-401 audits the backend support those
+//! `/assets`, `/invoices`). An earlier change audits the backend support those
 //! calls depend on. This suite is the executable form of that audit and a
 //! regression guard for three properties every one of those five
 //! endpoints must hold:

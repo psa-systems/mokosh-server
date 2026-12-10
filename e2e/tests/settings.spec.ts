@@ -2,7 +2,7 @@ import { expect, test } from '../lib/fixtures';
 import { routes } from '../lib/api';
 import { runSuffix } from '../lib/run';
 
-// Settings CRUD (PMS-155): tenant settings keyed by (category, key). Not
+// Settings CRUD: tenant settings keyed by (category, key). Not
 // module-gated; writes are admin-only. A throwaway `e2e` category with a
 // run-suffixed key is used so validate_setting_value accepts the value
 // verbatim (unknown category/key pairs are accepted) and nothing real is

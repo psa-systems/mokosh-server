@@ -73,12 +73,12 @@ impl CallerContext {
         }
     }
 
-    /// Today where the CALLER is (PMS-1027): a staff user's `users.timezone`,
+    /// Today where the CALLER is: a staff user's `users.timezone`,
     /// a contact's `contacts.timezone`, `UTC` when neither is set. A quote
     /// valid through today has to be accepted on today where the customer
     /// is, not on today in UTC, which from 14:00 Pacific onward is tomorrow.
     /// The contact arm resolves the zone through `session.timezone_cache`
-    /// (PMS-1382), the same one-load-per-request shape `role_cache` already
+    ///, the same one-load-per-request shape `role_cache` already
     /// gives capabilities: `ContactSession` is rebuilt per request by the
     /// middleware, so this never outlives the request and a timezone change
     /// on the contact record lands on the contact's next request.
@@ -169,7 +169,7 @@ impl CallerContext {
         }
     }
 
-    /// MAPPS-673: same set as [`Self::require_capability`], but returning a
+    /// same set as [`Self::require_capability`], but returning a
     /// boolean instead of `Err(Forbidden)`. Callers use this on readiness
     /// endpoints to say `partial_payment_allowed: bool` in the response body
     /// rather than refusing the whole read; a staff caller always answers
@@ -185,7 +185,7 @@ impl CallerContext {
     }
 }
 
-/// PMS-1247: how many times `load_contact_capabilities` has hit the database
+/// how many times `load_contact_capabilities` has hit the database
 /// in this process. A test reads the delta around one request to prove the
 /// per-request cache holds.
 // SPEC-5.22: process-global counter increments once per actual DB load, proving per-request cache held.
@@ -237,13 +237,13 @@ pub async fn load_contact_capabilities(
     Ok(rows.into_iter().map(|(c,)| c).collect())
 }
 
-/// PMS-1382: how many times `load_contact_timezone` has hit the database in
+/// how many times `load_contact_timezone` has hit the database in
 /// this process. A test reads the delta around one request to prove the
 /// per-request cache holds, mirroring `CAPABILITY_LOADS`.
 // SPEC-5.22: process-global timezone load counter mirrors CAPABILITY_LOADS.
 pub static TIMEZONE_LOADS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/// PMS-1382: load a contact's `contacts.timezone` on its own tenant-GUC
+/// load a contact's `contacts.timezone` on its own tenant-GUC
 /// connection. Called at most once per request through
 /// `ContactSession::timezone_cache`.
 async fn load_contact_timezone(
@@ -265,7 +265,7 @@ async fn load_contact_timezone(
     Ok(zone)
 }
 
-/// PMS-1199: the ONE place a missing-capability 403 message is built,
+/// the ONE place a missing-capability 403 message is built,
 /// so every capability-gated portal route (dual-plane and
 /// contact-only alike) refuses in the same words the role editor uses
 /// to describe the capability, rather than each call site printing the
@@ -295,7 +295,7 @@ fn lower_first(s: &str) -> String {
 mod tests {
     use super::*;
 
-    /// PMS-1199: a capability refusal must read as prose, not surface the
+    /// a capability refusal must read as prose, not surface the
     /// raw `domain:action` key (which itself contains a `:`), so a caller
     /// scripting on the message text cannot enumerate capability names.
     #[test]

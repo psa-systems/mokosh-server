@@ -1,10 +1,10 @@
-//! PMS-1309: a deployment with no Bunyip authenticates, end to end.
+//! a deployment with no Bunyip authenticates, end to end.
 //!
-//! PMS-981 made the authentication provider selectable (`AUTH_PROVIDERS`) and
+//! An earlier change made the authentication provider selectable (`AUTH_PROVIDERS`) and
 //! pinned the decision as a pure function in
 //! `modules::auth::providers`'s own unit tests. What it did not have is a test
 //! that a deployment which EXCLUDES Bunyip still signs a person in and serves
-//! them, which is the acceptance criterion PMS-1309 cares about: standalone and
+//! them, which is the acceptance criterion an earlier change cares about: standalone and
 //! development deployments must run with no Bunyip reachable, and "runs" means a
 //! password reaches a protected route rather than a selection struct holding the
 //! right enum.
@@ -36,12 +36,12 @@ use sqlx::PgPool;
 /// Three things are asserted in the order an operator would meet them: the
 /// password gets a token, the token serves a protected route, and a bearer of
 /// the shape Bunyip issues is refused without the response saying why. The last
-/// one is the disclosure rule PMS-981 states: a refusal under a disabled
+/// one is the disclosure rule an earlier change states: a refusal under a disabled
 /// provider must read exactly like a refusal under an invalid credential, or the
 /// 401 body becomes a way to ask which providers a deployment has enabled.
 #[mokosh_test]
 async fn a_local_only_deployment_signs_a_person_in_with_no_bunyip(pool: PgPool) {
-    // Explicit, not the profile default: PMS-981 gates only on an operator's own
+    // Explicit, not the profile default: An earlier change gates only on an operator's own
     // list, because a profile default that omits a provider must not change
     // behaviour for a deployment that configured nothing.
     install_selection(AuthProviderSelection {

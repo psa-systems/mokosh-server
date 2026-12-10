@@ -3,7 +3,7 @@
 // The PSA JSON API lives under /api/v1 on the mokosh host; the OIDC/SSO surface
 // (/oauth2/*, /.well-known/openid-configuration) belongs to bunyip and is
 // served at the root of a DIFFERENT host, `env.opBaseURL`. mokosh mounts no
-// /oauth2/* route (PMS-295). The `api` Playwright project picks up
+// /oauth2/* route. The `api` Playwright project picks up
 // a Bearer token from the setup project (see e2e/lib/auth-state.ts) and the
 // custom `test` fixture in e2e/lib/fixtures.ts attaches it as the
 // `Authorization` header on every request, so handlers see the same auth path
@@ -16,8 +16,8 @@ export const API_V1 = '/api/v1';
 
 // The largest page the API will serve, and the largest one a test may ask for.
 //
-// PMS-1427: the suite asked for 200 everywhere it listed a collection to check
-// that the row it had just created was in it. MAPPS-542 made a `per_page` above
+// the suite asked for 200 everywhere it listed a collection to check
+// that the row it had just created was in it. An earlier change made a `per_page` above
 // `PaginationParams::MAX_PER_PAGE` a parse-time rejection rather than a silent
 // clamp, because a clamp makes truncation look like completion, so every one of
 // those became a 400 and ten specs failed at the same line. The value lives here
@@ -36,7 +36,7 @@ export const routes = {
   company: (id: string) => `${API_V1}/contacts/companies/${id}`,
   contacts: `${API_V1}/contacts/contacts`,
   contact: (id: string) => `${API_V1}/contacts/contacts/${id}`,
-  // MAPPS-915 / PMS-1290: an uploaded .vcf file.
+  // an uploaded .vcf file.
   vcardUploads: `${API_V1}/integrations/contact-sync/vcard/uploads`,
   vcardPreview: (id: string) => `${API_V1}/integrations/contact-sync/vcard/uploads/${id}/preview`,
   tenants: `${API_V1}/tenants`,
@@ -50,7 +50,7 @@ export const routes = {
   // for a gated module must enable it first - see lib/factories.enableModule.
   settingsModule: (name: string) => `${API_V1}/settings/modules/${name}`,
 
-  // Time tracking (PMS-43; routes merged at the /api/v1 top level).
+  // Time tracking (routes merged at the /api/v1 top level).
   workTypes: `${API_V1}/work-types`,
   workType: (id: string) => `${API_V1}/work-types/${id}`,
   timeEntries: `${API_V1}/time-entries`,
@@ -58,7 +58,7 @@ export const routes = {
   roundingRules: `${API_V1}/time-rounding-rules`,
   roundingRule: (id: string) => `${API_V1}/time-rounding-rules/${id}`,
 
-  // Projects (PMS-52).
+  // Projects.
   projects: `${API_V1}/projects`,
   project: (id: string) => `${API_V1}/projects/${id}`,
   projectPhases: (id: string) => `${API_V1}/projects/${id}/phases`,
@@ -68,7 +68,7 @@ export const routes = {
   projectTasks: (id: string) => `${API_V1}/projects/${id}/tasks`,
   task: (id: string) => `${API_V1}/tasks/${id}`,
 
-  // Billing (PMS-34).
+  // Billing.
   invoices: `${API_V1}/invoices`,
   invoice: (id: string) => `${API_V1}/invoices/${id}`,
   payments: `${API_V1}/payments`,
@@ -76,7 +76,7 @@ export const routes = {
   taxRates: `${API_V1}/tax-rates`,
   taxRate: (id: string) => `${API_V1}/tax-rates/${id}`,
 
-  // Contracts (PMS-65).
+  // Contracts.
   contracts: `${API_V1}/contracts`,
   contract: (id: string) => `${API_V1}/contracts/${id}`,
   contractItems: (id: string) => `${API_V1}/contracts/${id}/items`,
@@ -85,7 +85,7 @@ export const routes = {
   rateCards: `${API_V1}/rate-cards`,
   rateCard: (id: string) => `${API_V1}/rate-cards/${id}`,
 
-  // Calendar / scheduling (PMS-59; merged at the /api/v1 top level).
+  // Calendar / scheduling (merged at the /api/v1 top level).
   appointments: `${API_V1}/appointments`,
   appointment: (id: string) => `${API_V1}/appointments/${id}`,
   timeOff: `${API_V1}/time-off`,
@@ -93,7 +93,7 @@ export const routes = {
   onCallSchedules: `${API_V1}/on-call-schedules`,
   onCallSchedule: (id: string) => `${API_V1}/on-call-schedules/${id}`,
 
-  // SLA (PMS-107; not module-gated, writes are admin-only).
+  // SLA (not module-gated, writes are admin-only).
   slaPolicies: `${API_V1}/sla/policies`,
   slaPolicy: (id: string) => `${API_V1}/sla/policies/${id}`,
   slaBusinessHours: `${API_V1}/sla/business-hours`,
@@ -101,7 +101,7 @@ export const routes = {
   slaHolidayCalendars: `${API_V1}/sla/holiday-calendars`,
   slaHolidayCalendar: (id: string) => `${API_V1}/sla/holiday-calendars/${id}`,
 
-  // Assets / CMDB (PMS-72).
+  // Assets / CMDB.
   assetTypes: `${API_V1}/asset-types`,
   assetType: (id: string) => `${API_V1}/asset-types/${id}`,
   assets: `${API_V1}/assets`,
@@ -109,29 +109,29 @@ export const routes = {
   assetConfigItems: (assetId: string) => `${API_V1}/assets/${assetId}/configuration-items`,
   configItem: (id: string) => `${API_V1}/configuration-items/${id}`,
 
-  // Knowledge base (PMS-80). Category + article slugs are unique per tenant.
+  // Knowledge base. Category + article slugs are unique per tenant.
   kbCategories: `${API_V1}/kb/categories`,
   kbCategory: (id: string) => `${API_V1}/kb/categories/${id}`,
   kbArticles: `${API_V1}/kb/articles`,
   kbArticle: (id: string) => `${API_V1}/kb/articles/${id}`,
   kbArticleVersions: (id: string) => `${API_V1}/kb/articles/${id}/versions`,
 
-  // Notifications (PMS-86; not module-gated, writes admin-only). Templates,
+  // Notifications (not module-gated, writes admin-only). Templates,
   // channels, and rules are create/list/delete only (no update or get-by-id).
   notificationTemplates: `${API_V1}/notification-templates`,
   notificationTemplate: (id: string) => `${API_V1}/notification-templates/${id}`,
   notificationChannels: `${API_V1}/notification-channels`,
   notificationChannel: (id: string) => `${API_V1}/notification-channels/${id}`,
 
-  // Settings (PMS-114; tenant settings keyed by category + key, admin writes).
+  // Settings (tenant settings keyed by category + key, admin writes).
   settings: `${API_V1}/settings`,
   settingsCategory: (category: string) => `${API_V1}/settings/${category}`,
   setting: (category: string, key: string) => `${API_V1}/settings/${category}/${key}`,
 
-  // Audit log (PMS-118; read-only, admin).
+  // Audit log (read-only, admin).
   auditLog: `${API_V1}/audit-log`,
 
-  // Reports (PMS-94; module-gated, read-only aggregations).
+  // Reports (module-gated, read-only aggregations).
   reports: `${API_V1}/reports`,
   reportDashboard: `${API_V1}/reports/dashboard`,
   reportTickets: `${API_V1}/reports/tickets`,
@@ -139,7 +139,7 @@ export const routes = {
   reportBilling: `${API_V1}/reports/billing`,
   reportExport: (report: string) => `${API_V1}/reports/${report}/export`,
 
-  // RMM (PMS-101; module-gated 'rmm_integration', admin-only).
+  // RMM (module-gated 'rmm_integration', admin-only).
   rmmConnections: `${API_V1}/rmm/connections`,
   rmmConnection: (id: string) => `${API_V1}/rmm/connections/${id}`,
   rmmAlertRules: `${API_V1}/rmm/alert-rules`,
@@ -147,7 +147,7 @@ export const routes = {
   rmmDeviceMappings: `${API_V1}/rmm/device-mappings`,
   rmmDeviceMapping: (id: string) => `${API_V1}/rmm/device-mappings/${id}`,
 
-  // Dispatch board (PMS-58; RequireCalendar; requires from+to query params).
+  // Dispatch board (RequireCalendar; requires from+to query params).
   dispatch: `${API_V1}/dispatch`,
 } as const;
 

@@ -1,9 +1,9 @@
-//! On-demand QA walkthrough dataset seeding (PMS-331).
+//! On-demand QA walkthrough dataset seeding.
 //!
 //! Unlike the lazy first-visit demo seed ([`super::service::SeedService`]),
 //! this is an **operator-triggered** seed (run via `mokosh-bootstrap qa-seed
 //! --tenant <id>`) that loads a small but realistic, *related* dataset into a
-//! **dedicated QA tenant only**, so the staging walkthrough (PMS-326) can
+//! **dedicated QA tenant only**, so the staging walkthrough can
 //! exercise list sorting, filtering, pagination, grouping, reports, and
 //! relationship features that an empty tenant cannot.
 //!
@@ -39,7 +39,7 @@
 //! - 1 asset type and 6 assets across the companies (CMDB / company-360 rollup).
 //! - 1 knowledge-base category with 3 published articles.
 //! - 1 SLA policy with a response/resolution target on the top priority.
-//! - 5 calendar / dispatch appointments over the coming week (PSA-55).
+//! - 5 calendar / dispatch appointments over the coming week.
 //!
 //! # Idempotency and teardown
 //!
@@ -107,7 +107,7 @@ pub struct QaReport {
     pub products: usize,
     pub invoices: usize,
     pub payments: usize,
-    /// PMS-953: credited invoices, so the QA dataset carries the correction
+    /// credited invoices, so the QA dataset carries the correction
     /// path and not only the happy one.
     pub credit_notes: usize,
     pub assets: usize,
@@ -240,11 +240,11 @@ struct QaSeeder {
 }
 
 impl QaSeeder {
-    /// Issue a seeded invoice without emailing anybody (PMS-1462 `other`
+    /// Issue a seeded invoice without emailing anybody (an earlier change `other`
     /// delivery). Shared by the paid invoices and the credited one because
     /// both need the same thing for the same reason: an invoice the customer
-    /// has not been given can be neither paid (PMS-999) nor credited
-    /// (PMS-953), and seeded data is issued rather than sent to a real
+    /// has not been given can be neither paid nor credited
+    ///, and seeded data is issued rather than sent to a real
     /// address.
     // SPEC-15.2074
     async fn issue_for_qa(
@@ -296,7 +296,7 @@ impl QaSeeder {
             // The QA seed only creates asset types and plain assets, never the
             // encrypted asset secrets (credentials / configuration items) that
             // are the sole users of the encryption key, so a zero key is never
-            // exercised on this path (PMS-188 removed the zero-key `new`).
+            // exercised on this path (an earlier change removed the zero-key `new`).
             assets: AssetsService::with_encryption_key(db.clone(), [0u8; 32]),
             kb: KbService::new(db.clone()),
             sla: SlaService::new(db.clone()),
@@ -359,7 +359,7 @@ impl QaSeeder {
             primary_contact.push(first.expect("each company seeds >=1 contact"));
         }
 
-        // PMS-993: every seeded company gets a billing contact, because an
+        // every seeded company gets a billing contact, because an
         // invoice can no longer be sent without one and this dataset sends one.
         // `CreateCompanyRequest` has never carried the pointer, so it is set
         // here rather than folded into `qa_company_specs`.
@@ -439,7 +439,7 @@ impl QaSeeder {
             report.contracts += 1;
         }
 
-        // --- Product catalog (PMS-955), and the line that sells one ---
+        // --- Product catalog, and the line that sells one ---
         //
         // Seeded before the invoices, because the invoice below references it.
         // The line still states its own price: the catalog is where the price
@@ -463,7 +463,7 @@ impl QaSeeder {
             report.invoices += 1;
 
             if let Some(fraction) = pay_fraction {
-                // PMS-999: a payment is only legal against an invoice the
+                // a payment is only legal against an invoice the
                 // customer has been given, so the ones this dataset pays are
                 // sent first. They used to be paid as drafts, which the
                 // recompute then laundered into `sent` with no `sent_at`, no
@@ -487,7 +487,7 @@ impl QaSeeder {
             }
         }
 
-        // --- A sent invoice, partly credited (PMS-953) ---
+        // --- A sent invoice, partly credited ---
         //
         // A credit note is only legal against a document the customer already
         // holds, so this one is sent first, as the paid invoices above now
@@ -670,7 +670,7 @@ impl QaSeeder {
         Ok(ids)
     }
 
-    /// PMS-993: point a seeded company at its billing contact. Written
+    /// point a seeded company at its billing contact. Written
     /// directly because `CreateCompanyRequest` does not carry the pointer and
     /// `update_company` would need the whole request struct restated.
     async fn set_billing_contact(
@@ -740,7 +740,7 @@ async fn teardown(db: &Database, tid: Uuid) -> AppResult<QaReport> {
         }};
     }
 
-    // Demo-gap entities (PSA-55) first, before the companies / tickets /
+    // Demo-gap entities first, before the companies / tickets /
     // projects they reference are removed below. asset_types and kb_categories
     // are the QA lookup rows the seed created.
     report.appointments = del!("DELETE FROM appointments WHERE tenant_id = $1 AND title LIKE $2");
@@ -759,7 +759,7 @@ async fn teardown(db: &Database, tid: Uuid) -> AppResult<QaReport> {
     report.payments = del!(&format!(
         "DELETE FROM payments WHERE tenant_id = $1 AND company_id IN ({qa_companies})"
     ));
-    // PMS-953: credit notes reference invoices, so they go before them. Their
+    // credit notes reference invoices, so they go before them. Their
     // lines cascade on the note, but the note does not cascade on the invoice
     // (the FK is a plain reference, so an invoice with a credit note cannot be
     // deleted out from under it), which is why this is its own statement.
@@ -773,7 +773,7 @@ async fn teardown(db: &Database, tid: Uuid) -> AppResult<QaReport> {
     report.invoices = del!(&format!(
         "DELETE FROM invoices WHERE tenant_id = $1 AND company_id IN ({qa_companies})"
     ));
-    // PMS-955: after the invoice lines that reference them, because the FK is a
+    // after the invoice lines that reference them, because the FK is a
     // plain reference and refuses to drop a product a document still names.
     report.products = del!("DELETE FROM products WHERE tenant_id = $1 AND name LIKE 'QA-%'");
     report.time_entries = del!(&format!(
@@ -991,7 +991,7 @@ fn qa_contacts_for(company_id: Uuid, idx: usize) -> Vec<CreateContactRequest> {
                 tags: vec![QA_TAG.to_string()],
                 notes: None,
                 create_portal_access: false,
-                // PMS-806: the scalars above materialize the child rows, so the
+                // the scalars above materialize the child rows, so the
                 // QA set exercises the compatibility path.
                 phones: None,
                 companies: None,
@@ -1167,7 +1167,7 @@ fn qa_time_entries(
                     None
                 },
                 task_id: None,
-                // PMS-942: the seed logs client work, so the kind is left to
+                // the seed logs client work, so the kind is left to
                 // the service to derive from the company and the work item.
                 entry_kind: None,
                 company_id: Some(company_ids[i % company_ids.len()]),
@@ -1307,7 +1307,7 @@ fn qa_invoice_specs(company_ids: &[Uuid]) -> Vec<(CreateInvoiceRequest, Option<D
     ]
 }
 
-// --- Demo-gap builders (PSA-55): assets, knowledge base, SLA, calendar ------
+// --- Demo-gap builders: assets, knowledge base, SLA, calendar ------
 
 fn qa_asset_type() -> UpsertAssetTypeRequest {
     UpsertAssetTypeRequest {
@@ -1434,7 +1434,7 @@ fn qa_appointment_specs(
                 timezone: "UTC".to_string(),
                 location: Some("Client site".to_string()),
                 recurrence_rule: None,
-                // PMS-791 phase 3: QA seed leaves team_id empty; QA
+                // QA seed leaves team_id empty; QA
                 // tenants have no teams provisioned yet.
                 team_id: None,
             }
@@ -1442,7 +1442,7 @@ fn qa_appointment_specs(
         .collect()
 }
 
-/// PMS-955: a small catalog, so the QA dataset has products that are rows
+/// a small catalog, so the QA dataset has products that are rows
 /// rather than free text typed into a document.
 fn qa_product_specs() -> Vec<UpsertProductRequest> {
     vec![
@@ -1478,7 +1478,7 @@ fn qa_product_specs() -> Vec<UpsertProductRequest> {
     ]
 }
 
-/// PMS-953: one invoice that goes out, is sent, and is then partly credited.
+/// one invoice that goes out, is sent, and is then partly credited.
 ///
 /// Separate from `qa_invoice_specs` because those two stay drafts, and a credit
 /// note is only legal against a document the customer already holds.
@@ -1503,7 +1503,7 @@ fn qa_credited_invoice_spec(
         po_number: Some("QA-PO-3".to_string()),
         lines: vec![CreateInvoiceLineRequest {
             is_taxable: true,
-            // PMS-955: the one seeded line that names a catalog row, so the
+            // the one seeded line that names a catalog row, so the
             // dataset carries a sold product and not only free-text lines.
             product_id,
             line_type: InvoiceLineType::Product,
@@ -1531,7 +1531,7 @@ fn qa_credit_note_spec(invoice_id: Uuid) -> CreateCreditNoteRequest {
         lines: vec![CreateCreditNoteLineRequest {
             line_type: InvoiceLineType::Adjustment,
             // An adjustment line names no catalogue product, which the
-            // local path and Xero both take (PMS-1546).
+            // local path and Xero both take.
             product_id: None,
             description: "QA-Decommissioned site, May".to_string(),
             quantity: Decimal::ONE,

@@ -441,7 +441,7 @@ impl FormsService {
                  FROM form_request_tokens WHERE id = $1",
         )
         .bind(token_id)
-        // SAFETY (PMS-285 / PMS-730): pre-auth, single-use request-link
+        // SAFETY: pre-auth, single-use request-link
         // resolution. The tenant is what this lookup RESOLVES, so there is
         // no `app.current_tenant` GUC to set beforehand; the row is found by
         // its own primary key and its secret is verified below before

@@ -1,8 +1,8 @@
--- PMS-671 (phase 1 of the PMS-670 Quotes epic): promote the deliberate
+-- (phase 1 of the earlier change Quotes epic): promote the deliberate
 -- `quotes` stub from 078 into the real sales entity, and add the
 -- `quote_lines` child table.
 --
--- 078 shipped `quotes` purely so the PMS-470 polymorphic approvals routes
+-- 078 shipped `quotes` purely so the polymorphic approvals routes
 -- had a parent row to existence-check against (`assert_parent_exists`).
 -- Its own header says the richer sales workflow is its own follow-up and
 -- that it is "intentionally NOT trying to be the final shape". This is
@@ -91,11 +91,11 @@ ALTER TABLE quotes
     ALTER COLUMN currency TYPE VARCHAR(3);
 
 -- `total_cents` is deliberately NOT dropped. It stays readable while
--- consumers migrate, exactly the posture PMS-470 took with the legacy
+-- consumers migrate, exactly the posture an earlier change took with the legacy
 -- `ticket_approvals.ticket_id` column: keep it, migrate readers, drop in a
 -- later migration once nothing reads it.
 COMMENT ON COLUMN quotes.total_cents IS
-    'DEPRECATED (PMS-671): superseded by total DECIMAL(12,2). Retained for '
+    'DEPRECATED: superseded by total DECIMAL(12,2). Retained for '
     'backwards-compatible reads; drop once no consumer reads it.';
 
 -- ============================================================================

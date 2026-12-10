@@ -1,4 +1,4 @@
-//! PMS-470 / PMS-451 phase 2 + PMS-484: integration test for
+//! phase 2 + an earlier change: integration test for
 //! polymorphic approvals.
 //!
 //! Pins these guarantees:
@@ -7,7 +7,7 @@
 //!     caller's `/approvals/pending` queue with `target='time_entry'`.
 //!   - The phase-1 ticket-scoped surface keeps returning rows with
 //!     `target='ticket'` and the new `entity_id` field populated.
-//!   - PMS-484: A change_request approval round-trips through
+//!   - An earlier change: A change_request approval round-trips through
 //!     `/change-requests/{id}/approvals` and a quote approval through
 //!     `/quotes/{id}/approvals`. Both call paths reject an unknown
 //!     entity id with 404 (tenant-scoped existence check).
@@ -228,7 +228,7 @@ async fn seed_change_request(pool: &PgPool, admin_id: Uuid) -> Uuid {
 }
 
 async fn seed_quote(pool: &PgPool, admin_id: Uuid) -> Uuid {
-    // PMS-671 made `company_id` mandatory: a quote is always for a client,
+    // An earlier change made `company_id` mandatory: a quote is always for a client,
     // because the portal scopes every client-visible read by the signed-in
     // contact's company.
     let company_id = seed_company(pool).await;

@@ -547,7 +547,7 @@ impl ContactService {
                     WHEN u.id IS NULL THEN NULL
                     ELSE u.first_name || ' ' || u.last_name
                 END AS account_manager_name,
-                -- PMS-806: count through the link table so a contact linked to
+                -- count through the link table so a contact linked to
                 -- this company as a secondary shows up, and one holding several
                 -- links to it (impossible today, UNIQUE) is still counted once.
                 (SELECT COUNT(DISTINCT cc.contact_id) FROM contact_companies cc
@@ -1891,7 +1891,7 @@ impl ContactService {
         // Refuse to grant on an own_company contact. Those rows are
         // internal bookkeeping (see `TenantService::ensure_own_company`)
         // and are never a real customer.
-        // SAFETY (PMS-285 / PMS-692): `tenants` is the RLS-exempt isolation
+        // SAFETY: `tenants` is the RLS-exempt isolation
         // root (migration 038 excludes `table_name != 'tenants'` from the
         // fail-closed policy), so this single-row read is safe on the
         // NOBYPASSRLS app pool with no `app.current_tenant` GUC.
@@ -2680,7 +2680,7 @@ impl ContactService {
         let secret = crate::utils::crypto::generate_token(32);
         let secret_hash = crate::utils::crypto::hash_password(&secret).await?;
         let expires_at = Utc::now() + Duration::minutes(LOGIN_INTENT_TTL_MIN);
-        // SAFETY (PMS-285): grant email is called post-commit from
+        // SAFETY: grant email is called post-commit from
         // `grant_portal_access` and there is no `app.current_tenant`
         // GUC set at this point (the grant tx has already committed).
         // Runs on the migrator pool; the tenant id is threaded
@@ -3405,7 +3405,7 @@ impl ContactService {
     ///
     /// The importer has to write the contact and its provenance link in ONE
     /// transaction: a contact committed without its link is imported again by
-    /// the next sync. It links no company (PSA-70 G: an organisation name from
+    /// the next sync. It links no company (an organisation name from
     /// the source is free text, never a `companies` row) and grants no portal
     /// access, so both are refused here rather than trusted to be absent.
     // SPEC-15.60: imports link no company and grant no access

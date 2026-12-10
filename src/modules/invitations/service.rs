@@ -296,7 +296,7 @@ impl InvitationsService {
     // SPEC-5.548: cross-tenant lookup for the pre-session login path only.
     pub async fn newest_pending_for(&self, email: &str) -> AppResult<Option<PendingInvite>> {
         let email = email.trim().to_ascii_lowercase();
-        // SAFETY (PMS-285, step 9 decision (a)): kept as a deliberate pre-auth
+        // SAFETY (step 9 decision (a)): kept as a deliberate pre-auth
         // cross-tenant bridge on the migrator (BYPASSRLS) pool. Finding which
         // tenant invited an email is this query's whole job, so it reads
         // `tenant_invitations` across tenants and cannot supply an
@@ -325,7 +325,7 @@ impl InvitationsService {
     /// concurrent login already claimed it) or if the team was soft-deleted
     /// between create and accept.
     pub async fn accept(&self, invite: &PendingInvite, accepted_by: Uuid) -> AppResult<()> {
-        // SAFETY (PMS-285): the companion write to `newest_pending_for`, on the
+        // SAFETY: the companion write to `newest_pending_for`, on the
         // same pre-session invite-acceptance path. The accepting user is not yet
         // placed in the invited tenant, so there is no GUC to set; the migrator
         // pool is required because `tenant_invitations` and `team_members` are
@@ -410,7 +410,7 @@ impl InvitationsService {
                 .bind(invite.id)
                 .fetch_optional(&mut *tx)
                 .await?;
-        // SAFETY (PMS-261): the tenant is the one named by the invitation row
+        // SAFETY: the tenant is the one named by the invitation row
         // just claimed, not a caller claim; `from_trusted` bridges it.
         audit_write(
             &mut *tx,

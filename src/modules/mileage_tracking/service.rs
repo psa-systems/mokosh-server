@@ -1,4 +1,4 @@
-//! Mileage-tracking service (PMS-315). Mirrors `TimeTrackingService` for the
+//! Mileage-tracking service. Mirrors `TimeTrackingService` for the
 //! time-entry CRUD path, swapping the hours axis for a distance axis.
 
 use rust_decimal::Decimal;
@@ -161,8 +161,8 @@ impl MileageTrackingService {
         };
         // A billable mileage entry is ready to bill on creation; the invoice
         // builder uses the same `ready_to_bill` predicate for both kinds. This
-        // used to be the exception, mileage having never had the PMS-144
-        // timesheet-approval gate that time entries did. PMS-944 removed that
+        // used to be the exception, mileage having never had the earlier change
+        // timesheet-approval gate that time entries did. An earlier change removed that
         // gate, so it is now simply the rule, shared with
         // TimeTrackingService::resolve_billing_status.
         let billing_status = if request.is_billable {
@@ -203,8 +203,8 @@ impl MileageTrackingService {
         .execute(&mut *tx)
         .await?;
 
-        // PMS-318 sweep: emit the Create audit row inside the same tx as the
-        // INSERT (mirrors create_task / the PMS-117 pattern) so the entry's
+        // sweep: emit the Create audit row inside the same tx as the
+        // INSERT (mirrors create_task / the pattern) so the entry's
         // change-history feed shows the create event and a rollback drops both.
         let after: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM mileage_entries t WHERE tenant_id = $1 AND id = $2",
@@ -281,10 +281,10 @@ impl MileageTrackingService {
         } else {
             None
         };
-        // PMS-1662 F11: flipping `is_billable` used to leave the stored
+        // flipping `is_billable` used to leave the stored
         // `billing_status` alone, so a mileage entry made non-billable
         // stayed `ready_to_bill` and would bill anyway. Mirror what
-        // PMS-944 did for time entries: resolve the status from the
+        // An earlier change did for time entries: resolve the status from the
         // post-update billability, keeping `billed` sticky through the
         // same helper time uses.
         let billing_status = crate::modules::time_tracking::resolve_billing_status(
@@ -489,7 +489,7 @@ struct MileageEntryRow {
 
 impl From<MileageEntryRow> for MileageEntryResponse {
     fn from(r: MileageEntryRow) -> Self {
-        // PMS-1662 F5: same "unparseable enum maps to default silently"
+        // same "unparseable enum maps to default silently"
         // shape as time entries. Keep the default fallback, WARN with
         // the entry id + stored value so a drift is findable.
         let billing_status = r

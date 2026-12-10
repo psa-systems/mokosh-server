@@ -16,7 +16,7 @@ use super::models::*;
 
 // SPEC-15.1546: outbound guard on the test probe
 /// Parse and screen a stored `api_url` before the reachability probe connects
-/// to it (PMS-809). The error string is what the endpoint reports back, so a
+/// to it. The error string is what the endpoint reports back, so a
 /// refused target reads as unreachable-with-a-reason rather than a bare false.
 async fn screened_target(api_url: &str, connection_id: Uuid) -> Result<url::Url, String> {
     let target = url::Url::parse(api_url).map_err(|e| {
@@ -59,7 +59,7 @@ pub struct RmmService {
     /// Alert ingest creates tickets through `TicketService` (validation,
     /// automation engine, audit log, notifications dispatch). There is no
     /// direct-`INSERT` fallback: every RMM-originated ticket goes through
-    /// the canonical creation path (PMS-195).
+    /// the canonical creation path.
     tickets: Arc<TicketService>,
 }
 
@@ -73,7 +73,7 @@ impl RmmService {
     /// There is no zero-key constructor on purpose: a previous version
     /// of this service silently fell back to `[0u8; 32]`, which made
     /// the at-rest encryption a no-op for any caller that forgot to
-    /// pass the key (see PMS-103, mirroring the PMS-92 fix on
+    /// pass the key (mirroring the fix on
     /// `NotificationsService`).
     ///
     /// Wires the `TicketService` dependency so RMM-originated tickets go
@@ -92,7 +92,7 @@ impl RmmService {
         }
     }
 
-    // PMS-102 connections CRUD ------------------------------------------------
+    // connections CRUD ------------------------------------------------
     // SPEC-15.1538
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_connections(
@@ -307,7 +307,7 @@ impl RmmService {
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|e| AppError::Internal(format!("http client: {e}")))?;
-        // PMS-809: `api_url` is tenant-editable, so this probe is screened
+        // `api_url` is tenant-editable, so this probe is screened
         // exactly like the provider's requests. A refusal is `reachable: false`
         // carrying the cause, never a silent success.
         let result = match screened_target(&url, id).await {
@@ -347,7 +347,7 @@ impl RmmService {
         Ok(summary)
     }
 
-    // PMS-103 device mappings -------------------------------------------------
+    // device mappings -------------------------------------------------
     // SPEC-15.1538, SPEC-15.1539
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_device_mappings(
@@ -356,7 +356,7 @@ impl RmmService {
         connection_id: Option<Uuid>,
         pagination: &PaginationParams,
     ) -> AppResult<(Vec<RmmDeviceMappingResponse>, u64)> {
-        // PMS-198: the optional `connection_id` filter is appended
+        // the optional `connection_id` filter is appended
         // dynamically instead of duplicating the whole query in an
         // if/else. Both the COUNT and the page SELECT share the same
         // base predicate plus the conditional `AND rmm_connection_id`.
@@ -520,7 +520,7 @@ impl RmmService {
         Ok(())
     }
 
-    // PMS-104 alert rules + ingestion ----------------------------------------
+    // alert rules + ingestion ----------------------------------------
     // SPEC-15.1538, SPEC-15.1539
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_alert_rules(
@@ -943,7 +943,7 @@ impl RmmService {
     }
 
     // SPEC-15.1552, SPEC-15.1553: secret for signature check, none means 401
-    /// PMS-105: verify the HMAC-SHA256 signature on an inbound alert.
+    /// verify the HMAC-SHA256 signature on an inbound alert.
     /// Returns the connection's stored secret; the route handler does
     /// the constant-time compare.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -1098,7 +1098,7 @@ fn severity_rank(s: Option<&str>) -> u8 {
 /// rule has no `suppression_rules` or no `min_severity` key, returns
 /// false (accept).
 ///
-/// PMS-1667: an unknown `min_severity` string (a typo, a rule copied
+/// an unknown `min_severity` string (a typo, a rule copied
 /// from another vendor's vocabulary) used to rank as `u8::MAX` through
 /// `severity_rank`, so EVERY known-severity alert compared less than it
 /// and was silently suppressed. A whole tenant could stop getting
@@ -1199,7 +1199,7 @@ mod tests {
         assert!(!alert_suppressed(Some(&rules), &alert(Some("low"))));
     }
 
-    /// PMS-1667: a typoed or alien min_severity used to rank as u8::MAX
+    /// a typoed or alien min_severity used to rank as u8::MAX
     /// through `severity_rank`, so every known-severity alert was less
     /// than it and silently suppressed. The fix refuses to suppress when
     /// min_severity is not in the known vocabulary; a typo stops being a

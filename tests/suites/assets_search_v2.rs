@@ -1,4 +1,4 @@
-//! PMS-1486 asset search v2: the structured-filter search endpoint and
+//! asset search v2: the structured-filter search endpoint and
 //! its companion facets endpoint.
 //!
 //! The surface is gated behind the `assets_search_v2` feature toggle;

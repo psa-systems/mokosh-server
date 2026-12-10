@@ -1,4 +1,4 @@
--- PMS-1341: iCloud joins the contact-sync providers.
+-- iCloud joins the contact-sync providers.
 --
 -- Apple offers no public OAuth scope for contacts, so this connection is
 -- CardDAV against `contacts.icloud.com` with an Apple ID and an app-specific
@@ -8,7 +8,7 @@
 -- and the constraint is what makes that unrepresentable (migration 220, 238).
 --
 -- The credential itself does NOT land here. It goes to the secret provider like
--- every other tenant credential (PMS-912: a tenant credential belongs in the
+-- every other tenant credential (a tenant credential belongs in the
 -- `SecretProvider`, not in a column beside the row that names it), so this
 -- migration only widens what `provider` may say.
 ALTER TABLE contact_sync_connections
@@ -19,4 +19,4 @@ ALTER TABLE contact_sync_connections
     CHECK (provider IN ('google', 'vcard', 'icloud'));
 
 COMMENT ON COLUMN contact_sync_connections.provider IS
-    'PMS-1341: google (OAuth, People API), vcard (an uploaded file, PMS-1290), or icloud (CardDAV with an app-specific password).';
+    'google (OAuth, People API), vcard (an uploaded file), or icloud (CardDAV with an app-specific password).';

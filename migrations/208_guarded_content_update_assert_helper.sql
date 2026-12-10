@@ -1,4 +1,4 @@
--- PMS-1117: a guarded content UPDATE that matches zero rows is indistinguishable
+-- a guarded content UPDATE that matches zero rows is indistinguishable
 -- from one that did its work.
 --
 -- Migration 096's contract (a guarded content UPDATE matches on the exact text
@@ -36,7 +36,7 @@
 --         AND subject = '<the exact text the previous migration left>';
 --       GET DIAGNOSTICS matched = ROW_COUNT;
 --       PERFORM mokosh_assert_content_rows_matched(
---           matched, 1, 'auth.welcome subject rebrand (PMS-1117)');
+--           matched, 1, 'auth.welcome subject rebrand');
 --   END $$;
 --
 -- `expected` is usually 1 (one seeded row per event_type/channel_type) but can
@@ -66,7 +66,7 @@ BEGIN
             'guarded content UPDATE matched %s row(s), expected %s (%s): a '
             || 'later migration may already have rewritten the text this '
             || 'UPDATE guards on - check the WHERE clause against the most '
-            || 'recent SET for this row (PMS-1117)',
+            || 'recent SET for this row',
             matched, expected, context
         );
         RAISE EXCEPTION '%', msg USING ERRCODE = 'check_violation';

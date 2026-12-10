@@ -1,7 +1,7 @@
-//! PMS-905: the local password stops being a credential when, and only when,
+//! the local password stops being a credential when, and only when,
 //! a working alternative exists.
 //!
-//! PMS-904 stopped the mail that supports the local platform password in `saas`
+//! An earlier change stopped the mail that supports the local platform password in `saas`
 //! deployments. That left the endpoints themselves reachable, and one of them
 //! reported success while doing nothing: `/auth/forgot-password` answers `200`
 //! unconditionally, by design, so it never reveals whether an address has an
@@ -11,14 +11,14 @@
 //! The condition is a conjunction, and the second half is the whole point.
 //! `saas` alone is not enough: a deployment whose OIDC configuration is missing
 //! or broken cannot authenticate anyone through SSO, so closing the local path
-//! behind it leaves no way in at all. That is the PMS-289 shape - a
+//! behind it leaves no way in at all. That is the shape - a
 //! misconfigured IdP made fatal, which took staging and production down and
-//! needed PMS-292 to restore service. Every test below is therefore run in both
+//! needed an earlier change to restore service. Every test below is therefore run in both
 //! SSO postures, because a gate that ignored the verifier would pass the first
 //! half of this file and fail the second.
 //!
 //! What stays open in every mode: the portal plane (a `contacts` identity, not
-//! federated through bunyip in either mode, PMS-820), and `/auth/refresh` for a
+//! federated through bunyip in either mode), and `/auth/refresh` for a
 //! session that already exists.
 
 use crate::common;
@@ -166,7 +166,7 @@ async fn the_three_refusals_say_the_same_thing_and_name_single_sign_on(pool: PgP
 
 /// The break-glass. `saas` with no verifier can authenticate nobody through
 /// SSO, so the local path stays open: closing it would leave the deployment
-/// with no way in at all, which is PMS-289 rather than a security improvement.
+/// with no way in at all, which is an earlier change rather than a security improvement.
 #[mokosh_test]
 async fn saas_without_sso_keeps_the_local_path_as_the_only_way_in(pool: PgPool) {
     let email = "breakglass@example.test";
@@ -219,7 +219,7 @@ async fn self_hosted_is_unaffected_with_or_without_sso(pool: PgPool) {
 ///
 /// A bunyip-provisioned user has no `password_hash` at all
 /// (`upsert_user_from_oidc` writes none), so the password branch already
-/// refused them before PMS-905 - with a 401, at `service.rs`'s
+/// refused them before an earlier change - with a 401, at `service.rs`'s
 /// `ok_or(Unauthorized)`. The accounts the new 403 closes are the ones that
 /// carry a local hash: the bootstrap admin and anything predating a switch to
 /// SaaS. Worth pinning because it is the reason this change is small, and the

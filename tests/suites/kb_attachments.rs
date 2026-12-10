@@ -1,4 +1,4 @@
-//! PMS-923: images a KB article can embed, and the public URL an `<img>` can
+//! images a KB article can embed, and the public URL an `<img>` can
 //! actually fetch.
 //!
 //! The read path is unauthenticated by necessity: a browser fetches an embedded
@@ -223,7 +223,7 @@ async fn upload_needs_a_session_and_the_right_tenant(pool: PgPool) {
         "the WRITE still needs a session"
     );
 
-    // A session in another tenant. PMS-138 binds login to (tenant_id, email),
+    // A session in another tenant. An earlier change binds login to (tenant_id, email),
     // so signing in outside the default tenant needs the hint the SPA's
     // subdomain would supply.
     let theirs = {

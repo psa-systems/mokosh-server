@@ -1,4 +1,4 @@
--- PMS-106 follow-up: SLA at-risk / breach notifications.
+-- SLA at-risk / breach notifications.
 --
 -- Two pieces:
 --   1. `sla_notifications` - a per-(ticket, kind) ledger so the

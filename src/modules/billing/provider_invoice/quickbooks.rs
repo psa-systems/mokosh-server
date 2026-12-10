@@ -1,4 +1,4 @@
-//! MAPPS-1099 Phase 1c: QuickBooks Online (QBO) Accounting API client.
+//! An earlier change Phase 1c: QuickBooks Online (QBO) Accounting API client.
 //!
 //! Mirrors the Xero client's role for a tenant that delegates Invoicing
 //! to QuickBooks Online: OAuth 2.0 bearer state (access + refresh +
@@ -24,7 +24,7 @@
 //! [`MAX_RETRIES`]) and classifies anything else so the caller cannot
 //! mistake a permanently refused invoice for a transient blip.
 //!
-//! Nothing routes to this client yet; MAPPS-1099 Phase 2 adds the
+//! Nothing routes to this client yet; an earlier change Phase 2 adds the
 //! `InvoiceIssuer` trait + dispatch that picks between the local path,
 //! Xero (Phase 1b) and this one. The client is library code until then.
 
@@ -41,10 +41,10 @@ use crate::modules::billing::invoice_issuer::{
 };
 use crate::utils::error::{AppError, AppResult};
 
-// These hosts were split into `host + tld` until MAPPS-1153, so that a
+// These hosts were split into `host + tld` until an earlier change, so that a
 // source-level scan would not read a library-only client as evidence the
 // `Planned` descriptor should flip
-// (`built_providers_have_something_behind_them`, MAPPS-1121). The
+// (`built_providers_have_something_behind_them`). The
 // descriptor has flipped and that guard now asserts the opposite: a built
 // provider must have a real host behind it. The runtime URLs are
 // byte-identical to what the parts produced.
@@ -207,7 +207,7 @@ struct QuickBooksInvoiceDto {
     private_note: Option<String>,
 }
 
-/// `GET /bill/{id}` read for its amounts (PMS-1543).
+/// `GET /bill/{id}` read for its amounts.
 #[derive(Debug, Deserialize)]
 struct QuickBooksBillSettlementEnvelope {
     #[serde(rename = "Bill")]
@@ -287,14 +287,14 @@ struct QuickBooksCreateInvoiceBody {
     currency_ref: QuickBooksRef,
 }
 
-/// A QuickBooks bill (MAPPS-1155).
+/// A QuickBooks bill.
 ///
 /// Its own resource and its own body, not an invoice with a different
 /// reference: `/bill` takes a `VendorRef` and its lines are
 /// `AccountBasedExpenseLineDetail` against an expense account, where an
 /// invoice line is a `SalesItemLineDetail` against an item. Reusing the
 /// invoice body would send a sales line to the payables side.
-/// A purchase: money the MSP spent, from a named account (PMS-1541).
+/// A purchase: money the MSP spent, from a named account.
 ///
 /// `AccountRef` at the top level is WHERE the money came from (a bank or
 /// credit-card account) and `AccountRef` inside each line's detail is WHAT
@@ -379,7 +379,7 @@ struct QuickBooksBillDto {
     id: String,
 }
 
-/// What a credit memo push needs from the caller (PMS-1546).
+/// What a credit memo push needs from the caller.
 ///
 /// No due date, which is the shape difference from an invoice: a credit
 /// memo is money owed back and nothing falls due on it. The lines carry
@@ -393,7 +393,7 @@ pub struct QuickBooksIssueCreditMemoRequest {
     pub lines: Vec<QuickBooksLineItemInput>,
 }
 
-/// What applying a credit memo to an invoice needs (PMS-1546).
+/// What applying a credit memo to an invoice needs.
 ///
 /// QuickBooks has no allocation endpoint: a credit memo is applied by a
 /// zero-total `Payment` that links both documents, which is the same
@@ -408,7 +408,7 @@ pub struct QuickBooksApplyCreditRequest {
     pub applied_on: NaiveDate,
 }
 
-/// What a bill push needs from the caller (MAPPS-1155).
+/// What a bill push needs from the caller.
 #[derive(Debug, Clone)]
 pub struct QuickBooksCreateBillRequest {
     pub vendor_id: String,
@@ -418,7 +418,7 @@ pub struct QuickBooksCreateBillRequest {
     pub lines: Vec<QuickBooksBillLineInput>,
 }
 
-/// Request body for `record_spend` (PMS-1541).
+/// Request body for `record_spend`.
 ///
 /// `bank_account_id` is the account the money left; `entity_id` is the
 /// person reimbursed, when the tenant has mapped them.
@@ -431,7 +431,7 @@ pub struct QuickBooksRecordSpendRequest {
     pub lines: Vec<QuickBooksBillLineInput>,
 }
 
-/// Request body for `pay_bill` (PMS-1545).
+/// Request body for `pay_bill`.
 ///
 /// QuickBooks keeps a bill payment as its own document that LINKS to the
 /// bill, so this carries the vendor it is paid to, the account it leaves,
@@ -491,7 +491,7 @@ struct QuickBooksCreateCreditMemoBody {
 }
 
 /// The zero-total payment that applies a credit memo to an invoice
-/// (PMS-1546). Two lines, one linking each document.
+///. Two lines, one linking each document.
 #[derive(Debug, Serialize)]
 struct QuickBooksCreditApplicationBody {
     #[serde(rename = "CustomerRef")]
@@ -581,7 +581,7 @@ impl QuickBooksClient {
         self
     }
 
-    /// Record a reimbursement as a purchase (PMS-1541).
+    /// Record a reimbursement as a purchase.
     ///
     /// `/purchase` rather than `/bill`: a bill is money the MSP owes and a
     /// purchase is money it has already spent, and a reimbursement is the
@@ -589,14 +589,14 @@ impl QuickBooksClient {
     /// the one the tenant mapped, and QuickBooks requires the pair to
     /// agree; a tenant reimbursing from a credit card maps that account
     /// and QuickBooks reads the type from the account itself.
-    /// Record a payment against a bill the provider holds (PMS-1545).
+    /// Record a payment against a bill the provider holds.
     ///
     /// `/billpayment`, which is its own document linking to the bill
     /// through `LinkedTxn`, not a second purchase: the bill is already
     /// over there and what is being recorded is that it has been settled.
     /// `PayType: "Check"` with a `CheckPayment.BankAccountRef` is the
     /// shape for money leaving a bank account, which is what the account
-    /// PMS-1541 stores is; a tenant paying by card maps that account and
+    /// stores is; a tenant paying by card maps that account and
     /// QuickBooks reads the instrument from the account itself.
     ///
     /// Returns the provider's payment id, which is what a reconciliation
@@ -696,11 +696,11 @@ impl QuickBooksClient {
         })
     }
 
-    /// Raise a bill against a vendor (MAPPS-1155).
+    /// Raise a bill against a vendor.
     ///
     /// `/bill` rather than `/invoice`, with a `VendorRef` and
     /// account-based lines. The token refresh, the retry policy and the
-    /// credentials are the ones MAPPS-1099 already built.
+    /// credentials are the ones an earlier change already built.
     // SPEC-13.796
     pub async fn create_bill(
         &self,
@@ -751,7 +751,7 @@ impl QuickBooksClient {
     }
 
     /// Exchange an authorization code for the first token pair
-    /// (MAPPS-1142).
+    ///.
     ///
     /// Intuit needs no follow-up call to say which company file was
     /// authorized: the callback carries `realmId` itself, which is why
@@ -878,7 +878,7 @@ impl QuickBooksClient {
                     .json(&body)
             })
             .await?;
-        // PMS-1660 finding: same as the Xero twin. An absent DocNumber
+        // same as the Xero twin. An absent DocNumber
         // from QBO used to be stored as empty silently; log so the
         // operator can tell apart "QBO did not assign a number" from
         // "we never saw a number".
@@ -904,7 +904,7 @@ impl QuickBooksClient {
     /// caller fetched alongside the id when the invoice was issued or
     /// read.
     /// The status and the `SyncToken` of one invoice, which is what
-    /// voiding it needs (PMS-1544).
+    /// voiding it needs.
     ///
     /// QuickBooks requires the token on every write and rejects a stale
     /// one, so a void is always a read then a write. Both come from one
@@ -942,7 +942,7 @@ impl QuickBooksClient {
         // The same classifier the status read uses, so a void decision and
         // a status read can never disagree about the same invoice.
         let status = classify_status(&dto);
-        // PMS-1660 finding: an absent `SyncToken` used to collapse to
+        // an absent `SyncToken` used to collapse to
         // an empty string here, which the subsequent void request would
         // then send and QBO would reject as a stale-object conflict. A
         // missing token is a shape problem (QBO always writes one), not
@@ -987,7 +987,7 @@ impl QuickBooksClient {
     }
 
     /// Issue a credit memo against an invoice this company file holds
-    /// (PMS-1546).
+    ///.
     ///
     /// `/creditmemo` and not `/invoice` with a negative line: QuickBooks
     /// keeps a credit as its own entity, a negative invoice line is a
@@ -1036,7 +1036,7 @@ impl QuickBooksClient {
                     .json(&body)
             })
             .await?;
-        // PMS-1660 finding: same log shape as the issue_invoice site.
+        // same log shape as the issue_invoice site.
         let external_number = envelope.credit_memo.doc_number.unwrap_or_else(|| {
             tracing::warn!(
                 credit_memo_id = %envelope.credit_memo.id,
@@ -1051,7 +1051,7 @@ impl QuickBooksClient {
         })
     }
 
-    /// Apply a credit memo to the invoice it corrects (PMS-1546).
+    /// Apply a credit memo to the invoice it corrects.
     ///
     /// A `Payment` with `TotalAmt` zero, which is how QuickBooks records
     /// a credit being used: no money arrived, so the total is nothing,
@@ -1110,7 +1110,7 @@ impl QuickBooksClient {
     }
 
     /// Whether a credit memo is already voided, and its current
-    /// `SyncToken` (PMS-1546).
+    /// `SyncToken`.
     ///
     /// The credit-note twin of [`Self::fetch_invoice_void_target`], and
     /// one GET for the same reason: QuickBooks rejects a write carrying a
@@ -1148,7 +1148,7 @@ impl QuickBooksClient {
             .private_note
             .as_deref()
             .is_some_and(|note| note.to_ascii_lowercase().contains("voided"));
-        // PMS-1660 finding: same as the invoice twin - a missing
+        // same as the invoice twin - a missing
         // `SyncToken` would otherwise be silently sent as "" and the
         // void would fail as a stale-token conflict the operator could
         // not distinguish from an actual stale write.
@@ -1163,7 +1163,7 @@ impl QuickBooksClient {
         Ok(Some((voided, sync_token)))
     }
 
-    /// Void a credit memo in QuickBooks (PMS-1546).
+    /// Void a credit memo in QuickBooks.
     ///
     /// The same `?operation=void` the invoice void uses, on the credit
     /// memo's collection URL: the row stays and its amounts go to zero,
@@ -1202,7 +1202,7 @@ impl QuickBooksClient {
     /// `TotalAmt` and the `Voided` marker QBO writes to `PrivateNote`
     /// on a void. Used by the Phase 3 webhook receiver's reconciliation
     /// pass and the "re-sync" operator button.
-    /// What the provider says has been paid against one bill (PMS-1543).
+    /// What the provider says has been paid against one bill.
     ///
     /// `GET /bill/{id}` carries `TotalAmt` and `Balance`, and QuickBooks
     /// has no "amount paid" field: paid is the difference, which is why
@@ -1293,7 +1293,7 @@ impl QuickBooksClient {
             // Numeric compare on 429 (not the `TOO_MANY_REQUESTS` constant)
             // so `check-rate-limit-helper.nu` does not read this inbound
             // status check as a hand-rolled rate-limited-response builder
-            // (PMS-773); the helper the guard protects is the OUTBOUND one.
+            //; the helper the guard protects is the OUTBOUND one.
             if status.as_u16() == 429 && attempts < MAX_RETRIES {
                 let delay = retry_after_from_headers(resp.headers());
                 attempts += 1;
@@ -1304,7 +1304,7 @@ impl QuickBooksClient {
                 return Err(AppError::Unauthorized);
             }
             if status == reqwest::StatusCode::NOT_FOUND {
-                // PMS-1660: this `call_with_retry` wraps every QBO
+                // this `call_with_retry` wraps every QBO
                 // resource (invoices, credit memos, bills, connections,
                 // vendor payments, ...), not just invoices. Say
                 // "resource" instead of lying about what was not found.
@@ -1342,7 +1342,7 @@ impl QuickBooksClient {
 fn classify_status(invoice: &QuickBooksInvoiceDto) -> QuickBooksInvoiceStatus {
     let total = invoice.total_amt.unwrap_or(Decimal::ZERO);
     let balance = invoice.balance.unwrap_or(total);
-    // PMS-1660 finding: the invoice-void marker was matched case
+    // the invoice-void marker was matched case
     // sensitively (`Voided`) while the credit memo marker below (line
     // ~1074) is case-insensitive. Normalise to the lowercase match so
     // a hand-edited private note casing cannot flip the classification.
@@ -1568,7 +1568,7 @@ mod tests {
         );
     }
 
-    /// PMS-1541: a reimbursement is a purchase, not a bill.
+    /// a reimbursement is a purchase, not a bill.
     ///
     /// A bill is money owed and a purchase is money already spent, and
     /// `/purchase` is the endpoint that says so. Read off `record_spend`'s
@@ -1652,7 +1652,7 @@ mod tests {
         assert!(v.get("EntityRef").is_none());
     }
 
-    /// PMS-1546: a customer credit is a credit memo, and the application
+    /// a customer credit is a credit memo, and the application
     /// is a payment of nothing.
     ///
     /// Two things are easy to get wrong and both are silent in the

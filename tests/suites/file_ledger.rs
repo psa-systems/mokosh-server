@@ -1,4 +1,4 @@
-//! PMS-957: a tenant's reported storage usage is a fact, not a zero.
+//! a tenant's reported storage usage is a fact, not a zero.
 //!
 //! `TenantUsage.storage_bytes` sums `files`, and nothing ever wrote to `files`,
 //! so the figure was a constant zero on every deployment however much a tenant

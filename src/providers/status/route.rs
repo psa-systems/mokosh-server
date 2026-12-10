@@ -3,12 +3,12 @@
 //! Three endpoints, all admin-gated:
 //!
 //! - `GET /api/v1/admin/providers/status` returns the JSON envelope for
-//!   BUNYIP-634 to aggregate.
+//!   An earlier change to aggregate.
 //! - `GET /api/v1/admin/providers/status.html` returns the HTML admin page
 //!   for standalone deployments with no Bunyip.
 //! - `POST /api/v1/admin/providers/status/refresh` triggers a configuration
 //!   generation swap through `config::try_refresh` and returns the
-//!   freshly-collected report (PMS-984's "refresh control from the report").
+//!   freshly-collected report (an earlier change's "refresh control from the report").
 //!
 //! Both reads go through the SAME [`super::collect`] and therefore cannot
 //! report different states of the same process. The `agreement_between_renderings`
@@ -17,15 +17,15 @@
 //!
 //! # Auth
 //!
-//! Since PMS-1193, both a Bunyip machine credential (HTTP Basic against
+//! Since an earlier change, both a Bunyip machine credential (HTTP Basic against
 //! `BUNYIP_STATUS_CLIENT_ID` / `BUNYIP_STATUS_CLIENT_SECRET`, the shape
-//! Bunyip's suite-wide aggregator BUNYIP-634 uses per
+//! Bunyip's suite-wide aggregator an earlier change uses per
 //! `bunyip/docs/provider-status-contract.md`) AND a staff admin session
 //! (`RequireAdmin`) are accepted. The extractor
 //! [`super::auth::RequireAdminOrBunyipMachine`] tries the Basic path
 //! first: a matching credential returns 200, a WRONG credential is a
 //! hard 401 rather than falling through, and no Basic auth (or the env
-//! not configured) delegates to `RequireAdmin` for the pre-PMS-1193
+//! not configured) delegates to `RequireAdmin` for the earlier
 //! staff-session behaviour. The POST refresh handler needs the
 //! operator's login (it records it as the actor on the resulting
 //! generation) and so keeps `RequireAdminUser` instead: a Bunyip
@@ -59,7 +59,7 @@ pub fn provider_status_admin_routes() -> Router {
         .route("/admin/providers/status/refresh", post(refresh_status))
 }
 
-/// JSON handler. Gate is `RequireAdminOrBunyipMachine` (PMS-1193): a
+/// JSON handler. Gate is `RequireAdminOrBunyipMachine`: a
 /// Bunyip machine credential presented as HTTP Basic OR a staff admin
 /// session. Produces the schema-versioned envelope from
 /// `renderer_json::render_json` against a freshly-collected report.
@@ -80,7 +80,7 @@ async fn status_html(_gate: RequireAdminOrBunyipMachine) -> impl IntoResponse {
     )
 }
 
-/// POST refresh handler (PMS-984). Admin-gated; runs `config::try_refresh`
+/// POST refresh handler. Admin-gated; runs `config::try_refresh`
 /// as the calling operator (their email is the `RefreshActor::Operator`
 /// login), then returns the same JSON envelope the GET handler produces
 /// plus a `refresh_outcome` field naming what happened.
@@ -88,7 +88,7 @@ async fn status_html(_gate: RequireAdminOrBunyipMachine) -> impl IntoResponse {
 /// `RefreshRequest::operator(...)` with no required keys is a best-effort
 /// swap: it always applies, so the current shape is 200 + Applied. The
 /// Rejected arm is written and returns 409 anyway, because [`try_refresh`]
-/// grows required-key rejections in follow-up work (PMS-1012's per-key
+/// grows required-key rejections in follow-up work (an earlier change's per-key
 /// refresh from the admin surface) and the shape must survive that.
 // SPEC-3.77: calls try_refresh with no required keys; on
 // RefreshOutcome::Applied the response is 200 with {status:
@@ -260,7 +260,7 @@ mod tests {
     }
 
     /// An admin caller gets HTML with a `text/html` content type.
-    /// PMS-1218: the lock over the process-global CONFIGURATION, which is two
+    /// the lock over the process-global CONFIGURATION, which is two
     /// things and not one: the `BUNYIP_STATUS_*` environment variables, and
     /// the configuration generation `crate::config::refresh()` replaces.
     ///
@@ -309,7 +309,7 @@ mod tests {
         assert!(html.contains("<title>Mokosh Provider Status</title>"));
     }
 
-    /// PMS-984: an unauthenticated POST to the refresh endpoint is rejected.
+    /// an unauthenticated POST to the refresh endpoint is rejected.
     /// `RequireAdminUser` delegates to `RequireAdmin`, and the default
     /// `AuthState` is unauthenticated, so the response is a non-2xx deny.
     #[tokio::test]
@@ -332,7 +332,7 @@ mod tests {
         );
     }
 
-    /// PMS-984: a non-admin caller cannot trigger a refresh.
+    /// a non-admin caller cannot trigger a refresh.
     #[tokio::test]
     async fn non_admin_refresh_is_forbidden() {
         let auth = AuthState::authenticated(non_admin_user(), uuid::Uuid::nil());
@@ -350,12 +350,12 @@ mod tests {
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }
 
-    /// PMS-984: an admin caller triggers a best-effort refresh, gets a 200
+    /// an admin caller triggers a best-effort refresh, gets a 200
     /// with the envelope + `refresh_outcome.status == "applied"`, and the
     /// report's actor is now the caller's login.
     #[tokio::test]
     async fn admin_refresh_applies_and_names_the_operator() {
-        // PMS-1218: this asserts on the actor recorded in the process-global
+        // this asserts on the actor recorded in the process-global
         // configuration generation, so it takes the same lock the env fixture
         // does. Without it, a `BunyipEnvGuard` refreshing on another thread
         // replaced the generation between the refresh below and the read.
@@ -398,7 +398,7 @@ mod tests {
         );
     }
 
-    /// PMS-984: the HTML page carries the refresh form pointing at the POST
+    /// the HTML page carries the refresh form pointing at the POST
     /// endpoint, so an operator opening the page can trigger a swap without
     /// a second UI.
     #[tokio::test]
@@ -440,7 +440,7 @@ mod tests {
         );
     }
 
-    // -- PMS-1193: HTTP Basic machine-credential path -----------------------
+    // -- HTTP Basic machine-credential path -----------------------
     //
     // These tests mutate process-global env and so run under one Mutex so
     // one setter never wins on another test's compare.
@@ -482,7 +482,7 @@ mod tests {
         )
     }
 
-    /// PMS-1193 row 1: a correct Basic credential yields 200 WITHOUT any
+    /// row 1: a correct Basic credential yields 200 WITHOUT any
     /// AuthState injected, because the extractor accepts the machine path
     /// before it consults `RequireAdmin`.
     #[tokio::test]
@@ -506,7 +506,7 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
     }
 
-    /// PMS-1193 row 2: a WRONG Basic credential is a hard 401 rather than
+    /// row 2: a WRONG Basic credential is a hard 401 rather than
     /// falling through to the staff session. Even injecting a valid admin
     /// AuthState does NOT rescue the request, because the caller's intent
     /// is to authenticate as the machine and getting it wrong is worth
@@ -533,9 +533,9 @@ mod tests {
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 
-    /// PMS-1193 row 3: no Authorization at all falls through to the staff
+    /// row 3: no Authorization at all falls through to the staff
     /// session and remains 200 for a valid admin caller. Proves the pre-
-    /// PMS-1193 staff-session path is untouched when Basic is not
+    /// staff-session path is untouched when Basic is not
     /// attempted.
     #[tokio::test]
     async fn admin_session_still_works_alongside_the_new_gate() {
@@ -555,8 +555,8 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
     }
 
-    /// PMS-1193 row 4: env unset disables the machine-credential path,
-    /// which is the pre-PMS-1193 behaviour a self-hosted deployment
+    /// row 4: env unset disables the machine-credential path,
+    /// which is the earlier behaviour a self-hosted deployment
     /// without Bunyip aggregation runs on. A caller presenting Basic auth
     /// still reaches the staff-session fallback, which then 401s because
     /// no AuthState is injected. The point of the assertion is that a

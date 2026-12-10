@@ -1,10 +1,10 @@
 #!/usr/bin/env nu
 
-# Build-target storage guard (PMS-973).
+# Build-target storage guard.
 #
 # Invariant: the cargo target directory lives on a disk-backed filesystem, never
 # on a memory-backed one (tmpfs, ramfs). The shared development machines have a
-# large tmpfs at /tmp (46 GB on desktop-02), so a target directory pointed there
+# large tmpfs at /tmp (46 GB on the dev host), so a target directory pointed there
 # by an environment variable or a config file spends real memory on build
 # artifacts. Memory is the scarce resource on those hosts and storage is not: two
 # drives were added in August 2026 precisely so it would not be.
@@ -20,7 +20,7 @@
 # It deliberately does NOT fail on a full-but-disk-backed filesystem. Running out
 # of disk is loud and recoverable; a build quietly eating memory the running
 # application needs is neither. Where the target directories actually sit per
-# host, and the separate question of /home crowding on desktop-02, are in
+# host, and the separate question of /home crowding on the dev host, are in
 # docs/dev-docs/build-storage.md.
 
 # What cargo calls a memory-backed filesystem, as `stat --file-system` names it.
@@ -118,7 +118,7 @@ def main [] {
         return
     }
 
-    print --stderr $"ERROR: the cargo target directory is on ($fs.fstype), a memory-backed filesystem \(PMS-973)."
+    print --stderr $"ERROR: the cargo target directory is on ($fs.fstype), a memory-backed filesystem."
     print --stderr $"  Path:      ($absolute)"
     print --stderr $"  Chosen by: ($resolved.source)"
     print --stderr "  Build artifacts for this workspace run to tens of gigabytes, and on the shared development"

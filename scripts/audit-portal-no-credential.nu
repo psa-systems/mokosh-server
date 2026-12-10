@@ -1,7 +1,7 @@
 #!/usr/bin/env nu
-# MAPPS-647 / PMS-917 AC3: survey portal contacts that hold no credential.
+# survey portal contacts that hold no credential.
 #
-# PMS-917 was filed when David reproduced a no-password portal sign-in live
+# An earlier change was filed when David reproduced a no-password portal sign-in live
 # on a call. Every contact-plane auth path now refuses `portal_password_hash
 # IS NULL` (see src/modules/contact_portal/service.rs and the negative tests
 # in tests/contact_auth.rs), but the ticket also demands a survey of existing
@@ -23,7 +23,7 @@
 # The script reads via `psql` (never `psql --command` with interpolated
 # values) so the query is fixed and cannot be shell-quoted around. Output
 # is a per-row table plus a per-tenant summary; feed the redacted totals
-# into a PMS-917 comment.
+# into a comment.
 
 # SPEC-10.193: a manual survey tool, no just wrapper and no CI invocation.
 
@@ -90,7 +90,7 @@ def main [] {
         }
     )
 
-    print "per-tenant summary (safe to paste on PMS-917):"
+    print "per-tenant summary (safe to paste on an earlier change):"
     print ($summary | table --index false)
 
     # A row older than ~7 days is beyond the default setup-token lifetime

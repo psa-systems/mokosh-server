@@ -1300,7 +1300,7 @@ pub struct ContactResponse {
     /// the `phone` / `mobile` / `company_id` mirrors above.
     pub phones: Vec<ContactPhone>,
     pub companies: Vec<ContactCompanyLink>,
-    /// (PSA-70 C): where this contact was imported from, `null` for
+    ///: where this contact was imported from, `null` for
     /// one entered by hand. The list's provenance badge reads it.
     pub imported_from: Option<ContactOrigin>,
     /// Portal roles granted to this contact, by display name.

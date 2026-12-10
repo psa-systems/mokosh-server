@@ -1,4 +1,4 @@
-//! PMS-990: net terms are a number, and the due date follows from it.
+//! net terms are a number, and the due date follows from it.
 //!
 //! `payment_terms` was a name-only lookup, so "Net 30" was a label the server
 //! attached no meaning to: the client typed every due date, and the two paths
@@ -70,7 +70,7 @@ fn one_line_invoice(company_id: Uuid, invoice_date: &str) -> Value {
 }
 
 /// Migration 133 gives the seeded names their counts: the readable forms
-/// PMS-117 wrote, and "Due on receipt" as zero.
+/// wrote, and "Due on receipt" as zero.
 #[mokosh_test]
 async fn the_seeded_terms_carry_their_counts(pool: PgPool) {
     let (_id, email, pw) = common::seed_admin(&pool).await;

@@ -1,4 +1,4 @@
-//! PMS-1289: an uploaded `.vcf` file, read into canonical [`SourceContact`]s.
+//! an uploaded `.vcf` file, read into canonical [`SourceContact`]s.
 //!
 //! A vCard file (RFC 6350 for 4.0, RFC 2426 for 3.0, the 1996 Versit spec for
 //! 2.1) is the file equivalent of a contact directory: an iPhone, Outlook,
@@ -32,7 +32,7 @@
 //!   are measured as they stream past and then discarded, so a card's memory
 //!   is its text and not its embedded image. A photo that is a link is kept
 //!   as text for the preview and is never requested: a `.vcf` can name any
-//!   address, and fetching it server-side is an SSRF vector (PMS-805). This
+//!   address, and fetching it server-side is an SSRF vector. This
 //!   module holds no HTTP client, and a test says so.
 //!
 //! # Bounded
@@ -148,14 +148,14 @@ pub struct VcardFile {
     /// Cards describing a group rather than a person (vCard 4.0 `KIND:group`,
     /// Apple's `X-ADDRESSBOOKSERVER-KIND:group`). Not contacts, not failures.
     pub group_cards: u32,
-    /// PMS-1341: those cards' own contents, for a source whose grouping lives
+    /// those cards' own contents, for a source whose grouping lives
     /// in them. Empty for a `.vcf` import, which groups by `CATEGORIES`.
     pub group_cards_read: Vec<GroupCard>,
     /// Every `BEGIN:VCARD` seen.
     pub cards: u32,
 }
 
-/// A group card's own contents (PMS-1341).
+/// A group card's own contents.
 ///
 /// Apple writes a group as a vCard whose `X-ADDRESSBOOKSERVER-KIND` is `group`,
 /// with one `X-ADDRESSBOOKSERVER-MEMBER` per member holding `urn:uuid:<UID>`.
@@ -550,12 +550,12 @@ fn finish(mut card: CardBuilder, limits: Limits, file: &mut VcardFile) {
         }
         Converted::GroupCard(group) => {
             file.group_cards += 1;
-            // PMS-1341: kept rather than only counted. A `.vcf` file groups by
+            // kept rather than only counted. A `.vcf` file groups by
             // `CATEGORIES`, so the file import has no use for these; iCloud's
             // CardDAV payload carries membership ONLY here, in the group card's
             // `X-ADDRESSBOOKSERVER-MEMBER` lines, so the iCloud provider reads
             // them. Surfaced from the one parser rather than parsed a second
-            // time in that provider, which is the rule PMS-1288 set: one
+            // time in that provider, which is the rule an earlier change set: one
             // canonical model, one place that produces it.
             if group.id.is_some() || group.name.is_some() {
                 file.group_cards_read.push(*group);
@@ -753,7 +753,7 @@ fn phone_label(types: &[String]) -> Option<String> {
     types.first().cloned()
 }
 
-/// PMS-1341: a group card's id, name and member ids.
+/// a group card's id, name and member ids.
 ///
 /// `urn:uuid:` is stripped so a member reads as the `UID` it names; anything else
 /// Apple might put there is kept verbatim rather than guessed at, because a

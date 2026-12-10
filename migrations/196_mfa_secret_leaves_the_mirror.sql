@@ -1,8 +1,8 @@
--- PMS-1055: `mfa_secret` leaves both directions of the users <-> identities
+-- `mfa_secret` leaves both directions of the users <-> identities
 -- mirror, and `identities.mfa_secret` is widened to TEXT to hold the same
--- ciphertext `users.mfa_secret` has held since PMS-871 (migration 129).
+-- ciphertext `users.mfa_secret` has held since an earlier change (migration 129).
 --
--- Migration 164 (MAPPS-551) already took `password_hash` out of both mirror
+-- Migration 164 already took `password_hash` out of both mirror
 -- directions on UPDATE. The argument it made applies unchanged to any secret,
 -- and `mfa_secret` is the one it did not cover:
 --
@@ -11,14 +11,14 @@
 --     `identities.mfa_last_totp_step` on every successful identity-plane TOTP
 --     verification, so that stamp - a write with nothing to do with the secret -
 --     copied the identity's value over the users row. With the users row sealed
---     (PMS-871) and the identity row still holding a pre-871 plaintext secret,
+--     and the identity row still holding a pre-871 plaintext secret,
 --     the stamp silently turned an encrypted secret back into a plaintext one,
 --     with no error and nothing in a log. Confirmed against a real database:
 --     enrol over HTTP (both planes sealed), set the identity plane back to
 --     plaintext, then `UPDATE identities SET mfa_last_totp_step = 424242` -
 --     `users.mfa_secret` comes back the 32-character base32 secret.
 --   - `sync_user_to_identity_and_membership` is the same defect with the planes
---     swapped: a users row still legacy after PMS-871 fans its plaintext onto a
+--     swapped: a users row still legacy after an earlier change fans its plaintext onto a
 --     sealed identity row on any unrelated users UPDATE.
 --
 -- Both are removed rather than made conditional. A trigger that can convert a
@@ -56,7 +56,7 @@ RETURNS TRIGGER AS $$
 DECLARE
     v_identity_id UUID;
 BEGIN
-    -- MAPPS-548: opt-out. Still supported for callers that want to
+    -- opt-out. Still supported for callers that want to
     -- suppress ALL mirror side-effects for one transaction (e.g. a
     -- setup-password write that should not touch any other row).
     IF current_setting('app.skip_users_identity_mirror', true) = 'on' THEN
@@ -69,7 +69,7 @@ BEGIN
 
         IF v_identity_id IS NULL THEN
             -- First users row for this email seeds the identity.
-            -- password_hash (MAPPS-551) and mfa_secret (PMS-1055) are
+            -- password_hash and mfa_secret are
             -- copied on INSERT because this branch CREATES the identity
             -- row and so cannot overwrite either; subsequent writes to
             -- both columns are the application's own (see UPDATE below).
@@ -114,10 +114,10 @@ BEGIN
                 updated_at = NEW.updated_at
             WHERE identity_id = v_identity_id AND tenant_id = NEW.tenant_id;
 
-            -- MAPPS-551: `password_hash` is DELIBERATELY OMITTED (a
+            -- `password_hash` is DELIBERATELY OMITTED (a
             -- users-side password change must not fan out to every
             -- users row at this email).
-            -- PMS-1055: `mfa_secret` is DELIBERATELY OMITTED for the
+            -- `mfa_secret` is DELIBERATELY OMITTED for the
             -- same class of reason. Every other per-human profile
             -- column, `mfa_enabled` included, still mirrors.
             UPDATE identities SET
@@ -155,8 +155,8 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    -- MAPPS-551: `password_hash` is DELIBERATELY OMITTED.
-    -- PMS-1055: `mfa_secret` is DELIBERATELY OMITTED. This is the
+    -- `password_hash` is DELIBERATELY OMITTED.
+    -- `mfa_secret` is DELIBERATELY OMITTED. This is the
     -- direction the TOTP watermark stamp fires in, so while it was
     -- here every successful identity-plane verification rewrote the
     -- users-plane secret with whatever the identity plane happened to

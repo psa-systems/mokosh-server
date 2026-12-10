@@ -1,4 +1,4 @@
-//! Shared scheduler for background jobs (PMS-135).
+//! Shared scheduler for background jobs.
 //!
 //! Replaces ad-hoc `tokio::spawn(worker.run_forever(interval))` sites
 //! in `main.rs` with a single registry. Each registered [`Job`] runs
@@ -17,7 +17,7 @@
 //! work with no cadence at all. Registering a one-time correction at an hour
 //! got it run at boot, and the interval was only ever a free retry, so the
 //! process ended up carrying three recurring jobs that existed to fix
-//! something once (PMS-1320). Such work now goes through
+//! something once. Such work now goes through
 //! [`one_shot::spawn_once`] and says so; a [`Job`] is for work that becomes
 //! due again.
 //!
@@ -36,12 +36,12 @@
 //!
 //! Every background worker now implements [`Job`] and is registered here:
 //! `DispatcherWorker` and `RmmSyncWorker` were migrated off their raw
-//! `tokio::spawn(run_forever(..))` sites in PMS-198, joining the contract /
+//! `tokio::spawn(run_forever(..))` sites in an earlier change, joining the contract /
 //! recurring-invoicing / SLA / calendar-reminder jobs already on the
 //! Scheduler. Workers expose a `run_tick`-style method for deterministic
 //! tests; the `Job::run` impl is a thin wrapper the Scheduler ticks.
 
-// PMS-1320: work that happens once per process start rather than on an
+// work that happens once per process start rather than on an
 // interval. Three "one-shot in effect" jobs used to sit on this scheduler at an
 // hour, which is a recurring job doing a one-time correction; see the module
 // doc for why that is not the same thing and why it is not a migration either.
@@ -92,7 +92,7 @@ struct Entry {
 }
 
 /// A handle that runs a registered job NOW rather than at its next tick
-/// (PMS-1429).
+///.
 ///
 /// The interval is the cadence of the work nobody is watching. A person who
 /// presses a button IS watching, and the gap between the two is the whole
@@ -100,7 +100,7 @@ struct Entry {
 /// full minute before anything started, for six contacts, because the request
 /// only inserted a row and the worker slept.
 ///
-/// What it deliberately does NOT do is run the work in the request. PMS-1215
+/// What it deliberately does NOT do is run the work in the request. An earlier change
 /// made the request insert a row precisely so a closed tab cannot stop an
 /// import, and that stays true: the worker still owns execution, it just does
 /// not sleep first.
@@ -172,7 +172,7 @@ impl Scheduler {
 
     // SPEC-2.124
     /// Register a job that can also be run on demand through [`JobWake`]
-    /// (PMS-1429), keeping its interval for the cadence nobody watches.
+    ///, keeping its interval for the cadence nobody watches.
     pub fn register_wakeable<J: Job>(&mut self, job: J, interval: Duration, wake: &JobWake) {
         self.push(Arc::new(job), interval, Some(Arc::clone(&wake.0)));
     }
@@ -244,7 +244,7 @@ async fn run_job_loop(job: Arc<dyn Job>, interval: Duration, wake: Option<Arc<No
     let mut ticker = tokio::time::interval(interval);
     ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
     loop {
-        // PMS-1429: whichever comes first. `select!` drops the loser's future,
+        // whichever comes first. `select!` drops the loser's future,
         // which is safe for both halves here: `tick()` holds no state outside
         // the ticker, and a `notify_one` that raced the drop left its permit
         // behind for the next `notified()`.
@@ -285,7 +285,7 @@ async fn run_job_loop(job: Arc<dyn Job>, interval: Duration, wake: Option<Arc<No
 }
 
 #[cfg(test)]
-mod pms1429_wake {
+mod wake_tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -298,7 +298,7 @@ mod pms1429_wake {
     #[async_trait]
     impl Job for Counter {
         fn name(&self) -> &'static str {
-            "pms1429_counter"
+            "tkt1429_counter"
         }
 
         async fn run(&self) -> AppResult<()> {
@@ -321,7 +321,7 @@ mod pms1429_wake {
         )
     }
 
-    /// The property PMS-1429 is about: a job on a long interval runs when it is
+    /// The property an earlier change is about: a job on a long interval runs when it is
     /// woken, rather than when its interval next comes round.
     ///
     /// The interval is an hour, so the wake is the only thing that can produce

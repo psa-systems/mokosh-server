@@ -1,4 +1,4 @@
-//! PMS-1536: recording what the MSP has paid a vendor.
+//! recording what the MSP has paid a vendor.
 //!
 //! `bills.status` had allowed `paid` since migration 279 with nothing able
 //! to set it, and `paid_minor` was read by five queries and written by

@@ -1,10 +1,10 @@
-//! PMS-937: cap-gate + Company + reporter matrix for the two new
+//! cap-gate + Company + reporter matrix for the two new
 //! surfaces this ticket adds:
 //!
 //!   - `tickets:edit_own`         PATCH /api/v1/tickets/{id}
 //!   - `tickets:request_approval` POST  /api/v1/tickets/{id}/approvals/request
 //!
-//! Shape rows per endpoint match the PMS-936 `portal_expanded_caps`
+//! Shape rows per endpoint match the `portal_expanded_caps`
 //! posture so a regression fires with a message that points at the
 //! missing gate:
 //!   1. contact WITH cap, own-reporter -> 2xx (row shape verified).
@@ -27,7 +27,7 @@ use uuid::Uuid;
 // ============================================================================
 // Seeding helpers - lifted from tests/portal_expanded_caps.rs and
 // tweaked so ticket rows carry an explicit reporter contact_id (which
-// PMS-937's edit-own gate keys off).
+// An earlier change's edit-own gate keys off).
 // ============================================================================
 
 async fn seed_contact_with_roles(
@@ -37,13 +37,13 @@ async fn seed_contact_with_roles(
     role_names: &[&str],
 ) -> (Uuid, Uuid, String, String) {
     let tenant_id = common::DEFAULT_TENANT_ID;
-    let email = format!("{email_local}@pms-937.example");
+    let email = format!("{email_local}@tkt-937.example");
     let company_id = Uuid::new_v4();
     let slug = format!("p937-{}", &Uuid::new_v4().simple().to_string()[..12]);
     sqlx::query("INSERT INTO companies (id, tenant_id, name, portal_slug) VALUES ($1, $2, $3, $4)")
         .bind(company_id)
         .bind(tenant_id)
-        .bind(format!("PMS-937 Co {email_local}"))
+        .bind(format!("An earlier change Co {email_local}"))
         .bind(&slug)
         .execute(pool)
         .await
@@ -52,7 +52,7 @@ async fn seed_contact_with_roles(
     let contact_id = Uuid::new_v4();
     sqlx::query(
         "INSERT INTO contacts (id, tenant_id, company_id, first_name, last_name, email) \
-         VALUES ($1, $2, $3, 'PMS-937', 'Contact', $4)",
+         VALUES ($1, $2, $3, 'Request', 'Contact', $4)",
     )
     .bind(contact_id)
     .bind(tenant_id)
@@ -180,7 +180,7 @@ async fn tenant_default_queue(pool: &PgPool, tenant_id: Uuid) -> Uuid {
     .expect("default queue")
 }
 
-/// Seed a ticket with an explicit reporter contact_id. PMS-937 keys
+/// Seed a ticket with an explicit reporter contact_id. An earlier change keys
 /// its edit-own gate off `tickets.contact_id`, so the tests must
 /// exercise both the matching-contact and non-matching-contact
 /// branches.
@@ -251,7 +251,7 @@ async fn contact_with_edit_own_can_edit_title_and_description_on_own_reported_ti
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-937: contact with tickets:edit_own must 200 on own-reported ticket"
+        "contact with tickets:edit_own must 200 on own-reported ticket"
     );
     let body: serde_json::Value = resp.json().await.expect("patch json");
     assert_eq!(body["title"].as_str(), Some("corrected title"));
@@ -305,7 +305,7 @@ async fn contact_without_edit_own_returns_403(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::FORBIDDEN,
-        "PMS-937: contact without tickets:edit_own must 403"
+        "contact without tickets:edit_own must 403"
     );
 }
 
@@ -320,7 +320,7 @@ async fn contact_editing_a_different_contacts_ticket_same_company_returns_404(po
         &pool,
         common::DEFAULT_TENANT_ID,
         own_company,
-        "sibling@pms-937.example",
+        "sibling@tkt-937.example",
     )
     .await;
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
@@ -345,7 +345,7 @@ async fn contact_editing_a_different_contacts_ticket_same_company_returns_404(po
     assert_eq!(
         resp.status(),
         StatusCode::NOT_FOUND,
-        "PMS-937: editing a sibling's ticket (same Company, different reporter) must 404, not 403"
+        "editing a sibling's ticket (same Company, different reporter) must 404, not 403"
     );
 }
 
@@ -360,7 +360,7 @@ async fn contact_editing_a_ticket_from_different_company_returns_404(pool: PgPoo
         &pool,
         common::DEFAULT_TENANT_ID,
         other_company,
-        "foreign@pms-937.example",
+        "foreign@tkt-937.example",
     )
     .await;
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
@@ -385,7 +385,7 @@ async fn contact_editing_a_ticket_from_different_company_returns_404(pool: PgPoo
     assert_eq!(
         resp.status(),
         StatusCode::NOT_FOUND,
-        "PMS-937: cross-Company PATCH must 404, not 403"
+        "cross-Company PATCH must 404, not 403"
     );
 }
 
@@ -458,7 +458,7 @@ async fn contact_editing_strips_status_id_priority_id_assignee_id_from_body(pool
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-937: PATCH must succeed and silently strip non-title/description fields"
+        "PATCH must succeed and silently strip non-title/description fields"
     );
 
     // Post-PATCH row: title changed, status/priority/assignee unchanged.
@@ -525,7 +525,7 @@ async fn staff_editing_still_accepts_all_editable_fields(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-937: staff PATCH accepts the full editable set (regression)"
+        "staff PATCH accepts the full editable set (regression)"
     );
     let (title, status_id): (String, Uuid) =
         sqlx::query_as("SELECT title, status_id FROM tickets WHERE id = $1")
@@ -569,7 +569,7 @@ async fn contact_with_request_approval_creates_pending_approval_row(pool: PgPool
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-937: contact with tickets:request_approval must 200 on own-Company ticket"
+        "contact with tickets:request_approval must 200 on own-Company ticket"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     let approval_id_str = body["id"].as_str().expect("id in response");
@@ -637,7 +637,7 @@ async fn contact_without_cap_returns_403(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::FORBIDDEN,
-        "PMS-937: contact without tickets:request_approval must 403"
+        "contact without tickets:request_approval must 403"
     );
 }
 
@@ -670,7 +670,7 @@ async fn contact_from_different_company_returns_404(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::NOT_FOUND,
-        "PMS-937: cross-Company approval-request must 404, not 403"
+        "cross-Company approval-request must 404, not 403"
     );
 }
 
@@ -690,7 +690,7 @@ async fn staff_request_approval_still_works(pool: PgPool) {
     )
     .await;
 
-    // Existing staff surface (regression). PMS-937 leaves this path
+    // Existing staff surface (regression). An earlier change leaves this path
     // untouched: the phase-1 `POST /tickets/{id}/approvals` endpoint
     // with `CreateApprovalRequest` still works exactly as before.
     let resp = app
@@ -707,7 +707,7 @@ async fn staff_request_approval_still_works(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-937: existing staff `/approvals` surface must still work"
+        "existing staff `/approvals` surface must still work"
     );
 
     // New URL (`/approvals/request`) is dual-plane; hitting it as staff
@@ -723,7 +723,7 @@ async fn staff_request_approval_still_works(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-937: staff caller reaches /approvals/request the same way a contact does"
+        "staff caller reaches /approvals/request the same way a contact does"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     let approval_id = Uuid::parse_str(body["id"].as_str().expect("id")).expect("parse id");

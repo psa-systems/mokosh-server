@@ -2,9 +2,9 @@
 
 Scope: when a handled, non-fatal condition is logged, and at what level.
 
-Each section below is a convention moved verbatim from the repo `CLAUDE.md` (PMS-1437), which keeps a one-line index entry linking here. A new convention adds its full text here and one index line in [`CLAUDE.md`](../../CLAUDE.md).
+Each section below is a convention moved verbatim from the repo `CLAUDE.md`, which keeps a one-line index entry linking here. A new convention adds its full text here and one index line in [`CLAUDE.md`](../../CLAUDE.md).
 
-## 2. A lookup that found nothing is not a failed attempt (PMS-1477)
+## 2. A lookup that found nothing is not a failed attempt
 
 `log_unresolved_person_names` (`src/utils/unresolved_person.rs`) logs an id whose name lookup came back empty at `INFO`, never `WARN` or `ERROR`: the lookup ran and answered, it just had nothing to return, which is a fact about the data, not a fault in the code that asked for it. A row whose id is `None` has nothing to resolve and is not logged at all; only a row with `Some` id and an empty name is a reportable miss, and the call is batched to one line per response rather than one per row. `WARN`/`ERROR` stay reserved for a lookup that could not run (the dependency it calls is down, the query itself errored), which is the actual tried-and-failed case this section's `INFO` is deliberately distinguished from.
 

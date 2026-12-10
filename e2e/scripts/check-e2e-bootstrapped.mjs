@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PMS-656: readiness gate for the E2E suite. After a staging data wipe the
+// readiness gate for the E2E suite. After a staging data wipe the
 // shared bunyip E2E account may not exist, so every login fails and the whole
 // suite hard-fails with an opaque "could not get past the credentials step"
 // error that reads like a code regression. Bunyip exposes
@@ -29,7 +29,7 @@ function setSkip(reason) {
 }
 
 // The readiness endpoint lives on the OP host (bunyip), e.g.
-// `https://api.a8n.systems`, which is `E2E_OP_BASE_URL` in CI.
+// `https://api.example.com`, which is `E2E_OP_BASE_URL` in CI.
 const opBaseURL = pick(process.env.E2E_OP_BASE_URL, process.env.E2E_API_BASE_URL).replace(/\/+$/, '');
 if (!opBaseURL) {
   console.log('E2E_OP_BASE_URL unset; cannot probe /e2e-bootstrapped. Running the suite.');

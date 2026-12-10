@@ -1,11 +1,11 @@
-//! PMS-468 / PMS-449 phase 2: integration test for the
+//! integration test for the
 //! `created_by_contact_id` field exposure + the agent
 //! `GET /api/v1/contacts/{id}/notes` feed.
 //!
 //! Pins three guarantees:
 //!   - `created_by_contact_id` is populated on a contact-originated
 //!     note and null on an agent-originated note (the ticket-notes
-//!     endpoint is dual-plane since PMS-1025 and surfaces the field
+//!     endpoint is dual-plane since an earlier change and surfaces the field
 //!     to both callers).
 //!   - `GET /api/v1/contacts/{id}/notes` returns every `public`
 //!     note authored by that contact across the tenant's tickets,
@@ -76,7 +76,7 @@ async fn seed_ticket(pool: &PgPool, company_id: Uuid, admin_id: Uuid, title: &st
 #[mokosh_test]
 async fn note_dto_carries_contact_attribution(pool: PgPool) {
     let (admin_id, admin_email, admin_pw) = common::seed_admin(&pool).await;
-    let company = seed_company(&pool, "PMS-468 Co").await;
+    let company = seed_company(&pool, "An earlier change Co").await;
     let contact = common::seed_portal_contact(
         &pool,
         company,

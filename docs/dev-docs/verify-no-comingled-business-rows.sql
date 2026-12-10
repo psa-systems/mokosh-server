@@ -1,4 +1,4 @@
--- PMS-263 verification query: zero co-mingled business rows in the default tenant.
+-- verification query: zero co-mingled business rows in the default tenant.
 --
 -- Standalone, human-runnable form of the assertion embedded in
 -- migrations/040_backfill_comingled_default_tenant.sql. Run it against a
@@ -6,15 +6,15 @@
 -- report comingled_rows = 0; a non-zero count is a cross-user leak (a
 -- user-created row left in the shared default tenant
 -- 00000000-0000-0000-0000-000000000001, which every normal user is re-homed off
--- of by PMS-243/245).
+-- of by an earlier change).
 --
 -- Lookup/config, auth and per-tenant sequence tables are intentionally NOT
 -- listed: their rows are seeded into the default tenant on purpose (migration
 -- 023) as the per-tenant copy template and are not owned by any one user.
 --
--- Business-table set and child-table parent joins follow the PMS-255 inventory
+-- Business-table set and child-table parent joins follow the inventory
 -- in docs/rls-per-user-isolation.md. Run with, e.g.:
---   psql "$DATABASE_URL" -f docs/dev-docs/pms-263-verify-no-comingled-business-rows.sql
+--   psql "$DATABASE_URL" -f docs/dev-docs/verify-no-comingled-business-rows.sql
 
 \set default_tenant '00000000-0000-0000-0000-000000000001'
 

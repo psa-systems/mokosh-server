@@ -1,4 +1,4 @@
-//! PMS-1082: a contact with `kb:read` reads the knowledge base through
+//! a contact with `kb:read` reads the knowledge base through
 //! the same `/api/v1/kb` routes the staff SPA calls, and sees only the
 //! published, Company-visible slice: `public` articles, plus
 //! `client_specific` ones naming its Company. Internal, draft, foreign
@@ -189,7 +189,7 @@ async fn a_contact_lists_the_published_company_visible_slice(pool: PgPool) {
     assert_eq!(slugs(&body), vec!["a-art", "pub-art"]);
     assert_eq!(body["meta"]["total"].as_u64(), Some(2));
 
-    // PMS-1061: the customer's projection, not the staff type.
+    // the customer's projection, not the staff type.
     let row = &body["data"][0];
     for staff_only in [
         "author_id",

@@ -1,4 +1,4 @@
-//! PMS-1537: the host's Google client, read from bunyip's host-secrets route.
+//! the host's Google client, read from bunyip's host-secrets route.
 //!
 //! The sibling of `google_client_from_infisical.rs`, with one difference that
 //! decides its shape: bunyip's route is a contract between two of our own

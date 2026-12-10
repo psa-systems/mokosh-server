@@ -1,4 +1,4 @@
-//! PMS-1624: a staff approvals decision on a quote moves the quote's status.
+//! a staff approvals decision on a quote moves the quote's status.
 //!
 //! The rule, from `quotes::approval_sync`: a quote goes `approved` when every
 //! staff-addressed approval on it is decided and all approved; any rejection
@@ -8,7 +8,7 @@
 //! `Accepted` / `Declined`.
 //!
 //! Driven through HTTP rather than against `approval_sync` directly, because
-//! what PMS-1573 showed is that a rule nobody can reach through a route is
+//! what an earlier change showed is that a rule nobody can reach through a route is
 //! indistinguishable from a rule that is not there. The arithmetic itself is
 //! unit-tested in `quotes::approval_sync::tests`.
 

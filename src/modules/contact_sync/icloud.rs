@@ -1,10 +1,10 @@
-//! PMS-1341: iCloud Contacts, over CardDAV.
+//! iCloud Contacts, over CardDAV.
 //!
 //! The protocol is [`super::carddav`] and the payload parser is
 //! [`super::vcard`], both of which exist already; this module is the
 //! [`ContactSyncProvider`] on top of them, so the schema, the matching, the
 //! review queue and the sync worker take iCloud without a change (the reason
-//! PMS-1211 built that seam).
+//! An earlier change built that seam).
 //!
 //! # Groups are cards here
 //!
@@ -17,7 +17,7 @@
 //! is simply not counted rather than guessed at.
 //!
 //! `UNGROUPED_ID` is offered beside them, exactly as the `.vcf` import offers it
-//! (PMS-1290), because an Apple address book routinely holds contacts in no group
+//!, because an Apple address book routinely holds contacts in no group
 //! at all and a selection that could not reach them would make half a directory
 //! unimportable.
 //!
@@ -75,7 +75,7 @@ impl ICloudProvider {
 /// Parse a CardDAV response's cards into contacts and group cards.
 ///
 /// Pure, so the fixtures drive it: the vCard reader is the one canonical parser
-/// (PMS-1288) and it already recognises Apple's group cards, so this is the
+/// and it already recognises Apple's group cards, so this is the
 /// per-card loop and nothing else. A card that fails to parse is skipped rather
 /// than failing the read, which is the `.vcf` import's rule too: one malformed
 /// card in an address book of two thousand must not stop the sync.
@@ -155,7 +155,7 @@ pub fn groups_from(contacts: &[SourceContact], group_cards: &[GroupCard]) -> Vec
 /// iCloud carries membership on the GROUP card, not on the member, so a contact
 /// arrives from the wire with no `group_ids` at all and the selection would match
 /// nothing. This is the pass that fills them in, and it is the reason the option
-/// chosen for PMS-1341 costs one extra walk over the cards.
+/// chosen for an earlier change costs one extra walk over the cards.
 // SPEC-15.667
 pub fn apply_membership(contacts: &mut [SourceContact], group_cards: &[GroupCard]) {
     // The same "grouped" set `groups_from` counts Ungrouped against, so the id it
@@ -286,7 +286,7 @@ mod tests {
     }
 
     /// The shared mapping path: the cards come out as `SourceContact`s through
-    /// the same vCard reader the `.vcf` import uses, with the fields PMS-1288's
+    /// the same vCard reader the `.vcf` import uses, with the fields an earlier change's
     /// table promises.
     #[test]
     fn the_cards_come_through_the_shared_vcard_reader() {

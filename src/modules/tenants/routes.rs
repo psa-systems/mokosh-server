@@ -7,7 +7,7 @@
 //! SPA call yet (the Tenant Management suspend affordance has not shipped);
 //! kept mounted for the API meanwhile.
 //!
-//! Exempted paths (named per MAPPS-1083):
+//! Exempted paths (named):
 //!   - `/{tenant_id}/usage`
 //!   - `/{tenant_id}/suspend`
 
@@ -34,7 +34,7 @@ use crate::modules::auth::{
 };
 use crate::modules::platform::RequirePlatformAdmin;
 
-/// MAPPS-518: extractor that lets a tenant `users` caller AND a
+/// extractor that lets a tenant `users` caller AND a
 /// `/platform/login` bearer through the same handler. The former
 /// `role='super_admin'` cross-tenant bypass is retired, but the
 /// cross-tenant admin surface it enabled (viewing / editing an
@@ -72,7 +72,7 @@ where
     }
 }
 
-/// PMS-1280: the deployment's operator, for configuration that belongs to the
+/// the deployment's operator, for configuration that belongs to the
 /// whole deployment rather than to one organisation (the SMTP relay, the
 /// product name, the Google OAuth client). A platform-admin bearer, or an
 /// admin of the system tenant (the deployment's own organisation, where that
@@ -141,15 +141,15 @@ use mokosh_types::auth::{AdditionalTenantRequest, LoginResponse, SelfServeTenant
 #[derive(Clone)]
 pub struct TenantRouterState {
     pub tenant_service: Arc<TenantService>,
-    /// MAPPS-429: on-disk store for the tenant logo.
+    /// on-disk store for the tenant logo.
     pub logos: Arc<TenantLogoStore>,
-    // PMS-113 AC2: the module-config handlers on the tenants surface
+    // the module-config handlers on the tenants surface
     // delegate to SettingsService so there's a single canonical writer
     // for `module_config`. SettingsService is wrapped in an Arc by its
     // own router state; we Arc it here too so the clone is cheap and
     // the two routers share the same instance.
     pub settings_service: Arc<SettingsService>,
-    /// MAPPS-493 (MAPPS-474 phase 4): needed by the `/tenants/self-serve`
+    /// needed by the `/tenants/self-serve`
     /// handler so it can decode an identity_token (from the phase-3
     /// `needs_setup` login branch) and mint a full session for the
     /// admin of the freshly created tenant. Shared with the auth
@@ -159,19 +159,19 @@ pub struct TenantRouterState {
 
 /// Create the tenant management router. `settings_service` is threaded
 /// in so the `/tenants/:id/modules/:module` endpoints delegate to the
-/// canonical SettingsService (PMS-113 AC2).
+/// canonical SettingsService.
 // SPEC-5.328
 pub fn tenant_routes(
     tenant_service: TenantService,
     settings_service: Arc<SettingsService>,
     auth_service: Arc<AuthService>,
 ) -> Router {
-    // PMS-957: the authenticated tree is where a logo is uploaded and removed,
+    // the authenticated tree is where a logo is uploaded and removed,
     // so it is the one that records what is stored.
     let logos =
         TenantLogoStore::new(TenantLogoConfig::from_env().expect("TENANT_LOGO_MAX_BYTES invalid"))
             .with_ledger(tenant_service.db.clone());
-    // PMS-1233: read before `logos` moves into the state, so the upload
+    // read before `logos` moves into the state, so the upload
     // route's `DefaultBodyLimit` matches the cap `TenantLogoStore::store`
     // enforces rather than axum's undocumented 2 MiB default.
     let logo_max_bytes = logos.max_bytes();
@@ -185,12 +185,12 @@ pub fn tenant_routes(
     Router::new()
         .route("/", get(list_tenants))
         .route("/", post(create_tenant))
-        // MAPPS-493 (MAPPS-474 phase 4): PUBLIC (no RequireAuth); the
+        // PUBLIC (no RequireAuth); the
         // handler decodes an identity_token from the phase-3
         // `needs_setup` login branch and returns a full `LoginResponse`
         // scoped to the freshly created tenant.
         .route("/self-serve", post(self_serve_tenant))
-        // MAPPS-494 (MAPPS-474 phase 5): authenticated identity creates
+        // authenticated identity creates
         // an ADDITIONAL organization. Bearer required; the caller
         // becomes admin in the new tenant. Distinct from `self-serve`
         // (which is for the zero-membership `needs_setup` login branch
@@ -198,7 +198,7 @@ pub fn tenant_routes(
         // already has a session and can pick when to switch to the new
         // tenant via `/auth/switch-tenant/:id`.
         .route("/additional", post(create_additional_tenant))
-        // PMS-751: the caller's OWN tenant, addressed without an id.
+        // the caller's OWN tenant, addressed without an id.
         //
         // Declared before the `{tenant_id}` routes for readability only; axum
         // matches a static segment ahead of a dynamic one regardless of
@@ -213,12 +213,12 @@ pub fn tenant_routes(
         // the browser supply it was the defect.
         .route("/current", get(get_current_tenant))
         .route("/current", put(update_current_tenant))
-        // PMS-896: the organisation record, submitted whole. Separate from the
+        // the organisation record, submitted whole. Separate from the
         // PATCH above because this is the one surface that states which fields
         // an account must supply; see `super::organization`. Read back off
         // `GET /current`, which already returns the name and the branding.
         .route("/current/organization", put(update_current_organization))
-        // MAPPS-429: the organisation's logo. Written here, read from the
+        // the organisation's logo. Written here, read from the
         // PUBLIC router below, because the two places it has to appear (a
         // client's browser on the request-form page, a client's mail client)
         // have no session.
@@ -232,7 +232,7 @@ pub fn tenant_routes(
         .route("/{tenant_id}/suspend", post(suspend_tenant))
         .route("/{tenant_id}/activate", post(activate_tenant))
         // mokosh-contact-login: the /cancel + /admin routes + the
-        // resend-welcome route (MAPPS-558 / MAPPS-450 / MAPPS-448)
+        // resend-welcome route
         // retired with the Clients-tab UI in prompt 001. Handlers
         // stay in the file as dead code and will be swept in a
         // follow-up cleanup pass.
@@ -281,7 +281,7 @@ async fn create_tenant(
     Ok(Json(tenant.into()))
 }
 
-/// MAPPS-493 (MAPPS-474 phase 4): trade an identity_token (from the
+/// trade an identity_token (from the
 /// phase-3 `needs_setup` login branch) for a new organization + a full
 /// session scoped to it. PUBLIC route (no bearer required); the
 /// identity_token in the body IS the authentication.
@@ -309,7 +309,7 @@ async fn self_serve_tenant(
     //    keep the new users row in sync with what the identity plane
     //    already believes.
     let pool = state.auth_service.db().migrator_pool();
-    // PMS-1659: log DB faults before 401 so a fault is tellable.
+    // log DB faults before 401 so a fault is tellable.
     let identity = crate::db::identity::IdentityRepo::find_by_id(pool, identity_id)
         .await
         .map_err(|e| {
@@ -376,7 +376,7 @@ async fn self_serve_tenant(
     Ok(Json(response))
 }
 
-/// MAPPS-494 (MAPPS-474 phase 5): authenticated identity creates an
+/// authenticated identity creates an
 /// additional organization. The caller becomes admin in the fresh
 /// tenant. Returns the Tenant DTO; the caller separately POSTs to
 /// `/auth/switch-tenant/:id` to move their session into it.
@@ -400,7 +400,7 @@ async fn create_additional_tenant(
     // shape as `self_serve_tenant`: users row in the new tenant must
     // mirror the identity plane so login stays coherent.
     let pool = state.auth_service.db().migrator_pool();
-    // PMS-1659: log DB faults before 401.
+    // log DB faults before 401.
     let identity = crate::db::identity::IdentityRepo::find_by_id(pool, identity_id)
         .await
         .map_err(|e| {
@@ -428,7 +428,7 @@ async fn create_additional_tenant(
     Ok(Json(tenant.into()))
 }
 
-/// Get tenant by ID. MAPPS-518: platform admin OR same-tenant caller.
+/// Get tenant by ID. platform admin OR same-tenant caller.
 // SPEC-5.325, SPEC-5.340
 async fn get_tenant(
     State(state): State<TenantRouterState>,
@@ -437,7 +437,7 @@ async fn get_tenant(
 ) -> AppResult<Json<TenantResponse>> {
     caller.require_read_access(tenant_id)?;
 
-    // SAFETY (PMS-261 + MAPPS-518): allowed via same-tenant guard OR
+    // SAFETY: allowed via same-tenant guard OR
     // platform admin; the arbitrary path `tenant_id` is sound to
     // bridge because the check above pins it.
     let tenant = state
@@ -448,7 +448,7 @@ async fn get_tenant(
     Ok(Json(tenant.into()))
 }
 
-/// MAPPS-429: the unauthenticated read side of the tenant logo.
+/// the unauthenticated read side of the tenant logo.
 ///
 /// Mounted by the caller under `/api/v1/public`. Separate router because the
 /// authenticated tree sits behind `AuthMiddleware`, and a mail client fetching
@@ -484,10 +484,10 @@ async fn get_public_logo(
     State(s): State<PublicTenantState>,
     Path(tenant_id): Path<Uuid>,
 ) -> AppResult<Response> {
-    // SAFETY (PMS-285): pre-auth, cross-tenant read of the RLS-exempt `tenants`
+    // SAFETY: pre-auth, cross-tenant read of the RLS-exempt `tenants`
     // root, resolved by primary key. There is no session to derive a tenant
     // from: resolving the tenant IS the request. Nothing tenant-scoped is read.
-    // PMS-1659 finding: the old `.map_err(|_| NotFound)` collapsed
+    // the old `.map_err(|_| NotFound)` collapsed
     // every error, including DB faults, into 404 "Logo" with no log.
     // Match on NotFound specifically; propagate any other error so a
     // fault is distinguishable in the operator's logs.
@@ -527,7 +527,7 @@ async fn get_public_logo(
         .into_response())
 }
 
-/// MAPPS-429: replace the caller's organisation logo.
+/// replace the caller's organisation logo.
 ///
 /// Admin-gated like the rename: the logo is what every client sees on the forms
 /// and email this tenant sends, so it is tenant-wide configuration.
@@ -573,7 +573,7 @@ async fn upload_current_logo(
     // The bytes land first, so a failed write never leaves branding pointing at
     // a logo that is not there.
     //
-    // PMS-758: only the two keys this owns. `branding` is merged, so reading
+    // only the two keys this owns. `branding` is merged, so reading
     // the document to write it back would be both unnecessary and a way to
     // clobber a concurrent edit from the settings page.
     let branding = serde_json::json!({
@@ -609,7 +609,7 @@ async fn delete_current_logo(
     ctx: crate::modules::audit::AuditCtx,
 ) -> AppResult<Json<TenantResponse>> {
     let tenant_id = user.tenant();
-    // PMS-758: explicit nulls, which is how a merged document clears a key.
+    // explicit nulls, which is how a merged document clears a key.
     let branding = serde_json::json!({ "logo_url": null, "logo_mime": null });
     let tenant = state
         .tenant_service
@@ -630,7 +630,7 @@ async fn delete_current_logo(
     Ok(Json(tenant.into()))
 }
 
-/// PMS-751: read the caller's own tenant.
+/// read the caller's own tenant.
 ///
 /// No path id and no role gate beyond being signed in: the tenant this returns
 /// is the one the caller is already authenticated against, so there is nothing
@@ -646,7 +646,7 @@ async fn get_current_tenant(
     Ok(Json(tenant.into()))
 }
 
-/// PMS-751: rename the caller's own tenant.
+/// rename the caller's own tenant.
 ///
 /// Admin-gated, matching `PUT /{tenant_id}`: the name is customer-facing (it is
 /// the "from" in every request-form and invitation email), so it is tenant-wide
@@ -673,13 +673,13 @@ async fn update_current_tenant(
     Ok(Json(tenant.into()))
 }
 
-/// PMS-896: save the caller's organisation record.
+/// save the caller's organisation record.
 ///
 /// Name, contact phone and contact email are required; the contact name and the
 /// website are optional and are cleared when the submission omits them. Same
 /// admin gate as the rename it performs: the organisation name, contact and
 /// website are what every client sees on the forms and email this tenant sends.
-/// A non-admin's onboarding does not reach here (MAPPS-524).
+/// A non-admin's onboarding does not reach here.
 // SPEC-5.345
 async fn update_current_organization(
     State(state): State<TenantRouterState>,
@@ -709,12 +709,12 @@ async fn update_tenant(
     Path(tenant_id): Path<Uuid>,
     Json(request): Json<UpdateTenantRequest>,
 ) -> AppResult<Json<TenantResponse>> {
-    // MAPPS-518: platform admin OR same-tenant admin.
+    // platform admin OR same-tenant admin.
     caller.require_admin_write_access(tenant_id)?;
 
     request.validate()?;
 
-    // SAFETY (PMS-261 + MAPPS-518): admin-scoped by the guard above.
+    // SAFETY: admin-scoped by the guard above.
     let tenant = state
         .tenant_service
         .update_tenant(TenantId::from_trusted(tenant_id), &request, &ctx)
@@ -730,7 +730,7 @@ async fn suspend_tenant(
     _platform: RequirePlatformAdmin,
     Path(tenant_id): Path<Uuid>,
 ) -> AppResult<()> {
-    // SAFETY (PMS-261): super-admin-only path (the RequireSuperAdmin extractor
+    // SAFETY: super-admin-only path (the RequireSuperAdmin extractor
     // is the guard); the arbitrary path `tenant_id` is an administrative
     // target, not the caller's claim, so `from_trusted` is the sanctioned
     // bridge.
@@ -749,7 +749,7 @@ async fn activate_tenant(
     _platform: RequirePlatformAdmin,
     Path(tenant_id): Path<Uuid>,
 ) -> AppResult<()> {
-    // SAFETY (PMS-261): super-admin-only path (the RequireSuperAdmin extractor
+    // SAFETY: super-admin-only path (the RequireSuperAdmin extractor
     // is the guard); arbitrary path `tenant_id` is an administrative target,
     // bridged via `from_trusted`.
     state
@@ -760,7 +760,7 @@ async fn activate_tenant(
     Ok(())
 }
 
-/// Get tenant usage statistics. MAPPS-518: platform admin OR
+/// Get tenant usage statistics. platform admin OR
 /// same-tenant caller.
 // SPEC-5.325, SPEC-5.347
 async fn get_tenant_usage(
@@ -770,7 +770,7 @@ async fn get_tenant_usage(
 ) -> AppResult<Json<TenantUsage>> {
     caller.require_read_access(tenant_id)?;
 
-    // SAFETY (PMS-261 + MAPPS-518): allowed via same-tenant guard OR
+    // SAFETY: allowed via same-tenant guard OR
     // platform admin; `from_trusted` sound.
     let usage = state
         .tenant_service
@@ -782,7 +782,7 @@ async fn get_tenant_usage(
 
 /// Get a tenant's per-module config (audit F5).
 ///
-/// PMS-113 AC2: delegates to the canonical `SettingsService`; the
+/// delegates to the canonical `SettingsService`; the
 /// authz check (super-admin OR same-tenant admin) stays here because
 /// this surface deliberately exposes cross-tenant operations for
 /// super-admins, while `/api/v1/settings/modules/:module` is scoped
@@ -793,10 +793,10 @@ async fn get_module_config(
     caller: TenantOrPlatformCaller,
     Path((tenant_id, module)): Path<(Uuid, String)>,
 ) -> AppResult<Json<ModuleConfigResponse>> {
-    // MAPPS-518: platform admin OR same-tenant caller.
+    // platform admin OR same-tenant caller.
     caller.require_read_access(tenant_id)?;
 
-    // SAFETY (PMS-261 + MAPPS-518): allowed via same-tenant guard OR
+    // SAFETY: allowed via same-tenant guard OR
     // platform admin; `from_trusted` sound.
     let config = state
         .settings_service
@@ -806,7 +806,7 @@ async fn get_module_config(
     Ok(Json(config))
 }
 
-/// Update a tenant's per-module config (audit F5). PMS-113 AC2:
+/// Update a tenant's per-module config (audit F5). An earlier change AC2:
 /// delegates to the canonical `SettingsService`.
 // SPEC-5.326, SPEC-5.348
 async fn update_module_config(
@@ -815,10 +815,10 @@ async fn update_module_config(
     Path((tenant_id, module)): Path<(Uuid, String)>,
     Json(request): Json<UpsertModuleConfigRequest>,
 ) -> AppResult<Json<ModuleConfigResponse>> {
-    // MAPPS-518: platform admin OR same-tenant admin.
+    // platform admin OR same-tenant admin.
     caller.require_admin_write_access(tenant_id)?;
 
-    // SAFETY (PMS-261 + MAPPS-518): admin-scoped by the guard above.
+    // SAFETY: admin-scoped by the guard above.
     let config = state
         .settings_service
         .upsert_module_config(TenantId::from_trusted(tenant_id), &module, &request)

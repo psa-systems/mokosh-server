@@ -2,14 +2,14 @@
 //! grantees from `mokosh_bunyip_grants`, batched and paginated server-side.
 //!
 //! A placed grantee shows up twice in the raw data (one `users` row from
-//! BUNYIP-674 JIT placement, one grant row) and is collapsed to one
+//! An earlier change JIT placement, one grant row) and is collapsed to one
 //! `MemberRow::User` with `placed_by_grant_id = Some(_)` so the SPA renders
 //! "Guest" beside the name without a second lookup. A grant with no matching
 //! users row stays an `UnplacedGuest` ("awaiting first sign-in"). Both kinds
 //! are sorted together by (last_name, first_name, email) and paginated as one
 //! set.
 //!
-//! The design (MAPPS-877) sketches a SaaS fan-out to a bunyip directory that
+//! The design sketches a SaaS fan-out to a bunyip directory that
 //! returns the authoritative grant list; this phase 1 implements the
 //! standalone-mode shape only, reading `mokosh_bunyip_grants` directly, which
 //! the design's "Standalone mode" paragraph explicitly allows: "reads
@@ -39,7 +39,7 @@ use mokosh_types::members::{MemberRow, MembersResponse, TeamChip};
 /// guests AND unplaced guests, matching how the SPA renders them.
 const ALLOWED_KINDS: &[&str] = &["user", "guest", "everyone"];
 
-/// The role vocab, matching the PMS-1162 projection. Accepted on both the
+/// The role vocab, matching the projection. Accepted on both the
 /// users side (via the enum round-trip) and the grants side (as a string
 /// equality on `role`).
 const ALLOWED_ROLES: &[&str] = &[
@@ -151,7 +151,7 @@ impl MembersService {
             .fetch_one(&mut *tx)
             .await?;
 
-        // SAFETY (PMS-285): the combined query below UNIONs native `users`
+        // SAFETY: the combined query below UNIONs native `users`
         // rows with `mokosh_bunyip_grants` rows, a cross-tenant table with
         // no `tenant_id` column (see its module doc), so the two arms
         // cannot share one `app.current_tenant` GUC the way a single-table
@@ -287,7 +287,7 @@ impl MembersService {
 /// suppress the grants arm) onto `qb`. Shared by the count query and the
 /// page query so the two see the exact same filtered, unioned row set.
 ///
-/// `arm_a` is every native `users` row (MAPPS-562's `system+...@mokosh.local`
+/// `arm_a` is every native `users` row (an earlier change's `system+...@mokosh.local`
 /// attribution user and soft-deleted rows excluded), `LEFT JOIN`ed to its
 /// active grant (if any) via `bunyip_user_id`; `grant_id IS NOT NULL` on
 /// that join is exactly `placed_by_grant_id = Some(_)`. `arm_b` is every

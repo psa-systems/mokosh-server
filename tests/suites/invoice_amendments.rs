@@ -1,4 +1,4 @@
-//! PMS-1334: a sent invoice is replaced, not edited.
+//! a sent invoice is replaced, not edited.
 //!
 //! The model is Stripe's revision (docs.stripe.com/invoicing/invoice-edits),
 //! and the ordering is the part worth testing: creating the amendment does
@@ -8,7 +8,7 @@
 //!
 //! The refusals are the other half. Each one has a different instrument behind
 //! it - a draft is edited, a paid invoice is credited - so each is asserted with
-//! the message that says which, because a 409 with no direction is how PMS-977
+//! the message that says which, because a 409 with no direction is how an earlier change
 //! described the defect it fixed.
 
 use crate::common;
@@ -114,7 +114,7 @@ struct Fixture {
 async fn setup(pool: &PgPool) -> Fixture {
     let (_id, email, pw) = common::seed_admin(pool).await;
     let company_id = common::seed_company(pool).await;
-    // PMS-993: an invoice cannot be sent without somebody to send it to.
+    // an invoice cannot be sent without somebody to send it to.
     common::seed_billing_contact(pool, company_id).await;
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &pw).await;

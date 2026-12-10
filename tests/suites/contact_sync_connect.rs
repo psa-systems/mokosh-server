@@ -1,7 +1,7 @@
-//! PMS-1212 (PSA-70 phase 2): the connect flow's gates and its state token.
+//! the connect flow's gates and its state token.
 //!
 //! What a network cannot be asked in a test suite - Google's consent screen
-//! and token endpoint - is left to PMS-1216's run against a real account. What
+//! and token endpoint - is left to an earlier change's run against a real account. What
 //! IS testable here is everything that decides whether the flow is safe:
 //! who may start it, that the state parameter cannot be replayed or guessed,
 //! and that a failed callback tells a browser nothing.
@@ -18,7 +18,7 @@ use uuid::Uuid;
 /// first thing worth pinning: a tenant on a deployment whose operator has not
 /// configured one gets told so, not a Google error page.
 ///
-/// PMS-1430: the refusal is addressed to somebody who cannot fix it. The client
+/// the refusal is addressed to somebody who cannot fix it. The client
 /// is the host's, so a tenant admin is told the deployment cannot connect rather
 /// than being sent to the Google Cloud console for a credential that is not
 /// theirs to create.
@@ -105,7 +105,7 @@ async fn a_tenant_with_no_connection_reads_as_none(pool: PgPool) {
         body["connection"].is_null(),
         "no connection is null, not an error: {body}"
     );
-    // PMS-1241: the card can tell never connected from turned off and from a
+    // the card can tell never connected from turned off and from a
     // deployment with no Google client, without a second request.
     assert_eq!(body["enabled"], true, "unset means enabled: {body}");
     assert_eq!(
@@ -192,7 +192,7 @@ async fn state_rows_are_tenant_scoped(pool: PgPool) {
     assert_eq!(visible, 0, "another tenant's state row must be invisible");
 }
 
-/// PMS-1241: `reconnect_required` has a way out. Consenting again with the
+/// `reconnect_required` has a way out. Consenting again with the
 /// SAME Google account replaces the stored grant on the existing connection -
 /// its id, links, runs and selection all hang off that id - and clears the
 /// failure state. A DIFFERENT account is refused, because every link names the
@@ -286,7 +286,7 @@ async fn reconnecting_the_same_account_keeps_the_connection(pool: PgPool) {
     assert_eq!(connections, 1);
 }
 
-/// PMS-1568: `contact_sync_oauth_states.provider` (migration 221) only
+/// `contact_sync_oauth_states.provider` (migration 221) only
 /// allowed `'google'`. Migration 276 widened `contact_sync_connections` to
 /// include `microsoft` but left this table's check behind, so starting a
 /// Microsoft connect inserted a state row the constraint refused before this

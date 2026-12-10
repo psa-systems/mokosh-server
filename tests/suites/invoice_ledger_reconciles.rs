@@ -1,10 +1,10 @@
-//! PMS-1307: the invoice ledger and the invoice's balance are the same story.
+//! the invoice ledger and the invoice's balance are the same story.
 //!
-//! `GET /invoices/{id}/ledger` (PMS-1088) reads `payments` and `payment_refunds`
+//! `GET /invoices/{id}/ledger` reads `payments` and `payment_refunds`
 //! and sums them into `total_paid` and `total_refunded`. `balance_due`,
 //! `amount_paid` and `amount_credited` on the invoice come from
 //! `BillingService::recompute_invoice_balance`, which sums the same two tables
-//! plus issued credit notes (PMS-953). Two readers over one set of facts, and the
+//! plus issued credit notes. Two readers over one set of facts, and the
 //! existing coverage pins the ledger's SHAPE - ordering, currency, which columns a
 //! contact may see - but never that the two agree.
 //!
@@ -104,7 +104,7 @@ async fn record_payment(
 async fn ledger(app: &common::TestApp, token: &str, invoice_id: &str) -> Value {
     let resp = app
         .client
-        // The route is `/payments`, not `/ledger`: PMS-1088 named the response
+        // The route is `/payments`, not `/ledger`: An earlier change named the response
         // the ledger and hung it off the invoice's payments path.
         .get(app.url(&format!("/api/v1/invoices/{invoice_id}/payments")))
         .bearer_auth(token)

@@ -1,7 +1,7 @@
--- PMS-1198 (CF-2): give the portal password-reset mail the greeting its
+-- (CF-2): give the portal password-reset mail the greeting its
 -- sibling already has.
 --
--- Migration 206 (PMS-1140) split `auth.password_reset` into a staff-only
+-- Migration 206 split `auth.password_reset` into a staff-only
 -- template and a new customer-only `auth.portal_password_reset`, and gave the
 -- other new template in that same migration, `auth.portal_welcome`, a
 -- `{{salutation}},` opening line fed from `TenantService::send_admin_welcome`.
@@ -58,13 +58,13 @@ BEGIN
 
     GET DIAGNOSTICS matched = ROW_COUNT;
     PERFORM mokosh_assert_content_rows_matched(
-        matched, expected, 'auth.portal_password_reset greeting (PMS-1198)');
+        matched, expected, 'auth.portal_password_reset greeting');
 
     IF expected = 0 THEN
         RAISE EXCEPTION
             'no notification_templates row carries the auth.portal_password_reset '
             'opening sentence, so this migration would be a silent no-op: the '
-            'seeded text this guards on has moved (PMS-1198/PMS-1117)'
+            'seeded text this guards on has moved'
             USING ERRCODE = 'check_violation';
     END IF;
 END $$;

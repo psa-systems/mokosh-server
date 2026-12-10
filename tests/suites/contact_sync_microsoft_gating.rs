@@ -1,4 +1,4 @@
-//! PMS-1512: Microsoft 365 contact sync is gated by its own switch and
+//! Microsoft 365 contact sync is gated by its own switch and
 //! refreshed through its own OAuth client, on every call path that reads a
 //! live connection (`assert_enabled`, `source` behind `sync_now`/`preview`).
 //!

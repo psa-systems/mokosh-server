@@ -1,4 +1,4 @@
--- PMS-321: enforce that a ticket category's parent lives in the SAME tenant at
+-- enforce that a ticket category's parent lives in the SAME tenant at
 -- the database layer, closing a cross-tenant gap the app already guards in
 -- `TicketService::create_category` / `update_category` (via `validate_fk` +
 -- the recursive-CTE cycle check) but the schema did not.
@@ -7,7 +7,7 @@
 -- single-column self-FK that only checks the target row EXISTS - it says
 -- nothing about whose tenant it belongs to, so a direct SQL write (anything
 -- bypassing the service layer) could parent a category under another tenant's
--- row. Following the 043_pms196 precedent, the fix is a new forward migration
+-- row. Following the 043_tkt196 precedent, the fix is a new forward migration
 -- (the shipped 005 file cannot be edited - sqlx validates its checksum on
 -- `migrate run` and a modified file aborts startup).
 --

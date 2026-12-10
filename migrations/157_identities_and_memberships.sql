@@ -1,4 +1,4 @@
--- MAPPS-475 (MAPPS-474 phase 1): identities + tenant_memberships.
+-- identities + tenant_memberships.
 --
 -- Foundation for Cloudflare-style multi-tenant users. One human = one
 -- `identities` row (email + password + MFA + profile). One seat in a tenant

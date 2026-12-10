@@ -219,14 +219,14 @@ impl BillingService {
                 COUNT(*) FILTER (WHERE is_billable IS NOT TRUE),
                 COALESCE(SUM(duration_minutes) FILTER (WHERE is_billable IS NOT TRUE), 0),
                 COUNT(*) FILTER (WHERE is_billable IS TRUE AND invoice_id IS NOT NULL),
-                -- PMS-1035: covered by a block-hours allotment; not a fault.
+                -- covered by a block-hours allotment; not a fault.
                 COUNT(*) FILTER (WHERE billing_status = 'prepaid'),
                 COALESCE(SUM(duration_minutes) FILTER (WHERE billing_status = 'prepaid'), 0)
             FROM time_entries
             WHERE tenant_id = $1
               AND company_id = $2
-              -- PMS-942: by kind, not by which company id the caller passed.
-              -- The tenant's own internal company (PMS-413) is a real row in
+              -- by kind, not by which company id the caller passed.
+              -- The tenant's own internal company is a real row in
               -- `companies`, so nothing here stopped a caller naming it and
               -- getting the MSP's own overhead time counted as a client's.
               AND entry_kind = 'client'
@@ -423,7 +423,7 @@ impl BillingService {
                 amount_paid     = p.paid,
                 amount_credited = p.credited,
                 balance_due     = i.total - p.paid - p.credited,
-                -- PMS-1036 and PMS-1333: a write-off and a void are inputs
+                -- a write-off and a void are inputs
                 -- to this CASE, not values it derives. Every payment or credit
                 -- event runs it, so without the first two arms the next
                 -- partial payment on a written-off invoice would flip it back
@@ -1562,12 +1562,12 @@ impl BillingService {
             r#"
             SELECT te.id, te.duration_minutes, te.hourly_rate, te.total_amount,
                    te.ticket_id, te.date, te.notes,
-                   -- PMS-1035: the block-hours draw. An entry fully inside the
+                   -- the block-hours draw. An entry fully inside the
                    -- block is `prepaid` and not selected at all; one with
                    -- overage is billed for the overage alone, at the rate the
                    -- draw recorded, else its own.
                    te.hours_consumed, te.overage_hours, te.overage_rate,
-                   -- PMS-1004: what the line says. The work type is NOT NULL
+                   -- what the line says. The work type is NOT NULL
                    -- on the entry, so the join cannot drop a row; the ticket
                    -- is optional and its two columns are NULL without one.
                    wt.name AS work_type_name,
@@ -1577,10 +1577,10 @@ impl BillingService {
             LEFT JOIN tickets t ON t.id = te.ticket_id
             WHERE te.tenant_id = $1
               AND te.company_id = $2
-              -- PMS-942: employee time never reaches a client invoice, and it
+              -- employee time never reaches a client invoice, and it
               -- is excluded by what it IS rather than by which company id the
               -- caller happened to pass. The tenant's own internal company
-              -- (PMS-413) is a real `companies` row, so before this its
+              -- is a real `companies` row, so before this its
               -- overhead time was invoiceable by naming it.
               AND te.entry_kind = 'client'
               AND te.is_billable = TRUE
@@ -2330,7 +2330,7 @@ impl BillingService {
               AND status IN ('sent', 'partially_paid')
               AND balance_due > 0
               AND due_date < $2
-              -- MAPPS-1135: an invoice the provider issued is an invoice
+              -- an invoice the provider issued is an invoice
               -- the provider chases. Since a delegated invoice is created
               -- `sent` it otherwise matches this predicate exactly, and
               -- the result would be two organisations emailing one
@@ -5146,7 +5146,7 @@ impl BillingService {
         sqlx::query(
             r#"
             UPDATE invoices SET
-                -- PMS-977: a company change replaces the contact outright,
+                -- a company change replaces the contact outright,
                 -- clearing it when none of the new company's is named; the
                 -- old one is the old company's person.
                 billing_contact_id = CASE WHEN $19 THEN $2 ELSE COALESCE($2, billing_contact_id) END,
@@ -5165,7 +5165,7 @@ impl BillingService {
                 balance_due        = $14,
                 sent_at            = $15,
                 payment_term_id    = COALESCE($16, payment_term_id),
-                -- PMS-911: COALESCE so it is written once, on the send that
+                -- COALESCE so it is written once, on the send that
                 -- freezes the invoice, and never overwritten by a later update.
                 -- A snapshot that could be rewritten would be no snapshot.
                 issuer_snapshot    = COALESCE(issuer_snapshot, $17),
@@ -8662,7 +8662,7 @@ struct RecurringItemRow {
 /// which clamps end-of-month overflow (e.g. Jan 31 + 1 month ->
 /// Feb 28/29), so a contract that starts on the 31st still produces one
 /// period per cycle.
-/// `pub(crate)` for `pms1572_period_agreement_tests` alone; every caller is
+/// `pub(crate)` for `period_agreement_tests` alone; every caller is
 /// in this file.
 // SPEC-13.35
 pub(crate) fn current_billing_period(
@@ -9232,7 +9232,7 @@ impl From<PaymentTermRow> for PaymentTermResponse {
 /// from the same anchor with the same `CycleStep`. That is the kind of
 /// agreement that holds until somebody fixes an off-by-one in one of them.
 #[cfg(test)]
-mod pms1572_period_agreement_tests {
+mod period_agreement_tests {
     use super::current_billing_period;
     use crate::modules::contracts::service::ContractsService;
     use chrono::NaiveDate;
@@ -9289,7 +9289,7 @@ mod pms1572_period_agreement_tests {
 }
 
 #[cfg(test)]
-mod pms944_uninvoiceable_time_tests {
+mod uninvoiceable_time_tests {
     use super::UninvoiceableTime;
 
     fn why(
@@ -10101,7 +10101,7 @@ mod retired_gateway_flag {
         );
         assert!(
             offenders.is_empty(),
-            "PMS-1312: {} names the retired flag beside the gateway table; read \
+            "{} names the retired flag beside the gateway table; read \
              integrations.status through CONNECTED_GATEWAY_JOIN instead",
             offenders.join(", ")
         );

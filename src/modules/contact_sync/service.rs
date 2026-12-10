@@ -1,4 +1,4 @@
-//! PSA-70 phase 2: connecting, disconnecting, and keeping a usable
+//! connecting, disconnecting, and keeping a usable
 //! access token.
 //!
 //! The connect is two calls with a browser trip between them. `begin_connect`
@@ -221,7 +221,7 @@ pub struct ConnectionStatus {
     pub last_sync_at: Option<chrono::DateTime<chrono::Utc>>,
     pub last_error: Option<String>,
     pub connected_at: chrono::DateTime<chrono::Utc>,
-    /// Linked contacts the source has deleted (PSA-70 I). They are kept and
+    /// Linked contacts the source has deleted. They are kept and
     /// only flagged, so this is what tells an admin there is something to look
     /// at rather than something that quietly happened.
     pub deleted_in_source: i64,
@@ -238,7 +238,7 @@ pub struct ConnectionStatus {
 }
 
 /// One incoming record waiting on a reviewer, with every Mokosh contact it
-/// might be (PSA-70 D).
+/// might be.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct ReviewItem {
     /// The source the record came from. The queue spans every
@@ -559,7 +559,7 @@ impl ContactSyncService {
 
     /// Finish the connect. Returns where to send the browser.
     ///
-    /// SAFETY (PMS-285): this runs with no session, so the tenant comes from
+    /// SAFETY: this runs with no session, so the tenant comes from
     /// the state row, which the caller proved possession of. Every write below
     /// is scoped to that tenant.
     // SPEC-15.521 to 15.525
@@ -795,7 +795,7 @@ impl ContactSyncService {
 
     /// Microsoft 365 counterpart to [`Self::complete_connect`].
     ///
-    /// SAFETY (PMS-285): runs with no session, so the tenant comes from the
+    /// SAFETY: runs with no session, so the tenant comes from the
     /// state row the caller proved possession of. Every write is scoped to
     /// that tenant. Mirrors Google's shape: load state, verify, consume,
     /// exchange code, verify scope grant, record connection, redirect.
@@ -925,7 +925,7 @@ impl ContactSyncService {
     /// and the connection row, or, when the tenant already has a
     /// live connection to the SAME account, replace its grant.
     ///
-    /// Reconnecting is the only way out of `reconnect_required` (PSA-70 J), and
+    /// Reconnecting is the only way out of `reconnect_required`, and
     /// it must keep the connection: its links, runs, selection and review
     /// queue all hang off the connection id, and a disconnect-then-connect
     /// would turn every imported contact into a local record first. A
@@ -1239,7 +1239,7 @@ impl ContactSyncService {
         }
     }
 
-    /// Refuse while `integrations/google_contacts_enabled` is off (PSA-70 K).
+    /// Refuse while `integrations/google_contacts_enabled` is off.
     /// A 409 naming the setting, because the request is fine and the tenant's
     /// state is what stands in the way.
     // SPEC-15.533
@@ -1315,7 +1315,7 @@ impl ContactSyncService {
     /// The connection row is marked rather than deleted, and the refresh token
     /// is dropped from the secret store: a disconnected connection must not
     /// hold a usable credential. Every live link is closed as `disconnected`
-    /// in the same transaction (PMS-1214, PSA-70 J), which is what makes the
+    /// in the same transaction, which is what makes the
     /// contacts local records: nothing syncs into them again, nothing about
     /// them is deleted, and the link row still names the provider and account
     /// they came from.
@@ -1343,7 +1343,7 @@ impl ContactSyncService {
         .execute(&mut *tx)
         .await?;
         // An import in flight stops: a queued run is cancelled outright, and a
-        // running one at its next checkpoint (PMS-1215).
+        // running one at its next checkpoint.
         sqlx::query(
             "UPDATE contact_sync_runs SET \
                  status = CASE WHEN status = 'queued' THEN 'cancelled' ELSE status END, \
@@ -1422,7 +1422,7 @@ impl ContactSyncService {
     /// provider needs right now. Refused while the integration is turned off: a
     /// read of the tenant's address book is exactly what the switch stops.
     ///
-    /// Boxed since PMS-1409, because there are two. The alternative, a second
+    /// Boxed since an earlier change, because there are two. The alternative, a second
     /// `icloud_source`, would mean every caller choosing which to call, and the
     /// caller is a route that was handed a provider name.
     // SPEC-15.537
@@ -1443,7 +1443,7 @@ impl ContactSyncService {
             );
             return Ok((connection, Box::new(ICloudProvider::new(client))));
         }
-        // PMS-1512: Microsoft's access token is minted against the Entra
+        // Microsoft's access token is minted against the Entra
         // OAuth client, not Google's, matching `runs.rs::GoogleSourceFactory::source`.
         if provider == MICROSOFT {
             let token = self
@@ -1466,8 +1466,8 @@ impl ContactSyncService {
         ))
     }
 
-    /// Run one sync of the tenant's live connection now (PMS-1213). The
-    /// scheduled worker and the run rows that make it resumable are PMS-1215.
+    /// Run one sync of the tenant's live connection now. The
+    /// scheduled worker and the run rows that make it resumable are an earlier change.
     pub async fn sync_now(&self, tenant_id: TenantId, provider: &str) -> AppResult<SyncReport> {
         let (connection, source) = self.source(tenant_id, provider).await?;
         ContactSyncEngine::new(self.db.clone())
@@ -1475,7 +1475,7 @@ impl ContactSyncService {
             .await
     }
 
-    /// What importing would do, without importing (PMS-1242). `group_ids`
+    /// What importing would do, without importing. `group_ids`
     /// narrows the simulation to that selection so its totals are exact;
     /// `None` simulates every labelled record for per-label figures.
     // SPEC-15.538
@@ -1502,7 +1502,7 @@ impl ContactSyncService {
     /// disconnecting. The ids are checked for shape, not against the provider: an
     /// id that names no group selects nobody, which is what it means.
     ///
-    /// The shape is the PROVIDER's, which is what PMS-1409 had to fix: Google's
+    /// The shape is the PROVIDER's, which is what an earlier change had to fix: Google's
     /// ids are `contactGroups/...` and an iCloud group is a vCard `UID`, so the
     /// prefix check refused every id the iCloud picker could ever offer.
     // SPEC-15.539
@@ -1555,12 +1555,12 @@ impl ContactSyncService {
         self.live_connection(tenant_id, provider).await
     }
 
-    /// How often this connection is polled (PMS-1315).
+    /// How often this connection is polled.
     ///
     /// `contact_sync_connections.sync_interval_minutes` has decided when the
     /// worker queues a scheduled run since migration 220, and until now
     /// nothing could write it: every tenant polled at the column's default
-    /// of 60 minutes whatever their address book looked like. PMS-1315 asked
+    /// of 60 minutes whatever their address book looked like. An earlier change asked
     /// for a configurable frequency and this is it, on the connection rather
     /// than on `integrations.poll_interval_minutes`, because the connection
     /// these providers poll lives here (`ConnectionHome::Elsewhere`) and the
@@ -1570,7 +1570,7 @@ impl ContactSyncService {
     /// a field error naming the minimum rather than a constraint violation:
     /// a one-minute poll against Google or Microsoft is a rate limit waiting
     /// to happen. The ceiling is a day, because an interval longer than that
-    /// is a way of saying "stop syncing" and the switch (PMS-1358) says it
+    /// is a way of saying "stop syncing" and the switch says it
     /// properly, leaving the cadence to mean what it says.
     // SPEC-15.540
     pub async fn set_schedule(
@@ -1781,7 +1781,7 @@ impl ContactSyncService {
             #[sqlx(flatten)]
             candidate: ReviewCandidate,
         }
-        // Every live source (PMS-1290): a tenant that only ever uploaded a
+        // Every live source: a tenant that only ever uploaded a
         // file has a queue and no Google connection.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let rows: Vec<Row> = sqlx::query_as(
@@ -1854,7 +1854,7 @@ impl ContactSyncService {
             } => (external_id.clone(), *connection_id),
         };
         // The Google switch governs everything but a file's records
-        // (PMS-1290): an answer about a record it cannot place is refused by
+        //: an answer about a record it cannot place is refused by
         // the switch first, as it always was, rather than 404ing past it.
         let connection = match self
             .review_source(tenant_id, &external_id, named_connection)
@@ -2026,7 +2026,7 @@ impl ContactSyncService {
     }
 
     /// Where a contact came from, whether the source still has it, and which
-    /// of its fields a person has locked (PMS-1214).
+    /// of its fields a person has locked.
     // SPEC-15.550
     pub async fn provenance(
         &self,
@@ -2140,7 +2140,7 @@ impl ContactSyncService {
         Ok(())
     }
 
-    /// Stop syncing one contact, leaving it exactly as it is (PSA-70 J).
+    /// Stop syncing one contact, leaving it exactly as it is.
     ///
     /// The link row stays, marked `unlinked`, and the sync skips that source
     /// record from then on instead of linking it straight back by its email.
@@ -2191,7 +2191,7 @@ impl ContactSyncService {
         Ok(())
     }
 
-    /// Remove a person's imported data on request (PSA-70 K).
+    /// Remove a person's imported data on request.
     ///
     /// A contact the import CREATED is deleted; a contact that was already in
     /// the CRM and only linked keeps its record and loses its link. Either
@@ -2274,7 +2274,7 @@ impl ContactSyncService {
             .await?;
 
         if created {
-            // PMS-1369: detach every saved card on the provider side BEFORE
+            // detach every saved card on the provider side BEFORE
             // the `DELETE FROM contacts` below, for the same reason
             // `ContactService::delete_contact` does: the `ON DELETE CASCADE`
             // on `contact_payment_methods` must not be the only thing that
@@ -2348,7 +2348,7 @@ impl ContactSyncService {
     /// Access tokens are never stored: they last an hour, and a stored copy is
     /// a second place a credential can leak from. A revoked grant sets
     /// `reconnect_required` here, which is the state the Settings card renders
-    /// and the only one an admin can act on (PSA-70 J).
+    /// and the only one an admin can act on.
     // SPEC-15.557
     pub async fn access_token(
         &self,
@@ -2356,7 +2356,7 @@ impl ContactSyncService {
         connection_id: Uuid,
         provider: &str,
     ) -> AppResult<String> {
-        // PMS-1512: Microsoft's refresh token is never sent to Google's token
+        // Microsoft's refresh token is never sent to Google's token
         // endpoint, even if a future caller reaches this function directly
         // with `provider == MICROSOFT` instead of going through `source`.
         if provider == MICROSOFT {
@@ -2387,12 +2387,12 @@ impl ContactSyncService {
     }
 
     /// The Apple ID and app-specific password an iCloud connection syncs with
-    /// (PMS-1341).
+    ///.
     ///
     /// CardDAV is HTTP Basic, so there is no token to refresh and no
     /// short-lived credential to mint: the password IS the credential, which is
     /// why it lives in the [`SecretProvider`] under the same per-connection key
-    /// a Google refresh token does (PMS-912) and never in
+    /// a Google refresh token does and never in
     /// `contact_sync_connections`. A revoked app password presents as a 401 on
     /// the first request, which [`SourceError::Unauthorized`] turns into
     /// `reconnect_required` the same way a revoked Google grant does, so this
@@ -2439,7 +2439,7 @@ impl ContactSyncService {
     /// Best effort: a failure to record the state must not mask the token
     /// failure the caller is already handling.
     ///
-    /// PMS-1663 F: the hard-coded "Google has revoked this connection"
+    /// the hard-coded "Google has revoked this connection"
     /// message was written for every provider, including the Microsoft
     /// refresh path. Derive the message from the connection's stored
     /// `provider` so a reconnect prompt is correctly attributed in the
@@ -2486,7 +2486,7 @@ impl ContactSyncService {
     }
 }
 
-/// Whether an id could be one of this provider's group ids (PMS-1409).
+/// Whether an id could be one of this provider's group ids.
 ///
 /// Shape only, never a lookup: an id that names no group selects nobody, which is
 /// what it means. Google's ids are `contactGroups/<id>` and the check is

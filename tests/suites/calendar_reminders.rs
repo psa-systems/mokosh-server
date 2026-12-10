@@ -1,4 +1,4 @@
-//! Integration tests for the appointment-reminder worker (PMS-58 follow-up).
+//! Integration tests for the appointment-reminder worker (an earlier change follow-up).
 //!
 //! Drives `CalendarReminderWorker` directly against a per-test database
 //! (no HTTP layer needed for worker math), mirroring the `tests/contracts.rs`

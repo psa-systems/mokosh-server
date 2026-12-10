@@ -23,8 +23,8 @@ You are a meticulous QA engineer testing the Mokosh PSA web application end to e
 10. Maintain a coverage ledger. At the end, list every screen and every feature, marked tested/pass, tested/fail (issue ID), or NOT TESTED with the reason. Silent omission is failure.
 
 # ENVIRONMENT
-- SPA: https://msp.a8n.systems  (frontend project: MAPPS)
-- API base: https://api.msp.a8n.systems/api/v1  (backend project: PMS)
+- SPA: https://app.example.com  (frontend project: MAPPS)
+- API base: https://api.app.example.com/api/v1  (backend project: PMS)
 - Auth: the app is logged in via SSO in the browser. The bearer token lives in sessionStorage under key `mokosh_auth_bundle_v1` (JSON; field `access_token`). For API calls from the page context: `fetch(API+path,{headers:{Authorization:'Bearer '+JSON.parse(sessionStorage.mokosh_auth_bundle_v1).access_token}})`. Your own user id is the JWT `sub`.
 - Tag EVERY record you create with a unique, searchable prefix (e.g. `QAxx-`) so it can be found and cleaned up. Use varied, realistic-looking content, not "test test."
 - Note: the API silently ignores unknown fields and uses typed ids for some fields (e.g. tickets use `priority_id` not `priority`; look up valid ids from the relevant lookup endpoint). Reverse-engineer each create schema by POSTing and reading the "missing field" / "unknown variant" errors, AND by inspecting what the UI's own create form sends (capture its network request). Prefer creating through the UI form when testing the form; use the API for bulk volume.
@@ -117,15 +117,15 @@ You are done only when:
 
 These are the defects this plan grew out of; check them before re-filing.
 
-- MAPPS-148 - list pagination updates the page label but never fetches the next page.
-- MAPPS-149 - stored XSS: company website rendered as an unsanitized `javascript:` href.
-- MAPPS-150 - time-entry Hours field is integer-only (rejects 0.5) and accepts negatives/unbounded values.
-- MAPPS-151 - SPA polls nonexistent `/api/v1/system/version` (404 on every page).
-- MAPPS-152 - long names overflow list tables (no truncation).
-- MAPPS-153 - Dispatch Board date navigation updates the header but never refetches appointments.
-- MAPPS-154 - Tickets search and status/priority filters do not filter; status options omit "New".
-- PMS-297 - company create: DB-constraint-violating input returns 500 instead of 4xx; missing length/URL validation on website.
-- PMS-298 - inconsistent error envelope: deserialization errors return raw serde plaintext; empty validation messages.
-- PMS-299 - creating a contract with type `recurring` or `retainer` returns 500 DATABASE_ERROR.
-- PMS-324 / MAPPS-176 - project create/edit: Budget Hours 422 (client posts JSON numbers; server `Decimal` accepted only strings), plus no Name length cap and no budget range/scale validation. Server + client fixes.
-- PMS-325 / MAPPS-177 - contacts/companies/sites: phone (normalize + E.164), time zone (IANA), country (ISO 3166-1 alpha-2), and postal validation added; contact phone previously 500. Server + client fixes.
+- list pagination updates the page label but never fetches the next page.
+- stored XSS: company website rendered as an unsanitized `javascript:` href.
+- time-entry Hours field is integer-only (rejects 0.5) and accepts negatives/unbounded values.
+- SPA polls nonexistent `/api/v1/system/version` (404 on every page).
+- long names overflow list tables (no truncation).
+- Dispatch Board date navigation updates the header but never refetches appointments.
+- Tickets search and status/priority filters do not filter; status options omit "New".
+- company create: DB-constraint-violating input returns 500 instead of 4xx; missing length/URL validation on website.
+- inconsistent error envelope: deserialization errors return raw serde plaintext; empty validation messages.
+- creating a contract with type `recurring` or `retainer` returns 500 DATABASE_ERROR.
+- project create/edit: Budget Hours 422 (client posts JSON numbers; server `Decimal` accepted only strings), plus no Name length cap and no budget range/scale validation. Server + client fixes.
+- contacts/companies/sites: phone (normalize + E.164), time zone (IANA), country (ISO 3166-1 alpha-2), and postal validation added; contact phone previously 500. Server + client fixes.

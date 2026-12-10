@@ -42,7 +42,7 @@ const REFRESH_TOKEN_TTL_DAYS: i64 = 30;
 // SPEC-5.429
 pub const CONTACT_TOKEN_TYP: &str = "contact";
 
-/// mokosh-contact-login prompt 010 (PMS-918): magic-link intent TTL.
+/// mokosh-contact-login prompt 010: magic-link intent TTL.
 /// 15 min - long enough to check email + short enough to blunt
 /// exposure of a leaked link.
 // SPEC-5.465
@@ -69,7 +69,7 @@ pub const LOGIN_LINK_TOKEN_TYP: &str = "contact_login_select";
 const LOGIN_INTENT_MAX_PER_IP_PER_MINUTE: i64 = 20;
 const LOGIN_INTENT_MAX_PER_EMAIL_PER_15_MIN: i64 = 5;
 
-/// PMS-1659 finding: eight sites used
+/// eight sites used
 /// `serde_json::from_value(...).unwrap_or_default()` on tenant /
 /// company branding JSONB, so a corrupt stored document read as "no
 /// branding" with no trace. Keep the fallback (the invoice / email
@@ -108,8 +108,8 @@ pub struct ContactAuthService {
     /// Base URL of the SPA (e.g. `http://localhost:4301`) so the
     /// set-password and magic-link emails carry a full-URL link.
     spa_base_url: String,
-    /// PMS-1063: the `ENCRYPTION_KEY` that seals `contacts.portal_mfa_secret`
-    /// at rest, the PMS-871 rule the staff plane already follows for
+    /// the `ENCRYPTION_KEY` that seals `contacts.portal_mfa_secret`
+    /// at rest, the rule the staff plane already follows for
     /// `users.mfa_secret`. Zero in fixtures that never enrol.
     encryption_key: [u8; 32],
 }
@@ -125,7 +125,7 @@ impl ContactAuthService {
         }
     }
 
-    /// PMS-1199: the `Database` handle backing this service, for a
+    /// the `Database` handle backing this service, for a
     /// caller that needs to run a check through `CallerContext`
     /// (`RequireContactAuth` routes build a `CallerContext::Contact`
     /// from the session and this handle rather than going through
@@ -134,7 +134,7 @@ impl ContactAuthService {
         &self.db
     }
 
-    /// PMS-1063: attach the key that protects the TOTP secret at rest.
+    /// attach the key that protects the TOTP secret at rest.
     #[must_use]
     pub fn with_encryption_key(mut self, encryption_key: [u8; 32]) -> Self {
         self.encryption_key = encryption_key;
@@ -159,7 +159,7 @@ impl ContactAuthService {
     /// capability set, mints an access + refresh pair, records the
     /// refresh in `contact_sessions`.
     ///
-    /// mokosh-contact-login prompt 011 (PMS-928): body now dual-accepts
+    /// mokosh-contact-login prompt 011: body now dual-accepts
     /// `portal_id: Option<i64>` alongside `slug: Option<&str>`. Portal
     /// ID wins if both are supplied so a mixed body cannot be steered
     /// into a different Company via slug injection. `None` for both
@@ -240,11 +240,11 @@ impl ContactAuthService {
             return Err(AppError::Unauthorized);
         };
 
-        // Lockout gate: pre-pivot PMS-501 shape - `portal_locked_until`
+        // Lockout gate: pre-pivot an earlier change shape - `portal_locked_until`
         // in the future = 429 with a retry hint.
         if let Some(until) = locked_until {
             if until > Utc::now() {
-                // PMS-773: the window's own remaining time is the wait the
+                // the window's own remaining time is the wait the
                 // caller is owed, floored at 1 so a sub-second remainder is
                 // never reported as "retry immediately".
                 let retry_after = (until - Utc::now()).num_seconds().max(1) as u64;
@@ -272,11 +272,11 @@ impl ContactAuthService {
             return Err(AppError::Unauthorized);
         }
 
-        // PMS-1063: second factor. Password verified; a contact with
+        // second factor. Password verified; a contact with
         // MFA on gets no session until a TOTP code or a recovery code
         // verifies. No code at all is the `mfa_required` pre-signal
         // (empty tokens, the SPA re-POSTs with `mfa_code`); a wrong
-        // one is a 401 that ticks the PMS-501 lockout counter exactly
+        // one is a 401 that ticks the lockout counter exactly
         // as a wrong password does, so a second-factor grinder is
         // throttled by the same persistent count.
         if mfa_enabled {
@@ -333,7 +333,7 @@ impl ContactAuthService {
 
         // Success: reset counters + stamp last-login. Best-effort: the
         // login response does not depend on the stamp landing, but a
-        // failure here must not be silent (PMS-1575).
+        // failure here must not be silent.
         if let Err(e) = sqlx::query(
             "UPDATE contacts \
              SET portal_failed_login_count = 0, portal_locked_until = NULL, \
@@ -356,7 +356,7 @@ impl ContactAuthService {
         let session_id = Uuid::new_v4();
         let (access_token, expires_at) =
             self.mint_access_token(tenant_id, contact_id, company_id, email, &caps, session_id)?;
-        // PMS-1062: a login starts a rotation family, named by its
+        // a login starts a rotation family, named by its
         // first session.
         let refresh_token = self
             .mint_refresh_token(
@@ -383,7 +383,7 @@ impl ContactAuthService {
     /// stolen. Belt-and-braces recheck of tenant status + contact
     /// active so a suspend / revoke lands within one tick.
     ///
-    /// PMS-1062: the new session inherits the presented one's
+    /// the new session inherits the presented one's
     /// `family_id`, and a genuine token presented AFTER it was rotated
     /// is the stolen-token signal: the honest customer rotated it, so
     /// whoever presents it now holds a copy. That revokes the whole
@@ -430,7 +430,7 @@ impl ContactAuthService {
         }
         if revoked_at.is_some() {
             // Replay of a genuine, already-rotated token: theft
-            // detected, burn the family (PMS-1062).
+            // detected, burn the family.
             self.revoke_session_family(family_id).await?;
             self.audit(
                 tenant_id,
@@ -465,7 +465,7 @@ impl ContactAuthService {
         if !is_portal_user {
             // Portal access revoked: burn the family so a later
             // re-grant does not resurrect a token the caller still
-            // holds (PMS-1062).
+            // holds.
             self.revoke_session_family(family_id).await?;
             self.audit(
                 tenant_id,
@@ -546,7 +546,7 @@ impl ContactAuthService {
     /// backing the presented token. Idempotent + enumeration-resistant:
     /// unknown / already-revoked / malformed all return `Ok(())`.
     ///
-    /// PMS-1062: the secret is verified first and the whole rotation
+    /// the secret is verified first and the whole rotation
     /// family goes, not the one row. A bare session id rides in every
     /// access token's `sid`, so an id alone must not sign anyone out;
     /// and a family that somehow holds two live rows (a rotation
@@ -589,7 +589,7 @@ impl ContactAuthService {
         Ok(())
     }
 
-    /// PMS-1062: revoke every live session in one rotation family.
+    /// revoke every live session in one rotation family.
     /// Called by the replay branch of `refresh`, by `logout`, and when
     /// a refresh finds the contact's portal access gone.
     // SPEC-5.456
@@ -608,9 +608,9 @@ impl ContactAuthService {
     /// token from `grant_portal_access` (prompt 003) + the resend
     /// path. Sets `portal_password_hash`, marks the token used,
     /// deletes any other unredeemed tokens for the same contact, and
-    /// (PMS-1062) revokes every live session the contact holds, so a
+    /// revokes every live session the contact holds, so a
     /// refresh token stolen before a reset does not survive it. Since
-    /// PMS-1343 this is the ONLY redemption path: the self-service
+    /// this is the ONLY redemption path: the self-service
     /// `reset_password` that delegated here is gone, and an MSP reissuing
     /// the link mints another token for this same endpoint.
     ///
@@ -626,8 +626,8 @@ impl ContactAuthService {
     }
 
     /// The body behind `setup_password`, kept separate from it because it
-    /// takes the audit subtype as an argument (PMS-1089): it served
-    /// `reset_password` too until PMS-1343, and a later second redemption
+    /// takes the audit subtype as an argument: it served
+    /// `reset_password` too until an earlier change, and a later second redemption
     /// flow would name its own subtype the same way.
     // SPEC-5.458, SPEC-5.459, SPEC-5.460, SPEC-5.461
     async fn set_password_with_token(
@@ -656,7 +656,7 @@ impl ContactAuthService {
             }
         };
 
-        // PMS-1244: look the row up by its equality-matchable SHA-256
+        // look the row up by its equality-matchable SHA-256
         // `lookup_hash` instead of scanning every row for the contact, so
         // exactly one Argon2 verify runs per redemption attempt regardless
         // of how many other rows the contact has (candidate_count is still
@@ -755,7 +755,7 @@ impl ContactAuthService {
         .bind(token_id)
         .execute(&mut *tx)
         .await?;
-        // A new password ends every existing session (PMS-1062): the
+        // A new password ends every existing session: the
         // customer signs in again with it, and a refresh token that
         // leaked before the reset is dead the moment the reset lands.
         sqlx::query(
@@ -779,7 +779,7 @@ impl ContactAuthService {
         Ok(())
     }
 
-    // PMS-1343: `request_password_reset` and `reset_password` went with the
+    // `request_password_reset` and `reset_password` went with the
     // two endpoints they served. The MSP reissues a portal password by
     // resending the setup link, which redeems through `set_password_with_token`
     // above under the `portal.setup_password` subtype; there is no
@@ -791,7 +791,7 @@ impl ContactAuthService {
     /// second round-trip.
     // SPEC-5.471
     pub async fn me(&self, tenant_id: Uuid, contact_id: Uuid) -> AppResult<ContactMe> {
-        // MAPPS-617: pull both branding JSONBs alongside the existing
+        // pull both branding JSONBs alongside the existing
         // top-bar / sidebar fields so `effective_branding` folds into
         // this same round-trip.
         // Merge cleanup: box the large variant in a follow-up (out of scope for the route-overlap fix)
@@ -856,7 +856,7 @@ impl ContactAuthService {
             decode_branding_or_default("tenant", tenant_id, tenant_branding);
         let company_b: mokosh_types::contacts::CompanyBranding =
             decode_branding_or_default("company", cid, company_branding);
-        // MAPPS-807: the customer's brand names the MSP even when no branding
+        // the customer's brand names the MSP even when no branding
         // name was configured, the way the MSP's emails already do.
         let effective_branding = crate::modules::branding::effective::customer_branding(
             &tenant_b,
@@ -888,7 +888,7 @@ impl ContactAuthService {
     /// splash. Unknown slugs 404 (enumeration-resistant).
     // SPEC-5.490
     pub async fn resolve_host(&self, slug: &str) -> AppResult<Option<ContactPortalHostHint>> {
-        // MAPPS-617: pull both branding JSONBs so `effective_branding`
+        // pull both branding JSONBs so `effective_branding`
         // can resolve on this single round-trip; the SPA reads the
         // merged block to paint step-2 login without a second fetch.
         let row: Option<(
@@ -918,7 +918,7 @@ impl ContactAuthService {
                 tenant_branding,
                 company_branding,
             )| {
-                // PMS-1659 finding: WARN on decode failure. No tenant /
+                // WARN on decode failure. No tenant /
                 // company id in this closure, so key the log off the
                 // portal slug (the public identifier for this row).
                 let tenant_b: mokosh_types::tenants::TenantBranding =
@@ -947,7 +947,7 @@ impl ContactAuthService {
                     portal_slug: slug,
                     tenant_display_name,
                     tenant_status,
-                    // MAPPS-807: names the MSP on the sign-in page even with
+                    // names the MSP on the sign-in page even with
                     // no branding name configured, from the same
                     // `tenants.name` the emails use.
                     effective_branding,
@@ -956,7 +956,7 @@ impl ContactAuthService {
         ))
     }
 
-    /// mokosh-contact-login prompt 011 (PMS-928): sibling of
+    /// mokosh-contact-login prompt 011: sibling of
     /// `resolve_host` keyed on the Company's numeric `portal_id`. Same
     /// wire shape (`ContactPortalHostHint`) so the SPA renders the same
     /// suspended-tenant splash + branding regardless of which URL
@@ -972,7 +972,7 @@ impl ContactAuthService {
         &self,
         portal_id: i64,
     ) -> AppResult<Option<ContactPortalHostHint>> {
-        // MAPPS-617: same effective-branding wire-up as `resolve_host`.
+        // same effective-branding wire-up as `resolve_host`.
         let row: Option<(
             String,
             Option<String>,
@@ -1000,7 +1000,7 @@ impl ContactAuthService {
                 tenant_branding,
                 company_branding,
             )| {
-                // PMS-1659 finding: WARN on decode failure. Key by
+                // WARN on decode failure. Key by
                 // portal_id (the public identifier for this lookup).
                 let tenant_b: mokosh_types::tenants::TenantBranding =
                     match serde_json::from_value(tenant_branding) {
@@ -1028,7 +1028,7 @@ impl ContactAuthService {
                     portal_slug: slug.unwrap_or_default(),
                     tenant_display_name,
                     tenant_status,
-                    // MAPPS-807: names the MSP on the sign-in page even with
+                    // names the MSP on the sign-in page even with
                     // no branding name configured, from the same
                     // `tenants.name` the emails use.
                     effective_branding,
@@ -1037,7 +1037,7 @@ impl ContactAuthService {
         ))
     }
 
-    /// mokosh-contact-login prompt 011 (PMS-928): resolve a legacy
+    /// mokosh-contact-login prompt 011: resolve a legacy
     /// `portal_slug` to the Company's numeric `portal_id`. Powers the
     /// client-side compat redirect: a visitor who follows an older
     /// `/portal/{slug}/login` URL hits `GET
@@ -1056,7 +1056,7 @@ impl ContactAuthService {
         Ok(row.flatten())
     }
 
-    /// mokosh-contact-login prompt 010 (PMS-918): request a magic-link
+    /// mokosh-contact-login prompt 010: request a magic-link
     /// sign-in for `email` on the tenant carrying `slug` (a Company
     /// `portal_slug`) or, when no slug is supplied, drop silently. Always
     /// returns `Ok(())` regardless of outcome so an attacker cannot use
@@ -1090,12 +1090,12 @@ impl ContactAuthService {
         // (portal_id, slug) -> tenant. When neither is supplied, or
         // neither resolves, silently drop (still 204 upstream so an
         // attacker cannot use the shape to enumerate).
-        // SAFETY (PMS-285): pre-auth path with no `app.current_tenant`
+        // SAFETY: pre-auth path with no `app.current_tenant`
         // GUC set; runs on the BYPASSRLS migrator pool. Data returned
         // is only the tenant id (used to write a subsequent row under
         // that tenant).
         //
-        // mokosh-contact-login prompt 011 (PMS-928): portal_id wins
+        // mokosh-contact-login prompt 011: portal_id wins
         // when both are supplied. When portal_id resolves to a
         // Company that also carries a slug, the finder additionally
         // scopes the eventual contact-match query to that Company so
@@ -1115,7 +1115,7 @@ impl ContactAuthService {
         //      resulting (tenant, contact.email) pair. Enum-resistant:
         //      zero matches produce zero intents + zero emails, same
         //      shape a hit produces (204 upstream either way).
-        // MAPPS-637: a bare-email finder submission (no portal_id, no
+        // a bare-email finder submission (no portal_id, no
         // slug) is the aggregation entry point retired here. Any hit
         // used to fan out one email per matched tenant, then let the
         // redeem step present the receiver with a picker across
@@ -1124,9 +1124,7 @@ impl ContactAuthService {
         // side-effects (cross-tenant intent rows, multi-email
         // fanout) do not fire.
         if portal_id.is_none() && slug.is_none() {
-            tracing::info!(
-                "login-link request without portal_id/slug silently dropped (MAPPS-637)"
-            );
+            tracing::info!("login-link request without portal_id/slug silently dropped");
             return Ok(());
         }
         let scoped_target: Option<(Uuid, Option<Uuid>)> = {
@@ -1149,7 +1147,7 @@ impl ContactAuthService {
             let Some((tid, cid)) = resolved else {
                 return Ok(());
             };
-            // MAPPS-637: always scope to the one resolved Company so
+            // always scope to the one resolved Company so
             // the redeem step is auto-mint (single Company, no
             // picker) even for the legacy slug entry.
             Some((tid, Some(cid)))
@@ -1158,7 +1156,7 @@ impl ContactAuthService {
         // Per-IP rate limit. Silent drop shape. Fires before either
         // targeting branch so a runaway caller cannot fan out extra
         // "cross-tenant discovery" writes to sidestep the ceiling.
-        // SAFETY (PMS-285): the counters are pre-auth and cross-tenant
+        // SAFETY: the counters are pre-auth and cross-tenant
         // by design (an attacker's IP can fan out across tenants);
         // running on the migrator pool bypasses RLS so the count
         // includes rows from every tenant. That is the intended
@@ -1181,7 +1179,7 @@ impl ContactAuthService {
             }
         }
 
-        // MAPPS-637: post-fix this is always exactly one target -
+        // post-fix this is always exactly one target -
         // the (tenant, Company) the caller's portal_id / slug
         // resolved to. Kept as a Vec of one so the downstream loop
         // shape stays unchanged (single site vs. many, no forking
@@ -1267,7 +1265,7 @@ impl ContactAuthService {
                     "recipient_email": email,
                     "magic_link_url": magic_link_url,
                 });
-                // PMS-1659 F: a failed dispatch used to be swallowed with
+                // a failed dispatch used to be swallowed with
                 // `let _ = ...`, so a magic-link mail that could not be
                 // sent left the caller with a 204 and no trace. The intent
                 // is persisted whatever happens (the SPA shape stays the
@@ -1290,7 +1288,7 @@ impl ContactAuthService {
                     );
                 }
             } else {
-                // PMS-1663: the magic-link URL carries the live single-use
+                // the magic-link URL carries the live single-use
                 // secret; CLAUDE.md invariant "a log line must not carry a
                 // usable credential". Record the intent id only.
                 tracing::warn!(
@@ -1302,7 +1300,7 @@ impl ContactAuthService {
         Ok(())
     }
 
-    /// mokosh-contact-login prompt 010 (PMS-918): redeem a magic link
+    /// mokosh-contact-login prompt 010: redeem a magic link
     /// minted by `request_login_link` (or by
     /// `ContactService::grant_portal_access`). Parses `{intent_id}.{secret}`,
     /// verifies the hash, loads the matching portal contact, and marks
@@ -1313,16 +1311,16 @@ impl ContactAuthService {
     ///   `AppError::BadRequest("This link is invalid or has expired")`.
     /// - 1 match -> auto-mint access + refresh in
     ///   `LoginLinkRedeemOutcome.auto`.
-    /// - >=2 matches -> the same generic 400 (MAPPS-637 retired the
+    /// - >=2 matches -> the same generic 400 (an earlier change retired the
     ///   picker); the intent is consumed.
     ///
-    /// PMS-1077: a contact with MFA on is answered `mfa_required: true`
+    /// a contact with MFA on is answered `mfa_required: true`
     /// with empty tokens on a POST that carries no code, and the intent
     /// is NOT consumed, so the second POST with `{ token, mfa_code }`
     /// (or `recovery_code`) finds the link still live. The code goes
     /// through the same `verify_second_factor` as the password login:
     /// a wrong one is a 401 that ticks `portal_failed_login_count` and
-    /// leaves the link live (bounded by its expiry and by the PMS-501
+    /// leaves the link live (bounded by its expiry and by the earlier change
     /// lockout, which this path honours too); a right one consumes the
     /// link and mints. Before this the intent was consumed before the
     /// gate, so the second POST was refused as a replay and a contact
@@ -1423,7 +1421,7 @@ impl ContactAuthService {
 
         // Candidate lookup, on the same connection while the intent
         // row stays locked: the intent is consumed further down, only
-        // once this call has decided to sign the contact in (PMS-1077).
+        // once this call has decided to sign the contact in.
         // Rows where the tenant is suspended or the Company has no
         // portal_slug never appear (a suspended tenant is not a valid
         // destination and a slug-less Company cannot render its
@@ -1476,7 +1474,7 @@ impl ContactAuthService {
 
         // Single-match: auto-mint. MFA gate mirrors the shape prompt
         // 004 login returns (empty tokens + mfa_required = true); the
-        // SPA re-POSTs here with the code (PMS-1077).
+        // SPA re-POSTs here with the code.
         if candidates.len() == 1 {
             let (
                 contact_id,
@@ -1490,7 +1488,7 @@ impl ContactAuthService {
                 mfa_secret,
                 locked_until,
             ) = candidates.into_iter().next().unwrap();
-            // PMS-1063: the gate is `portal_mfa_enabled`, the same
+            // the gate is `portal_mfa_enabled`, the same
             // flag the password login reads, not whether a secret
             // happens to be staged: an enrolment that was started and
             // abandoned must not lock the magic link.
@@ -1512,12 +1510,12 @@ impl ContactAuthService {
                         candidates: None,
                     });
                 }
-                // The PMS-501 lockout the password login honours: a
+                // The lockout the password login honours: a
                 // second-factor grinder on this path meets the same
                 // wall.
                 if let Some(until) = locked_until {
                     if until > Utc::now() {
-                        // PMS-773: the window's own remaining time is the wait
+                        // the window's own remaining time is the wait
                         // the caller is owed, floored at 1 so a sub-second
                         // remainder is never reported as "retry immediately".
                         let retry_after = (until - Utc::now()).num_seconds().max(1) as u64;
@@ -1543,7 +1541,7 @@ impl ContactAuthService {
                     if let Err(e) = self.register_failed_login(tid, contact_id).await {
                         tracing::error!(tenant_id = %tid, contact_id = %contact_id, error = %e, "failed to register failed login attempt");
                     }
-                    // PMS-1089: the same row the password login writes
+                    // the same row the password login writes
                     // for a wrong code. The transaction is released
                     // first so the audit write does not wait on a
                     // second pool connection while this one is held.
@@ -1596,10 +1594,10 @@ impl ContactAuthService {
             });
         }
 
-        // MAPPS-637: multi-match is now an invalid-link outcome. The
+        // multi-match is now an invalid-link outcome. The
         // aggregate-by-email picker retired; a token that would have
         // fed the picker is treated the same as an expired / unknown
-        // one, and is consumed the way it was before PMS-1077. The
+        // one, and is consumed the way it was before an earlier change. The
         // caller must reach for their Portal ID and use the
         // Portal-ID + password login path instead. Enum-resistant:
         // returns the SAME "invalid" AppError the empty-candidates
@@ -1613,10 +1611,10 @@ impl ContactAuthService {
         Err(invalid())
     }
 
-    // MAPPS-637: `select_login_candidate` retired. The multi-match
+    // `select_login_candidate` retired. The multi-match
     // magic-link picker + its "one selection token → any of N
     // contacts" primitive were the aggregate-by-email hazard
-    // MAPPS-636 removed on the client. Retiring the server method
+    // An earlier change removed on the client. Retiring the server method
     // + the selection-token machinery closes the wire path a
     // non-SPA client could still hit.
 
@@ -1686,7 +1684,7 @@ impl ContactAuthService {
         let session_id = Uuid::new_v4();
         let (access_token, expires_at) =
             self.mint_access_token(tenant_id, contact_id, company_id, email, &caps, session_id)?;
-        // PMS-1062: a login starts a rotation family, named by its
+        // a login starts a rotation family, named by its
         // first session.
         let refresh_token = self
             .mint_refresh_token(
@@ -1694,9 +1692,9 @@ impl ContactAuthService {
             )
             .await?;
         // Stamp last-login and, as the password login does, clear the
-        // PMS-501 failure count a second factor may have ticked
-        // (PMS-1077). Best-effort: a failure here must not abort the
-        // session mint but also must not stay silent (PMS-1575).
+        // failure count a second factor may have ticked
+        //. Best-effort: a failure here must not abort the
+        // session mint but also must not stay silent.
         if let Err(e) = sqlx::query(
             "UPDATE contacts \
              SET portal_last_login_at = NOW(), portal_failed_login_count = 0, \
@@ -1734,7 +1732,7 @@ impl ContactAuthService {
         })
     }
 
-    // MAPPS-637: selection-token mint + decode helpers retired
+    // selection-token mint + decode helpers retired
     // alongside `select_login_candidate` above. Nothing on the wire
     // reads or writes `ContactLoginSelectClaims` any more.
 
@@ -1743,11 +1741,11 @@ impl ContactAuthService {
     /// by the middleware on every authenticated /api/v1/contact/*
     /// request so a `TenantService::suspend_tenant` (or the future
     /// cancel_tenant if we bring it back) kicks live contact
-    /// sessions on the next fetch. Mirrors MAPPS-557 on the retired
+    /// sessions on the next fetch. Mirrors an earlier change on the retired
     /// portal plane.
     // SPEC-5.436
     pub async fn ensure_tenant_active(&self, tenant_id: Uuid) -> AppResult<()> {
-        // SAFETY (PMS-285 / PMS-692): `tenants` is the RLS-exempt isolation
+        // SAFETY: `tenants` is the RLS-exempt isolation
         // root (migration 038: `table_name != 'tenants'`), so this single-
         // row status read is safe on the NOBYPASSRLS app pool with no GUC.
         let status: Option<String> = sqlx::query_scalar("SELECT status FROM tenants WHERE id = $1")
@@ -1760,14 +1758,14 @@ impl ContactAuthService {
         }
     }
 
-    /// PMS-1224: fail-closed check that the access token's `sid` still
+    /// fail-closed check that the access token's `sid` still
     /// carries authority. Called by the middleware on every
     /// authenticated /api/v1/contact/* request so `revoke_session`, the
     /// revoke inside `change_password`, and `revoke_portal_access`
     /// (`contacts::service`) all kick the bearer on its next use rather
     /// than only at its next refresh.
     ///
-    /// PMS-1259: the question is asked of the ROTATION FAMILY, not of
+    /// the question is asked of the ROTATION FAMILY, not of
     /// the one row. `revoked_at` carries two meanings, and rotation is
     /// the odd one out: `refresh` stamps it on the presented row before
     /// minting the successor, which means SUPERSEDED, while every other
@@ -1805,7 +1803,7 @@ impl ContactAuthService {
         }
     }
 
-    /// PMS-1222: re-check, on every request, the subset of `login`'s
+    /// re-check, on every request, the subset of `login`'s
     /// gates that stays meaningful after a token has been minted.
     /// `login` (lines 160-210 before this change) resolves a company,
     /// then requires the contact row to still be `is_portal_user = TRUE`
@@ -1823,7 +1821,7 @@ impl ContactAuthService {
     /// an outage does not read as "tenant inactive".
     // SPEC-5.430, SPEC-5.436
     //
-    // PMS-1659 F1: the previous `.is_err()` collapsed every error
+    // the previous `.is_err()` collapsed every error
     // (including DB faults) into `Ok(false)`, which the middleware
     // then logged as an ordinary access-check rejection rather than
     // a fault. Distinguish the two.
@@ -1883,10 +1881,10 @@ impl ContactAuthService {
     /// Compute the effective capability set for `contact_id`. Called on
     /// every login + refresh so a role revoke lands within one tick.
     ///
-    /// PMS-935: `pub(crate)` so the contact-plane routes (which do
+    /// `pub(crate)` so the contact-plane routes (which do
     /// not go through `CallerContext::require_capability`) can gate
     /// on `settings:manage_own` for the profile self-edit path.
-    /// PMS-1187: ask the MSP for access to an area of the portal.
+    /// ask the MSP for access to an area of the portal.
     ///
     /// A contact who lacks a capability meets an empty screen and has no way
     /// to say so; the MSP hears nothing, because nothing records that a
@@ -1988,7 +1986,7 @@ impl ContactAuthService {
         })
     }
 
-    /// PMS-1187: tell the MSP. Best effort, and never the caller's problem.
+    /// tell the MSP. Best effort, and never the caller's problem.
     ///
     /// The recipient is the company's account manager, supplied as
     /// `recipient_user_id` the way every other staff-facing event names one;
@@ -2008,7 +2006,7 @@ impl ContactAuthService {
         let Some(notifications) = self.notifications.as_ref() else {
             return;
         };
-        // PMS-1659 finding: the old `.unwrap_or(None)` discarded the
+        // the old `.unwrap_or(None)` discarded the
         // database error, so the warn log below said "the contact or
         // company could not be read" with no indication of what failed.
         // Match on the Result so a real database fault is logged with
@@ -2043,7 +2041,7 @@ impl ContactAuthService {
             return;
         };
 
-        // PMS-1140: the renderer is a flat `{{key}}` replacer with no
+        // the renderer is a flat `{{key}}` replacer with no
         // conditionals, so a value that can be absent is composed HERE or it
         // ships as literal braces to a real person.
         let note_line = match note {
@@ -2140,7 +2138,7 @@ impl ContactAuthService {
     }
 
     /// `family_id` is the first session of the rotation chain this
-    /// one belongs to (PMS-1062): a login or a magic-link redeem
+    /// one belongs to: a login or a magic-link redeem
     /// passes its own `session_id`, a rotation passes the presented
     /// row's family forward.
     // SPEC-5.438
@@ -2177,12 +2175,12 @@ impl ContactAuthService {
         Ok(format!("{session_id}.{secret}"))
     }
 
-    /// PMS-1063: verify the second factor on a login. A recovery code
+    /// verify the second factor on a login. A recovery code
     /// wins when both are supplied (the customer who lost their
     /// authenticator must get in even if the SPA still sends an empty
     /// `mfa_code`); otherwise the TOTP code is checked against the
     /// stored secret with one step of skew, and a secret still stored
-    /// in the pre-PMS-871 plaintext shape is rewritten sealed once the
+    /// in the earlier plaintext shape is rewritten sealed once the
     /// code it produced has verified.
     // SPEC-5.446, SPEC-5.447
     async fn verify_second_factor(
@@ -2221,7 +2219,7 @@ impl ContactAuthService {
         Ok(true)
     }
 
-    /// PMS-1063: burn one recovery code. `array_remove` is a no-op when
+    /// burn one recovery code. `array_remove` is a no-op when
     /// the hash is absent, and the `ANY` predicate keeps the UPDATE from
     /// matching then, so `rows_affected` says whether a code was spent.
     // SPEC-5.446
@@ -2252,7 +2250,7 @@ impl ContactAuthService {
         Ok(rows > 0)
     }
 
-    /// PMS-1063 (the PMS-871 shape): rewrite a plaintext
+    /// (the shape): rewrite a plaintext
     /// `portal_mfa_secret` sealed. Guarded on the old value so a
     /// concurrent re-enrolment is never overwritten.
     // SPEC-5.447
@@ -2277,7 +2275,7 @@ impl ContactAuthService {
         Ok(())
     }
 
-    /// PMS-1063: re-verify the contact's password before a change to
+    /// re-verify the contact's password before a change to
     /// its second factor. A stolen access token cannot cross this.
     /// Returns the row's `portal_mfa_enabled` and `portal_mfa_secret`
     /// for the caller's next step.
@@ -2307,15 +2305,15 @@ impl ContactAuthService {
         Ok((enabled, secret, email.unwrap_or_default()))
     }
 
-    /// PMS-1086: change the password while signed in. Re-verifies the
+    /// change the password while signed in. Re-verifies the
     /// current password (`reauthenticate`), holds the new one to the
     /// shared policy `setup_password` applies, writes the hash, and
     /// revokes every session family EXCEPT the caller's own (`sid`
     /// names the row the access token was minted from), so a device
     /// the customer no longer holds is signed out while the one they
-    /// are typing on keeps its refresh token: the PMS-1062 reset rule,
+    /// are typing on keeps its refresh token: the reset rule,
     /// minus the changer. Refusals: 401 on a wrong current password
-    /// (the route spends re-auth budget on that one, PMS-881), 400
+    /// (the route spends re-auth budget on that one), 400
     /// with the policy message on a weak new password, and the hash
     /// is untouched on either.
     // SPEC-5.475
@@ -2352,7 +2350,7 @@ impl ContactAuthService {
         .bind(tenant_id)
         .execute(&mut *tx)
         .await?;
-        // PMS-1236: `<>` against a subquery that returns NULL (the current
+        // `<>` against a subquery that returns NULL (the current
         // session row was purged by retention) evaluates to NULL for every
         // row, so the UPDATE matched nothing and "revoke every other
         // session" silently revoked zero. `IS DISTINCT FROM` treats a NULL
@@ -2382,7 +2380,7 @@ impl ContactAuthService {
         Ok(())
     }
 
-    /// PMS-1085: the family the caller's access token belongs to, from
+    /// the family the caller's access token belongs to, from
     /// its `sid`. `None` when the row is gone (a revoked-and-purged
     /// session), which the callers treat as "matches nothing".
     async fn family_of_session(
@@ -2400,11 +2398,11 @@ impl ContactAuthService {
         Ok(family)
     }
 
-    /// PMS-1085: the contact's live sessions, one per rotation family
+    /// the contact's live sessions, one per rotation family
     /// (the newest unrevoked, unexpired row of each), newest login
     /// first. `current` marks the family the caller's `sid` is in.
     ///
-    /// SAFETY (PMS-285): both filters are the caller's own tenant and
+    /// SAFETY: both filters are the caller's own tenant and
     /// contact ids from the verified JWT; the migrator pool is what
     /// every `contact_sessions` read here uses.
     // SPEC-5.481
@@ -2464,7 +2462,7 @@ impl ContactAuthService {
         Ok(sessions)
     }
 
-    /// PMS-1085: end one of the caller's OTHER sessions by family id.
+    /// end one of the caller's OTHER sessions by family id.
     /// The caller's own family is refused with a 400 pointing at
     /// `/auth/logout`, which also clears the SPA's in-memory token; a
     /// family that is not the caller's (unknown, or another contact's)
@@ -2498,7 +2496,7 @@ impl ContactAuthService {
             return Ok(());
         }
         self.revoke_session_family(family_id).await?;
-        // PMS-1089: the row names the contact who revoked, not the
+        // the row names the contact who revoked, not the
         // family that died; the family id rides in the tracing span.
         self.audit(
             tenant_id,
@@ -2512,7 +2510,7 @@ impl ContactAuthService {
         Ok(())
     }
 
-    /// PMS-1063: start MFA enrolment. Stages a fresh TOTP secret on the
+    /// start MFA enrolment. Stages a fresh TOTP secret on the
     /// contact row, sealed at rest, WITHOUT flipping
     /// `portal_mfa_enabled`: only `enable_mfa`, after a live code has
     /// verified, turns it on, so a mis-set authenticator cannot lock
@@ -2545,7 +2543,7 @@ impl ContactAuthService {
         .execute(self.db.migrator_pool())
         .await?;
         // The issuer the authenticator shows beside the code, the way
-        // the staff plane labels it (PMS-789): a colon inside the name
+        // the staff plane labels it: a colon inside the name
         // would split the otpauth label once the app decodes it.
         let app = crate::utils::app_name::app_name().replace(':', " ");
         // A contact with no email is labelled by id, not an empty "app:" label.
@@ -2571,7 +2569,7 @@ impl ContactAuthService {
         })
     }
 
-    /// PMS-1063: finish MFA enrolment. Re-verifies the password, checks
+    /// finish MFA enrolment. Re-verifies the password, checks
     /// one live code against the staged secret, flips
     /// `portal_mfa_enabled`, and mints the single-use recovery codes,
     /// returned once and stored as hashes.
@@ -2636,7 +2634,7 @@ impl ContactAuthService {
         Ok(ContactMfaEnableResponse { recovery_codes })
     }
 
-    /// PMS-1063: remove MFA. Needs the current password AND a live code
+    /// remove MFA. Needs the current password AND a live code
     /// or an unspent recovery code, so a stolen access token cannot
     /// quietly weaken the account. Not enabled is the same 401 as a
     /// wrong password, so the response does not say which.
@@ -2695,7 +2693,7 @@ impl ContactAuthService {
         Ok(())
     }
 
-    /// PMS-1089: record a contact-plane auth event in `audit_log`
+    /// record a contact-plane auth event in `audit_log`
     /// (`entity_type = 'portal_contact'`, the contact in `entity_id`,
     /// the subtype in `new_values.event`), the shape the retired portal
     /// wrote and `AuditService` already reads. Best-effort: a failed
@@ -2732,13 +2730,13 @@ impl ContactAuthService {
     }
 
     /// Best-effort: increment `portal_failed_login_count` and arm
-    /// `portal_locked_until` per the PMS-501 doubling schedule when
+    /// `portal_locked_until` per the doubling schedule when
     /// the counter crosses the threshold. Errors are absorbed by the
     /// caller.
     // SPEC-5.444
     async fn register_failed_login(&self, tenant_id: Uuid, contact_id: Uuid) -> AppResult<()> {
         // Simple constant-window lockout for now: 5 failures locks
-        // for 5 min. A future ticket can port the PMS-501 doubling
+        // for 5 min. A future ticket can port the doubling
         // schedule wholesale; for prompt 004 the shape is
         // straightforward + already prevents brute-force.
         sqlx::query(
@@ -2782,7 +2780,7 @@ impl ContactAuthService {
         Ok(hints.into_iter().filter(|s| !s.trim().is_empty()).collect())
     }
 
-    /// PMS-935: aggregate Company-scoped counters + the last 10
+    /// aggregate Company-scoped counters + the last 10
     /// events for the contact dashboard. Every counter is scoped by
     /// `company_id = $2` so a Contact can never see another
     /// Company's tickets even if this endpoint is later exposed to a
@@ -2799,7 +2797,7 @@ impl ContactAuthService {
     ///   billing detail view).
     /// - Quotes: `status = 'sent'` (open for the Contact's decision).
     /// - Contracts: `status = 'active'`.
-    ///   MAPPS-618 (mokosh-branding prompt 002): load the raw tenant +
+    ///   (mokosh-branding prompt 002): load the raw tenant +
     ///   Company branding blocks plus the resolved effective set, for
     ///   the contact-plane branding editor. Handler has already
     ///   verified `settings:manage_company_branding`.
@@ -2835,9 +2833,9 @@ impl ContactAuthService {
         })
     }
 
-    /// MAPPS-618 (mokosh-branding prompt 002): JSONB-merge the
+    /// (mokosh-branding prompt 002): JSONB-merge the
     /// caller's branding patch into the Company row. Matches the
-    /// tenant-side PMS-758 pattern: a caller sends the subset they
+    /// tenant-side an earlier change pattern: a caller sends the subset they
     /// own, an explicit `null` clears a key. Handler has already
     /// verified the payload is an object and the caller holds
     /// `settings:manage_company_branding`.
@@ -2848,13 +2846,13 @@ impl ContactAuthService {
         company_id: Uuid,
         patch: &serde_json::Value,
     ) -> AppResult<super::models::ContactOwnCompanyBranding> {
-        // PMS-1197: the same table that decides what a tenant's branding
+        // the same table that decides what a tenant's branding
         // value is, or a portal contact could write an arbitrary
         // `primary_color`, an off-path `logo_url`, or an unknown key that
         // then overrides the tenant's own validated value everywhere
         // `effective_branding` reads it.
         crate::modules::tenants::branding::validate_company_branding_patch(patch)?;
-        // PMS-1371: a contact-plane submission is just as able to name another
+        // a contact-plane submission is just as able to name another
         // tenant's asset path as the staff-plane one is, so it gets the same
         // ownership check: the id following the prefix must be this tenant's
         // own, or one of its own companies'.
@@ -2891,7 +2889,7 @@ impl ContactAuthService {
         company_id: Uuid,
         contact_id: Uuid,
     ) -> AppResult<super::models::ContactDashboardSummary> {
-        // MAPPS-705: gate each aggregate + activity section on the
+        // gate each aggregate + activity section on the
         // caller's capabilities. A tile whose underlying list the
         // caller cannot open must not surface its count, and the
         // recent-activity feed must not leak the existence of rows the
@@ -2899,7 +2897,7 @@ impl ContactAuthService {
         // sees zero rows across the board, which is what the
         // empty-state SPA landing renders.
         //
-        // PMS-985: the set is loaded here rather than taken as an
+        // the set is loaded here rather than taken as an
         // argument, so no caller can hand this a stale snapshot.
         let caps = self.load_capabilities(tenant_id.get(), contact_id).await?;
         let has = |cap: &str| caps.iter().any(|c| c == cap);
@@ -2964,7 +2962,7 @@ impl ContactAuthService {
         // Company-scoped entities so the top-10 slice is a single
         // round-trip. The `kind` column doubles as the SPA's routing
         // discriminator (ticket vs invoice vs quote vs contract).
-        // MAPPS-705: each arm is gated by its capability so a
+        // each arm is gated by its capability so a
         // contact without `invoices:read` never sees an invoice row
         // in this list. A `SELECT ... WHERE FALSE` collapses to
         // zero rows, which the query planner drops entirely, so the
@@ -3026,7 +3024,7 @@ impl ContactAuthService {
         })
     }
 
-    /// PMS-935: `PUT /api/v1/contact/auth/me`. Persists the contact's
+    /// `PUT /api/v1/contact/auth/me`. Persists the contact's
     /// own profile edits (names, phone, mobile, timezone).
     /// Notification preferences live on `contact_notification_preferences`
     /// (per-event-type rows, migration 120), not on the contacts row, so
@@ -3060,7 +3058,7 @@ impl ContactAuthService {
             }
         }
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // PMS-1214: a customer correcting their own name on a synced contact
+        // a customer correcting their own name on a synced contact
         // is an edit in Mokosh like any other, and locks the same way.
         let sync_before = crate::modules::contact_sync::locks::EditSnapshot::capture_if_linked(
             &mut tx, tenant_id, contact_id,
@@ -3093,7 +3091,7 @@ impl ContactAuthService {
         }
         if let Some(sync_before) = sync_before {
             // The actor is a contact, not a `users` row, so the lock names
-            // nobody in `locked_by_user_id` (the PMS-1089 audit shape).
+            // nobody in `locked_by_user_id` (the audit shape).
             let ctx = crate::modules::audit::AuditCtx::system(tenant_id.get());
             crate::modules::contact_sync::locks::lock_edited_fields(
                 &mut tx,

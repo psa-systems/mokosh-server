@@ -1,10 +1,10 @@
-//! PMS-1182: every inbound webhook delivery leaves a row, verified or refused.
+//! every inbound webhook delivery leaves a row, verified or refused.
 //!
 //! The failure this closes is the absence of evidence. A refused delivery used
 //! to leave this process with no trace of having received anything, so "the
 //! provider never called us", "we refused it" and "we took it and it matched
 //! no invoice" were one symptom: the customer paid and the invoice is still
-//! outstanding. That cost six real payments under PMS-1184, where the only
+//! outstanding. That cost six real payments under an earlier change, where the only
 //! record anywhere was a row in PayPal's own dashboard saying 401.
 //!
 //! Driven through the real Stripe receiver over the NOBYPASSRLS app role, so
@@ -95,7 +95,7 @@ async fn seed_stripe_gateway(pool: &sqlx::PgPool) {
     .execute(pool)
     .await
     .expect("seed stripe gateway");
-    // PMS-1312: the connected fact is `integrations.status` now, so a seeded
+    // the connected fact is `integrations.status` now, so a seeded
     // gateway needs the row that makes it connected, the way migration 256 gave
     // one to every gateway a deployment already had.
     common::connect_seeded_gateway(pool, DEFAULT_TENANT_ID, "stripe", true).await;
@@ -175,8 +175,8 @@ async fn an_accepted_delivery_is_recorded_with_its_event_and_invoice(pool: sqlx:
     assert_eq!(detail.as_deref(), None);
 }
 
-/// PMS-1432: a webhook that verifies but whose reconciliation is refused (the
-/// `Pending`-status guard, PMS-1444) must not read as "accepted" beside a
+/// a webhook that verifies but whose reconciliation is refused (the
+/// `Pending`-status guard) must not read as "accepted" beside a
 /// delivery that actually recorded a payment.
 #[mokosh_test]
 async fn a_refused_reconciliation_is_recorded_as_unreconciled(pool: sqlx::PgPool) {
@@ -224,9 +224,9 @@ async fn a_refused_reconciliation_is_recorded_as_unreconciled(pool: sqlx::PgPool
     assert_eq!(count, 0, "no payment row was recorded");
 }
 
-/// PMS-1468: a gateway confirmation that arrives after staff already recorded
+/// a gateway confirmation that arrives after staff already recorded
 /// a manual payment covering the invoice must not double it up. Before this
-/// fix `record_gateway_payment` only refused Draft/Pending (PMS-1431); a
+/// fix `record_gateway_payment` only refused Draft/Pending; a
 /// `sent` invoice already paid in full had no guard at all, so the webhook
 /// would insert a second payment and drive `balance_due` negative.
 #[mokosh_test]

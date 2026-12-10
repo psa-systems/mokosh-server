@@ -1,4 +1,4 @@
-//! MAPPS-494 (MAPPS-474 phase 5): in-app tenant switcher server side.
+//! in-app tenant switcher server side.
 //!
 //! - `POST /api/v1/auth/switch-tenant/:tenant_id` re-mints a session
 //!   for another tenant the identity holds a membership in.
@@ -84,7 +84,7 @@ async fn login_via_default_tenant(app: &common::TestApp, email: &str, password: 
 #[mokosh_test]
 async fn switch_tenant_returns_new_session_scoped_to_the_target(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
-    let other_tenant = insert_tenant(&pool, "Other Co", "other-mapps494").await;
+    let other_tenant = insert_tenant(&pool, "Other Co", "other-tests494").await;
     insert_user_row(&pool, other_tenant, &email, &password, "manager").await;
     let app = common::boot(pool).await;
     let bearer = login_via_default_tenant(&app, &email, &password).await;
@@ -223,7 +223,7 @@ async fn additional_tenant_slug_collision_returns_409(pool: PgPool) {
 #[mokosh_test]
 async fn switch_then_switch_back_yields_two_working_sessions(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
-    let other_tenant = insert_tenant(&pool, "Other Co", "other-mapps494").await;
+    let other_tenant = insert_tenant(&pool, "Other Co", "other-tests494").await;
     insert_user_row(&pool, other_tenant, &email, &password, "admin").await;
     let app = common::boot(pool).await;
     let bearer_default = login_via_default_tenant(&app, &email, &password).await;

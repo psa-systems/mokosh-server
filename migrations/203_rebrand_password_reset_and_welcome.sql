@@ -1,9 +1,9 @@
--- PMS-1124: the password-reset and welcome mail carry the MSP branding
+-- the password-reset and welcome mail carry the MSP branding
 -- migration 139 was written to give them.
 --
 -- 139 guarded its `auth.password_reset` and `auth.welcome` UPDATEs on the
 -- migration 021 subjects ('Reset your Mokosh password', 'Welcome to Mokosh'),
--- but migration 116 (PMS-789) had already rewritten both to `{{app_name}}`.
+-- but migration 116 had already rewritten both to `{{app_name}}`.
 -- Migrations apply in numeric order, so 116 always runs first and both of
 -- 139's UPDATEs match zero rows on every database. Confirmed by applying every
 -- migration to an empty database and reading the result back:

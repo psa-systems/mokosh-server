@@ -1,4 +1,4 @@
--- MAPPS-998 slice 1: per-user saved views for the Tickets list.
+-- per-user saved views for the Tickets list.
 --
 -- A row here is the operator's reusable "my morning view": a captured
 -- combination of filters, search text and sort. v1 is per-user. The owner
@@ -8,8 +8,8 @@
 -- answers 404 (no existence oracle) rather than returning the row.
 --
 -- `filter` is JSONB rather than one column per axis because the Tickets list
--- grows filter axes faster than the schema should: PMS-1310 added `asset_id`
--- and `team_id` without migrating this row's shape, MAPPS-997 just added
+-- grows filter axes faster than the schema should: An earlier change added `asset_id`
+-- and `team_id` without migrating this row's shape, an earlier change just added
 -- `queue_id`, and spelling each in a column pins the client to a server
 -- version. The SPA writes exactly what its querystring builder would write
 -- (`search`, `status_id`, `priority_id`, `queue_id`, ...); the server reads
@@ -48,10 +48,10 @@ CREATE POLICY tenant_isolation ON ticket_saved_views
     USING (tenant_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid)
     WITH CHECK (tenant_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid);
 
--- PMS-1265: a table the app pool cannot see is a 500 on every read of it on
+-- a table the app pool cannot see is a 500 on every read of it on
 -- a deployment whose migrations run as an owner other than `mokosh_migrator`,
 -- which staging's do.
 GRANT SELECT, INSERT, UPDATE, DELETE ON ticket_saved_views TO mokosh_app;
 
 COMMENT ON TABLE ticket_saved_views IS
-    'Per-user saved views for the Tickets list (MAPPS-998). `filter` and `sort` are JSONB so adding a new filter axis does not need a migration; the SPA writes exactly what its querystring builder would write, and the regular TicketFilter / sort allow-lists refuse an unknown key when the view is applied.';
+    'Per-user saved views for the Tickets list. `filter` and `sort` are JSONB so adding a new filter axis does not need a migration; the SPA writes exactly what its querystring builder would write, and the regular TicketFilter / sort allow-lists refuse an unknown key when the view is applied.';

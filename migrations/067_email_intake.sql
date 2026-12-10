@@ -1,4 +1,4 @@
--- PMS-450 phase 1: email-to-ticket intake.
+-- email-to-ticket intake.
 --
 -- Two surfaces:
 --
@@ -20,7 +20,7 @@
 --    nullable at table creation (every non-email ticket leaves it
 --    NULL); the index only covers rows where it is set.
 --
--- Phase 2 (out of this PR, tracked under PMS-450) will:
+-- Phase 2 (out of this PR, tracked under an earlier change) will:
 --   - add a `tenant_settings.email_intake_default_company_id` so the
 --     intake can auto-create a contact when the From: address is not
 --     yet on the contacts list;

@@ -1,6 +1,6 @@
--- PMS-322: replace the hardcoded `projects.project_type` enum with a
+-- replace the hardcoded `projects.project_type` enum with a
 -- tenant-scoped `project_types` lookup table so the MAPPS Settings hub
--- (MAPPS-169) can manage the option set per tenant without a migration.
+-- can manage the option set per tenant without a migration.
 --
 -- migration 007 declared `project_type VARCHAR(20) NOT NULL DEFAULT 'client'
 -- CHECK (project_type IN ('client','internal'))`. An audit of the server found
@@ -10,7 +10,7 @@
 -- column is KEPT for one release (the create/read paths still write/return it);
 -- a follow-up release can drop it once clients read `project_type_id`.
 --
--- Following the 043_pms196 precedent, this is a new forward migration (007's
+-- Following the 043_tkt196 precedent, this is a new forward migration (007's
 -- checksum is validated on `migrate run` and cannot be edited).
 
 -- ============================================================================

@@ -1,17 +1,17 @@
 //! Integration tests for the legacy HS256 auth module.
 //!
 //! Covers:
-//! - PMS-124 F10 acceptance: login + /me happy path.
-//! - PMS-4 AC1: paginated, filterable `list_users` (with the F9 oversize-q
+//! - An earlier change F10 acceptance: login + /me happy path.
+//! - An earlier change AC1: paginated, filterable `list_users` (with the F9 oversize-q
 //!   regression pin) + admin gate.
-//! - PMS-4 AC2: layered `(ip, email)` rate limit, 429 + `Retry-After`.
-//! - PMS-4 AC3: MFA TOTP challenge + recovery-code single-use.
-//! - PMS-4 AC6: cross-tenant `GET /users/{id}` returns 404 (pins the
+//! - An earlier change AC2: layered `(ip, email)` rate limit, 429 + `Retry-After`.
+//! - An earlier change AC3: MFA TOTP challenge + recovery-code single-use.
+//! - An earlier change AC6: cross-tenant `GET /users/{id}` returns 404 (pins the
 //!   surgical `tenant_id` WHERE-clause fixes in service.rs).
 //! - Negative pin: wrong password returns 401.
-//! - PMS-693: concurrent failed second-factor codes each increment the
+//! - An earlier change: concurrent failed second-factor codes each increment the
 //!   persistent attempt counter, and one TOTP step is spendable exactly once.
-//! - PMS-694: a failed recovery code advances the same lockout counter a
+//! - An earlier change: a failed recovery code advances the same lockout counter a
 //!   failed TOTP code does, and an accepted one clears it.
 
 use crate::common;
@@ -30,7 +30,7 @@ use mokosh_server::utils::error::AppError;
 use mokosh_server::utils::pagination::PaginationParams;
 use mokosh_server::Database;
 
-/// PMS-791 / MAPPS-462: /auth/me carries `tenant_kind` from the tenants
+/// /auth/me carries `tenant_kind` from the tenants
 /// row so the SPA can gate org-only features without a second round-trip.
 /// Default tenant seeded by migration 002 is `kind='org'`; separately-seeded
 /// tenants with `kind='personal'` also round-trip correctly.
@@ -64,7 +64,7 @@ async fn current_user_carries_tenant_kind_personal(pool: PgPool) {
     let tenant_id = Uuid::new_v4();
     sqlx::query(
         "INSERT INTO tenants (id, name, slug, status, kind, personal_owner_id) \
-         VALUES ($1, 'Personal', 'personal-mapps462', 'active', 'personal', $2)",
+         VALUES ($1, 'Personal', 'personal-tests462', 'active', 'personal', $2)",
     )
     .bind(tenant_id)
     .bind(personal_owner)
@@ -81,7 +81,7 @@ async fn current_user_carries_tenant_kind_personal(pool: PgPool) {
         .json(&serde_json::json!({
             "email": email,
             "password": password,
-            "tenant_slug": "personal-mapps462",
+            "tenant_slug": "personal-tests462",
         }))
         .send()
         .await
@@ -144,10 +144,10 @@ async fn login_then_me_happy_path(pool: PgPool) {
 }
 
 // ============================================================================
-// MAPPS-348: tombstoned user gets 410 Gone (ACCOUNT_DELETED), not 401
+// tombstoned user gets 410 Gone (ACCOUNT_DELETED), not 401
 // ============================================================================
 
-/// MAPPS-348: after the Bunyip account_deleted webhook has soft-deleted the
+/// after the Bunyip account_deleted webhook has soft-deleted the
 /// user row, an authenticated request bearing the pre-tombstone JWT must
 /// come back as 410 Gone with `code: ACCOUNT_DELETED`, not the generic 401.
 /// Distinguishes "your account has been deleted" from "your session expired
@@ -170,7 +170,7 @@ async fn tombstoned_user_gets_410_account_deleted_on_me(pool: PgPool) {
     assert_eq!(me.status(), reqwest::StatusCode::OK);
 
     // Simulate the Bunyip account_deleted webhook: soft-delete the row.
-    // This is the same terminal state PMS-591 leaves the row in.
+    // This is the same terminal state an earlier change leaves the row in.
     sqlx::query("UPDATE users SET deleted_at = NOW() WHERE id = $1")
         .bind(admin_id)
         .execute(&pool)
@@ -198,10 +198,10 @@ async fn tombstoned_user_gets_410_account_deleted_on_me(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-410: theme preferences round-trip on PUT/GET /me
+// theme preferences round-trip on PUT/GET /me
 // ============================================================================
 
-/// PMS-410: `PUT /api/v1/auth/me` persists `theme_base_mode` +
+/// `PUT /api/v1/auth/me` persists `theme_base_mode` +
 /// `theme_accent_id`; `GET /me` reads them back; omitting one field on a
 /// later PUT leaves it unchanged (conditional UPDATE builder); an invalid
 /// `theme_base_mode` is rejected with 422 by the custom validator.
@@ -310,10 +310,10 @@ async fn update_me_theme_prefs_round_trip(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-512: profile identity fields are Bunyip-owned and no longer editable
+// profile identity fields are Bunyip-owned and no longer editable
 // ============================================================================
 
-/// PMS-512: `first_name`, `last_name`, and `phone` are gone from
+/// `first_name`, `last_name`, and `phone` are gone from
 /// `UpdateUserRequest`, so `PUT /api/v1/auth/me` cannot mutate them: the body
 /// keys are ignored and the `users` row keeps the values Bunyip seeded. This
 /// is the mechanical guard on the removal - re-adding any of the three fields
@@ -397,7 +397,7 @@ async fn put_me_cannot_mutate_bunyip_owned_profile_fields(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-4 AC1: list_users pagination + filter
+// list_users pagination + filter
 // ============================================================================
 
 /// Seed 1 admin + 14 technicians (15 users total in tenant) and assert
@@ -495,7 +495,7 @@ async fn list_users_filter_validation_rejects_oversize_q(pool: PgPool) {
     );
 }
 
-/// A logged-in non-admin (`technician`) cannot list users. PMS-4 AC1
+/// A logged-in non-admin (`technician`) cannot list users. An earlier change AC1
 /// admin/manager gate pin.
 #[mokosh_test]
 async fn list_users_requires_admin(pool: PgPool) {
@@ -524,7 +524,7 @@ async fn list_users_requires_admin(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-4 AC3: MFA challenge + recovery code single-use
+// MFA challenge + recovery code single-use
 // ============================================================================
 
 /// End-to-end TOTP challenge: enroll, enable, log in without code
@@ -611,7 +611,7 @@ async fn mfa_challenge_happy_path(pool: PgPool) {
     );
 }
 
-/// PMS-4 AC3: a recovery code can be used to log in instead of a TOTP
+/// a recovery code can be used to log in instead of a TOTP
 /// code, and each code works exactly once.
 #[mokosh_test]
 async fn mfa_recovery_code_login_single_use(pool: PgPool) {
@@ -715,7 +715,7 @@ async fn mfa_recovery_code_login_single_use(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-871: users.mfa_secret is AES-256-GCM at rest
+// users.mfa_secret is AES-256-GCM at rest
 // ============================================================================
 
 /// The key `common::boot` hands `create_api_router`, and therefore the one the
@@ -731,7 +731,7 @@ async fn stored_mfa_secret(pool: &PgPool, user_id: Uuid) -> String {
         .expect("mfa_secret is set")
 }
 
-/// PMS-871: enrolment persists ciphertext, not the base32 shared secret, and
+/// enrolment persists ciphertext, not the base32 shared secret, and
 /// the whole enrol -> enable -> login round trip still works over it. Before
 /// this, anyone who could read `users` (a `pg_dump`, a replica, a SQL read
 /// primitive) could mint valid second factors for every user in every tenant.
@@ -815,7 +815,7 @@ async fn mfa_enrolment_persists_ciphertext(pool: PgPool) {
     );
 }
 
-/// PMS-871: a user enrolled BEFORE the column was encrypted keeps working with
+/// a user enrolled BEFORE the column was encrypted keeps working with
 /// the authenticator they already have, and the row upgrades itself to
 /// ciphertext on that first successful verification. No SQL migration can do
 /// this (a migration has no `ENCRYPTION_KEY`), so an in-place upgrade on use is
@@ -824,7 +824,7 @@ async fn mfa_enrolment_persists_ciphertext(pool: PgPool) {
 async fn legacy_plaintext_mfa_secret_logs_in_and_upgrades(pool: PgPool) {
     let (uid, email, password) = common::seed_admin(&pool).await;
     // Writes the raw base32 secret straight onto the row: exactly the shape
-    // every pre-PMS-871 enrolment left behind.
+    // every earlier enrolment left behind.
     let secret = seed_mfa_enabled(&pool, uid).await;
     let plaintext = stored_mfa_secret(&pool, uid).await;
     assert_eq!(
@@ -870,7 +870,7 @@ async fn legacy_plaintext_mfa_secret_logs_in_and_upgrades(pool: PgPool) {
     );
 
     // The upgraded row is what the next login verifies against, on the same
-    // authenticator. A different step than above, so PMS-502 anti-replay does
+    // authenticator. A different step than above, so an earlier change anti-replay does
     // not reject it for reasons unrelated to this test.
     let next_step_code = mokosh_server::utils::totp::code_at(
         &secret,
@@ -901,7 +901,7 @@ async fn legacy_plaintext_mfa_secret_logs_in_and_upgrades(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-1055: mfa_secret is ciphertext on BOTH planes and no trigger carries it
+// mfa_secret is ciphertext on BOTH planes and no trigger carries it
 // ============================================================================
 
 /// Read `identities.mfa_secret` for the identity the seeded admin's users row
@@ -918,7 +918,7 @@ async fn stored_identity_mfa_secret(pool: &PgPool, identity_id: Uuid) -> String 
 /// Write one plane's `mfa_secret` WITHOUT the users <-> identities mirror
 /// running, so a test can construct a two-plane state directly instead of
 /// through the very triggers it is about to assert on. `app.skip_users_identity_mirror`
-/// is the MAPPS-548 opt-out and is transaction-scoped (`set_config(.., true)`).
+/// is the opt-out and is transaction-scoped (`set_config(.., true)`).
 async fn set_mfa_secret_unmirrored(pool: &PgPool, table: &str, id: Uuid, value: &str) {
     let mut tx = pool.begin().await.expect("begin unmirrored write");
     sqlx::query("SELECT set_config('app.skip_users_identity_mirror', 'on', true)")
@@ -936,7 +936,7 @@ async fn set_mfa_secret_unmirrored(pool: &PgPool, table: &str, id: Uuid, value: 
     tx.commit().await.expect("commit unmirrored write");
 }
 
-/// PMS-1055: neither mirror direction carries `mfa_secret`, so an update that
+/// neither mirror direction carries `mfa_secret`, so an update that
 /// has nothing to do with the secret cannot rewrite it on the other plane.
 ///
 /// Both directions are pinned because both could do the damage. The reverse
@@ -971,7 +971,7 @@ async fn neither_mirror_direction_can_rewrite_an_mfa_secret(pool: PgPool) {
         "enrolment seals the same value onto both planes"
     );
 
-    // Reverse direction. Put the identity plane back to the pre-PMS-871
+    // Reverse direction. Put the identity plane back to the earlier
     // plaintext (the state of a row enrolled before the encryption), then make
     // the unrelated write the login path really makes.
     set_mfa_secret_unmirrored(&app.pool, "identities", uid, &secret_b32).await;
@@ -1021,7 +1021,7 @@ async fn neither_mirror_direction_can_rewrite_an_mfa_secret(pool: PgPool) {
     );
 }
 
-/// PMS-1055: a user who enrolled AFTER PMS-871 can still complete an
+/// a user who enrolled AFTER an earlier change can still complete an
 /// identity-first login (no tenant hint in the body), over HTTP.
 ///
 /// This is the path that was a hard 500: `authenticate_identity_first` handed
@@ -1072,7 +1072,7 @@ async fn identity_first_login_verifies_the_sealed_identity_secret(pool: PgPool) 
     );
 }
 
-/// PMS-1055: one human with a seat in two tenants holds ONE TOTP secret, and
+/// one human with a seat in two tenants holds ONE TOTP secret, and
 /// every `users` row at their email carries it.
 ///
 /// `enable_mfa` flips `mfa_enabled` on the identity row, and THAT still mirrors
@@ -1087,7 +1087,7 @@ async fn enrolling_in_one_tenant_arms_the_same_secret_in_the_other(pool: PgPool)
     let (_uid, email, password) = common::seed_admin(&pool).await;
 
     // A second seat for the same human: their own tenant, their own users row,
-    // their own password hash (MAPPS-551 keeps passwords per tenant).
+    // their own password hash (an earlier change keeps passwords per tenant).
     let tenant_b_id = Uuid::new_v4();
     sqlx::query(
         "INSERT INTO tenants (id, name, slug, status, kind) \
@@ -1163,7 +1163,7 @@ async fn enrolling_in_one_tenant_arms_the_same_secret_in_the_other(pool: PgPool)
     );
 }
 
-/// PMS-1223: `mfa_enabled` and `mfa_secret` must land on the same row set
+/// `mfa_enabled` and `mfa_secret` must land on the same row set
 /// under the actual `NOBYPASSRLS` app role, not just under the superuser
 /// pool `common::boot` runs on.
 ///
@@ -1249,7 +1249,7 @@ async fn enabling_mfa_in_one_tenant_arms_the_flag_in_the_other_under_rls(pool: P
     );
 }
 
-/// PMS-1223: the disable side of the same contract. Disabling MFA in one
+/// the disable side of the same contract. Disabling MFA in one
 /// tenant must clear `mfa_enabled` on every tenant's `users` row, not just
 /// the caller's, so a second tenant is never left reading `mfa_enabled =
 /// TRUE` with no secret to verify against (a hard 500, and no way to
@@ -1368,7 +1368,7 @@ async fn disabling_mfa_in_one_tenant_clears_the_flag_in_the_other_under_rls(pool
 }
 
 // ============================================================================
-// PMS-502: second-factor anti-replay + per-account attempt lockout
+// second-factor anti-replay + per-account attempt lockout
 // ============================================================================
 
 /// Enroll + enable TOTP MFA for the just-logged-in admin and return the
@@ -1405,7 +1405,7 @@ async fn enroll_and_enable_mfa(app: &common::TestApp, token: &str) -> Vec<u8> {
     secret
 }
 
-/// PMS-502 anti-replay: a TOTP code accepted once cannot be replayed while
+/// anti-replay: a TOTP code accepted once cannot be replayed while
 /// it is still inside its +/-1 verify window. The first login consumes the
 /// code's step; a second login with the SAME code is rejected.
 #[mokosh_test]
@@ -1456,7 +1456,7 @@ async fn mfa_totp_code_cannot_be_replayed(pool: PgPool) {
     );
 }
 
-/// PMS-502 lockout: repeated wrong second-factor codes arm a persistent
+/// lockout: repeated wrong second-factor codes arm a persistent
 /// per-account lockout (`users.mfa_locked_until`), independent of the
 /// in-memory login limiter, that rejects further attempts with 429 even
 /// when a correct code is finally supplied.
@@ -1532,7 +1532,7 @@ async fn mfa_failed_codes_lock_account(pool: PgPool) {
         reqwest::StatusCode::TOO_MANY_REQUESTS,
         "a correct code is still rejected while the account is locked"
     );
-    // PMS-773: the lockout knows exactly when it lifts, so the refusal says so
+    // the lockout knows exactly when it lifts, so the refusal says so
     // in the header and in the body rather than "try again later".
     let retry_after: u64 = locked
         .headers()
@@ -1555,7 +1555,7 @@ async fn mfa_failed_codes_lock_account(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-693: the attempt counter increments atomically, not from a stale read
+// the attempt counter increments atomically, not from a stale read
 // ============================================================================
 
 /// Enable TOTP MFA for `user_id` straight on the row and return the shared
@@ -1572,8 +1572,8 @@ async fn seed_mfa_enabled(pool: &PgPool, user_id: Uuid) -> Vec<u8> {
         .execute(pool)
         .await
         .expect("enable MFA on the seeded user");
-    // PMS-1055: the identity plane holds the secret too, and since migration
-    // 195 no trigger carries it there. A pre-PMS-871 enrolment left the same
+    // the identity plane holds the secret too, and since migration
+    // 195 no trigger carries it there. A earlier enrolment left the same
     // plaintext on both planes (the mirror copied it), so seeding both is what
     // reproduces that state now that the fixture has to write it itself.
     sqlx::query("UPDATE identities SET mfa_enabled = TRUE, mfa_secret = $1 WHERE id = $2")
@@ -1586,7 +1586,7 @@ async fn seed_mfa_enabled(pool: &PgPool, user_id: Uuid) -> Vec<u8> {
 }
 
 fn login_request(email: &str, password: &str, mfa_code: &str) -> LoginRequest {
-    // PMS-728 AC1: the local password path rejects a credential
+    // the local password path rejects a credential
     // presented without an explicit tenant identifier. The seed admin
     // used by this suite lives in the default tenant (slug `default`,
     // seeded by migration 002), so tests thread that slug in unchanged
@@ -1607,13 +1607,13 @@ fn auth_service(pool: &PgPool) -> Arc<AuthService> {
     ))
 }
 
-/// PMS-693: a burst of concurrent wrong second-factor codes must count every
+/// a burst of concurrent wrong second-factor codes must count every
 /// one of them. Pre-fix each request read `mfa_failed_attempts` in its own
 /// transaction, so all of them computed `0 + 1` and the column ended at 1 no
 /// matter how many codes were guessed: the lockout never armed and the
 /// attacker got a whole burst of guesses per round trip.
 ///
-/// PMS-753: the counter is compared against the number of attempts that
+/// the counter is compared against the number of attempts that
 /// actually reached the verifier, not against the burst size. Once the third
 /// failure arms the lockout, a later racer is turned away by the lockout gate
 /// before any code is checked, so it spends no guess and must not tick the
@@ -1680,14 +1680,14 @@ async fn concurrent_wrong_mfa_codes_all_count(pool: PgPool) {
         .login(&login_request(&email, &password, &codes[20]), None, None)
         .await
         .expect_err("21st attempt must fail");
-    // PMS-773: and it carries the wait, so the caller is told when to return.
+    // and it carries the wait, so the caller is told when to return.
     assert!(
         matches!(err, AppError::RateLimited { retry_after_seconds: Some(secs) } if secs >= 1),
         "the lockout is armed, so the next attempt is rate-limited with its remaining wait, got {err:?}"
     );
 }
 
-/// PMS-693 / PMS-502 anti-replay: two concurrent logins presenting the SAME
+/// anti-replay: two concurrent logins presenting the SAME
 /// valid TOTP code must not both succeed. Pre-fix both compared the code's
 /// step against a watermark read before either write, so both passed; the
 /// advance is now a compare-and-set inside the UPDATE.
@@ -1744,7 +1744,7 @@ async fn concurrent_same_totp_code_accepted_once(pool: PgPool) {
     );
 }
 
-/// PMS-693: `register_failed_mfa` derives the lock window in SQL from the
+/// `register_failed_mfa` derives the lock window in SQL from the
 /// post-increment counter, so that expression is a second copy of the schedule
 /// `mfa_lockout_until` defines in Rust. Pin the two together across the whole
 /// documented table (`1..=12` spans below-threshold, the doubling ramp and the
@@ -1769,11 +1769,11 @@ async fn mfa_lock_seconds_sql_matches_rust_schedule(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-694: a failed recovery code counts against the same MFA lockout
+// a failed recovery code counts against the same MFA lockout
 // ============================================================================
 
 fn recovery_login_request(email: &str, password: &str, recovery_code: &str) -> LoginRequest {
-    // PMS-728 AC1: see `login_request` above; the seed admin lives in
+    // see `login_request` above; the seed admin lives in
     // the default tenant so the local login path resolves via that slug.
     serde_json::from_value(serde_json::json!({
         "email": email,
@@ -1784,14 +1784,14 @@ fn recovery_login_request(email: &str, password: &str, recovery_code: &str) -> L
     .expect("build recovery LoginRequest")
 }
 
-/// PMS-694: guessing recovery codes must arm the PMS-502 lockout exactly like
+/// guessing recovery codes must arm the lockout exactly like
 /// guessing TOTP codes. Pre-fix the `!removed` branch returned `Unauthorized`
 /// without touching `mfa_failed_attempts`, so an attacker holding the password
 /// got unlimited second-factor guesses just by sending `recovery_code` instead
 /// of `mfa_code` (and, since nothing else armed it, the lockout never applied
 /// to the TOTP path either).
 ///
-/// Calls `AuthService::login` directly for the same reason the PMS-693 pins do:
+/// Calls `AuthService::login` directly for the same reason the pins do:
 /// the router's 5/min per-email limiter would answer 429 on its own and mask
 /// which gate refused the attempt.
 #[mokosh_test]
@@ -1845,14 +1845,14 @@ async fn failed_recovery_codes_lock_account(pool: PgPool) {
         )
         .await
         .expect_err("4th attempt must fail");
-    // PMS-773: and it carries the wait, so the caller is told when to return.
+    // and it carries the wait, so the caller is told when to return.
     assert!(
         matches!(err, AppError::RateLimited { retry_after_seconds: Some(secs) } if secs >= 1),
         "the lockout is armed, so the next attempt is rate-limited with its remaining wait, got {err:?}"
     );
 }
 
-/// PMS-694: the mirror image. A valid recovery code succeeds while failures
+/// the mirror image. A valid recovery code succeeds while failures
 /// have accumulated below the threshold and clears the counter + lockout, so a
 /// user who locked themselves out of TOTP is not still penalised afterwards.
 /// It must NOT move `mfa_last_used_step`: a recovery code is not a TOTP step,
@@ -1974,7 +1974,7 @@ async fn login_wrong_password_returns_401(pool: PgPool) {
     );
 }
 
-/// PMS-4 AC2: per-email rate limit (5/min). Hammering the same email
+/// per-email rate limit (5/min). Hammering the same email
 /// with the wrong password 5+ times trips the limiter and returns 429
 /// with a populated `Retry-After` header.
 ///
@@ -2038,7 +2038,7 @@ async fn login_rate_limit_triggers_429(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-4 AC6: tenant isolation pin
+// tenant isolation pin
 // ============================================================================
 
 /// Seed two tenants. Tenant A's admin attempts to GET tenant B's user
@@ -2074,12 +2074,12 @@ async fn tenant_isolation_get_user_by_id_returns_404(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-138: subdomain-driven `LoginRequest::tenant_id` hint
+// subdomain-driven `LoginRequest::tenant_id` hint
 // ============================================================================
 
-/// PMS-138 multi-tenant resolution: with the same email under two
+/// multi-tenant resolution: with the same email under two
 /// tenants the `tenant_id` hint must steer the lookup to the user in
-/// the named tenant. Pre-PMS-138 the email-only lookup returned the
+/// the named tenant. Older the email-only lookup returned the
 /// oldest-created row regardless of which tenant the caller intended.
 #[mokosh_test]
 async fn login_with_tenant_hint_resolves_to_correct_tenant(pool: PgPool) {
@@ -2090,7 +2090,7 @@ async fn login_with_tenant_hint_resolves_to_correct_tenant(pool: PgPool) {
     let (user_a_id, _, password) =
         common::seed_user(&pool, common::DEFAULT_TENANT_ID, colliding_email, "admin").await;
     let (tenant_b_id, _admin_b_id, _admin_b_email, _admin_b_password) =
-        common::seed_tenant_with_admin(&pool, "pms138-tenant-b").await;
+        common::seed_tenant_with_admin(&pool, "tkt138-tenant-b").await;
     let (user_b_id, _, _) = common::seed_user(&pool, tenant_b_id, colliding_email, "admin").await;
 
     let app = common::boot(pool).await;
@@ -2149,7 +2149,7 @@ async fn login_with_tenant_hint_resolves_to_correct_tenant(pool: PgPool) {
     );
 }
 
-/// PMS-728 AC1 (SUPERSEDED by MAPPS-492 phase 3): a credential
+/// (SUPERSEDED by an earlier change): a credential
 /// presented with NO tenant identifier used to 401. Under phase 3, the
 /// server enters the identity-first branch: it resolves the identity
 /// by email + password, enumerates active memberships, and auto-scopes
@@ -2184,14 +2184,14 @@ async fn login_omitting_tenant_hint_autoscopes_when_identity_has_one_membership(
     assert_eq!(body["needs_setup"], false);
 }
 
-/// PMS-138 wrong-hint pin: a hint that names a tenant where the email
+/// wrong-hint pin: a hint that names a tenant where the email
 /// does not exist must return 401, never accidentally cross-
 /// authenticate against a different tenant's user.
 #[mokosh_test]
 async fn login_wrong_tenant_hint_returns_401(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
     let (tenant_c_id, _admin_c_id, _admin_c_email, _admin_c_password) =
-        common::seed_tenant_with_admin(&pool, "pms138-tenant-c").await;
+        common::seed_tenant_with_admin(&pool, "tkt138-tenant-c").await;
 
     let app = common::boot(pool).await;
 
@@ -2214,16 +2214,16 @@ async fn login_wrong_tenant_hint_returns_401(pool: PgPool) {
 }
 
 // ============================================================================
-// MAPPS-396: tenant_slug hint (standalone SPA login form)
+// tenant_slug hint (standalone SPA login form)
 // ============================================================================
 
-/// MAPPS-396: the standalone login form types a slug rather than a UUID,
+/// the standalone login form types a slug rather than a UUID,
 /// so `tenant_slug: "acme"` on the login body must resolve to acme's
 /// tenant_id server-side and authenticate the acme-tenant user.
 #[mokosh_test]
 async fn login_with_tenant_slug_resolves_to_correct_tenant(pool: PgPool) {
     let (tenant_id, user_id, email, password) =
-        common::seed_tenant_with_admin(&pool, "acme-mapps396").await;
+        common::seed_tenant_with_admin(&pool, "acme-tests396").await;
 
     let app = common::boot(pool).await;
 
@@ -2233,7 +2233,7 @@ async fn login_with_tenant_slug_resolves_to_correct_tenant(pool: PgPool) {
         .json(&serde_json::json!({
             "email": email,
             "password": password,
-            "tenant_slug": "acme-mapps396",
+            "tenant_slug": "acme-tests396",
         }))
         .send()
         .await
@@ -2241,7 +2241,7 @@ async fn login_with_tenant_slug_resolves_to_correct_tenant(pool: PgPool) {
     assert_eq!(
         resp.status(),
         reqwest::StatusCode::OK,
-        "tenant_slug=acme-mapps396 must resolve to acme's tenant and authenticate"
+        "tenant_slug=acme-tests396 must resolve to acme's tenant and authenticate"
     );
     let body: serde_json::Value = resp.json().await.expect("login body");
     assert_eq!(
@@ -2256,7 +2256,7 @@ async fn login_with_tenant_slug_resolves_to_correct_tenant(pool: PgPool) {
     );
 }
 
-/// MAPPS-396: `tenant_id` wins when both are set, so a host-derived
+/// `tenant_id` wins when both are set, so a host-derived
 /// UUID hint is not silently overridden by a mistyped slug field.
 #[mokosh_test]
 async fn login_with_both_tenant_id_and_slug_prefers_id(pool: PgPool) {
@@ -2292,7 +2292,7 @@ async fn login_with_both_tenant_id_and_slug_prefers_id(pool: PgPool) {
     );
 }
 
-/// MAPPS-396: an unknown slug must 401 (fail-closed), never
+/// an unknown slug must 401 (fail-closed), never
 /// leak-through as "default tenant" and let the wrong user in.
 #[mokosh_test]
 async fn login_with_unknown_tenant_slug_401s(pool: PgPool) {
@@ -2317,7 +2317,7 @@ async fn login_with_unknown_tenant_slug_401s(pool: PgPool) {
     );
 }
 
-/// MAPPS-396: a slug that names a suspended tenant must 401 the same
+/// a slug that names a suspended tenant must 401 the same
 /// way an unknown slug does, so the endpoint cannot be walked to
 /// enumerate active-vs-suspended tenants.
 #[mokosh_test]
@@ -2329,7 +2329,7 @@ async fn login_with_suspended_tenant_slug_401s(pool: PgPool) {
     sqlx::query(
         r#"
         INSERT INTO tenants (id, name, slug, status, kind)
-        VALUES ($1, 'Suspended MSP', 'suspended-mapps396', 'suspended', 'org')
+        VALUES ($1, 'Suspended MSP', 'suspended-tests396', 'suspended', 'org')
         "#,
     )
     .bind(uuid::Uuid::new_v4())
@@ -2345,7 +2345,7 @@ async fn login_with_suspended_tenant_slug_401s(pool: PgPool) {
         .json(&serde_json::json!({
             "email": email,
             "password": password,
-            "tenant_slug": "suspended-mapps396",
+            "tenant_slug": "suspended-tests396",
         }))
         .send()
         .await
@@ -2357,7 +2357,7 @@ async fn login_with_suspended_tenant_slug_401s(pool: PgPool) {
     );
 }
 
-/// PMS-138 forgot-password sibling fix: with the same email under two
+/// forgot-password sibling fix: with the same email under two
 /// tenants the `tenant_id` hint on `/api/v1/auth/forgot-password` must
 /// route the reset token to the user in the named tenant.
 #[mokosh_test]
@@ -2366,7 +2366,7 @@ async fn forgot_password_with_tenant_hint_targets_correct_user(pool: PgPool) {
     let (_user_a_id, _, _) =
         common::seed_user(&pool, common::DEFAULT_TENANT_ID, colliding_email, "admin").await;
     let (tenant_b_id, _admin_b_id, _admin_b_email, _admin_b_password) =
-        common::seed_tenant_with_admin(&pool, "pms138-tenant-b-forgot").await;
+        common::seed_tenant_with_admin(&pool, "tkt138-tenant-b-forgot").await;
     let (user_b_id, _, _) = common::seed_user(&pool, tenant_b_id, colliding_email, "admin").await;
 
     let app = common::boot(pool).await;
@@ -2415,7 +2415,7 @@ async fn forgot_password_with_tenant_hint_targets_correct_user(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-260: cross-tenant leak fixes in the auth session methods
+// cross-tenant leak fixes in the auth session methods
 // ============================================================================
 
 /// Insert an active (`expires_at` in the future) session row directly, so a
@@ -2423,7 +2423,7 @@ async fn forgot_password_with_tenant_hint_targets_correct_user(pool: PgPool) {
 /// same `user_id` carrying sessions under more than one tenant. The
 /// `user_sessions.tenant_id` / `user_id` FKs are independent (no composite
 /// constraint), so a session can legally reference a tenant other than the
-/// user's home tenant - which is exactly the leak PMS-260 closes.
+/// user's home tenant - which is exactly the leak an earlier change closes.
 fn build_pagination() -> PaginationParams {
     PaginationParams {
         page: 1,
@@ -2456,14 +2456,14 @@ async fn insert_active_session(
     id
 }
 
-/// PMS-260: `get_user_sessions` must bind `tenant_id` so a `user_id` that
+/// `get_user_sessions` must bind `tenant_id` so a `user_id` that
 /// carries sessions under two tenants only ever enumerates the caller's-tenant
 /// sessions. Pre-fix the `WHERE user_id = $1`-only query returned both rows.
 #[mokosh_test]
 async fn get_user_sessions_is_tenant_scoped(pool: PgPool) {
     let (user_id, _email, _password) = common::seed_admin(&pool).await;
     let (tenant_b_id, _b_uid, _b_email, _b_password) =
-        common::seed_tenant_with_admin(&pool, "pms260-sessions-b").await;
+        common::seed_tenant_with_admin(&pool, "tkt260-sessions-b").await;
 
     // Same user_id, two tenants: one session in the caller's (default) tenant,
     // one planted under tenant B.
@@ -2490,14 +2490,14 @@ async fn get_user_sessions_is_tenant_scoped(pool: PgPool) {
     );
 }
 
-/// PMS-260: `logout_all` must bind `tenant_id` so it cannot delete sessions a
+/// `logout_all` must bind `tenant_id` so it cannot delete sessions a
 /// user holds under a different tenant. Pre-fix the `WHERE user_id = $1`-only
 /// DELETE wiped both rows.
 #[mokosh_test]
 async fn logout_all_is_tenant_scoped(pool: PgPool) {
     let (user_id, _email, _password) = common::seed_admin(&pool).await;
     let (tenant_b_id, _b_uid, _b_email, _b_password) =
-        common::seed_tenant_with_admin(&pool, "pms260-logout-b").await;
+        common::seed_tenant_with_admin(&pool, "tkt260-logout-b").await;
 
     insert_active_session(&pool, common::DEFAULT_TENANT_ID, user_id, "hash-a").await;
     let session_b = insert_active_session(&pool, tenant_b_id, user_id, "hash-b").await;
@@ -2528,7 +2528,7 @@ async fn logout_all_is_tenant_scoped(pool: PgPool) {
     );
 }
 
-/// PMS-260: the intentionally-cross-tenant login helpers
+/// the intentionally-cross-tenant login helpers
 /// (`auth::find_user_placement`, `auth::find_bunyip_principal`,
 /// `invitations::newest_pending_for`) read across tenants by design and are
 /// only safe because the sole caller is the pre-session bunyip login/placement
@@ -2536,7 +2536,7 @@ async fn logout_all_is_tenant_scoped(pool: PgPool) {
 /// HTTP route handler (`*/routes.rs`) may reference them, where an
 /// authenticated caller could probe other tenants.
 ///
-/// PMS-777 added `find_bunyip_principal`, which merges the `users` read and the
+/// An earlier change added `find_bunyip_principal`, which merges the `users` read and the
 /// invite probe into one statement on the same privileged pool, so it inherits
 /// the same restriction.
 #[test]
@@ -2573,7 +2573,7 @@ fn routes_do_not_reach_global_login_helpers() {
             assert!(
                 !src.contains(needle),
                 "{} references `{}`: a request handler must never call the \
-                 cross-tenant login helper (PMS-260)",
+                 cross-tenant login helper",
                 file.display(),
                 needle
             );
@@ -2582,10 +2582,10 @@ fn routes_do_not_reach_global_login_helpers() {
 }
 
 // ============================================================================
-// PMS-625: role ceiling holds on the UPDATE path, not just create
+// role ceiling holds on the UPDATE path, not just create
 // ============================================================================
 
-/// PMS-625: the admin `PUT /users/{id}` path must enforce the same PMS-503
+/// the admin `PUT /users/{id}` path must enforce the same an earlier change
 /// role ceiling as `POST /users`. Without it a tenant `admin` (rank 2) could
 /// elevate any user - including themselves via `PUT /users/{self}`, which is
 /// NOT the role-sanitizing `/me` handler - to `super_admin` (rank 3), a
@@ -2645,7 +2645,7 @@ async fn update_user_enforces_role_ceiling(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-659: password-reset flow verification (redeem, expiry, single-use,
+// password-reset flow verification (redeem, expiry, single-use,
 // session revocation, no-enumeration). The emailed token is `{user_id}.{secret}`
 // where only the Argon2 hash of `secret` is stored, so the secret cannot be read
 // back from the row - these tests mint a row with a known secret to exercise the
@@ -2662,7 +2662,7 @@ async fn craft_reset_token(
     expires_at: chrono::DateTime<Utc>,
 ) -> String {
     // A dotless secret so `{user_id}.{secret}` splits cleanly on the first dot.
-    let secret = "pms659secretvaluewithoutanydots0";
+    let secret = "tkt659secretvaluewithoutanydots0";
     let token_hash = mokosh_server::utils::crypto::hash_password(secret)
         .await
         .expect("hash the reset secret");
@@ -2740,7 +2740,7 @@ async fn reset_password_changes_password_and_revokes_sessions(pool: PgPool) {
         "a password reset must revoke all of the user's sessions"
     );
 
-    // PMS-681: the reset stamps password_changed_at, which is what invalidates
+    // the reset stamps password_changed_at, which is what invalidates
     // every access token issued before it (the session delete above only
     // revokes refresh).
     let password_changed_at: Option<chrono::DateTime<Utc>> =
@@ -2930,7 +2930,7 @@ async fn forgot_password_unknown_email_issues_no_token(pool: PgPool) {
     let resp = app
         .client
         .post(app.url("/api/v1/auth/forgot-password"))
-        .json(&serde_json::json!({ "email": "nobody-unknown-pms659@example.com" }))
+        .json(&serde_json::json!({ "email": "nobody-unknown-tkt659@example.com" }))
         .send()
         .await
         .expect("send forgot-password for unknown email");
@@ -2950,7 +2950,7 @@ async fn forgot_password_unknown_email_issues_no_token(pool: PgPool) {
     );
 }
 
-/// PMS-680: `/auth/forgot-password` is rate-limited per (IP, email) like login.
+/// `/auth/forgot-password` is rate-limited per (IP, email) like login.
 /// The 4th request for one email within a minute trips the 3/min per-email cap
 /// with 429 + `Retry-After`, so a known address cannot be reset-email bombed.
 /// The email need not belong to a real user: the limiter runs before the
@@ -2958,7 +2958,7 @@ async fn forgot_password_unknown_email_issues_no_token(pool: PgPool) {
 #[mokosh_test]
 async fn forgot_password_rate_limit_triggers_429(pool: PgPool) {
     let app = common::boot(pool).await;
-    let body = serde_json::json!({ "email": "reset-flood-pms680@example.com" });
+    let body = serde_json::json!({ "email": "reset-flood-tkt680@example.com" });
 
     // First 3 requests are within the per-email quota (silent success).
     for i in 0..3 {
@@ -3007,11 +3007,11 @@ async fn forgot_password_rate_limit_triggers_429(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-681: an access token issued before the last password change is rejected
+// an access token issued before the last password change is rejected
 // immediately (closes the up-to-1h stateless-JWT window after a reset/change).
 // ============================================================================
 
-/// PMS-681: an access token whose `iat` predates `users.password_changed_at` is
+/// an access token whose `iat` predates `users.password_changed_at` is
 /// rejected (401) on its next request. Stamps password_changed_at 30s in the
 /// future so the check is deterministic regardless of test timing.
 #[mokosh_test]
@@ -3059,7 +3059,7 @@ async fn access_token_rejected_after_password_change(pool: PgPool) {
     );
 }
 
-/// PMS-681: a self-service password change (PUT /me/password) revokes all
+/// a self-service password change (PUT /me/password) revokes all
 /// sessions and stamps password_changed_at, logging the user out everywhere.
 #[mokosh_test]
 async fn change_password_logs_out_everywhere(pool: PgPool) {
@@ -3134,9 +3134,9 @@ async fn change_password_logs_out_everywhere(pool: PgPool) {
     let _new_token = common::login(&app, &email, new_password).await;
 }
 
-/// MAPPS-501 (MAPPS-496 stage 2c): start_mfa_enrollment + enable_mfa
+/// (an earlier change stage 2c): start_mfa_enrollment + enable_mfa
 /// write to `identities.mfa_secret` + `identities.mfa_enabled`; the
-/// MAPPS-498 back-mirror propagates both to `users`. Recovery-code
+/// back-mirror propagates both to `users`. Recovery-code
 /// hashes stay users-only (added by migration 029, never mirrored).
 #[mokosh_test]
 async fn mfa_enable_writes_to_identity_plane(pool: PgPool) {
@@ -3175,13 +3175,13 @@ async fn mfa_enable_writes_to_identity_plane(pool: PgPool) {
             .await
             .expect("read identity mfa");
     assert!(id_enabled, "identity.mfa_enabled TRUE");
-    // PMS-1055: this assertion used to read `id_secret == secret_b32`, i.e.
+    // this assertion used to read `id_secret == secret_b32`, i.e.
     // that the identity plane holds the RAW base32 secret. That was written
-    // before PMS-871 encrypted the column and the two met, and it is now the
+    // before an earlier change encrypted the column and the two met, and it is now the
     // wrong property: it would only hold on a plane that stores a TOTP secret
-    // in the clear. The property it encodes instead is the one MAPPS-501
+    // in the clear. The property it encodes instead is the one an earlier change
     // actually argued for - the identity plane carries the secret enrolment
-    // issued - stated in the representation PMS-871 settled on: AES-256-GCM
+    // issued - stated in the representation an earlier change settled on: AES-256-GCM
     // under `ENCRYPTION_KEY`, the same on both planes.
     assert_ne!(
         id_secret.as_deref(),
@@ -3199,7 +3199,7 @@ async fn mfa_enable_writes_to_identity_plane(pool: PgPool) {
     );
 
     // Users row holds the same sealed value: one seal, written to both planes
-    // by `start_mfa_enrollment` (PMS-1055), no longer by the MAPPS-498 mirror.
+    // by `start_mfa_enrollment`, no longer by the mirror.
     let (u_enabled, u_secret): (bool, Option<String>) =
         sqlx::query_as("SELECT mfa_enabled, mfa_secret FROM users WHERE id = $1")
             .bind(admin_id)
@@ -3219,7 +3219,7 @@ async fn mfa_enable_writes_to_identity_plane(pool: PgPool) {
     assert_eq!(recovery_hashes.len(), 10, "10 recovery hashes stored");
 }
 
-/// MAPPS-501: disable_mfa clears mfa_enabled + mfa_secret + watermark
+/// disable_mfa clears mfa_enabled + mfa_secret + watermark
 /// on identities; clears recovery hashes on users. Bidir mirror
 /// keeps users.mfa_* in sync.
 #[mokosh_test]
@@ -3280,7 +3280,7 @@ async fn mfa_disable_clears_identity_plane(pool: PgPool) {
             .expect("read hashes");
     assert!(hashes.is_empty(), "recovery hashes cleared on users");
 
-    // PMS-1055: `disable_mfa` clears the users-plane secret itself. The mirror
+    // `disable_mfa` clears the users-plane secret itself. The mirror
     // stopped carrying `mfa_secret` in migration 195, so a disable that leaned
     // on the trigger would leave a usable TOTP secret at rest on `users`.
     let u_secret: Option<String> = sqlx::query_scalar("SELECT mfa_secret FROM users WHERE id = $1")
@@ -3291,13 +3291,13 @@ async fn mfa_disable_clears_identity_plane(pool: PgPool) {
     assert!(u_secret.is_none(), "users.mfa_secret NULL");
 }
 
-/// MAPPS-499 (MAPPS-496 stage 2a): change_password writes the new
-/// hash to `identities.password_hash`; the MAPPS-498 back-mirror
+/// (an earlier change stage 2a): change_password writes the new
+/// hash to `identities.password_hash`; the back-mirror
 /// propagates it to users.password_hash so the legacy read path in
 /// UserRow still sees the new value.
 #[mokosh_test]
 async fn change_password_writes_users_only_post_551(pool: PgPool) {
-    // MAPPS-551 (rewritten from the pre-551 mirror pin): identity's
+    // (rewritten from the pre-551 mirror pin): identity's
     // password_hash is no longer authoritative. `change_password`
     // writes ONLY the caller's own users row; identity's hash stays
     // at whatever value migration 128 seeded it with. The new
@@ -3313,7 +3313,7 @@ async fn change_password_writes_users_only_post_551(pool: PgPool) {
             .await
             .expect("read identity hash before");
 
-    let new_password = "changed-password-mapps551";
+    let new_password = "changed-password-tests551";
     let resp = app
         .client
         .put(app.url("/api/v1/auth/me/password"))
@@ -3342,17 +3342,17 @@ async fn change_password_writes_users_only_post_551(pool: PgPool) {
             .expect("read users hash after");
     assert_ne!(
         users_hash_after, identity_hash_before,
-        "MAPPS-551: users password_hash changed"
+        "users password_hash changed"
     );
     assert_eq!(
         identity_hash_before, identity_hash_after,
-        "MAPPS-551: identity's password_hash is NOT touched by change_password"
+        "identity's password_hash is NOT touched by change_password"
     );
     // The new password authenticates via the tenant-scoped login path.
     let _new_token = common::login(&app, &email, new_password).await;
 }
 
-/// MAPPS-551 (rewritten from the pre-551 mirror pin): an identity with
+/// (rewritten from the pre-551 mirror pin): an identity with
 /// memberships in two tenants gets a change_password on tenant A; ONLY
 /// tenant A's users row gets the new hash. Tenant B's users row is
 /// untouched, so the original password still authenticates on tenant B.
@@ -3365,7 +3365,7 @@ async fn change_password_isolates_per_tenant_on_shared_email(pool: PgPool) {
     let tenant_b = uuid::Uuid::new_v4();
     sqlx::query(
         "INSERT INTO tenants (id, name, slug, kind, status) \
-         VALUES ($1, 'Beta', 'beta-mapps551', 'org', 'active')",
+         VALUES ($1, 'Beta', 'beta-tests551', 'org', 'active')",
     )
     .bind(tenant_b)
     .execute(&pool)
@@ -3403,7 +3403,7 @@ async fn change_password_isolates_per_tenant_on_shared_email(pool: PgPool) {
     let body: serde_json::Value = resp.json().await.expect("json");
     let token = body["access_token"].as_str().unwrap().to_string();
 
-    let new_password = "isolated-password-mapps551";
+    let new_password = "isolated-password-tests551";
     let resp = app
         .client
         .put(app.url("/api/v1/auth/me/password"))
@@ -3431,10 +3431,7 @@ async fn change_password_isolates_per_tenant_on_shared_email(pool: PgPool) {
     )
     .await
     .expect("verify tenant-a hash");
-    assert!(
-        a_verify,
-        "MAPPS-551: tenant-a users row got the new password"
-    );
+    assert!(a_verify, "tenant-a users row got the new password");
 
     // Tenant B users row is UNTOUCHED. Verifying the ORIGINAL password
     // still succeeds; verifying the new password fails.
@@ -3456,23 +3453,23 @@ async fn change_password_isolates_per_tenant_on_shared_email(pool: PgPool) {
     .expect("verify tenant-b hash with new pw");
     assert!(
         b_verify_orig,
-        "MAPPS-551: tenant-b users row keeps its ORIGINAL password"
+        "tenant-b users row keeps its ORIGINAL password"
     );
     assert!(
         !b_verify_new,
-        "MAPPS-551: tenant-b users row does NOT pick up tenant-a's new password"
+        "tenant-b users row does NOT pick up tenant-a's new password"
     );
 }
 
-// MAPPS-495 (MAPPS-474 phase 6): the MAPPS-473 host-based agent-tenant
+// the host-based agent-tenant
 // derivation was retired. The three tests that used to live here
 // (`login_derives_tenant_slug_from_agent_host`,
 // `login_body_slug_wins_over_agent_host`,
 // `login_without_hint_or_matching_host_falls_through_to_identity_first`)
-// are removed with the code; phase 3 (MAPPS-492) delivered identity-first
+// are removed with the code; phase 3 delivered identity-first
 // login which supersedes the whole host-derivation approach.
 
-// MAPPS-548: creating a new client (tenant) with an admin email that
+// creating a new client (tenant) with an admin email that
 // collides with an existing account MUST NOT overwrite the existing
 // account's password when the new client admin redeems their
 // welcome-email setup token.
@@ -3484,16 +3481,16 @@ async fn change_password_isolates_per_tenant_on_shared_email(pool: PgPool) {
 //      "TENANT-B".
 //   3. a fresh client-admin `users` row (status='pending',
 //      password_hash NULL) in a new tenant "client-c" - the state the
-//      MAPPS-448 `send_admin_welcome` path leaves the admin row in
+//      `send_admin_welcome` path leaves the admin row in
 //      immediately after `create_tenant`.
 //
-// Action: redeem a MAPPS-548 setup-flow reset token for account 3 with
+// Action: redeem a setup-flow reset token for account 3 with
 // a fresh password "CLIENT-C".
 //
 // Post-conditions:
 //   - account 1 still authenticates via `/api/v1/platform/login` with
 //     "PLATFORM-A" (platform_admins is isolated from users<->identities
-//     by table shape; this survived MAPPS-518 already, verified here
+//     by table shape; this survived an earlier change already, verified here
 //     as a regression guard against re-introducing a mirror).
 //   - account 2 still authenticates via `/api/v1/auth/login` with
 //     "TENANT-B" + tenant_slug="tenant-b" (the identity plane's
@@ -3518,7 +3515,7 @@ async fn client_admin_setup_isolates_credentials_when_email_collides(pool: PgPoo
         .expect("hash tenant-b pw");
 
     // Account 1: mokosh platform super-admin row + matching users row in
-    // DEFAULT_TENANT. Post MAPPS-132 backfill this is exactly what a
+    // DEFAULT_TENANT. Post an earlier change backfill this is exactly what a
     // real operator has after upgrading.
     let platform_admin_id = uuid::Uuid::new_v4();
     sqlx::query(
@@ -3632,7 +3629,7 @@ async fn client_admin_setup_isolates_credentials_when_email_collides(pool: PgPoo
     assert_eq!(
         platform_resp.status(),
         reqwest::StatusCode::OK,
-        "MAPPS-548: platform super-admin password must survive a colliding client-admin setup"
+        "platform super-admin password must survive a colliding client-admin setup"
     );
 
     // Account 2: tenant-scoped login for tenant-b with the ORIGINAL
@@ -3651,7 +3648,7 @@ async fn client_admin_setup_isolates_credentials_when_email_collides(pool: PgPoo
     assert_eq!(
         tenant_b_resp.status(),
         reqwest::StatusCode::OK,
-        "MAPPS-548: an unrelated tenant admin at the same email must keep their password"
+        "an unrelated tenant admin at the same email must keep their password"
     );
 
     // Account 3: tenant-scoped login for client-c with the NEW
@@ -3670,7 +3667,7 @@ async fn client_admin_setup_isolates_credentials_when_email_collides(pool: PgPoo
     assert_eq!(
         client_c_resp.status(),
         reqwest::StatusCode::OK,
-        "MAPPS-548: the new client admin must be able to sign in with their newly-set password"
+        "the new client admin must be able to sign in with their newly-set password"
     );
 
     // The tenant users row for account 1 must NOT have been changed
@@ -3686,7 +3683,7 @@ async fn client_admin_setup_isolates_credentials_when_email_collides(pool: PgPoo
     assert_eq!(
         account1_hash.as_deref(),
         Some(platform_hash.as_str()),
-        "MAPPS-548: platform admin's tenant users row must keep its original hash"
+        "platform admin's tenant users row must keep its original hash"
     );
     let account2_hash: Option<String> =
         sqlx::query_scalar("SELECT password_hash FROM users WHERE id = $1 AND tenant_id = $2")
@@ -3698,18 +3695,18 @@ async fn client_admin_setup_isolates_credentials_when_email_collides(pool: PgPoo
     assert_eq!(
         account2_hash.as_deref(),
         Some(tenant_b_hash.as_str()),
-        "MAPPS-548: tenant-b admin's users row must keep its original hash"
+        "tenant-b admin's users row must keep its original hash"
     );
 }
 
-/// MAPPS-531: signing out invalidates the access token, not only the refresh
+/// signing out invalidates the access token, not only the refresh
 /// session.
 ///
 /// `logout` deletes the `user_sessions` row, and until this change nothing on
 /// the access path consulted that table: the middleware decoded the JWT,
 /// checked the user and tenant were active, and let it through. So a bearer
 /// minted just before sign-out kept authenticating every `/api/v1/*` request
-/// for the rest of its hour - the residual half of the defect MAPPS-522 was
+/// for the rest of its hour - the residual half of the defect an earlier change was
 /// filed to close, and the half that lets a signed-out bearer read tenant data.
 #[mokosh_test]
 async fn logout_invalidates_the_access_token_not_just_the_refresh_session(pool: PgPool) {
@@ -3753,10 +3750,10 @@ async fn logout_invalidates_the_access_token_not_just_the_refresh_session(pool: 
     );
 }
 
-/// MAPPS-531: and it invalidates only THAT session.
+/// and it invalidates only THAT session.
 ///
 /// This is why the fix keys on the token's `sid` rather than stamping the user
-/// row the way PMS-681 does for a password change: a stamp cannot tell two
+/// row the way an earlier change does for a password change: a stamp cannot tell two
 /// sessions apart, so signing out of one device would sign the user out
 /// everywhere. Signing out on a laptop must not sign the same person out on
 /// their phone.
@@ -3806,13 +3803,13 @@ async fn logout_leaves_the_users_other_sessions_alone(pool: PgPool) {
     );
 }
 
-/// PMS-880 (audit F3): `POST /api/v1/auth/logout-all` sheds every device, and
+/// (audit F3): `POST /api/v1/auth/logout-all` sheds every device, and
 /// an access token minted before the call is refused on its next request.
 ///
 /// This is the compromise-recovery half of the finding: `logout` ends the one
 /// session the caller is holding, and until this route existed nothing reached
 /// `AuthService::logout_all` at all, so "sign me out everywhere" was not a
-/// request a client could make. The rejection rides the same MAPPS-531 `sid`
+/// request a client could make. The rejection rides the same an earlier change `sid`
 /// check the single-session test above pins, which is why no per-user stamp was
 /// added: deleting every row for the user fails that check for every token they
 /// hold.
@@ -3888,7 +3885,7 @@ async fn logout_all_refuses_every_access_token_minted_before_it(pool: PgPool) {
     let _fresh = common::login(&app, &email, &password).await;
 }
 
-/// PMS-880: the third sign-out path, `DELETE /auth/me/sessions/{id}`, revokes
+/// the third sign-out path, `DELETE /auth/me/sessions/{id}`, revokes
 /// the access token too.
 ///
 /// Signing another device out from the sessions screen deletes its
@@ -3965,10 +3962,10 @@ async fn revoking_a_session_refuses_that_devices_access_token(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-881 (audit F6): rate limit on the password re-auth
+// (audit F6): rate limit on the password re-auth
 // ============================================================================
 
-/// PMS-881: `PUT /auth/me/password` re-checks the current password, and that
+/// `PUT /auth/me/password` re-checks the current password, and that
 /// check is throttled per account (5 failures/min) exactly as `/login` is.
 /// Pre-fix an attacker holding a stolen session could grind the password at
 /// full request rate; the sixth failure now costs a 429 with `Retry-After`.
@@ -4047,7 +4044,7 @@ async fn change_password_reauth_rate_limit_triggers_429(pool: PgPool) {
     );
 }
 
-/// PMS-881: the same holds for `POST /auth/me/mfa/disable`, and the two routes
+/// the same holds for `POST /auth/me/mfa/disable`, and the two routes
 /// share ONE budget. Three failures on the password route plus two on the MFA
 /// route is five, so the sixth attempt is throttled on either of them: moving
 /// to the other endpoint must not hand the attacker a fresh budget.
@@ -4117,7 +4114,7 @@ async fn mfa_disable_reauth_shares_the_change_password_budget(pool: PgPool) {
     );
 }
 
-/// PMS-881: only a FAILED re-auth spends budget. Four failures, then a
+/// only a FAILED re-auth spends budget. Four failures, then a
 /// successful `disable_mfa`, then a fifth failure - which must still be the
 /// plain 401, because the success in the middle charged nothing. Were success
 /// counted, the fifth would already be over the 5/min account quota.
