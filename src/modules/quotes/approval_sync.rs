@@ -104,7 +104,7 @@ pub(crate) async fn apply_decision(
             "quotes.status is not one of the known values on apply_decision; refusing"
         );
         AppError::Internal(format!(
-            "quote {quote_id} has an unknown stored status {current:?}"
+            "quote {quote_id} has an unknown stored status {current}"
         ))
     })?;
 

@@ -29,7 +29,7 @@ mod repo_hygiene {
     /// Build output and local scratch, never tracked. Everything else under the
     /// manifest directory is repository content and is scanned.
     ///
-    /// PMS-1304: `mokosh-apps` is not build output - it is the SPA repository
+    /// `mokosh-apps` is not build output - it is the SPA repository
     /// checked out beside this one by `check.yml` so `check-route-consumers.nu`
     /// can compare mounted routes against SPA callers. The runner places it
     /// under `../mokosh-apps` but Actions can materialise the relative path
@@ -60,8 +60,8 @@ mod repo_hygiene {
 
     // SPEC-2.284
     /// The client repository is `mokosh-apps`; its former name resolves to
-    /// nothing. Three doc audits reported the same stale set before PMS-856
-    /// swept it, so the ban is enforced here rather than restated in prose. The
+    /// nothing. Three doc audits reported the same stale set before it was
+    /// swept, so the ban is enforced here rather than restated in prose. The
     /// needle is assembled at runtime so this file is not itself a hit.
     #[test]
     fn the_former_client_repo_name_stays_gone() {
@@ -104,7 +104,7 @@ mod repo_hygiene {
     }
 
     // SPEC-2.285
-    /// PMS-1254: a database-backed integration test is `#[mokosh_test]`.
+    /// A database-backed integration test is `#[mokosh_test]`.
     ///
     /// The attribute clones each test's database from one migrated template
     /// instead of applying all 243 migrations into it, which is the whole
@@ -149,13 +149,13 @@ mod repo_hygiene {
         assert!(
             hits.is_empty(),
             "a database-backed test is #[mokosh_test], which clones the \
-             migrated template (PMS-1254); these still migrate a database of \
+             migrated template; these still migrate a database of \
              their own: {hits:#?}"
         );
     }
 
     // SPEC-2.286
-    /// PMS-1394: the supported and unsupported test profiles are complements.
+    /// The supported and unsupported test profiles are complements.
     ///
     /// `.config/nextest.toml` splits the Postgres-backed suite in two: the `ci`
     /// profile is what every pull request runs, and `unsupported` is what
@@ -217,7 +217,7 @@ mod repo_hygiene {
     }
 
     // SPEC-2.287
-    /// PMS-1010: a selectable implementation is a PROVIDER, and the two words
+    /// A selectable implementation is a PROVIDER, and the two words
     /// it replaced do not come back.
     ///
     /// One concept had three names before that issue - the code said store, the
@@ -291,7 +291,7 @@ mod repo_hygiene {
         hits.dedup();
         assert!(
             hits.is_empty(),
-            "a selectable implementation is a provider (PMS-1010); these \
+            "a selectable implementation is a provider; these \
              declarations still use the words it replaced: {hits:#?}"
         );
     }

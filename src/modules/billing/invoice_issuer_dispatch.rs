@@ -269,7 +269,7 @@ impl IssuerDispatcher {
                     xero_credentials(self.apps.require(InvoiceProviderKind::Xero)?, xero_blob);
                 let contact_id = Uuid::parse_str(&mapping.external_vendor_id).map_err(|_| {
                     AppError::internal(format!(
-                        "vendor {} is mapped to {:?} but Xero expects a UUID ContactID",
+                        "vendor {} is mapped to {} but Xero expects a UUID ContactID",
                         request.vendor_id, mapping.external_vendor_id
                     ))
                 })?;
@@ -720,7 +720,7 @@ impl IssuerDispatcher {
 
         let contact_id = Uuid::parse_str(&company_mapping.external_customer_id).map_err(|_| {
             AppError::internal(format!(
-                "company {} is mapped to {:?} but Xero expects a UUID ContactID",
+                "company {} is mapped to {} but Xero expects a UUID ContactID",
                 request.company_id, company_mapping.external_customer_id
             ))
         })?;

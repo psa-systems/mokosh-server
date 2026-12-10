@@ -1,4 +1,4 @@
-//! Feature toggles (PMS-1414): switches an admin flips without a deploy.
+//! Feature toggles: switches an admin flips without a deploy.
 //!
 //! Ported from BUNYIP-840, whose framing is the reason this exists: every major
 //! feature ships behind an on/off switch, off in production and on in staging,

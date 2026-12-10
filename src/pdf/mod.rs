@@ -1,16 +1,16 @@
-//! PMS-876: a document model, and the one place it becomes PDF bytes.
+//! A document model, and the one place it becomes PDF bytes.
 //!
 //! The report export had exactly one format. This adds the second, and it is a
 //! seam rather than a `pdf_for_tickets` beside each `csv_for_tickets` because
-//! two more callers are queued behind it: PMS-959 stores the PDF an invoice was
-//! issued as, and PMS-911 puts the MSP's branding on it. All three want the
+//! two more callers are queued behind it: one stores the PDF an invoice was
+//! issued as, and another puts the MSP's branding on it. All three want the
 //! same thing - say what the document contains, get bytes back - and none of
 //! them should be laying out a page.
 //!
 //! ## What it is not
 //!
 //! Not a layout engine. A [`Document`] is a title and a list of sections, each
-//! labelled fields, plain lines, a table, or (PMS-1004) the two shapes an
+//! labelled fields, plain lines, a table, or the two shapes an
 //! invoice wanted that a report did not: headed line blocks side by side and a
 //! totals block at the right margin. That is the shape every report in this
 //! codebase already has (the CSV writers emit exactly that: a header block,
@@ -26,7 +26,7 @@
 //! ships one binary. `default-features = false` because the defaults carry HTML
 //! rendering and hyphenation dictionaries that nothing here uses.
 //!
-//! ## Why an embedded font rather than a base-14 one (PMS-1007)
+//! ## Why an embedded font rather than a base-14 one
 //!
 //! A base-14 font like Helvetica costs no vendored bytes, but it is
 //! `WinAnsiEncoding`: only Latin-1 is representable, and everything above
@@ -52,10 +52,10 @@
 //! Two weights of a whole font are about 850 KB in the binary. That is a
 //! one-off; what was not is the rendered document, which carried both deflated
 //! faces whole and took a one-line invoice from about 8.5 KB to about 460 KB -
-//! a per-document cost on documents PMS-959 keeps for seven years and sums into
+//! a per-document cost on documents kept for seven years and summed into
 //! `TenantUsage.storage_bytes`.
 //!
-//! PMS-1008 cut it back to about 11 KB by embedding only the glyphs a document
+//! Subsetting cut it back to about 11 KB by embedding only the glyphs a document
 //! draws: [`subset_face`] runs after layout, over the characters [`Layout::used`]
 //! collected, and the subset face is what goes into `resources.fonts`. printpdf
 //! subsets by itself only behind its `text_layout` feature, which pulls a layout
@@ -105,7 +105,7 @@ const MM_PER_PT: f32 = 25.4 / 72.0;
 /// slightly wide costs a truncated cell; erring narrow would overlap the next
 /// column, so it is set above the embedded face's true average.
 ///
-/// PMS-1007 raised it from the 0.52 that suited Helvetica: Noto Sans is the
+/// Raised from the 0.52 that suited Helvetica: Noto Sans is the
 /// wider face, and keeping the old figure would have started overlapping
 /// columns rather than truncating them. `the_width_estimate_is_not_narrower_than_the_font`
 /// measures the face and fails if this drops back under it.
@@ -114,11 +114,11 @@ const AVERAGE_CHAR_EM: f32 = 0.56;
 /// Left column width for a labelled field, in millimetres.
 const LABEL_WIDTH_MM: f32 = 62.0;
 
-/// Width of a totals block, measured in from the right margin (PMS-1004).
+/// Width of a totals block, measured in from the right margin.
 /// Room for "Balance due" and a seven-figure amount with its currency code.
 const TOTALS_WIDTH_MM: f32 = 80.0;
 
-/// Space between side-by-side column blocks (PMS-1004).
+/// Space between side-by-side column blocks.
 const COLUMN_GUTTER_MM: f32 = 8.0;
 
 /// Inset of a cell's text from its column edge.
@@ -129,24 +129,24 @@ const CELL_PAD_MM: f32 = 2.0;
 const MIN_COLUMN_MM: f32 = 16.0;
 
 /// A column whose widest cell fits in this keeps its width when the table
-/// overflows (PMS-1004): dates, quantities and amounts are never cut to make
+/// overflows: dates, quantities and amounts are never cut to make
 /// room for a description.
 const NARROW_COLUMN_MM: f32 = 34.0;
 
-/// PMS-1006: the band across the head of a Modern page, and where its parts
+/// The band across the head of a Modern page, and where its parts
 /// sit inside it, measured DOWN from the top of the sheet.
 const BAND_HEIGHT_MM: f32 = 34.0;
 const BAND_TITLE_MM: f32 = 15.0;
 const BAND_SUBTITLE_MM: f32 = 25.0;
 const BAND_LOGO_TOP_MM: f32 = 7.0;
 
-/// PMS-1006: the accent a Modern document uses when the tenant set no
+/// The accent a Modern document uses when the tenant set no
 /// `primary_color`. A dark blue, so the band reads as a document rather than as
 /// a placeholder, and so the contrast rule picks light text for the default
 /// case.
 pub const DEFAULT_ACCENT: &str = "#0F4C81";
 
-/// PMS-1006: how a document is laid out.
+/// How a document is laid out.
 ///
 /// The tenant picks one and it applies to every document rendered for them from
 /// then on. It is a key on the document rather than a set of layout arguments
@@ -155,7 +155,7 @@ pub const DEFAULT_ACCENT: &str = "#0F4C81";
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Template {
-    /// The output every document had before PMS-1006, unchanged. The default,
+    /// The output every document had before templates existed, unchanged. The default,
     /// so shipping templates never means every existing tenant's invoices
     /// changed shape without anybody asking.
     #[default]
@@ -201,7 +201,7 @@ const BLACK: Ink = [0.0, 0.0, 0.0];
 const NEAR_BLACK: Ink = [0.08, 0.08, 0.08];
 const WHITE: Ink = [1.0, 1.0, 1.0];
 
-/// PMS-1006: what a [`Template`] means in millimetres and ink.
+/// What a [`Template`] means in millimetres and ink.
 ///
 /// Resolved by the renderer, never by a caller: a document says which template
 /// it is and what accent colour the tenant chose, and every measurement below
@@ -379,7 +379,7 @@ pub enum Body {
     /// Label / value pairs, for the header block a report opens with.
     Fields(Vec<(String, String)>),
     /// Plain lines, for an address block: the issuer's, or the one an invoice
-    /// is billed to (PMS-911). Not `Fields`, because an address has no labels.
+    /// is billed to. Not `Fields`, because an address has no labels.
     Lines(Vec<String>),
     /// A grid. The header row repeats when the table crosses a page.
     /// `align` has one entry per column; a missing entry is `Left`.
@@ -388,12 +388,12 @@ pub enum Body {
         rows: Vec<Vec<String>>,
         align: Vec<Align>,
     },
-    /// PMS-1004: several headed line blocks side by side, sharing the content
+    /// Several headed line blocks side by side, sharing the content
     /// width equally. An invoice's From and Bill to belong beside each other,
     /// not one under the other: stacked, the two blocks push the items table
     /// down the page for no reason a reader can see.
     Columns(Vec<(String, Vec<String>)>),
-    /// PMS-1004: label / value pairs set against the RIGHT margin, values
+    /// Label / value pairs set against the RIGHT margin, values
     /// flush right, with a rule above the last pair. Where an invoice puts
     /// its totals, so the balance due sits under the amount column that
     /// produced it.
@@ -415,7 +415,7 @@ pub struct Section {
     pub body: Body,
 }
 
-/// An image placed in the top-right of the first page (PMS-911).
+/// An image placed in the top-right of the first page.
 ///
 /// Bytes rather than a path, because the caller is the one that knows where an
 /// object lives and this module deliberately never touches storage. For an
@@ -433,18 +433,18 @@ pub struct Document {
     pub title: String,
     /// A period, a scope, whatever names this particular run.
     pub subtitle: Option<String>,
-    /// PMS-911: the issuer's mark, top right of the first page.
+    /// The issuer's mark, top right of the first page.
     pub logo: Option<Logo>,
     pub sections: Vec<Section>,
-    /// PMS-1006: closing lines, printed under a rule at the end of the
+    /// Closing lines, printed under a rule at the end of the
     /// document. Carried by every document and drawn only by the templates
     /// whose theme asks for one, so a caller never says "if Modern".
     pub footer: Vec<String>,
-    /// PMS-1006: which layout to render in. [`Template::Classic`] unless a
+    /// Which layout to render in. [`Template::Classic`] unless a
     /// caller says otherwise, so every existing construction site keeps the
     /// output it had.
     pub template: Template,
-    /// PMS-1006: the tenant's `primary_color` as `#rrggbb`, for the templates
+    /// The tenant's `primary_color` as `#rrggbb`, for the templates
     /// that draw in it. Absent means [`DEFAULT_ACCENT`].
     pub accent: Option<String>,
 }
@@ -462,26 +462,26 @@ impl Document {
         }
     }
 
-    /// PMS-1006: lay this document out with a template other than Classic.
+    /// Lay this document out with a template other than Classic.
     pub fn template(mut self, template: Template) -> Self {
         self.template = template;
         self
     }
 
-    /// PMS-1006: the accent colour the template draws in, `#rrggbb`.
+    /// The accent colour the template draws in, `#rrggbb`.
     pub fn accent(mut self, accent: Option<String>) -> Self {
         self.accent = accent;
         self
     }
 
-    /// PMS-1006: the closing lines. Whether they are drawn is the template's
+    /// The closing lines. Whether they are drawn is the template's
     /// decision, not the caller's.
     pub fn footer(mut self, lines: Vec<String>) -> Self {
         self.footer = lines;
         self
     }
 
-    /// PMS-911: an optional mark. `None` is the ordinary case, not a fallback:
+    /// An optional mark. `None` is the ordinary case, not a fallback:
     /// an MSP that never uploaded one still gets a valid document with its name
     /// as text.
     pub fn logo(mut self, logo: Option<Logo>) -> Self {
@@ -520,7 +520,7 @@ impl Document {
         self.table_aligned(heading, headers, rows, Vec::new())
     }
 
-    /// PMS-1004: a table that says how each column is set. `align` is
+    /// A table that says how each column is set. `align` is
     /// positional and may be shorter than `headers`; the rest are `Left`.
     pub fn table_aligned(
         mut self,
@@ -540,7 +540,7 @@ impl Document {
         self
     }
 
-    /// PMS-1004: headed line blocks side by side. Each block carries its own
+    /// Headed line blocks side by side. Each block carries its own
     /// heading, so the section itself has none.
     pub fn columns(mut self, blocks: Vec<(String, Vec<String>)>) -> Self {
         self.sections.push(Section {
@@ -550,7 +550,7 @@ impl Document {
         self
     }
 
-    /// PMS-1004: a totals block at the right margin. No heading: the block
+    /// A totals block at the right margin. No heading: the block
     /// closes the table above it, and "Totals" over a column of totals says
     /// nothing the reader did not know.
     pub fn totals(mut self, pairs: Vec<(String, String)>) -> Self {
@@ -685,7 +685,7 @@ fn for_font(s: &str, face: &ParsedFont, missing: &mut BTreeSet<char>) -> String 
         .collect()
 }
 
-/// Cut a face down to the glyphs one document actually draws (PMS-1008).
+/// Cut a face down to the glyphs one document actually draws.
 ///
 /// The face that goes into `resources.fonts` is the face printpdf embeds AND
 /// the face it looks glyph ids up in, so handing it the subset is the whole
@@ -695,7 +695,7 @@ fn for_font(s: &str, face: &ParsedFont, missing: &mut BTreeSet<char>) -> String 
 /// system font discovery in; the subsetter that feature reaches for is
 /// `allsorts`, which is already in the build graph, so this calls it directly.
 ///
-/// Deterministic, which PMS-911 and PMS-990 both rest on: the glyph set is a
+/// Deterministic, because other invariants rest on it: the glyph set is a
 /// `BTreeSet` so the id list is ordered by construction, and allsorts writes the
 /// tables from that list with nothing dated or random in them.
 ///
@@ -760,7 +760,7 @@ fn subset_face(weight: Weight, face: &ParsedFont, used: &BTreeSet<char>) -> Opti
 /// Turn a calendar date into the midnight-UTC timestamp printpdf's
 /// `metadata.info` wants.
 ///
-/// PMS-1206: the caller owns which date this is (an invoice's `invoice_date`,
+/// The caller owns which date this is (an invoice's `invoice_date`,
 /// a credit note's `issue_date`, or today for a live report), never
 /// `SystemTime::now()` read here, so [`render`] stays a pure function of its
 /// input and two renders of the same document keep producing the same bytes.
@@ -788,7 +788,7 @@ fn document_date(date: NaiveDate) -> PdfOffsetDateTime {
 
 /// Render a document to PDF bytes, stamped with `generated_on`.
 ///
-/// PMS-1206: `generated_on` is the document's own date, not the system clock,
+/// `generated_on` is the document's own date, not the system clock,
 /// so this stays a pure function of its input: the same document and date
 /// render to the same bytes every time (see `rendering_is_deterministic`).
 ///
@@ -796,7 +796,7 @@ fn document_date(date: NaiveDate) -> PdfOffsetDateTime {
 /// rather than a bad document: see [`faces`].
 ///
 /// Rendering is CPU-bound (layout plus font subsetting), so it runs on the
-/// blocking pool via `spawn_blocking` (PMS-1245) rather than inline on the
+/// blocking pool via `spawn_blocking` rather than inline on the
 /// Tokio worker thread handling the request. The document is taken by value
 /// because the blocking closure needs `'static` data to move into the pool.
 // SPEC-4.1031: layout runs on a blocking task; a panicked task is AppError::Internal.
@@ -821,7 +821,7 @@ fn render_sync(document: &Document, generated_on: NaiveDate) -> AppResult<Vec<u8
     let mut layout = Layout::new(faces, theme);
 
     if theme.band {
-        // PMS-1006: the band is filled first so the title and the mark sit on
+        // The band is filled first so the title and the mark sit on
         // top of it rather than under it.
         layout.band(&document.title, document.subtitle.as_deref());
         if let Some(logo) = &document.logo {
@@ -897,7 +897,7 @@ fn render_sync(document: &Document, generated_on: NaiveDate) -> AppResult<Vec<u8
     }
 
     // The faces go in AFTER the page is laid out, because what goes in is the
-    // subset of each face this document draws (PMS-1008) and that is not known
+    // subset of each face this document draws and that is not known
     // until every string has been folded through `for_font`.
     let used = std::mem::take(&mut layout.used);
     for weight in [Weight::Regular, Weight::Bold] {
@@ -918,7 +918,7 @@ fn render_sync(document: &Document, generated_on: NaiveDate) -> AppResult<Vec<u8
 
 /// Replace the random `/ID` printpdf writes with one derived from the file.
 ///
-/// PMS-911 requires that a rebrand leaves an already-sent invoice unchanged,
+/// The issuer-freeze rule requires that a rebrand leaves an already-sent invoice unchanged,
 /// which is only checkable if rendering the same document twice gives the same
 /// bytes. Everything printpdf emits is deterministic already - the document
 /// dates default to the unix epoch rather than `now()`, and deflate is
@@ -932,7 +932,7 @@ fn render_sync(document: &Document, generated_on: NaiveDate) -> AppResult<Vec<u8
 /// "original" and "current", and for a document that has never been updated
 /// they are equal.
 ///
-/// PMS-1206: `metadata.info`'s `CreationDate`/`ModDate` are set from
+/// `metadata.info`'s `CreationDate`/`ModDate` are set from
 /// [`render`]'s `generated_on` argument rather than left at printpdf's epoch
 /// default, so this is the only remaining source of non-determinism between
 /// two renders of the same input.
@@ -1065,11 +1065,11 @@ struct Layout {
     /// so [`render`] can report them once.
     missing: BTreeSet<char>,
     /// Every character each face actually draws, indexed by [`Weight::index`].
-    /// This is what the face is subset to (PMS-1008), so it records the text
+    /// This is what the face is subset to, so it records the text
     /// AFTER [`for_font`] has folded it: the `?` a missing character becomes
     /// needs a glyph of its own.
     used: [BTreeSet<char>; 2],
-    /// PMS-1006: every measurement and every colour this pen uses.
+    /// Every measurement and every colour this pen uses.
     theme: Theme,
 }
 
@@ -1121,7 +1121,7 @@ impl Layout {
         self.text_in(x_mm, text, font, size_pt, BLACK);
     }
 
-    /// PMS-1006: the same, in an ink the caller chooses, for a band's own text.
+    /// The same, in an ink the caller chooses, for a band's own text.
     fn text_in(&mut self, x_mm: f32, text: &str, font: Weight, size_pt: f32, ink: Ink) {
         let text = for_font(text, self.faces.get(font), &mut self.missing);
         self.used[font.index()].extend(text.chars());
@@ -1155,7 +1155,7 @@ impl Layout {
         self.rule();
     }
 
-    /// PMS-1006: the Modern band, filled in the tenant's accent, carrying the
+    /// The Modern band, filled in the tenant's accent, carrying the
     /// document's name and number in whichever ink reads on it.
     // SPEC-4.1033: 34 mm accent band, uppercased title; footer only for templates that have one.
     fn band(&mut self, title: &str, subtitle: Option<&str>) {
@@ -1184,7 +1184,7 @@ impl Layout {
         }
     }
 
-    /// PMS-1006: the closing block, under a rule. Drawn only when the theme
+    /// The closing block, under a rule. Drawn only when the theme
     /// asks for one, so a document carries its footer lines whatever template
     /// renders it.
     fn footer(&mut self, lines: &[String]) {
@@ -1247,7 +1247,7 @@ impl Layout {
     ///
     /// The text cursor is a BASELINE, so the rule needs only descender
     /// clearance above it and a full ascent plus breathing room below, where
-    /// the next baseline lands (PMS-1004). Before that the rule was set a full
+    /// the next baseline lands. Before that the rule was set a full
     /// row below the heading and the next baseline a hair below the rule, so
     /// every heading floated above its rule and every body sat on it.
     fn rule_between(&mut self, x0: f32, x1: f32) {
@@ -1299,7 +1299,7 @@ impl Layout {
         ]);
     }
 
-    /// PMS-1004: headed line blocks side by side.
+    /// Headed line blocks side by side.
     ///
     /// Kept together as one unit: an address block is a handful of lines, and
     /// a From on one page with its Bill to overleaf is not side by side.
@@ -1336,7 +1336,7 @@ impl Layout {
         self.y_mm = lowest;
     }
 
-    /// PMS-1004: a totals block against the right margin. PMS-1006 gave the
+    /// A totals block against the right margin. Templating gave the
     /// templates that ask for it a border around the block and the closing
     /// pair at heading size, so "Balance due" is the line the eye lands on.
     fn totals(&mut self, pairs: &[(String, String)]) {
@@ -1380,7 +1380,7 @@ impl Layout {
         for (label, value) in pairs {
             self.keep_together(row);
             self.text_at(MARGIN_MM, label, Weight::Regular, body);
-            // PMS-1238: a long value (a credit-note reason) is cut with an
+            // A long value (a credit-note reason) is cut with an
             // ellipsis at the right margin rather than printed off the page.
             let value = truncate_to(
                 value,
@@ -1392,7 +1392,7 @@ impl Layout {
         }
     }
 
-    /// PMS-911: plain lines at the left margin, for an address block.
+    /// Plain lines at the left margin, for an address block.
     fn text_block(&mut self, lines: &[String]) {
         let body = self.theme.body_pt;
         let row = self.theme.body_row();
@@ -1420,7 +1420,7 @@ impl Layout {
                 self.page_break();
                 self.header_row(headers, &widths, align);
             }
-            // PMS-1006: the shading and the rules go down BEFORE the text, so
+            // The shading and the rules go down BEFORE the text, so
             // the text sits on top of them rather than under them.
             if self.theme.zebra && index % 2 == 1 {
                 let stripe = tint(self.theme.accent, 0.04);
@@ -1432,7 +1432,7 @@ impl Layout {
             self.cells(row, &widths, align, Weight::Regular);
             self.advance(row_mm);
         }
-        // PMS-1004: a closing rule, so the table has a bottom as well as a
+        // A closing rule, so the table has a bottom as well as a
         // top and what follows it (a totals block, the next section) reads as
         // separate from the last row.
         self.advance(self.theme.rule_above_mm - row_mm * 0.4);
@@ -1460,7 +1460,7 @@ impl Layout {
         self.fill_rect(x0, bottom, x1, top, ink);
     }
 
-    /// PMS-1006: Compact separates its columns with rules instead of fills.
+    /// Compact separates its columns with rules instead of fills.
     /// One segment per boundary per row, so a table that breaks across pages
     /// needs no bookkeeping about where it started.
     fn column_rules(&mut self, widths: &[f32]) {
@@ -1502,7 +1502,7 @@ impl Layout {
 }
 
 /// How many millimetres a string of `n` characters occupies at a given size.
-/// PMS-1006 made the size a parameter, because Compact sets its body at 8 pt
+/// Size is a parameter, because Compact sets its body at 8 pt
 /// and a width estimated at 9 pt would truncate cells that fit.
 // SPEC-4.1035: width is 0.56 em per character, not measured; truncate_to keeps fits-3 chars plus
 // ...
@@ -1510,7 +1510,7 @@ fn text_width_mm(chars: usize, size_pt: f32) -> f32 {
     chars as f32 * AVERAGE_CHAR_EM * size_pt * MM_PER_PT
 }
 
-/// Where text has to START so that it ENDS at `right_mm` (PMS-1004).
+/// Where text has to START so that it ENDS at `right_mm`.
 ///
 /// Estimated from [`AVERAGE_CHAR_EM`] like every other width here, which is
 /// set above Helvetica's true average, so the estimate errs towards ending
@@ -1547,7 +1547,7 @@ fn column_widths(
     if total <= available {
         return wanted;
     }
-    // PMS-1004: a narrow column keeps its width and only the wide ones give
+    // A narrow column keeps its width and only the wide ones give
     // way. Scaling every column by the same factor let one long description
     // squeeze "150.00 USD" down to "150.0..." on an invoice, which is the one
     // cell a customer reads. A column is narrow when everything in it fits
@@ -1597,7 +1597,7 @@ fn column_widths(
     fit_to(widths, available)
 }
 
-/// PMS-1238: last resort once the column floor has been applied. When every
+/// Last resort once the column floor has been applied. When every
 /// column is already at its floor there is no slack to take back, so the
 /// widths are scaled down uniformly rather than overflowing the margin.
 fn fit_to(mut widths: Vec<f32>, available: f32) -> Vec<f32> {
@@ -1633,7 +1633,7 @@ fn truncate_to(text: &str, width_mm: f32, size_pt: f32) -> String {
 mod tests {
     use super::*;
 
-    /// PMS-1206: `rendering_is_deterministic` needs the same input on every
+    /// `rendering_is_deterministic` needs the same input on every
     /// call, `generated_on` included, so every test renders with this fixed
     /// date rather than each other's or `Utc::now()`.
     fn test_date() -> NaiveDate {
@@ -1681,7 +1681,7 @@ mod tests {
         );
     }
 
-    /// PMS-1245: the public `render` runs the same layout on the blocking
+    /// The public `render` runs the same layout on the blocking
     /// pool and produces the same bytes as the synchronous path the rest of
     /// this module's tests exercise directly.
     #[tokio::test]
@@ -1711,10 +1711,10 @@ mod tests {
 
     /// Rendering the same document twice produces the same bytes.
     ///
-    /// PMS-911 rests on this: "a later rebrand leaves the rendered invoice
+    /// The issuer-freeze rule rests on this: "a later rebrand leaves the rendered invoice
     /// byte-identical" is only checkable if rendering is deterministic in the
     /// first place. It is, because [`render`] never reads the system clock:
-    /// `generated_on` (PMS-1206) is an explicit argument, and `render_dated`
+    /// `generated_on` is an explicit argument, and `render_dated`
     /// passes the same fixed [`test_date`] on every call here, so two renders
     /// of the same document agree regardless of what second the test runs in.
     #[test]
@@ -1735,7 +1735,7 @@ mod tests {
         );
     }
 
-    /// PMS-1206: `CreationDate`/`ModDate` carry the caller's date, not the
+    /// `CreationDate`/`ModDate` carry the caller's date, not the
     /// unix epoch printpdf defaults to.
     #[test]
     fn the_rendered_pdf_is_stamped_with_the_given_date() {
@@ -1836,7 +1836,7 @@ mod tests {
             .count()
     }
 
-    /// PMS-1007: what the face can draw reaches the page unchanged, and what it
+    /// What the face can draw reaches the page unchanged, and what it
     /// cannot is both substituted AND recorded, because a silent `?` is the
     /// defect. The typographic characters the WinAnsi fold used to flatten
     /// (a curly quote, an em dash, a non-breaking space) are real glyphs here,
@@ -1904,10 +1904,10 @@ mod tests {
         );
     }
 
-    /// PMS-1004: the invoice shapes. Side-by-side blocks, a right-aligned
+    /// The invoice shapes. Side-by-side blocks, a right-aligned
     /// amount column and a totals block all render, on one page, and two
     /// renders still agree: none of it may introduce randomness, because
-    /// PMS-911's byte-identical rule rests on `rendering_is_deterministic`.
+    /// the issuer-freeze byte-identical rule rests on `rendering_is_deterministic`.
     #[test]
     fn the_invoice_shapes_render_on_one_page_and_deterministically() {
         let doc = Document::new("Invoice")
@@ -1974,7 +1974,7 @@ mod tests {
         );
     }
 
-    /// PMS-1004: the money columns of an invoice keep their width; only the
+    /// The money columns of an invoice keep their width; only the
     /// description gives way. Before this every column scaled by the same
     /// factor and "150.00 USD" came out as "150.0...".
     #[test]
@@ -2012,7 +2012,7 @@ mod tests {
     }
 
     // ========================================================================
-    // PMS-1006: three templates, chosen per tenant.
+    // Three templates, chosen per tenant.
     // ========================================================================
 
     /// An invoice-shaped document, long enough that Compact's tighter setting
@@ -2156,7 +2156,7 @@ mod tests {
         assert_ne!(rendered[1], rendered[2], "modern and compact must differ");
     }
 
-    /// PMS-1006: the band takes the tenant's own colour, and a tenant that set
+    /// The band takes the tenant's own colour, and a tenant that set
     /// none gets the stated default rather than no band.
     #[test]
     fn the_band_is_drawn_in_the_tenants_colour_or_the_stated_default() {
@@ -2193,7 +2193,7 @@ mod tests {
         );
     }
 
-    /// PMS-1006: an MSP whose brand is pale yellow must not get white on
+    /// An MSP whose brand is pale yellow must not get white on
     /// white. Asserted on the ink actually drawn, read back out of the file.
     #[test]
     fn band_text_is_dark_on_a_pale_accent_and_light_on_a_dark_one() {
@@ -2225,7 +2225,7 @@ mod tests {
         );
     }
 
-    /// PMS-1006: the point of Compact. Counted in pages, because "tighter" is
+    /// The point of Compact. Counted in pages, because "tighter" is
     /// only worth anything if it saves a sheet.
     #[test]
     fn a_thirty_line_invoice_takes_fewer_pages_in_compact() {
@@ -2318,7 +2318,7 @@ mod tests {
             .join("\n")
     }
 
-    /// PMS-1007: a customer whose name is not Latin-1 gets their name.
+    /// A customer whose name is not Latin-1 gets their name.
     ///
     /// Every one of these was a `?` on the base-14 font: Latin Extended-A,
     /// Greek, Cyrillic, and the euro sign, which `WinAnsiEncoding` does encode
@@ -2352,7 +2352,7 @@ mod tests {
         assert!(!text.contains('?'), "nothing was substituted: {text:?}");
     }
 
-    /// An invoice shaped like the ones PMS-959 stores for seven years.
+    /// An invoice shaped like the ones stored for seven years.
     fn one_line_invoice(bill_to: Vec<String>) -> Document {
         Document::new("Invoice")
             .subtitle("INV-000001")
@@ -2376,7 +2376,7 @@ mod tests {
             .totals(vec![("Balance due".into(), "300.00 USD".into())])
     }
 
-    /// PMS-1008: the document carries the glyphs it drew, not the whole face.
+    /// The document carries the glyphs it drew, not the whole face.
     ///
     /// The size is asserted here rather than quoted in a pull request, because
     /// this is a per-document cost on documents kept for seven years and the
@@ -2455,7 +2455,7 @@ mod tests {
         }
     }
 
-    /// PMS-1007: a character even the embedded font cannot draw is still a `?`,
+    /// A character even the embedded font cannot draw is still a `?`,
     /// but it is never a SILENT one.
     ///
     /// CJK is the real case: Noto Sans does not cover it and its CJK face is

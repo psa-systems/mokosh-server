@@ -1,4 +1,4 @@
-//! The shape of an inline comment's anchor (PMS-1130).
+//! The shape of an inline comment's anchor.
 //!
 //! An anchor is a W3C Web Annotation selector over the RENDERED text of the
 //! article: the quoted text itself, up to 64 characters either side of it,
@@ -21,7 +21,7 @@
 //! surface, not data to keep.
 //!
 //! One thing the server DOES change, and not here: every JSON body passes
-//! through `utils::text::sanitize_json_body` (PMS-924) before any handler,
+//! through `utils::text::sanitize_json_body` before any handler,
 //! which trims every string at every depth. So `prefix` and `suffix` arrive
 //! trimmed, and a context that was only whitespace (a quote at a paragraph
 //! boundary) arrives empty. The client's resolver compares trimmed context

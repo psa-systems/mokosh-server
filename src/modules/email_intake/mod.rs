@@ -1,4 +1,4 @@
-//! PMS-450 / PMS-469: email-to-ticket intake.
+//! Email-to-ticket intake.
 //!
 //! External mail gateways (postfix MDA hook, Cloudron, Microsoft
 //! Graph subscription forwarder) parse an inbound email and POST
@@ -10,7 +10,7 @@
 //! `source='email'` ticket attributed to a tenant admin (mirroring
 //! `create_portal_ticket`'s creator-lookup pattern).
 //!
-//! PMS-469 phase-2 follow-ups landed on top: a threading hit now
+//! Phase-2 follow-ups landed on top: a threading hit now
 //! appends the body as a `note_type='public'` comment on the matched
 //! ticket (`comment_added=true` in the response); unknown-sender
 //! intakes auto-create a contact under the per-tenant

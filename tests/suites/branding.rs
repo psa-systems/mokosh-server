@@ -32,7 +32,7 @@ use uuid::Uuid;
 
 /// Seed a Company + Contact + granted portal access. Returns
 /// `(company_id, contact_id, portal_slug, portal_id, set_password_token)`.
-/// The default seeded role is "Support Contact" — tests that need a
+/// The default seeded role is "Support Contact" - tests that need a
 /// specific cap grant swap it after this call.
 async fn seed_company_and_contact(pool: &PgPool, email: &str) -> (Uuid, Uuid, String, i64, String) {
     let company_id = Uuid::new_v4();

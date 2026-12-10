@@ -1,4 +1,4 @@
-//! PMS-450: HTTP routes for email-to-ticket intake.
+//! HTTP routes for email-to-ticket intake.
 //!
 //! parity record 2026-09-22: none of these routes has a SPA caller and none
 //! is meant to. `POST /email-intake` is the external email gateway's target,
@@ -42,13 +42,13 @@ pub fn email_intake_routes(service: EmailIntakeService) -> Router {
     };
     Router::new()
         .route("/email-intake", post(intake))
-        // PMS-450 phase 2: admin token CRUD. The token table is
+        // Phase 2: admin token CRUD. The token table is
         // shared with the gateway-facing surface above; minting +
         // revoking is admin-only because a token equals "can
         // create tickets as anyone in this tenant".
         .route("/intake-tokens", get(list_tokens).post(create_token))
         .route("/intake-tokens/{id}", axum::routing::delete(revoke_token))
-        // PMS-469: admin-only audit-log read. The row is written by
+        // Admin-only audit-log read. The row is written by
         // every email-intake call regardless of outcome so the admin
         // can debug "gateway sent the email, no ticket appeared".
         .route("/email-intake-log/{id}", get(get_intake_log))

@@ -1,4 +1,4 @@
-//! PMS-1214 (PSA-70 H): a field a person edits on a synced contact stops
+//! A field a person edits on a synced contact stops
 //! following the source.
 //!
 //! The lock is written by the edit, not by the sync: `ContactService::

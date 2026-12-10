@@ -19,18 +19,18 @@ without losing it.
 | Secrets (deployment) | `AppSecretProvider` | environment, file, database, Infisical, Bunyip | application | yes |
 | Secrets (tenant) | `SecretProvider` | database, Infisical | tenant | yes |
 | Storage | `ObjectProvider` | local, S3 | tenant | no |
-| Authentication | `AuthProvider` | Bunyip OIDC, local | application | yes (PMS-981: `AuthService::login` and `auth_middleware` both gate on it) |
+| Authentication | `AuthProvider` | Bunyip OIDC, local | application | yes (`AuthService::login` and `auth_middleware` both gate on it) |
 | Email | `Mailer` | smtp, log, Bunyip relay | application | yes |
 
 Payment (`PaymentProvider`) and RMM (`RmmProvider`) are also providers, but they are chosen per tenant as an
 integration rather than per deployment as infrastructure, so they do not appear in the tables below.
 
 `src/config/`, `src/secrets/`, `src/storage/` and `src/app_secrets/` implement the kinds above. `src/app_secrets/`
-(PMS-988) is Mokosh's application-tier `AppSecretProvider`, with a `GovernedSecret` registry holding `SMTP_PASSWORD`
-and, since PMS-1430, the host's Google OAuth client id and secret. A pair like that one joins as TWO entries rather
+is Mokosh's application-tier `AppSecretProvider`, with a `GovernedSecret` registry holding `SMTP_PASSWORD`
+and, now, the host's Google OAuth client id and secret. A pair like that one joins as TWO entries rather
 than one holding two values: both halves then resolve from the same provider, and the five-way classification reports
 each separately, which is what makes a half-configured host a boot error naming the key that is missing. Its selection
-variable is `APP_SECRET_BACKEND`, and NOT the tenant tier's `SECRET_BACKEND`: PMS-1424 split them, because this tier
+variable is `APP_SECRET_BACKEND`, and NOT the tenant tier's `SECRET_BACKEND`: an earlier change split them, because this tier
 accepts all five providers while the tenant tier accepts only `database` and `infisical`. A tenant secret is a
 per-tenant write, which a read-only file or environment provider cannot hold, so sharing one variable made two of this
 tier's providers unselectable on any deployment that boots.
@@ -101,7 +101,7 @@ For every declared key, the application checks which enabled providers hold it, 
 | No provider holds it, and the registry names no such feature | Silent (the key is legitimately unset by design; see the module note in `src/config/registry.rs`) |
 | More than one provider holds it | Warning per duplicate, naming the purge command |
 | The highest-priority provider does not hold it, a lower one does | **Fatal.** The process exits. |
-| The declared provider could not be BUILT, so nothing was asked (PMS-1537) | **Fatal.** The process exits, naming the provider. A provider that answers "no value" has been consulted; one whose construction failed has not, and reporting the second as the first is how an unreachable Bunyip becomes "the feature is off". |
+| The declared provider could not be BUILT, so nothing was asked | **Fatal.** The process exits, naming the provider. A provider that answers "no value" has been consulted; one whose construction failed has not, and reporting the second as the first is how an unreachable Bunyip becomes "the feature is off". |
 
 The last row is the important one. It is the shape of the Bunyip production incident that this model exists to
 prevent: secrets sat in the database while Infisical was configured and serving nothing, and no layer said so.
@@ -125,7 +125,7 @@ per-key record of which provider served it. A refresh builds a complete new gene
 
 This is what makes testing an SMTP change tolerable: change the value, refresh, verify, without a restart.
 
-**PMS-986** landed the atomic-swap-or-rollback contract as `config::try_refresh(RefreshRequest)` in code. The
+A later change landed the atomic-swap-or-rollback contract as `config::try_refresh(RefreshRequest)` in code. The
 caller names the actor (`RefreshActor::System` for a boot resolution or a scheduled refresh,
 `RefreshActor::Operator(login)` for an admin-triggered one) and lists the keys that MUST resolve. A required key
 that no provider holds returns `RefreshOutcome::Rejected` naming the unresolved keys and the providers that were
@@ -137,13 +137,13 @@ a handler calls `config::snapshot()` once at entry and reads through the returne
 of the request, so a refresh mid-request is invisible to that handler. `config::refresh()` keeps its previous
 signature and semantics: it is a thin wrapper around `try_refresh(RefreshRequest::system())` that ignores the
 outcome, so every existing best-effort caller behaves unchanged. The admin endpoint that calls `try_refresh` with
-required keys lands in a follow-up PR; PMS-986 is the seam it plugs into.
+required keys lands in a follow-up PR; that earlier change is the seam it plugs into.
 
 ### Staleness report
 
 Refresh alone is not enough. An operator can change a value in a provider and the running process keeps serving the
 previous generation with nothing on screen saying so. The staleness report is the OBSERVATION half of that loop;
-`try_refresh` is the ACTION half. They live at the same URL when the admin endpoint lands (PMS-989 / PMS-1012),
+`try_refresh` is the ACTION half. They live at the same URL once the admin endpoint lands,
 and the operator's job is to spot the divergent-keys list and refresh.
 
 `config::check_staleness()` returns a `StalenessReport` that pairs the recorded generation (number, resolved-at,
@@ -164,13 +164,13 @@ untagged financial route.
 An `EnumerationStatus::Unsupported` and an empty `EnumerationStatus::Supported(vec![])` are DIFFERENT facts and
 never collapse into each other, matching the "I cannot see is not there is nothing there" rule the presence
 matrix already follows. `StalenessState` carries a fourth variant, `ChangedProviderSinceResolution`, that today's
-single-provider slot cannot itself produce; it is derived from the shape so the PMS-987 chain wiring lights it up
-without another API-shape change. Wiring the report into an HTTP handler or CLI is the follow-up: PMS-989 renders
-the admin endpoint and PMS-1012 the CLI, and PMS-984 is the data model each of those calls into.
+single-provider slot cannot itself produce; it is derived from the shape so a later chain-wiring change lights it up
+without another API-shape change. Wiring the report into an HTTP handler or CLI is the follow-up: separate changes land
+the admin endpoint and the CLI, with a shared data model each of those calls into.
 
 ## Putting one value in the declared provider
 
-`mokosh-server provider-set --secret <NAME> --from-env <VAR>` (PMS-1441) writes one application-tier secret into
+`mokosh-server provider-set --secret <NAME> --from-env <VAR>` writes one application-tier secret into
 the provider this deployment declares, reads it back from a freshly built provider, and compares. It is the
 command for a value that has no previous home, such as the host's Google OAuth client on a deployment that has
 never had one, where there is nothing to migrate from.
@@ -190,9 +190,9 @@ inside the serving process and swaps what that process holds.
 
 ### From the product, for the one value that has a page
 
-`PUT /settings/google-contacts-client` (PMS-1444) writes the host's Google OAuth client through the declared
+`PUT /settings/google-contacts-client` writes the host's Google OAuth client through the declared
 provider, gated to the deployment's operator, and then swaps the client the running process is using, so the
-setting does not wait for a deploy. It is the same shape as the deployment-wide SMTP settings (PMS-638), including
+setting does not wait for a deploy. It is the same shape as the deployment-wide SMTP settings, including
 the write-only secret and the live swap, and it refuses exactly where `provider-set` refuses: a declared provider
 that cannot be built, or one that cannot be written, and never a fallback to another provider.
 
@@ -203,7 +203,7 @@ deployment on its first day.
 ## Moving a value to a different provider
 
 The order matters, and the tooling enforces the parts that are dangerous to get wrong. The three commands land
-in PMS-1012 as subcommands of `mokosh-server`, so an external migration tool cannot re-implement the providers.
+as subcommands of `mokosh-server`, so an external migration tool cannot re-implement the providers.
 
 1. Enable the new provider at a higher priority. Leave the old one enabled and lower.
 2. `mokosh-server provider-migrate --from <old> --to <new>`. It writes, reads back, compares, and never deletes
@@ -263,11 +263,11 @@ One binary, two shapes, selected by `MOKOSH_DEPLOYMENT_MODE`:
 The profile supplies defaults only. Explicit configuration overrides it per kind, and the status report shows both
 the active profile and every deviation from it.
 
-### What the hosted deployments actually declare (PMS-1440)
+### What the hosted deployments actually declare
 
 `saas` is not a synonym for "the managed services". Its default for `ProviderKind::Secrets` is the DATABASE, and
 `SECRET_BACKEND` and `APP_SECRET_BACKEND` are both unset on both hosted deployments, so both tiers serve their
-secrets from Postgres, encrypted under `ENCRYPTION_KEY`. Neither serves them from Infisical. (Before PMS-1424 one
+secrets from Postgres, encrypted under `ENCRYPTION_KEY`. Neither serves them from Infisical. (Before the split one
 variable selected both tiers, so the sentence was shorter and the conclusion was the same.)
 
 Both boxes do carry the full `INFISICAL_*` set in their SOPS compose secrets, which is construction input, not
@@ -278,28 +278,28 @@ section exists.
 The consequence is not cosmetic. A governed secret present in a built provider and absent from the declared one is
 `Classification::Misplaced`, which `app_secrets::enforce` makes a fatal boot. So writing an application-tier secret
 into Infisical `/app` on either deployment takes it down at the next restart, with an error naming Infisical. That
-nearly happened while landing PMS-1430, whose own title says the Google client is "served by the secret provider
+nearly happened while landing the Google-client change, whose own title says the Google client is "served by the secret provider
 from Infisical": it is served through the SEAM, and on these deployments the seam answers from Postgres.
 
 Two rules follow, and both are enforceable rather than advisory:
 
 - Read the declared provider rather than inferring it. `mokosh-server provider-status --text` names it in its first
   line and works on a box whose app is down, since it is a one-off container.
-- Write through `mokosh-server provider-set` (PMS-1441) or the Settings page (PMS-1444). Both write to the declared
+- Write through `mokosh-server provider-set` or the Settings page. Both write to the declared
   provider and refuse rather than fall back, which is what makes them safe to run without first checking.
 
-Whether the hosted deployment SHOULD declare Infisical is open, and PMS-1424 makes the two halves separable: the
+Whether the hosted deployment SHOULD declare Infisical is open, and the earlier split makes the two halves separable: the
 APPLICATION tier can move on its own with `APP_SECRET_BACKEND`, which is what `provider-migrate` already supports.
 The TENANT tier is the part that is not a flag flip, because tenant secrets in Postgres include every TOTP secret
-(PMS-1055) and every contact-sync refresh token, `provider-migrate` moves the application tier only, and flipping
-`SECRET_BACKEND` with those unmigrated makes them unreadable. BUNYIP-855 is the design discussion, and a tenant-tier
+and every contact-sync refresh token, `provider-migrate` moves the application tier only, and flipping
+`SECRET_BACKEND` with those unmigrated makes them unreadable. A design discussion is open for it, and a tenant-tier
 migrator is the missing piece.
 
-### A secret can be declared to its own provider (PMS-1537)
+### A secret can be declared to its own provider
 
 One provider serves the application tier, chosen by `APP_SECRET_BACKEND`, except for the secrets a hosting profile
 declares elsewhere. The `saas` profile declares both halves of the Google OAuth client pair to Bunyip, which holds it
-for the whole suite (BUNYIP-983): an operator sets it once under Admin > Mokosh in Bunyip, and every hosted Mokosh
+for the whole suite: an operator sets it once under Admin > Mokosh in Bunyip, and every hosted Mokosh
 reads it from there on its next restart. Everything else on that deployment still comes from the database.
 
 This is a per-secret DECLARATION and not a precedence chain, which is the distinction that keeps the rule above
@@ -321,11 +321,11 @@ mokosh/google_oauth_client`, and it is presented as HTTP Basic: Bunyip's `/oauth
 `authorization_code` and `refresh_token` only, so there is no machine bearer to obtain. Both credential halves
 honour the `{NAME}_FILE` convention and should use it in production.
 
-### What the Bunyip configuration provider serves (PMS-1553)
+### What the Bunyip configuration provider serves
 
-The configuration kind lists Bunyip, and until PMS-1553 that entry could not have worked: it read
+The configuration kind lists Bunyip, and earlier that entry could not have worked: it read
 `GET /v1/config/{KEY}` with a bearer from `POST /v1/oauth2/token`, and Bunyip serves neither (its token endpoint is
-root-level and mints nothing for a machine). BUNYIP-1011 added `GET /v1/host/config/{KEY}` and the provider now reads
+root-level and mints nothing for a machine). A later change added `GET /v1/host/config/{KEY}` and the provider now reads
 that with the machine credential as HTTP Basic.
 
 It serves the facts Bunyip OWNS, not every declared key. The mapping lives in `src/config/bunyip.rs`
@@ -334,7 +334,7 @@ suite's monitored support mailbox. Asking Bunyip for every declared key, which i
 over a hundred requests per build and more than Bunyip's own per-app cap allows in a minute.
 
 The credential is a separate registration from the host-SECRETS one, with its own allow-list, because a credential
-that may read a suite fact is not thereby allowed to read a secret (BUNYIP-855 D9). A 403 from this provider names
+that may read a suite fact is not thereby allowed to read a secret. A 403 from this provider names
 that trap, since pointing `BUNYIP_CONFIG_CLIENT_ID` at the secrets registration is the likely mistake.
 
 A failure is classified the way the secret tier classifies one: a refused credential or a refused key stops the
@@ -344,7 +344,7 @@ simply holds no value for it.
 ## Authentication, and what its modes are called
 
 Two providers, not three, and the naming is worth stating because the same deployment shape has been asked for under
-three different words (PMS-1309: "database for standalone, Bunyip for SaaS, local for development").
+three different words ("database for standalone, Bunyip for SaaS, local for development").
 
 | Provider | What it authenticates against | Selected by |
 |---|---|---|
@@ -354,7 +354,7 @@ three different words (PMS-1309: "database for standalone, Bunyip for SaaS, loca
 `local` IS the standalone database mode. There is no separate `database` provider to select and no third
 development-only mode: a development deployment and a standalone customer deployment authenticate the same way, out
 of the same table, which is what makes "it works on my machine" and "it works in the customer image" the same
-statement. PMS-981's own title says it as well: the choice is Bunyip OIDC *or local database credentials*.
+statement. The original framing says it as well: the choice is Bunyip OIDC *or local database credentials*.
 
 Both can be enabled at once, comma-separated, in priority order. That is how the SaaS deployment runs
 (`bunyip,local`), and it is what the hosting profile defaults to there; `self-hosted` defaults to `local` alone. An
@@ -386,7 +386,7 @@ while both are live.
 ## A note on names
 
 The environment variable `SECRET_BACKEND` still says "backend": renaming it would break every running deployment
-for a vocabulary change, unless the rename ships behind a deprecated alias the way PMS-1317 renamed
+for a vocabulary change, unless the rename ships behind a deprecated alias the way an earlier rename took
 `STORAGE_BACKEND` to `STORAGE_PROVIDER`. In code and in documentation the word is provider.
 
 ## Feature flags
@@ -404,11 +404,11 @@ A flag declares a `FlagDefault<T>` beside its key: `Constant(value)` for one def
 
 The current shipping flags:
 
-- `LOGIN_APPROVAL_ENABLED`: off by default in both profiles (PMS-658 gates a login and stays opt-in).
+- `LOGIN_APPROVAL_ENABLED`: off by default in both profiles (the flag gates a login and stays opt-in).
 
 Existing consumers that cache the flag value at construction (`AuthService::login_approval_enabled`) still take a
 restart to pick up a change. Rewiring those consumers onto `Flag::read` per check is deferred to the admin endpoint
-work (PMS-1012); this file's contract is unchanged by that follow-up.
+work; this file's contract is unchanged by that follow-up.
 
 ## Where this is going
 

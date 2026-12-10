@@ -1,11 +1,11 @@
-//! PMS-911: the MSP's identity on a document a client receives, and the copy of
+//! The MSP's identity on a document a client receives, and the copy of
 //! it an invoice keeps.
 //!
 //! An invoice carries the identity of the MSP that issued it, not the
 //! platform's. Those values live in `tenants.branding`, which is a live
 //! document an operator edits, so resolving them when the PDF is rendered would
 //! mean an invoice sent last quarter reprints under this quarter's name,
-//! address and tax number. That contradicts the rule PMS-953 established: once
+//! address and tax number. That contradicts the established rule: once
 //! an invoice is frozen the customer holds a copy of it, and the only
 //! correction is a credit note.
 //!
@@ -57,7 +57,7 @@ use crate::utils::error::AppResult;
 /// invoice with its tenant name on it, which is an explicit acceptance
 /// criterion rather than a convenience.
 ///
-/// PMS-1006 added the template and the accent colour. They are presentation
+/// Later changes added the template and the accent colour. They are presentation
 /// rather than identity, but they come out of the same `tenants.branding`
 /// document through the same fallbacks, and they freeze on the same event for
 /// the same reason, so resolving them anywhere else would be a second reader of
@@ -79,22 +79,22 @@ pub struct Issuer {
     /// only on a snapshot: [`resolve`] does not copy anything.
     pub logo_digest: Option<String>,
     pub logo_mime: Option<String>,
-    /// PMS-1006: the template the tenant's documents are laid out with.
+    /// The template the tenant's documents are laid out with.
     ///
     /// Resolved here rather than read at the render site for the same reason
     /// every other value is: this is the one place that turns a tenant's
     /// `branding` document into what a document shows, fallbacks included, and
     /// a second reader of that JSONB would be a second set of fallbacks. It
-    /// rides the snapshot too, so an invoice sent before PMS-959 and re-rendered
+    /// rides the snapshot too, so an invoice sent before snapshotting was added and re-rendered
     /// live still reproduces the layout it was sent in.
     ///
-    /// `serde(default)` because every snapshot written before PMS-1006 lacks
+    /// `serde(default)` because every snapshot written before templates landed lacks
     /// the key, and the default is Classic, which is exactly what those
     /// invoices were rendered with.
     // SPEC-13.449: older snapshots lack the key and read back as Classic.
     #[serde(default)]
     pub template: Template,
-    /// PMS-1006: the accent the template draws in, the tenant's
+    /// The accent the template draws in, the tenant's
     /// `primary_color`. `None` means the renderer's own default.
     #[serde(default)]
     pub accent_color: Option<String>,
@@ -129,7 +129,7 @@ pub fn resolve(tenant_name: &str, branding: &TenantBranding) -> Issuer {
     }
 }
 
-/// PMS-1006: the stored key, or Classic.
+/// The stored key, or Classic.
 ///
 /// An unset key is the ordinary case and says nothing. A key that is SET and
 /// unrecognised is not: the branding validator refuses anything outside the
@@ -146,7 +146,7 @@ fn resolve_template(key: Option<&str>) -> Template {
             tracing::warn!(
                 invoice_template = %key,
                 known = ?Template::KEYS,
-                "PMS-1006: unknown invoice_template; the document renders as classic"
+                "unknown invoice_template; the document renders as classic"
             );
             Template::Classic
         }),
@@ -183,7 +183,7 @@ pub async fn freeze(
             tracing::warn!(
                 tenant_id = %tenant_id,
                 error = %e,
-                "PMS-911: could not freeze the logo; the invoice keeps its text identity"
+                "could not freeze the logo; the invoice keeps its text identity"
             );
             issuer.logo_mime = None;
         }
@@ -193,7 +193,7 @@ pub async fn freeze(
 
 /// The `files` row id for a frozen logo. Derived from the content digest
 /// rather than fresh, so the same logo bytes always upsert the same row
-/// (PMS-957/PMS-910: one object per distinct logo, not one per invoice).
+/// (one object per distinct logo, not one per invoice).
 fn branding_logo_file_id(digest_bytes: &[u8]) -> Uuid {
     let mut bytes = [0u8; 16];
     bytes.copy_from_slice(&digest_bytes[..16]);
@@ -216,9 +216,9 @@ async fn copy_logo(
     // invoice sent under the same logo rewrites the identical object rather
     // than adding one.
     store.put(&key, &bytes).await?;
-    // PMS-1235: without a ledger row this blob is unreachable by storage-usage
+    // Without a ledger row this blob is unreachable by storage-usage
     // accounting or any future cleanup pass. Recorded in the caller's own
-    // transaction, the PMS-959 shape, so a rolled-back send leaves only litter
+    // transaction, the kept-bytes shape, so a rolled-back send leaves only litter
     // at a content-addressed key rather than a row for bytes that never
     // committed.
     FileLedger::record_in_tx(
@@ -246,7 +246,7 @@ async fn copy_logo(
 pub async fn logo_bytes(tenant_id: Uuid, issuer: &Issuer) -> Option<Vec<u8>> {
     let digest = issuer.logo_digest.as_deref()?;
     let store = crate::storage::shared();
-    // PMS-1660 finding: `.ok()` used to collapse every read error to
+    // `.ok()` used to collapse every read error to
     // None, so a missing-key fallthrough was indistinguishable from
     // a permission denied / backend outage. Distinguish `NotFound`
     // (returns None, the documented behaviour) from any other error
@@ -269,7 +269,7 @@ pub async fn logo_bytes(tenant_id: Uuid, issuer: &Issuer) -> Option<Vec<u8>> {
     }
 }
 
-/// PMS-911: the CURRENT logo, for a document that is not snapshotted.
+/// The CURRENT logo, for a document that is not snapshotted.
 ///
 /// A statement renders live (see `billing::documents`), so it reads the tenant
 /// logo where it lives rather than a frozen copy. `None` when there is no logo
@@ -281,7 +281,7 @@ pub async fn live_logo_bytes(tenant_id: Uuid, issuer: &Issuer) -> Option<Vec<u8>
     // malformed `TENANT_LOGO_MAX_BYTES` must not turn a rendered statement's logo
     // into a missing one; fall back to a value irrelevant to this call instead.
     //
-    // PMS-1660 finding: an unparseable config used to be swallowed by
+    // An unparseable config used to be swallowed by
     // `unwrap_or`. WARN before falling back so the drift is findable
     // and the operator can tell apart "env unset" from "env misparsed".
     let config = match crate::modules::tenants::logo::TenantLogoConfig::from_env() {
@@ -296,7 +296,7 @@ pub async fn live_logo_bytes(tenant_id: Uuid, issuer: &Issuer) -> Option<Vec<u8>
         }
     };
     let logos = TenantLogoStore::new(config);
-    // PMS-1660 finding: same read-vs-NotFound distinction as
+    // Same read-vs-NotFound distinction as
     // `logo_bytes` above.
     match logos.read(tenant_id, mime).await {
         Ok(bytes) => Some(bytes),
@@ -385,7 +385,7 @@ mod tests {
         );
     }
 
-    /// PMS-1006: the template is a resolved value like every other, and a
+    /// The template is a resolved value like every other, and a
     /// tenant that never chose one gets Classic.
     #[test]
     fn the_template_resolves_from_branding_and_defaults_to_classic() {
@@ -410,7 +410,7 @@ mod tests {
         assert_eq!(resolve("acme", &b).template, Template::Classic);
     }
 
-    /// Every snapshot written before PMS-1006 lacks both keys, and Classic is
+    /// Every snapshot written before templates landed lacks both keys, and Classic is
     /// what those invoices were rendered with.
     #[test]
     fn a_snapshot_from_before_templates_reads_back_as_classic() {

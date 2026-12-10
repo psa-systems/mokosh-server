@@ -1,4 +1,4 @@
-//! PMS-731: HTTP routes for form definitions and submissions.
+//! HTTP routes for form definitions and submissions.
 
 use std::sync::Arc;
 
@@ -24,10 +24,10 @@ use crate::utils::error::{AppError, AppResult};
 #[derive(Clone)]
 struct FormsRouterState {
     service: Arc<FormsService>,
-    /// SPA origin the emailed request link is built from (PMS-730), the same
+    /// SPA origin the emailed request link is built from, the same
     /// base the portal setup link uses.
     app_url: String,
-    /// PMS-1299 (F7c): per-user mail budget for `issue_request_link`.
+    /// Per-user mail budget for `issue_request_link`.
     mail_limiter: Arc<crate::modules::auth::rate_limit::UserMailLimiter>,
 }
 
@@ -51,17 +51,17 @@ pub fn forms_routes(service: FormsService, app_url: String) -> Router {
         .route("/forms", get(list).post(create))
         // SPEC-7.297: registered before `/forms/{id}` so the literal path segment
         // `drafts` is never captured as a form id by the `{id}` route.
-        // PMS-759: before `/forms/{id}`, so `drafts` is not parsed as a form id.
+        // Before `/forms/{id}`, so `drafts` is not parsed as a form id.
         .route("/forms/drafts", get(list_drafts).put(upsert_draft))
         .route("/forms/drafts/{id}", axum::routing::delete(delete_draft))
         // SPEC-7.209: no DELETE /forms/{id} and no POST /forms/{id}/submissions route;
         // both stay unmounted and 405 rather than being routed.
-        // PMS-840: no `delete`. A definition is retired with `is_active`, and a
+        // No `delete`. A definition is retired with `is_active`, and a
         // hard delete is refused anyway once `form_submissions` points at it.
         .route("/forms/{id}", get(get_one).patch(update))
-        // PMS-840: read only. The agent-side submit went with the delete.
+        // Read only. The agent-side submit went with the delete.
         .route("/forms/{id}/submissions", get(list_submissions))
-        // PMS-730: issue a client a magic link to a form, and see which links
+        // Issue a client a magic link to a form, and see which links
         // have gone out for a company.
         .route(
             "/form-request-links",
@@ -74,18 +74,18 @@ pub fn forms_routes(service: FormsService, app_url: String) -> Router {
 // workflow rules: it is tenant-wide configuration, not per-agent data.
 // Reading a form and issuing a client a link are open to any authenticated
 // agent, because sending a request out is ordinary account work.
-// The unauthenticated client-facing route arrives with the PMS-730 magic
+// The unauthenticated client-facing route arrives with the magic
 // link, which resolves its own tenant from the token; it is deliberately not
 // mounted here, where the tenant comes from the caller's own session.
 
-// PMS-840 parity record. Every route above is either called from
+// Parity record. Every route above is either called from
 // `mokosh-apps/src/` or accounted for here, so none sits in the ambiguous
 // middle. Verified against mokosh-apps `123442d` on 2026-08-22.
 //
 // Called by the SPA: `GET`/`POST /forms` and `PATCH /forms/{id}`
 // (`pages/forms.rs`), `GET /forms?active_only=true` and
 // `GET`/`POST /form-request-links` (`pages/request_links.rs`), and the whole
-// `/forms/drafts` group (`pages/forms.rs`, PMS-759).
+// `/forms/drafts` group (`pages/forms.rs`).
 //
 // Backend-only, no SPA caller wanted: `GET /forms/{id}`. The SPA lists every
 // definition and edits from that list, so a by-id read is redundant there; it
@@ -93,11 +93,11 @@ pub fn forms_routes(service: FormsService, app_url: String) -> Router {
 //
 // No SPA caller yet, and that is the gap: `GET /forms/{id}/submissions`. A
 // client's answers are otherwise unreadable once rendered into the ticket
-// description. The Submissions view is tracked in PMS-869.
+// description. The Submissions view is a separate follow-up.
 //
 // Removed here rather than built: `POST /forms/{id}/submissions` and
 // `DELETE /forms/{id}`. Neither had a caller anywhere. Agent-fills-on-behalf
-// has no surface and no asked-for product need, and the PMS-730 magic link is
+// has no surface and no asked-for product need, and the magic link is
 // now the only way a submission is created; retirement via `is_active` is the
 // operator's delete, and a hard delete was refused anyway once a submission
 // pointed at the definition. `retired_routes_stay_unmounted` is the guard.
@@ -112,7 +112,7 @@ async fn list(
     Ok(Json(s.service.list(u.tenant(), q.active_only).await?))
 }
 
-/// PMS-840: backend-only. Nothing in `mokosh-apps/src/` fetches a definition
+/// Backend-only. Nothing in `mokosh-apps/src/` fetches a definition
 /// by id (the editor works from the `GET /forms` list), so this serves API
 /// clients and the integration suite, not a screen.
 // SPEC-7.206: GET /forms/{id} requires authentication; a missing definition for the
@@ -138,7 +138,7 @@ async fn create(
     let created = s.service.create(u.tenant(), u.id, body).await?;
     // SPEC-7.212: after a successful create, the caller's "new form" draft (keyed by
     // form_definition_id = None) is deleted best-effort; a failure here only logs a warning.
-    // PMS-759: the work is on the server now, so the "new form" draft has
+    // The work is on the server now, so the "new form" draft has
     // nothing left to protect. Cleared here rather than left to the SPA: a
     // draft exists to survive the browser going away, so it cannot depend on
     // the browser to tidy up.
@@ -167,7 +167,7 @@ async fn update(
     Ok(Json(updated))
 }
 
-/// PMS-759: the caller's own drafts. Admin-gated to match `create` / `update`:
+/// The caller's own drafts. Admin-gated to match `create` / `update`:
 /// a draft is a half-written definition, and the people who can author one are
 /// the people who can hold one.
 // SPEC-7.296: all draft routes (list, upsert, delete) require an admin user, matching the
@@ -198,7 +198,7 @@ async fn delete_draft(
     Ok(axum::http::StatusCode::NO_CONTENT)
 }
 
-/// PMS-869: the reader for a form's answers. No SPA caller yet; see the
+/// Reader for a form's answers. No SPA caller yet; see the
 /// parity record above.
 // SPEC-7.210: GET /forms/{id}/submissions requires only authentication (any authenticated
 // agent, not admin-only).
@@ -211,7 +211,7 @@ async fn list_submissions(
     Ok(Json(s.service.list_submissions(u.tenant(), id).await?))
 }
 
-// PMS-730: sending a client a request link is ordinary agent work (the person
+// Sending a client a request link is ordinary agent work (the person
 // handling the account emails the form), so it is RequireAuth rather than
 // admin-gated. Authoring the definition it points at stays admin-only above.
 
@@ -266,7 +266,7 @@ mod tests {
     use sqlx::postgres::PgPool;
     use tower::ServiceExt;
 
-    /// PMS-840: `POST /forms/{id}/submissions` and `DELETE /forms/{id}` were
+    /// `POST /forms/{id}/submissions` and `DELETE /forms/{id}` were
     /// retired as unconsumed. This is the mechanical guard: re-mounting either
     /// method turns these 405s into a real response and fails here.
     ///
@@ -303,7 +303,7 @@ mod tests {
             assert_eq!(
                 response.status(),
                 StatusCode::METHOD_NOT_ALLOWED,
-                "{method} {uri} must stay unmounted (PMS-840)"
+                "{method} {uri} must stay unmounted"
             );
         }
 

@@ -86,7 +86,7 @@ pub fn build_provider(provider: &str, cfg: ProviderConfig) -> Box<dyn RmmProvide
 /// fields the PSA actually surfaces.
 ///
 /// `api_url` is tenant-editable integration configuration, so every request
-/// screens it through [`guard_outbound_url`] first (PMS-809): without that, a
+/// screens it through [`guard_outbound_url`] first: without that, a
 /// tenant admin could point the integration at `127.0.0.1` or a cloud metadata
 /// endpoint and have the server connect from inside the network. An
 /// on-premise RMM that really does live on a private network is what
@@ -322,7 +322,7 @@ mod tests {
         assert!(format!("{err:?}").contains("datto"));
     }
 
-    /// PMS-809. The api_url is an IP literal, so `SystemResolver` answers from
+    /// The api_url is an IP literal, so `SystemResolver` answers from
     /// the string with no DNS query, and the guard refuses before any connect:
     /// no test here touches the network.
     #[tokio::test]

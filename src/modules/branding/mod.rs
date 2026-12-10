@@ -1,4 +1,4 @@
-//! MAPPS-617 (mokosh-branding prompt 001): shared branding helpers.
+//! Shared branding helpers.
 //!
 //! Owns the tenant + Company brand merge (`effective::effective_branding`).
 //! Prompt 002 extends this module with the parameterized asset store

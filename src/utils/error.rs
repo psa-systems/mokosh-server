@@ -18,7 +18,7 @@ pub enum AppError {
     /// Authorization error - user doesn't have permission.
     /// The call site writes the whole sentence: the variant adds no copy, so a
     /// site passing "Access denied" cannot render "Access denied: Access
-    /// denied" (PMS-771).
+    /// denied".
     #[error("{0}")]
     Forbidden(String),
 
@@ -34,7 +34,7 @@ pub enum AppError {
     },
 
     /// A rejected query parameter: the field-level body of [`Validation`],
-    /// served at 400 (PMS-1202). A query parameter the client cannot spell
+    /// served at 400. A query parameter the client cannot spell
     /// correctly is a malformed request, not a well-formed one carrying an
     /// unacceptable value, and these sites answered 400 before they were given
     /// the structured shape, so the status stays where it was and only the body
@@ -48,14 +48,14 @@ pub enum AppError {
     },
 
     /// State conflict, of which a duplicate is only one kind. The call site
-    /// writes the whole sentence (PMS-771): the old " already exists" suffix
+    /// writes the whole sentence: the old " already exists" suffix
     /// doubled itself on the sites that said it and contradicted the majority
     /// that report something else entirely.
     #[error("{0}")]
     Conflict(String),
 
     /// Bad request with message. `code` is the machine half of the envelope,
-    /// so the message carries no "Bad request:" protocol prefix (PMS-771).
+    /// so the message carries no "Bad request:" protocol prefix.
     #[error("{0}")]
     BadRequest(String),
 
@@ -69,12 +69,12 @@ pub enum AppError {
     /// distinct code `ACCOUNT_DELETED` so the SPA can catch it in its
     /// shared fetch layer and render a terminal "your account has been
     /// deleted" modal instead of degrading to the generic offline banner
-    /// on repeated 401s. See MAPPS-348.
+    /// on repeated 401s.
     #[error("Account has been deleted.")]
     AccountDeleted,
 
     /// A Bearer credential was presented and rejected because it had
-    /// expired. 401 with the distinct code `TOKEN_EXPIRED` (PMS-769) so a
+    /// expired. 401 with the distinct code `TOKEN_EXPIRED` so a
     /// client can tell "renew your token" apart from "you sent no
     /// credential" without string-matching the message. Only the auth
     /// extractors raise it; every other 401 stays `Unauthorized`.
@@ -85,7 +85,7 @@ pub enum AppError {
     /// limiter (or lockout window) already computed, when there is one;
     /// handlers on a rate-limited surface render it through
     /// [`rate_limited_response`] so the client gets `Retry-After` rather than
-    /// the bare envelope (PMS-773).
+    /// the bare envelope.
     #[error("Rate limit exceeded. Please try again later.")]
     RateLimited { retry_after_seconds: Option<u64> },
 
@@ -114,7 +114,7 @@ pub enum AppError {
     File(String),
 
     /// Request body too large. 413 Payload Too Large; used by the
-    /// PMS-483 attachment upload surface to reject oversize blobs
+    /// Attachment upload surface to reject oversize blobs
     /// before they hit disk.
     #[error("Payload too large: {0}")]
     PayloadTooLarge(String),
@@ -164,7 +164,7 @@ impl AppError {
     }
 
     /// Create a rate-limit refusal. The only constructor of this variant
-    /// (PMS-1203): every call site names its wait through here rather than
+    ///: every call site names its wait through here rather than
     /// spelling `Self::RateLimited { .. }` itself, so `rg 'AppError::RateLimited'`
     /// finds nothing outside this file.
     pub fn rate_limited(retry_after_seconds: Option<u64>) -> Self {
@@ -188,7 +188,7 @@ impl AppError {
 
     /// Create a validation error for a single field.
     ///
-    /// # Message convention (PMS-1202/CF-3)
+    /// # Message convention
     ///
     /// `field` and `message` are served as separate keys in the structured
     /// field-error body (`{"field": ..., "message": ..., "code": ...}`), never
@@ -212,7 +212,7 @@ impl AppError {
     // 400 form.
     pub fn validation_field(field: impl Into<String>, message: impl Into<String>) -> Self {
         // The `Validation` Display prefixes "Validation failed: ", so this
-        // message must not repeat that phrase (PMS-298).
+        // message must not repeat that phrase.
         Self::Validation {
             message: "one or more fields are invalid".to_string(),
             errors: vec![FieldError::new(field, message, "invalid")],
@@ -221,7 +221,7 @@ impl AppError {
 
     /// Reject a query parameter, with the same message convention and the same
     /// `{"field", "message", "code"}` body as [`validation_field`], at 400
-    /// rather than 422 (PMS-1202).
+    /// rather than 422.
     ///
     /// [`validation_field`]: AppError::validation_field
     pub fn query_error(field: impl Into<String>, message: impl Into<String>) -> Self {
@@ -241,7 +241,7 @@ impl AppError {
     }
 
     /// A field with no value at all. Template for the [`validation_field`]
-    /// convention's "is required" shape (PMS-1202/CF-3).
+    /// convention's "is required" shape.
     ///
     /// [`validation_field`]: AppError::validation_field
     pub fn validation_required(field: impl Into<String>) -> Self {
@@ -249,7 +249,7 @@ impl AppError {
     }
 
     /// A field whose value must equal `expected`. Template for the
-    /// [`validation_field`] convention's "must be X" shape (PMS-1202/CF-3).
+    /// [`validation_field`] convention's "must be X" shape.
     ///
     /// [`validation_field`]: AppError::validation_field
     pub fn validation_must_be(field: impl Into<String>, expected: impl std::fmt::Display) -> Self {
@@ -327,7 +327,7 @@ impl AppError {
             Self::NotFound(_) => "NOT_FOUND",
             Self::Validation { .. } => "VALIDATION_ERROR",
             // The code these sites already answered with, so only the body gains
-            // `errors[]`; a new code would be a second contract change (PMS-1202).
+            // `errors[]`; a new code would be a second contract change.
             Self::QueryError { .. } => "BAD_REQUEST",
             Self::Conflict(_) => "CONFLICT",
             Self::BadRequest(_) => "BAD_REQUEST",
@@ -363,7 +363,8 @@ pub struct ErrorDetail {
     pub errors: Option<Vec<FieldError>>,
 }
 
-// SPEC-4.54: Database always renders the fixed generic message; errors[] only on Validation/QueryError.
+// SPEC-4.54: Database and Internal always render a fixed generic message;
+// errors[] only on Validation/QueryError.
 impl From<AppError> for ErrorResponse {
     fn from(error: AppError) -> Self {
         let errors = match &error {
@@ -375,9 +376,18 @@ impl From<AppError> for ErrorResponse {
 
         // The `AppError::Database` variant carries the raw sqlx cause on it so
         // panics and logs name what broke; the wire body stays generic so no
-        // constraint / table / column names leak.
+        // constraint / table / column names leak. `AppError::Internal` is the
+        // catch-all for "should not normally happen" and every call site
+        // (storage faults included) passes it a raw diagnostic string on the
+        // assumption that it never reaches an HTTP client; scrub it here the
+        // same way, logging the full text server-side first so the
+        // diagnostic is not lost, only kept off the wire.
         let message = match &error {
             AppError::Database(_) => "Database operation failed".to_string(),
+            AppError::Internal(msg) => {
+                tracing::error!(error = %msg, "internal error (scrubbed from response)");
+                "Internal error".to_string()
+            }
             _ => error.to_string(),
         };
 
@@ -407,7 +417,7 @@ mod server_impl {
     /// directive. `retry_after` is the wait in seconds the limiter (or
     /// lockout window) computed.
     ///
-    /// PMS-773: the single definition. It lives beside the envelope it emits
+    /// The single definition. It lives beside the envelope it emits
     /// so route files import it instead of hand-rolling a fourth variant of
     /// the same thirteen lines.
     // SPEC-4.1015: 429 with Retry-After, no-store and a flat {error, message, retry_after_seconds}
@@ -439,7 +449,7 @@ mod server_impl {
     // SPEC-4.55: every RateLimited value renders through rate_limited_response.
     impl IntoResponse for AppError {
         fn into_response(self) -> Response {
-            // PMS-1203: every `RateLimited` error renders through
+            // Every `RateLimited` error renders through
             // `rate_limited_response`, however it was constructed, so a
             // bypass that returns one straight out of an `AppResult` handler
             // (via `?`) still carries `retry_after_seconds`, the
@@ -466,7 +476,7 @@ mod server_impl {
     /// Map an extractor-rejection status to the canonical `{error:{code,message}}`
     /// envelope. The original rejection body (raw axum/serde plaintext) is
     /// discarded so internal serde detail, field names, and line/column offsets
-    /// never leak (PMS-298).
+    /// never leak.
     // SPEC-4.1017: fixed code and message for 400/415/413/411/422/405; other 4xx is BAD_REQUEST.
     fn envelope_for_rejection(status: StatusCode) -> ErrorResponse {
         let (code, message) = match status {
@@ -509,7 +519,7 @@ mod server_impl {
     /// arrive as `text/plain`) into the standard JSON error envelope so every
     /// 4xx the API surface emits shares the `{error:{code,message}}` shape and
     /// no raw "Failed to deserialize the JSON body..." plaintext is ever
-    /// returned to a client (PMS-298). Responses that are already JSON (every
+    /// returned to a client. Responses that are already JSON (every
     /// `AppError`, including structured validation errors) pass through
     /// untouched.
     // SPEC-4.56: rewrite a non-JSON 4xx into the canonical envelope; leave all else unchanged.
@@ -651,7 +661,7 @@ fn format_bound(value: &serde_json::Value) -> String {
 ///
 /// `validator` leaves `message` as `None` unless the field carries an explicit
 /// `message = "..."` attribute, which is why the raw conversion previously
-/// emitted an empty per-field `message` (PMS-298). When no explicit message is
+/// emitted an empty per-field `message`. When no explicit message is
 /// present we synthesise one from the failing constraint's code and params so
 /// the response states what was wrong and includes the constraint bound (e.g.
 /// the max length).
@@ -700,7 +710,7 @@ fn humanize_field_error(error: &validator::ValidationError) -> String {
 ///
 /// validator-crate keys schema rules under the `__all__` bucket; this lets the
 /// conversion re-key the error onto the named field so the client can render it
-/// inline (PMS-364). Returns `None` for ordinary single-field errors, which are
+/// inline. Returns `None` for ordinary single-field errors, which are
 /// already keyed on their field.
 fn cross_field_target(error: &validator::ValidationError) -> Option<String> {
     error
@@ -717,7 +727,7 @@ impl From<validator::ValidationErrors> for AppError {
         flatten_validation_errors(&errors, "", &mut field_errors);
 
         // The `Validation` Display already prefixes "Validation failed: ", so
-        // the message here must not repeat it (PMS-298: the old "Validation
+        // the message here must not repeat it (the old "Validation
         // failed" value produced "Validation failed: Validation failed").
         Self::Validation {
             message: "one or more fields are invalid".to_string(),
@@ -730,7 +740,7 @@ impl From<validator::ValidationErrors> for AppError {
 /// `FieldError`s. Nested struct/list errors produced by `#[validate(nested)]`
 /// land under `ValidationErrorsKind::Struct` / `::List`, which the old top-level
 /// `field_errors()` flatten silently dropped, so a 422 for a bad nested field
-/// (e.g. `address.country`) arrived with an empty `errors[]` (PMS-330). Each
+/// (e.g. `address.country`) arrived with an empty `errors[]`. Each
 /// child field path is prefixed with the dotted (and `[index]`-suffixed for
 /// list elements) path accumulated in `prefix` so clients can map the error to
 /// the offending input. `prefix` is "" at the root.
@@ -748,7 +758,7 @@ fn flatten_validation_errors(
                     // cannot bind to a form field. When the rule recorded a
                     // target field (see `validation::cross_field_error`),
                     // re-key the error onto that field so the form renders it
-                    // inline instead of as a generic banner (PMS-364).
+                    // inline instead of as a generic banner.
                     let target = cross_field_target(e).unwrap_or_else(|| field.to_string());
                     let path = join_field_path(prefix, &target);
                     out.push(FieldError::new(
@@ -823,7 +833,7 @@ mod tests {
         );
         assert_eq!(AppError::Payment("test".to_string()).status_code(), 402);
         assert_eq!(AppError::AccountDeleted.status_code(), 410);
-        // PMS-769: RFC 6750 puts an expired bearer at 401, not 403.
+        // RFC 6750 puts an expired bearer at 401, not 403.
         assert_eq!(AppError::TokenExpired.status_code(), 401);
     }
 
@@ -846,7 +856,7 @@ mod tests {
             "RATE_LIMITED"
         );
         assert_eq!(AppError::AccountDeleted.error_code(), "ACCOUNT_DELETED");
-        // PMS-769: the stable machine-readable code the SPA branches on.
+        // The stable machine-readable code the SPA branches on.
         assert_eq!(AppError::TokenExpired.error_code(), "TOKEN_EXPIRED");
         assert_eq!(
             AppError::TokenExpired.to_string(),
@@ -854,7 +864,7 @@ mod tests {
         );
     }
 
-    /// PMS-769: the RFC 6750 challenge is attached by the auth extractors'
+    /// The RFC 6750 challenge is attached by the auth extractors'
     /// `AuthRejection`, never by `AppError` itself. The webhook HMAC gates
     /// (`bunyip_webhook.rs`, `billing/webhook.rs`) and the portal password
     /// checks (`portal/service.rs`) return `AppError::Unauthorized` straight
@@ -875,7 +885,7 @@ mod tests {
         }
     }
 
-    /// PMS-773: the contract every rate-limited surface now shares. The body
+    /// The contract every rate-limited surface now shares. The body
     /// shape is pinned field by field because four call sites already ship it
     /// and a client parses `retry_after_seconds`.
     #[cfg(feature = "server")]
@@ -912,7 +922,7 @@ mod tests {
         assert_eq!(body["retry_after_seconds"], 37);
     }
 
-    /// PMS-1203: a bare `AppError::RateLimited` returned through `?` (no
+    /// A bare `AppError::RateLimited` returned through `?` (no
     /// explicit `rate_limited_response` call at the site) still renders the
     /// exact same shape, so a bypass site cannot ship a 429 missing
     /// `retry_after_seconds` or the `Retry-After` header ever again.
@@ -986,7 +996,7 @@ mod tests {
         match error {
             AppError::Validation { message, errors } => {
                 // No longer the literal "Validation failed": the Display impl
-                // prefixes that phrase, so storing it here doubled it (PMS-298).
+                // prefixes that phrase, so storing it here doubled it.
                 assert_eq!(message, "one or more fields are invalid");
                 assert_eq!(errors.len(), 1);
                 assert_eq!(errors[0].field, "username");
@@ -998,7 +1008,7 @@ mod tests {
 
     #[test]
     fn test_validation_message_not_doubled() {
-        // PMS-298: the top-level message must not read "Validation failed:
+        // The top-level message must not read "Validation failed:
         // Validation failed".
         let error = AppError::validation_field("username", "Username is required");
         assert_eq!(
@@ -1009,7 +1019,7 @@ mod tests {
 
     #[test]
     fn test_humanize_length_includes_bound() {
-        // PMS-298: a `length(max = 255)` failure with no explicit message must
+        // A `length(max = 255)` failure with no explicit message must
         // produce a non-empty, human-readable message that names the bound.
         let mut err = validator::ValidationError::new("length");
         err.add_param("max".into(), &255u64);
@@ -1029,7 +1039,7 @@ mod tests {
     #[test]
     fn test_validation_errors_conversion_populates_messages() {
         // Round-trip a real `validator` failure (length max on `name`) and
-        // confirm the per-field message is non-empty (PMS-298).
+        // confirm the per-field message is non-empty.
         use validator::Validate;
 
         #[derive(Validate)]
@@ -1064,7 +1074,7 @@ mod tests {
 
     #[test]
     fn test_cross_field_error_rekeyed_to_named_field() {
-        // PMS-364: a schema-level rule built via `cross_field_error` lands in
+        // A schema-level rule built via `cross_field_error` lands in
         // validator-crate's `__all__` bucket, but the conversion must re-key
         // it onto the named field so the client can render it inline.
         use validator::Validate;
@@ -1106,7 +1116,7 @@ mod tests {
     #[test]
     fn test_single_field_error_not_rekeyed() {
         // A plain single-field error has no target param and must keep its own
-        // field key (no regression on the phone-validator pattern, PMS-364).
+        // field key (no regression on the phone-validator pattern).
         use validator::Validate;
 
         #[derive(Validate)]
@@ -1132,7 +1142,7 @@ mod tests {
 
     #[test]
     fn test_nested_validation_errors_surface_with_dotted_path() {
-        // PMS-330: a `#[validate(nested)]` struct field lands under
+        // A `#[validate(nested)]` struct field lands under
         // `ValidationErrorsKind::Struct`, which the old top-level flatten
         // dropped (empty `errors[]`). The recursion must surface each offending
         // nested field with a dotted path, while a `#[validate(nested)]` list
@@ -1201,13 +1211,13 @@ mod tests {
         assert_eq!(format_bound(&value), "255");
     }
 
-    /// PMS-775: a 404 names the thing a user would recognise ("KB article"),
+    /// A 404 names the thing a user would recognise ("KB article"),
     /// never the type or table behind it. The identifier shapes are an
     /// interior capital after a lowercase letter and an underscore; a single
     /// capitalised word ("Ticket") and an uppercased acronym ("SLA policy")
     /// are the canonical human form and must pass.
     fn is_identifier_shaped(noun: &str) -> bool {
-        // PMS-1341: a brand spells itself lowercase-then-uppercase ("iCloud",
+        // A brand spells itself lowercase-then-uppercase ("iCloud",
         // "QuickBooks"), which is exactly the shape a camelCase identifier
         // has. Removed before the test rather than exempting the whole
         // message, so the heuristic still reads the rest of it.
@@ -1223,7 +1233,7 @@ mod tests {
                 .any(|(a, b)| a.is_lowercase() && b.is_uppercase())
     }
 
-    /// PMS-1195: the `not_found` template is `"{0} not found"`, so an
+    /// The `not_found` template is `"{0} not found"`, so an
     /// argument that already ends in those words renders doubled
     /// ("object not found not found"). Case-insensitive because the
     /// template lowercases nothing and a caller might title-case it.
@@ -1297,7 +1307,7 @@ mod tests {
             "On-call schedule",
             "API key",
             "Report {other}",
-            // PMS-1341: a brand's own spelling, which is not an identifier
+            // A brand's own spelling, which is not an identifier
             // however much it looks like one.
             "iCloud Contacts connection",
         ] {
@@ -1305,7 +1315,7 @@ mod tests {
         }
     }
 
-    /// PMS-775: the enforcement. Every literal handed to `AppError::NotFound`
+    /// The enforcement. Every literal handed to `AppError::NotFound`
     /// anywhere in the crate must be a human noun, so a new call site cannot
     /// reintroduce a type or table name in a user-facing 404. The second half
     /// bans a `Debug` placeholder, which quotes the interpolated value inside
@@ -1349,7 +1359,7 @@ mod tests {
         );
     }
 
-    /// PMS-1195: the enforcement for the doubled-suffix defect. The
+    /// The enforcement for the doubled-suffix defect. The
     /// `not_found` template appends " not found" itself, so a call site
     /// (whether it constructs `AppError::NotFound(...)` directly or goes
     /// through the `AppError::not_found(...)` helper) must never pass an
@@ -1529,7 +1539,7 @@ mod tests {
             .any(|c| first_word.contains(*c))
     }
 
-    /// PMS-1419: the message-convention enforcement the doc comment on
+    /// The message-convention enforcement the doc comment on
     /// `AppError::validation_field` describes but nothing checked. Every
     /// literal argument passed to `validation_field` or `validation_required`
     /// in shipping code (the test module is cut away, same as
@@ -1611,7 +1621,7 @@ mod tests {
         }
     }
 
-    /// PMS-771: the four variants whose Display template used to prepend or
+    /// The four variants whose Display template used to prepend or
     /// append copy of its own. They now render the call site's string verbatim,
     /// so the message can neither double itself ("... already exists already
     /// exists") nor contradict it, and no message carries a protocol prefix
@@ -1648,7 +1658,7 @@ mod tests {
         assert_eq!(AppError::Gone(String::new()).error_code(), "GONE");
     }
 
-    /// PMS-771: the rendered envelope must never repeat itself. Driven off the
+    /// The rendered envelope must never repeat itself. Driven off the
     /// real call-site strings of the sites the old templates completed.
     #[test]
     fn rendered_messages_never_double_a_phrase() {
@@ -1714,7 +1724,7 @@ mod tests {
         }
     }
 
-    /// PMS-771: the enforcement. Every literal handed to one of the four
+    /// The enforcement. Every literal handed to one of the four
     /// verbatim variants anywhere in the crate must read as a complete sentence
     /// on its own, because nothing completes it any more. An English fragment
     /// opener or a protocol prefix is copy written to sit inside a template
@@ -1752,14 +1762,14 @@ mod tests {
         }
         assert!(
             offenders.is_empty(),
-            "these variants render the call-site string verbatim (PMS-771), so each \
+            "these variants render the call-site string verbatim, so each \
              string must be a complete sentence and must not restate the code:\n{}",
             offenders.join("\n")
         );
     }
 
-    /// PMS-1419: a `BadRequest` message reaches the client verbatim (the
-    /// same PMS-771 contract `verbatim_variant_arguments_are_whole_sentences`
+    /// A `BadRequest` message reaches the client verbatim (the
+    /// same verbatim-variant contract `verbatim_variant_arguments_are_whole_sentences`
     /// enforces above), so an interpolated value in it must go through
     /// Display (`{}`), never Debug (`{:?}`, `{other:?}`, ...): Debug leaks
     /// Rust's own quoting and braces into a 400 body a caller has to parse.
@@ -1809,7 +1819,7 @@ mod tests {
         let error = AppError::NotFound("Ticket".to_string());
         assert_eq!(error.to_string(), "Ticket not found");
 
-        // PMS-771: the variant adds no copy; the call site's sentence is it.
+        // The variant adds no copy; the call site's sentence is it.
         let forbidden = AppError::Forbidden("You cannot access this resource".to_string());
         assert_eq!(forbidden.to_string(), "You cannot access this resource");
     }

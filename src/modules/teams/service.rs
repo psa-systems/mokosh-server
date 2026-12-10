@@ -1,11 +1,11 @@
-//! Teams service (PMS-791 / MAPPS-461).
+//! Teams service.
 //!
 //! Team CRUD + membership on top of the pre-existing `teams` and
 //! `team_members` tables (migration 003_auth.sql, unused until this
 //! ticket). Migrations 126 + 127 add the case-insensitive name uniqueness
 //! index and the `updated_at` column + trigger.
 //!
-//! Security-critical checks — every one has a named test in
+//! Security-critical checks - every one has a named test in
 //! `tests/suites/teams.rs`:
 //!
 //! - Cross-tenant `user_id` in `add_member` rejected (F1).
@@ -15,7 +15,7 @@
 //!   docs/mokosh-orgs/01-data-model.md.
 //! - `team_members.role = 'leader'` is a display / notification hint and
 //!   grants NO additional authorization (F4). Route-level authorization
-//!   is split per write (PMS-1162): team creation stays `RequireAdmin`;
+//!   is split per write: team creation stays `RequireAdmin`;
 //!   per-team edits widen to `RequireAuth` plus a `TeamManagementGuard`
 //!   that admits an admin or the team's recorded manager, and the leader
 //!   role is never a factor.
@@ -36,7 +36,7 @@ use crate::utils::pagination::PaginationParams;
 
 use super::models::*;
 
-/// `^#[0-9A-Fa-f]{6}$` — enforced at the service layer rather than as a
+/// `^#[0-9A-Fa-f]{6}$` - enforced at the service layer rather than as a
 /// `validator` regex derive so mokosh-types does not need a `regex`
 /// dependency (see security review F5).
 // SPEC-5.556: three distinct 422 messages on field `color`.
@@ -189,7 +189,7 @@ impl TeamsService {
             self.assert_name_unique(*tenant_id, new_name, Some(team_id))
                 .await?;
         } else if request.is_active == Some(true) {
-            // PMS-1659: reactivating an archived team without passing `name`
+            // Reactivating an archived team without passing `name`
             // in the same request skipped the uniqueness probe, so a
             // collision with an active team surfaced only as the database
             // unique-index error (a generic 500) rather than the 409
@@ -255,7 +255,7 @@ impl TeamsService {
             q = q.bind(n);
         }
         if let Some(ref d) = request.description {
-            // PMS-1659 F5: `Some(None)` binds NULL (clear); `Some(Some(s))`
+            // F5: `Some(None)` binds NULL (clear); `Some(Some(s))`
             // binds the value; absent is skipped entirely by the
             // is_some() check that builds the column list above.
             q = q.bind(d.as_ref());
@@ -437,7 +437,7 @@ impl TeamsService {
             .bind(pagination.offset() as i64);
         let rows = rows_q.fetch_all(&mut *tx).await?;
 
-        // MAPPS-877: one batched COUNT across the whole page's team ids so
+        // One batched COUNT across the whole page's team ids so
         // the SPA can render the "members" column without an N+1 fan-out
         // from the client. An empty page skips the query entirely; a team
         // with zero members gets `Some(0)` (never `None`) once this runs.
@@ -482,8 +482,8 @@ impl TeamsService {
         team_id: Uuid,
     ) -> AppResult<Vec<TeamMemberWithUser>> {
         // Ensure the team exists in this tenant before returning members;
-        // otherwise a caller could probe team_id -> member_count. PMS-692:
-        // this ran on `self.db.pool()` before, which fails closed under RLS
+        // otherwise a caller could probe team_id -> member_count. This
+        // ran on `self.db.pool()` before, which fails closed under RLS
         // (NOBYPASSRLS app pool, no GUC set) and turned every read into
         // NotFound; the precheck runs inside the tenant-scoped tx below now.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -567,7 +567,7 @@ impl TeamsService {
             .await?;
 
         // Team-in-tenant check surfaces a nicer 404 than the FK violation.
-        // PMS-692: precheck runs inside the tenant-scoped tx below so the
+        // The precheck runs inside the tenant-scoped tx below so the
         // NOBYPASSRLS app pool does not fail it closed to always-NotFound.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let team_exists: bool = sqlx::query_scalar(
@@ -581,7 +581,7 @@ impl TeamsService {
             return Err(AppError::NotFound("Team".to_string()));
         }
 
-        // PMS-1039: `joined_at` is not a column. `team_members` rows are
+        // `joined_at` is not a column. `team_members` rows are
         // written once when a member joins and afterwards only ever UPDATEd
         // to change `role`, so `created_at` already holds that fact and the
         // INSERT takes its default; every read aliases it back to the wire
@@ -707,9 +707,9 @@ impl TeamsService {
         .await?;
         tx.commit().await?;
 
-        // PMS-692: read-back opens its own tenant-scoped tx so the
-        // NOBYPASSRLS app pool does not fail-close this SELECT to zero
-        // rows against the row we just committed.
+        // Read-back opens its own tenant-scoped tx so the NOBYPASSRLS app
+        // pool does not fail-close this SELECT to zero rows against the
+        // row we just committed.
         let mut read_tx = self.db.begin_with_tenant(tenant_id).await?;
         let row: TeamMemberRow = sqlx::query_as(
             "SELECT tenant_id, team_id, user_id, role, created_at AS joined_at \
@@ -882,7 +882,7 @@ impl From<TeamRow> for Team {
             is_active: r.is_active,
             created_at: r.created_at,
             updated_at: r.updated_at,
-            // MAPPS-877: `list_teams` fills this in a second batched query;
+            // `list_teams` fills this in a second batched query;
             // single-team paths leave it `None` because the count is a
             // list-view concern.
             member_count: None,

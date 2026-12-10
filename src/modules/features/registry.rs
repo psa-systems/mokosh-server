@@ -1,7 +1,7 @@
-//! The feature-toggle registry (PMS-1414): one [`Feature`] variant per switch,
+//! The feature-toggle registry: one [`Feature`] variant per switch,
 //! one `feature_toggles` row per stored state.
 //!
-//! Ported from BUNYIP-840. The registry is the LIST of features and the table is
+//! Ported from Bunyip's feature-toggle shape. The registry is the LIST of features and the table is
 //! only a record of what somebody changed, which is what makes a missing row
 //! read as off and a new variant need no migration.
 //!
@@ -10,7 +10,7 @@
 //! Both answer "is this on", and they are not interchangeable, so the choice is
 //! worth stating rather than leaving to whoever adds the next switch.
 //!
-//! [`crate::config::flags`] (PMS-983) is for a switch whose value belongs to the
+//! [`crate::config::flags`] is for a switch whose value belongs to the
 //! DEPLOYMENT's configuration: it comes from the configuration provider, it can
 //! be set before the database exists, and changing it is a deploy. `ENCRYPTION_KEY`
 //! is not a flag, but `LOGIN_APPROVAL_ENABLED` is that shape: an operator decision
@@ -19,10 +19,10 @@
 //!
 //! A FEATURE here is for work in progress: merged, dark, and flipped on in
 //! staging by an admin without a deploy so it can be looked at. The point is to
-//! stop features living on branches, which is the cost BUNYIP-840 named.
+//! stop features living on branches, which is the cost the Bunyip port named.
 //!
-//! PMS-1414 deliberately does not move the two existing flags into this table.
-//! BUNYIP-840 made the same call about `tier_config.orgs_enabled`, and for the
+//! This table deliberately does not move the two existing flags into it.
+//! Bunyip made the same call about `tier_config.orgs_enabled`, and for the
 //! same reason: a port that also rewires live behaviour cannot be reverted by
 //! reverting it.
 //!
@@ -40,21 +40,21 @@ use std::collections::{BTreeMap, BTreeSet};
 // SPEC-15.2101: the registered switches
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Feature {
-    /// The integrations overview (MAPPS-971, server PMS-1310). Gates nothing
+    /// The integrations overview. Gates nothing
     /// yet: the page and its routes are live, and this entry exists so the
     /// registry ships exercised rather than empty.
     ///
-    /// Chosen as the first entry for the same reason BUNYIP-840 chose
+    /// Chosen as the first entry for the same reason Bunyip chose
     /// `tenant_hostnames`: it names real work, it is honest that it gates
     /// nothing today, and flipping it cannot break anything while that is true.
     IntegrationsOverview,
-    /// Asset search v2 (PMS-1486). Hides the `POST /api/v1/assets/search` +
+    /// Asset search v2. Hides the `POST /api/v1/assets/search` +
     /// `GET /api/v1/assets/search/facets` routes behind this switch while the
     /// SPA half (MAPPS-xxxx pill-based filter builder) is being built. Flipping
     /// it on makes the routes serve; flipping it off makes them 404. The
     /// existing `GET /api/v1/assets?q=` is unaffected either way.
     AssetsSearchV2,
-    /// Asset catalog + bulk order (PMS-1492). Hides every `/api/v1/asset-models`,
+    /// Asset catalog + bulk order. Hides every `/api/v1/asset-models`,
     /// `/api/v1/asset-templates` and `/api/v1/assets/bulk-create` route behind
     /// this switch so the Phase 3 SPA (`AssetBulkCreateModal`, `SignatureBanner`,
     /// `/settings/asset-catalog`) only writes against a server that has the
@@ -63,7 +63,7 @@ pub enum Feature {
     /// banner. The existing single-asset `POST /api/v1/assets` is unaffected
     /// either way.
     AssetsCatalog,
-    /// Delegated invoice issuer (MAPPS-1099 Phase 2). Gates the dispatch
+    /// Delegated invoice issuer. Gates the dispatch
     /// that reads a tenant's `integrations.enabled_capabilities` and picks
     /// an external invoice issuer (Xero or QuickBooks) when one is
     /// configured. Off: `create_invoice` runs the current local path for
@@ -76,7 +76,7 @@ pub enum Feature {
     /// the local path. The flag defaults OFF on every deployment so the
     /// Phase 2 merge is a no-op until operations flips it on in staging.
     DelegatedInvoiceIssuer,
-    /// Delegated BILLS (MAPPS-1155). Its own switch and not
+    /// Delegated BILLS. Its own switch and not
     /// [`Feature::DelegatedInvoiceIssuer`]'s, although both ride the same
     /// Xero and QuickBooks connection: that flag is named for, and
     /// documented as, the invoice issuer, and a second capability riding

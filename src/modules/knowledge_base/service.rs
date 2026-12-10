@@ -16,8 +16,8 @@ use crate::modules::notifications::NotificationsService;
 #[derive(Clone)]
 pub struct KbService {
     db: Database,
-    /// PMS-1129: where an @mention's notification goes. `None` in the older
-    /// test fixtures that build the service bare; a mention is then recorded
+    /// Where an @mention's notification goes. `None` in the older test
+    /// fixtures that build the service bare; a mention is then recorded
     /// and not delivered, which the log says.
     notifications: Option<NotificationsService>,
 }
@@ -31,7 +31,7 @@ impl KbService {
     }
 
     // SPEC-15.1146: the dispatcher used for mention notices
-    /// PMS-1129: thread the dispatcher in, the `TicketService` shape.
+    /// Thread the dispatcher in, matching the `TicketService` shape.
     pub fn with_notifications(mut self, notifications: NotificationsService) -> Self {
         self.notifications = Some(notifications);
         self
@@ -47,7 +47,7 @@ impl KbService {
     /// exists to express into an untyped tree, so the parent itself must be
     /// top-level, and an article that already has children cannot pick one
     /// up (otherwise an existing variant would become the parent of a
-    /// grand-variant). PMS-816.
+    /// grand-variant).
     async fn validate_parent_article(
         &self,
         tx: &mut sqlx::PgConnection,
@@ -140,7 +140,7 @@ impl KbService {
     // SPEC-15.1121
     /// Reject any `company_ids` entry that is not a company owned by this
     /// tenant, so a `client_specific` article cannot be scoped to another
-    /// tenant's company (PMS-341). No-op for an empty set.
+    /// tenant's company. No-op for an empty set.
     async fn validate_company_ids(&self, tenant_id: TenantId, ids: &[Uuid]) -> AppResult<()> {
         if ids.is_empty() {
             return Ok(());
@@ -162,7 +162,7 @@ impl KbService {
         Ok(())
     }
 
-    // PMS-81 categories -------------------------------------------------------
+    // Categories --------------------------------------------------------------
     // SPEC-15.1115, SPEC-15.1148
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_categories(
@@ -192,11 +192,10 @@ impl KbService {
     }
 
     // SPEC-15.1115
-    /// PMS-1082: the contact arm of `GET /kb/categories`. A category
-    /// carries no Company scope, so the rule is only that an
-    /// `internal` category stays with the staff; the articles under a
-    /// visible category are still filtered one by one by
-    /// [`Self::list_articles_for_contact`].
+    /// Contact arm of `GET /kb/categories`. A category carries no Company
+    /// scope, so the rule is only that an `internal` category stays with the
+    /// staff; the articles under a visible category are still filtered one
+    /// by one by [`Self::list_articles_for_contact`].
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_categories_for_contact(
         &self,
@@ -306,11 +305,10 @@ impl KbService {
         request: &UpsertKbCategoryRequest,
     ) -> AppResult<KbCategoryResponse> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // PMS-1664 finding: create rejects a duplicate slug with a
-        // named 409, but update used to let the DB unique index
-        // decide and the caller saw a generic 500. Probe here with
-        // the same shape, excluding the row being updated so a PUT
-        // that keeps its own slug still passes.
+        // Mirror the create path: probe for a slug clash here (excluding
+        // this row) so an update returns a named 409 rather than a bare 500
+        // from the DB unique index. A PUT that keeps its own slug still
+        // passes.
         let clash: bool = sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM kb_categories \
              WHERE tenant_id = $1 AND slug = $2 AND id <> $3)",
@@ -376,7 +374,7 @@ impl KbService {
         Ok(())
     }
 
-    // PMS-82 / PMS-83 articles + versions -------------------------------------
+    // Articles + versions -----------------------------------------------------
     // SPEC-15.1118
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_articles(
@@ -390,15 +388,14 @@ impl KbService {
     }
 
     // SPEC-15.1119
-    /// PMS-1082: the contact arm of `GET /kb/articles`. The same
-    /// builder as the staff list (so `category_id` and `q` behave the
-    /// same for a customer), with the portal visibility rule appended
-    /// as a fixed condition: `status = 'published'` AND (`public` OR
-    /// `client_specific` naming the caller's Company). The caller's
-    /// `status` and `visibility` filters are IGNORED here rather than
-    /// ANDed in, because a contact must not be able to ask for drafts
-    /// or internal articles and get an honest "none" back that a
-    /// second query could then widen; the scope is the session's, not
+    /// Contact arm of `GET /kb/articles`. The same builder as the staff list
+    /// (so `category_id` and `q` behave the same for a customer), with the
+    /// portal visibility rule appended as a fixed condition:
+    /// `status = 'published'` AND (`public` OR `client_specific` naming the
+    /// caller's Company). The caller's `status` and `visibility` filters are
+    /// IGNORED here rather than ANDed in, because a contact must not be able
+    /// to ask for drafts or internal articles and get an honest "none" back
+    /// that a second query could then widen; the scope is the session's, not
     /// the request's.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id, company_id = %company_id))]
     pub async fn list_articles_for_contact(
@@ -569,10 +566,9 @@ impl KbService {
         let template_variables: Vec<KbTemplateVariable> =
             request.template_variables.clone().unwrap_or_default();
         Self::validate_template_variables(&template_variables)?;
-        // PMS-1664 finding: a serialize failure here used to swap in
-        // an empty `[]` silently, dropping the author's declared
-        // variables. `KbTemplateVariable` serializes losslessly, so a
-        // failure is a type-system violation; propagate it as
+        // A serialize failure here must NOT silently swap in `[]` and drop
+        // the author's declared variables. `KbTemplateVariable` serializes
+        // losslessly, so a failure is a type-system violation; propagate as
         // Internal rather than render a partial article.
         let template_variables_json = serde_json::to_value(&template_variables)
             .map_err(|e| AppError::Internal(format!("kb template_variables serialize: {e}")))?;
@@ -580,7 +576,7 @@ impl KbService {
         // Resolve the company scope before any write. A
         // `client_specific` article requires a non-empty, tenant-owned
         // `company_ids`; for any other visibility the scope is ignored and
-        // stored empty so it cannot leak into the portal filter (PMS-341).
+        // stored empty so it cannot leak into the portal filter.
         let company_ids: Vec<Uuid> = if request.visibility == "client_specific" {
             let ids = request.company_ids.clone().unwrap_or_default();
             if ids.is_empty() {
@@ -683,8 +679,8 @@ impl KbService {
     // SPEC-15.1125, SPEC-15.1126
     /// Fetch an article, bumping `view_count` only when `bump_view` is
     /// true. Internal refetches after create/update pass `false` so the
-    /// write path does not inflate the counter (PMS-195: a single
-    /// create-then-return or update-then-return previously double-counted).
+    /// write path does not inflate the counter (a create-then-return or
+    /// update-then-return would otherwise double-count).
     async fn get_article_inner(
         &self,
         tenant_id: TenantId,
@@ -720,7 +716,7 @@ impl KbService {
     /// Increment `view_count` for a tenant-scoped article as its own
     /// transaction, independent of the read that triggered it. Kept
     /// separate so a failure here never aborts or hides behind the read's
-    /// transaction (PMS-1566).
+    /// transaction.
     async fn bump_view_count(&self, tenant_id: TenantId, id: Uuid) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         sqlx::query("UPDATE kb_articles SET view_count = view_count + 1 WHERE id = $1")
@@ -749,9 +745,8 @@ impl KbService {
         let (template_vars_touch, template_vars_json) = match &request.template_variables {
             Some(vars) => {
                 Self::validate_template_variables(vars)?;
-                // PMS-1664 finding: same serialize-failure fallback as
-                // the create path; propagate instead of silently
-                // dropping the caller's set.
+                // Same serialize-failure handling as the create path:
+                // propagate instead of silently dropping the caller's set.
                 let json = serde_json::to_value(vars).map_err(|e| {
                     AppError::Internal(format!("kb template_variables serialize: {e}"))
                 })?;
@@ -760,7 +755,7 @@ impl KbService {
             None => (false, serde_json::json!([])),
         };
 
-        // Resolve the company scope for the post-update state (PMS-341).
+        // Resolve the company scope for the post-update state.
         // The effective visibility is the requested one when present, else
         // the article's current value. When that is `client_specific` the
         // scope must end up non-empty and tenant-owned (taking the request
@@ -804,11 +799,10 @@ impl KbService {
             }
         };
         let before = Self::article_snapshot(&mut tx, tenant_id, id).await?;
-        // PMS-1664 finding: create rejects a duplicate slug with a
-        // named 409 (line 600 above); update deferred to the DB
-        // unique index and surfaced 500. Probe when the caller is
-        // actually changing the slug (request.slug = Some), excluding
-        // this row so an unchanged PUT still passes.
+        // Mirror the create path: probe for a slug clash when the caller
+        // is actually changing it (request.slug = Some) so update returns a
+        // named 409 instead of a bare 500 from the DB unique index. The row
+        // itself is excluded so an unchanged PUT still passes.
         if let Some(new_slug) = request.slug.as_deref() {
             let clash: bool = sqlx::query_scalar(
                 "SELECT EXISTS(SELECT 1 FROM kb_articles \
@@ -889,11 +883,11 @@ impl KbService {
             .await?;
         }
 
-        // PMS-922: the save supersedes this author's draft, so it goes. Only
-        // theirs: another editor's in-progress text is not resolved by someone
-        // else pressing Save. In the same transaction as the write it
-        // supersedes, so a failed commit cannot discard a draft whose article
-        // never changed.
+        // The save supersedes this author's draft, so it goes. Only theirs:
+        // another editor's in-progress text is not resolved by someone else
+        // pressing Save. In the same transaction as the write it supersedes,
+        // so a failed commit cannot discard a draft whose article never
+        // changed.
         sqlx::query(
             "DELETE FROM kb_article_drafts \
              WHERE tenant_id = $1 AND article_id = $2 AND user_id = $3",
@@ -904,9 +898,9 @@ impl KbService {
         .execute(&mut *tx)
         .await?;
 
-        // PMS-1126: the edit is audited like the create was, so the Audit
-        // Log page reads an article's history and a deleted article still
-        // has a trail.
+        // The edit is audited like the create was, so the Audit Log page
+        // reads an article's history and a deleted article still has a
+        // trail.
         let after = Self::article_snapshot(&mut tx, tenant_id, id).await?;
         audit_write(
             &mut *tx,
@@ -924,9 +918,9 @@ impl KbService {
         self.get_article_inner(tenant_id, id, false).await
     }
 
-    /// PMS-1126: the row as `audit_log` records it, before and after a
-    /// write. `None` when the row is not there, which the caller has already
-    /// turned into a 404 or is about to.
+    /// The row as `audit_log` records it, before and after a write. `None`
+    /// when the row is not there, which the caller has already turned into
+    /// a 404 or is about to.
     async fn article_snapshot(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -942,7 +936,7 @@ impl KbService {
     }
 
     // SPEC-15.1130
-    /// PMS-922: upsert the caller's draft for `article_id`.
+    /// Upsert the caller's draft for `article_id`.
     ///
     /// Writes NO `kb_article_versions` row, which is the entire point: autosave
     /// against `update_article` would append a revision per interval and bury
@@ -1045,8 +1039,7 @@ impl KbService {
     /// transaction. Shared by `update_article` (snapshot-on-edit) and
     /// `restore_article_version` (snapshot-on-restore) so the
     /// `MAX(version_number) + 1` numbering stays in one place. Answers the
-    /// row it wrote so a caller can hand it back without a second read
-    /// (PMS-1126).
+    /// row it wrote so a caller can hand it back without a second read.
     async fn snapshot_version(
         tx: &mut sqlx::PgConnection,
         article_id: Uuid,
@@ -1100,8 +1093,8 @@ impl KbService {
     /// and record the restore as a NEW monotonic version (so the history
     /// is append-only and the restore itself is auditable). Tenant-scoped:
     /// the article must belong to `tenant_id` and the version must belong
-    /// to that article. Answers the version it wrote (PMS-1126), which
-    /// names the version it brought back and carries the caller's note.
+    /// to that article. Answers the version it wrote, which names the
+    /// version it brought back and carries the caller's note.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn restore_article_version(
         &self,
@@ -1145,7 +1138,7 @@ impl KbService {
         .await?;
         // The restore lands as a fresh version so editing still snapshots
         // on top of it (monotonic numbering preserved), and says which
-        // version it brought back (PMS-1126).
+        // version it brought back.
         let written = Self::snapshot_version(
             &mut tx,
             article_id,
@@ -1368,11 +1361,11 @@ impl KbService {
         ctx: &AuditCtx,
     ) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // PMS-1126: the row as it was is the only trace a hard delete
-        // leaves (versions, drafts, attachments and votes cascade with it).
+        // The row as it was is the only trace a hard delete leaves
+        // (versions, drafts, attachments and votes cascade with it).
         let before = Self::article_snapshot(&mut tx, tenant_id, id).await?;
-        // PMS-1238: attachment rows cascade with the article; remove their
-        // blobs and ledger rows after the delete commits.
+        // Attachment rows cascade with the article; remove their blobs and
+        // ledger rows after the delete commits.
         let attachment_ids: Vec<Uuid> = sqlx::query_scalar(
             "SELECT id FROM kb_article_attachments WHERE tenant_id = $1 AND article_id = $2",
         )
@@ -1459,8 +1452,8 @@ impl KbService {
     }
 
     // SPEC-15.1136
-    /// PMS-1127: the tickets that reference `article_id` through either FK,
-    /// open first and then most recently touched first, paginated. An
+    /// Tickets that reference `article_id` through either FK, open first and
+    /// then most recently touched first, paginated. An
     /// article outside the caller's tenant answers 404 before any ticket is
     /// read, the same shape as the versions list. The status join is an
     /// inner join because `tickets.status_id` is `NOT NULL`; the priority is
@@ -1517,7 +1510,7 @@ impl KbService {
     }
 
     // ------------------------------------------------------------------
-    // PMS-1128: comments
+    // Comments
     // ------------------------------------------------------------------
 
     // SPEC-15.1140
@@ -1628,8 +1621,8 @@ impl KbService {
             }
         }
 
-        // PMS-1130: the shape is checked here and nothing else about the
-        // anchor is: resolving it is the client's job on render.
+        // The shape is checked here and nothing else about the anchor is:
+        // resolving it is the client's job on render.
         if let Some(anchor) = &request.anchor {
             super::anchor::validate(anchor)?;
         }
@@ -1719,8 +1712,8 @@ impl KbService {
     }
 
     // SPEC-15.1145
-    /// PMS-1129: write one `kb_comment_mentions` row per person the body
-    /// names and answer the people whose row THIS write inserted, minus the
+    /// Write one `kb_comment_mentions` row per person the body names and
+    /// answer the people whose row THIS write inserted, minus the
     /// actor. The primary key is the once-only guard: an edit that adds a
     /// handle inserts that one row, a re-save of the same text inserts none.
     /// The author naming themselves is recorded (the row is true) and left
@@ -1774,8 +1767,8 @@ impl KbService {
     }
 
     // SPEC-15.1146
-    /// PMS-1129: one `kb.comment.mention` dispatch per newly mentioned
-    /// person, after the comment has committed so a rolled-back comment
+    /// One `kb.comment.mention` dispatch per newly mentioned person, after
+    /// the comment has committed so a rolled-back comment
     /// queues nothing. A dispatch that fails is logged and does not fail
     /// the request: the comment is written, and the row without
     /// `notified_at` says who was not told.
@@ -2171,15 +2164,15 @@ impl KbService {
     }
 
     // SPEC-15.1119
-    /// Portal feed for a specific customer contact (PMS-84 / PMS-32).
+    /// Portal feed for a specific customer contact.
     ///
     /// The contact-facing visibility rule with no other filter: a
     /// `client_specific` article is only returned when the caller's
     /// `company_id` is listed in its `company_ids`, a `public` one is
-    /// always included, and only `published` rows qualify. Since
-    /// PMS-1082 this is [`Self::list_articles_for_contact`] with an
-    /// empty filter, which is what the dual-plane route serves; the
-    /// `company_id` comes from the contact session, never the request.
+    /// always included, and only `published` rows qualify. This is
+    /// [`Self::list_articles_for_contact`] with an empty filter, which
+    /// is what the dual-plane route serves; the `company_id` comes from
+    /// the contact session, never the request.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id, company_id = %company_id))]
     pub async fn list_portal_articles_for_company(
         &self,
@@ -2197,11 +2190,11 @@ impl KbService {
     }
 
     // SPEC-15.1137
-    /// PMS-485: list KB articles ordered by how many tickets cite them
-    /// as `source_kb_article_id`, restricted to the tenant + a recency
-    /// window (`since`). The partial index added in PMS-452 migration
-    /// 068 (`(tenant_id, source_kb_article_id) WHERE
-    /// source_kb_article_id IS NOT NULL`) keeps the predicate selective.
+    /// List KB articles ordered by how many tickets cite them as
+    /// `source_kb_article_id`, restricted to the tenant + a recency window
+    /// (`since`). A partial index on
+    /// `(tenant_id, source_kb_article_id) WHERE source_kb_article_id IS NOT NULL`
+    /// (migration 068) keeps the predicate selective.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id, limit, since = ?since))]
     pub async fn list_top_ticket_driving_articles(
         &self,
@@ -2237,9 +2230,9 @@ impl KbService {
     }
 }
 
-/// PMS-1082: who is reading the article list. A staff reader sees the
-/// tenant's whole catalogue subject to the request's filters; a contact
-/// sees the published, Company-visible slice regardless of them.
+/// Who is reading the article list. A staff reader sees the tenant's
+/// whole catalogue subject to the request's filters; a contact sees the
+/// published, Company-visible slice regardless of them.
 #[derive(Debug, Clone, Copy)]
 enum KbReadScope {
     Staff,
@@ -2271,14 +2264,14 @@ impl From<CatRow> for KbCategoryResponse {
     }
 }
 
-/// PMS-1126: a staff user's display name as the KB shows it, from the
-/// `users` row aliased `u`; NULL when the join found no row or the name
-/// is blank, which the Rust side prints as "Unknown".
+/// A staff user's display name as the KB shows it, from the `users` row
+/// aliased `u`; NULL when the join found no row or the name is blank,
+/// which the Rust side prints as "Unknown".
 const USER_NAME_SQL: &str = "NULLIF(TRIM(u.first_name || ' ' || u.last_name), '')";
 
 // SPEC-15.1126: author/editor/version provenance resolved in one select
-/// PMS-1126: the one column list every `ArticleRow` read shares, with the
-/// provenance the page prints resolved beside the row: the author's name,
+/// The one column list every `ArticleRow` read shares, with the provenance
+/// the page prints resolved beside the row: the author's name,
 /// the last editor (the row's `updated_by_id`, else the latest version's
 /// `edited_by_id` for a row from before migration 200) and their name,
 /// and the current version number. A lateral join rather than three
@@ -2289,7 +2282,7 @@ const USER_NAME_SQL: &str = "NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''
 const ARTICLE_SELECT: &str = r#"SELECT kb_articles.id, title, slug, content, summary, category_id, visibility, status,
               author_id, view_count, helpful_count, not_helpful_count,
               published_at, tags, company_ids, template_variables,
-              -- PMS-1481: resolved company labels for the Access column.
+              -- Resolved company labels for the Access column.
               -- Tenant-scoped join; a stale id is skipped so the array
               -- never carries a NULL that would surprise the SPA.
               COALESCE((SELECT array_agg(c.name ORDER BY c.name)
@@ -2343,8 +2336,8 @@ struct ArticleRow {
     updated_at: chrono::DateTime<chrono::Utc>,
 }
 
-/// PMS-1477: the author id and (when the article has one) the last-editor
-/// id, for every row in `rows` that came back with no resolvable name.
+/// The author id and (when the article has one) the last-editor id, for
+/// every row in `rows` that came back with no resolvable name.
 fn unresolved_article_person_ids(rows: &[ArticleRow]) -> Vec<Uuid> {
     rows.iter()
         .flat_map(|r| {
@@ -2386,11 +2379,10 @@ impl From<ArticleRow> for KbArticleResponse {
             // service always writes a non-null array, so a NULL means
             // "none declared".
             //
-            // PMS-1664 finding: a non-null-but-corrupt stored value used
-            // to read as the empty vec silently, dropping the author's
-            // declared variables from the response. Keep the fallback
-            // (From impl cannot propagate) and WARN with article id +
-            // decode error.
+            // Guard against a non-null-but-corrupt stored value that would
+            // read as the empty vec silently and drop the author's declared
+            // variables from the response: keep the fallback (From impl
+            // cannot propagate) and WARN with article id + decode error.
             template_variables: r
                 .template_variables
                 .map(
@@ -2413,7 +2405,7 @@ impl From<ArticleRow> for KbArticleResponse {
     }
 }
 
-/// PMS-1126: what a version row records about itself beyond its text.
+/// What a version row records about itself beyond its text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ChangeKind {
     Edit,
@@ -2429,10 +2421,9 @@ impl ChangeKind {
     }
 }
 
-/// PMS-1126: the provenance a snapshot is written with. `create` is not a
-/// variant here because the creation snapshot is seeded inline by
-/// `create_article` with the article's own INSERT, never through
-/// `snapshot_version`.
+/// The provenance a snapshot is written with. `create` is not a variant
+/// here because the creation snapshot is seeded inline by `create_article`
+/// with the article's own INSERT, never through `snapshot_version`.
 struct VersionProvenance<'a> {
     kind: ChangeKind,
     change_note: Option<&'a str>,
@@ -2464,9 +2455,9 @@ impl<'a> VersionProvenance<'a> {
     }
 }
 
-/// PMS-1128: the one column list every comment read shares, names beside
-/// the row. The author's name is the row's, never an id; a deleted
-/// comment's body is dropped here so no caller can forget to.
+/// The one column list every comment read shares, names beside the row.
+/// The author's name is the row's, never an id; a deleted comment's body
+/// is dropped here so no caller can forget to.
 const COMMENT_SELECT: &str = r#"SELECT c.id, c.article_id, c.parent_id, c.author_id,
               NULLIF(TRIM(a.first_name || ' ' || a.last_name), '') AS author_name,
               a.avatar_url AS author_avatar_url,
@@ -2498,8 +2489,8 @@ struct CommentRow {
     deleted: bool,
 }
 
-/// PMS-1477: the author id, and (when the comment has one) the resolver id,
-/// for every row in `rows` that came back with no resolvable name.
+/// The author id, and (when the comment has one) the resolver id, for
+/// every row in `rows` that came back with no resolvable name.
 fn unresolved_comment_person_ids(rows: &[CommentRow]) -> Vec<Uuid> {
     rows.iter()
         .flat_map(|r| {
@@ -2578,8 +2569,8 @@ struct VersionRow {
 }
 
 // SPEC-15.1126
-/// PMS-1126: what the page prints for a user whose row is gone. Never an
-/// id: the reader cannot do anything with one.
+/// What the page prints for a user whose row is gone. Never an id: the
+/// reader cannot do anything with one.
 fn unknown_user() -> String {
     "Unknown".to_string()
 }
@@ -2603,7 +2594,7 @@ impl From<VersionRow> for KbArticleVersionResponse {
 }
 
 // ============================================================================
-// PMS-732: MEASURED DURATION FOR AN ARTICLE
+// Measured duration for an article
 // ============================================================================
 
 /// What the tracked time says a request documented by this article actually
@@ -2657,10 +2648,10 @@ impl KbService {
             from.unwrap_or_else(|| today - chrono::Duration::days(ARTICLE_DURATION_WINDOW_DAYS)),
             to.unwrap_or(today),
         );
-        // PMS-1664 finding: an inverted range used to be accepted and
-        // return null figures silently. A caller typing "2026-10-01"
-        // for `from` and "2026-09-01" for `to` learns the mistake only
-        // by reading an empty response. Refuse with 422 at the entry.
+        // An inverted range must not be accepted silently. A caller typing
+        // "2026-10-01" for `from` and "2026-09-01" for `to` would learn
+        // the mistake only by reading an empty response; refuse with 422
+        // at the entry.
         if from > to {
             return Err(AppError::validation_field(
                 "to",

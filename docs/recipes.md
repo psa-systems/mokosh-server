@@ -57,6 +57,7 @@ just check-config-doc-paths # fail if a docs/ path in .env.example, compose.dev.
 just check-config-docs      # fail if docs/configuration.md disagrees with the registry's since/required facts
 just check-doc-links        # fail if a relative Markdown link does not resolve to an existing path
 just check-claude-md        # fail if CLAUDE.md passes 20,000 bytes, a prose line passes 400 chars, or a docs/ link or anchor breaks
+just check-develop-model    # fail if the CI trigger shape, PR/push split, or image-publisher mode table drifts from SPEC-10.49
 
 # CI history (not part of `just check`: needs the network)
 just ci-log [args]          # print a Forgejo Actions job's log (--list, --workflow, --sha, --run)
@@ -93,6 +94,11 @@ just migrate-create <name>  # create a new migration file
 # Release
 just create-release <bump>  # bump version (major|minor|hotfix), push release branch, print PR link [from common]
 just config-release-notes <version> [--ref main] # the configuration-changes block for that release's notes, linking its changelog entry
+
+# Sweep (aggregate PRs)
+just psa-sweep-start         # create or resume today's aggregate/psa-sweep-YYYYMMDD branch off origin/develop
+just psa-sweep-merge PR      # merge a bundled PR's head branch into the current aggregate branch
+just psa-sweep-finish BUNDLED SKIPPED="" # run the per-repo gate, push the aggregate branch, and open the aggregate PR
 ```
 
 `ensure-env` is the one `[private]` recipe: it generates `.env` on first run and is a dependency of the recipes that need it, so it never has to be run by hand.

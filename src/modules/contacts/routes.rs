@@ -37,13 +37,13 @@ use crate::utils::pagination::{PaginatedResponse, PaginationParams};
 #[derive(Clone)]
 pub struct ContactRouterState {
     pub contact_service: Arc<ContactService>,
-    /// PMS-929 (prompt 012): the nested Company-scoped portal-role
+    /// The nested Company-scoped portal-role
     /// endpoints under `/api/v1/contacts/companies/{company_id}/portal-roles`
     /// delegate straight into `PortalRoleService`, so the state holds a
     /// handle to it. Shared with the top-level `/api/v1/portal-roles`
     /// mount (same underlying service, one pool).
     pub portal_role_service: Arc<PortalRoleService>,
-    /// PMS-805. `None` only when the probe's HTTP client could not be built,
+    /// Website-probe client handle. `None` only when the probe's HTTP client could not be built,
     /// which is logged at `error` here and surfaces as a 500 on the endpoint
     /// rather than as a site that silently reports itself unreachable.
     pub website_probe: Option<Arc<WebsiteProbeService>>,
@@ -52,7 +52,7 @@ pub struct ContactRouterState {
 
 /// Create the contact management router
 ///
-/// PMS-929 (prompt 012): also accepts a `PortalRoleService` so the
+/// Also accepts a `PortalRoleService` so the
 /// nested Company-scoped role endpoints under
 /// `/api/v1/contacts/companies/{company_id}/portal-roles` delegate into
 /// the same service that backs the top-level `/api/v1/portal-roles`
@@ -82,7 +82,7 @@ pub fn contact_routes(
         // Companies
         .route("/companies", get(list_companies))
         .route("/companies", post(create_company))
-        // PMS-805: static segment, so it resolves ahead of the
+        // Static segment, so it resolves ahead of the
         // `{company_id}` routes below (same shape as
         // `/contacts/field-values`).
         // SPEC-15.9: static segments must resolve ahead of the id routes
@@ -90,7 +90,7 @@ pub fn contact_routes(
         .route("/companies/{company_id}", get(get_company))
         .route("/companies/{company_id}", put(update_company))
         .route("/companies/{company_id}", delete(delete_company))
-        // PMS-926: what a delete would do, without doing it.
+        // What a delete would do, without doing it.
         .route(
             "/companies/{company_id}/deletion-preview",
             get(company_deletion_preview),
@@ -100,7 +100,7 @@ pub fn contact_routes(
             get(get_company_contacts),
         )
         .route("/companies/{company_id}/sites", get(get_company_sites))
-        // PMS-929 (prompt 012): Company-scoped portal-role CRUD. The
+        // Company-scoped portal-role CRUD. The
         // Company detail page hits these for the "Roles this Company
         // owns" section; the picker on ContactPortalCard hits GET for
         // the tenant-wide-plus-scoped union view.
@@ -117,7 +117,7 @@ pub fn contact_routes(
         // Contacts
         .route("/contacts", get(list_contacts))
         .route("/contacts", post(create_contact))
-        // PMS-583: distinct title/department values for the free-text
+        // Distinct title/department values for the free-text
         // autocomplete. Static segment, so it resolves ahead of the
         // `{contact_id}` route below.
         // SPEC-15.9: static segment ahead of /contacts/{contact_id}
@@ -149,7 +149,7 @@ pub fn contact_routes(
             "/contacts/{contact_id}/portal-roles",
             get(get_contact_portal_role_ids).put(replace_contact_portal_role_ids),
         )
-        // PMS-1187: what this contact has asked for, and how staff answer it.
+        // What this contact has asked for, and how staff answer it.
         .route(
             "/contacts/{contact_id}/access-requests",
             get(list_access_requests),
@@ -158,7 +158,7 @@ pub fn contact_routes(
             "/contacts/access-requests/{request_id}/resolve",
             post(resolve_access_request),
         )
-        // Company industries lookup (PMS-601). Reads are open to any authed
+        // Company industries lookup. Reads are open to any authed
         // user (the company form's combobox needs them); writes are admin-only.
         .route(
             "/company-industries",
@@ -284,7 +284,7 @@ async fn update_company(
     Ok(Json(company.into()))
 }
 
-/// PMS-926: what deleting this company would do, and what stops it.
+/// What deleting this company would do, and what stops it.
 ///
 /// `RequireAuth`, not the authority a delete needs: this is a read, and the
 /// counts it reports are already visible on the company page. Gating it harder
@@ -360,7 +360,7 @@ async fn get_company_sites(
     )))
 }
 
-/// PMS-805: `GET /companies/website-probe?url=<value>`.
+/// `GET /companies/website-probe?url=<value>`.
 #[derive(Debug, Deserialize)]
 pub struct WebsiteProbeQuery {
     pub url: String,
@@ -427,7 +427,7 @@ async fn list_contacts(
     Ok(Json(response))
 }
 
-/// PMS-583: distinct existing values of a free-text contact field (title /
+/// Distinct existing values of a free-text contact field (title /
 /// department) for this tenant, for the contact form's autocomplete. Returns
 /// a plain string list ranked by frequency, capped server-side.
 async fn list_contact_field_values(
@@ -569,7 +569,7 @@ async fn delete_site(
 }
 
 // ============================================================================
-// COMPANY-INDUSTRY LOOKUP HANDLERS (PMS-601)
+// COMPANY-INDUSTRY LOOKUP HANDLERS
 // ============================================================================
 
 // SPEC-15.8, SPEC-15.13: open to any staff caller; sort is 422
@@ -647,7 +647,7 @@ async fn list_portal_roles(
     _manager: crate::modules::auth::RequireManager,
     RequireAuth(user): RequireAuth,
 ) -> AppResult<Json<Vec<PortalRoleSummary>>> {
-    // PMS-929 (prompt 012): this endpoint stays tenant-wide-only. The
+    // This endpoint stays tenant-wide-only. The
     // Company-detail-page union lives under the nested
     // `/companies/{company_id}/portal-roles` GET below.
     let roles = state
@@ -720,7 +720,7 @@ async fn replace_contact_portal_role_ids(
     Ok(axum::http::StatusCode::NO_CONTENT)
 }
 
-/// PMS-1187: the access requests this contact has made.
+/// The access requests this contact has made.
 ///
 /// Any authenticated staff member may read them; granting is the manager gate
 /// below. A technician looking at a contact should be able to see that the
@@ -738,7 +738,7 @@ async fn list_access_requests(
     Ok(Json(rows))
 }
 
-/// PMS-1187: answer one request, granting the area's role or declining it.
+/// Answer one request, granting the area's role or declining it.
 ///
 /// `RequireManager`, the same gate as assigning roles by hand, because that is
 /// what granting does.
@@ -774,7 +774,7 @@ async fn revoke_portal_access(
 }
 
 // ============================================================================
-// PMS-929 (prompt 012): NESTED COMPANY-SCOPED PORTAL-ROLE HANDLERS
+// NESTED COMPANY-SCOPED PORTAL-ROLE HANDLERS
 // ============================================================================
 //
 // These live under `/api/v1/contacts/companies/{company_id}/portal-roles`.

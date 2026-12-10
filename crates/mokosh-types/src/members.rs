@@ -1,11 +1,11 @@
-//! Unified members list (MAPPS-877 phase 1).
+//! Unified members list.
 //!
 //! `GET /api/v1/members` returns the merged list of native `users` + cross-
 //! account grantees in one envelope so a UI can render "who has access to
 //! this workspace" without reconciling two paginated feeds client-side.
 //!
 //! A placed grantee appears here twice-under-one-row: it is a native `users`
-//! row (JIT-provisioned on first sign-in per BUNYIP-674) AND it has a live
+//! row (JIT-provisioned on first sign-in) AND it has a live
 //! `mokosh_bunyip_grants` row naming it as grantee. The server collapses
 //! that pair into one `MemberRow::User` with `placed_by_grant_id = Some(_)`,
 //! so the SPA renders "Guest" beside the name without a second lookup.
@@ -41,10 +41,11 @@ pub enum MemberRow {
         /// Teams this user belongs to. Batched server-side.
         team_memberships: Vec<TeamChip>,
         /// `Some(grant_id)` when this users row was placed by a grant
-        /// (BUNYIP-674 option B). The row is a native user AND has a
-        /// grant; the SPA renders "Guest" beside the name. `role` is
-        /// still the user's own `users.role` (what `?role=` filters on); only
-        /// an `UnplacedGuest` takes its role from the grant.
+        /// (grantee got JIT-placed into `users` on first sign-in; the row
+        /// is a native user AND has a grant). The SPA renders "Guest" beside
+        /// the name. `role` is still the user's own `users.role` (what
+        /// `?role=` filters on); only an `UnplacedGuest` takes its role
+        /// from the grant.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         placed_by_grant_id: Option<String>,
     },

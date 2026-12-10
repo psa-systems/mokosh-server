@@ -1,4 +1,4 @@
-//! Invisible-character normalization for user-supplied text (PMS-924).
+//! Invisible-character normalization for user-supplied text.
 //!
 //! Lives in `mokosh-types` so the server, the shared DTO validators, and the
 //! `mokosh-apps` WASM client all reach one definition instead of three copies.
@@ -135,7 +135,7 @@ mod tests {
 
     #[test]
     fn format_characters_are_removed() {
-        // One case per character the PMS-924 acceptance criteria enumerate.
+        // One case per character the acceptance criteria enumerate.
         for (input, expected) in [
             ("Acme\u{200B}", "Acme"),   // zero width space
             ("Ac\u{200B}me", "Acme"),   // interior, too
@@ -219,7 +219,7 @@ mod tests {
 
     #[test]
     fn the_reported_phone_number_survives_its_trailing_zero_width_space() {
-        // MAPPS-581: this is the value that was rejected with no explanation.
+        // This is the value that was rejected with no explanation.
         assert_eq!(sanitize_invisible("919-397-4144\u{200B}"), "919-397-4144");
     }
 

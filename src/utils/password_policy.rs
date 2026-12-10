@@ -1,4 +1,4 @@
-//! PMS-729 phase 2 H5: password-strength policy.
+//! Password-strength policy.
 //!
 //! Shared validator so the portal + agent surfaces can enforce the same
 //! rules. Portal calls it at every write site (setup, reset, change);

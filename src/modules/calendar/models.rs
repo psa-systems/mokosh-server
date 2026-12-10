@@ -135,7 +135,7 @@ pub struct AppointmentFilter {
     /// list's team_id filter shape. Cross-tenant team_id would still
     /// pass RLS at the appointments table (both live in the same
     /// tenant); the calendar service does not enforce a membership
-    /// check on the caller side — teams are a routing concept, not
+    /// check on the caller side - teams are a routing concept, not
     /// an isolation boundary (docs/mokosh-orgs/00-blueprint.md §5).
     pub team_id: Option<Uuid>,
     /// PMS-791 phase 4: `true` restricts the list to appointments

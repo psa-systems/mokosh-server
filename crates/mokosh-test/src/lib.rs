@@ -217,6 +217,25 @@ impl TestDatabase {
             self.name, self.name
         );
     }
+
+    /// Emit a one-line pool-exhaustion diagnostic. Call from a test body
+    /// that hit `sqlx::Error::PoolTimedOut` so the log carries the pool
+    /// fill, admin-backend count, and nextest worker tag at the moment of
+    /// the failure. Takes `&self` rather than `&PgPool` so it can also hit
+    /// `pg_stat_activity` with the maintenance URL the pool was built from.
+    pub async fn pool_diag(&self, context: &str) {
+        let pool = &self.pool;
+        let backends = count_mokosh_backends(&self.admin_url).await;
+        eprintln!(
+            "MOKOSH_TEST_POOL_DIAG {context} db={} size={}/{} idle={} worker={} backends_by_db={:?}",
+            self.name,
+            pool.size(),
+            TEST_POOL_MAX_CONNECTIONS,
+            pool.num_idle(),
+            nextest_worker_tag(),
+            backends,
+        );
+    }
 }
 
 // SPEC-2.279
@@ -287,9 +306,29 @@ pub async fn acquire(test_path: &str) -> TestDatabase {
     // peak maintenance-backend count at 1 per test process.
     admin.close().await.ok();
 
+    let pool_name = name.clone();
     let pool = PgPoolOptions::new()
         .max_connections(TEST_POOL_MAX_CONNECTIONS)
         .acquire_timeout(CONNECT_TIMEOUT)
+        // Diagnostic hook for pool-exhaustion flake investigation. Fires
+        // every time sqlx opens a new backend into the test pool; the log
+        // line captures (pool fill, worker id, test db). Enabled when
+        // MOKOSH_TEST_POOL_DIAG=1 to keep the normal suite quiet.
+        .after_connect(move |_conn, meta| {
+            let db = pool_name.clone();
+            Box::pin(async move {
+                if pool_diag_enabled() {
+                    eprintln!(
+                        "MOKOSH_TEST_POOL_DIAG after_connect db={} conn_age_ms={} idle_since_ms={:?} worker={}",
+                        db,
+                        meta.age.as_millis(),
+                        meta.idle_for.as_millis(),
+                        nextest_worker_tag(),
+                    );
+                }
+                Ok(())
+            })
+        })
         .connect_with(connect_options(&base, &name))
         .await
         .unwrap_or_else(|e| panic!("connect to test database {name}: {e}"));
@@ -299,6 +338,51 @@ pub async fn acquire(test_path: &str) -> TestDatabase {
         admin_url,
         pool,
     }
+}
+
+/// Whether to emit the pool-exhaustion diagnostic. Opt-in via
+/// `MOKOSH_TEST_POOL_DIAG=1` so the normal suite log stays quiet.
+fn pool_diag_enabled() -> bool {
+    matches!(
+        std::env::var("MOKOSH_TEST_POOL_DIAG").as_deref(),
+        Ok("1") | Ok("true") | Ok("yes")
+    )
+}
+
+/// A short tag identifying the nextest worker process that owns this test,
+/// for correlating pool-timeout failures across shards. nextest exports
+/// these env vars on each test process; outside nextest the fields fall
+/// back to the pid so the log line stays interpretable.
+fn nextest_worker_tag() -> String {
+    let pid = std::process::id();
+    let run_id = std::env::var("NEXTEST_RUN_ID").unwrap_or_default();
+    let test_group = std::env::var("NEXTEST_TEST_GROUP").unwrap_or_default();
+    match (run_id.is_empty(), test_group.is_empty()) {
+        (true, true) => format!("pid={pid}"),
+        (true, false) => format!("pid={pid},group={test_group}"),
+        (false, true) => format!("pid={pid},run={run_id}"),
+        (false, false) => format!("pid={pid},run={run_id},group={test_group}"),
+    }
+}
+
+/// Count mokosh-test backends currently connected to Postgres, split by
+/// their `datname`. Used by `TestDatabase::pool_diag` on a failure path.
+async fn count_mokosh_backends(admin_url: &str) -> Vec<(String, i64)> {
+    let Ok(mut conn) = PgConnection::connect(admin_url).await else {
+        return Vec::new();
+    };
+    let rows: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT datname, count(*) FROM pg_stat_activity \
+         WHERE datname LIKE 'mokosh\\_t\\_%' ESCAPE '\\' \
+            OR datname LIKE 'mokosh\\_tpl\\_%' ESCAPE '\\' \
+            OR datname = 'postgres' \
+         GROUP BY datname ORDER BY datname",
+    )
+    .fetch_all(&mut conn)
+    .await
+    .unwrap_or_default();
+    let _ = conn.close().await;
+    rows
 }
 
 /// Build the template if it is not there, under an advisory lock so only one

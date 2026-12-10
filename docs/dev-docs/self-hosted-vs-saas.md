@@ -19,11 +19,11 @@ on a typo would silently stop a self-hosted deployment's password-reset mail,
 which reaches the operator as a broken product with nothing in the log.
 Falling back to `self-hosted` costs a SaaS instance a redundant email at worst.
 An unrecognised value logs at `warn` there; an empty value is treated as unset,
-because a forwarded-but-unset compose key arrives as `""` (PMS-836). Provider
+because a forwarded-but-unset compose key arrives as `""`. Provider
 selection reads the same variable and refuses an unrecognised value outright -
-see [Default providers](#default-providers-pms-1011) below.
+see [Default providers](#default-providers) below.
 
-## Default providers (PMS-1011)
+## Default providers
 
 The mode is also the **hosting profile**: it supplies the default provider for
 each capability, and the table is data in `src/utils/deployment.rs`
@@ -48,11 +48,10 @@ object store" means concretely;
 Two rows differ from `self-hosted`, and both reflect what the deployed SaaS
 instance actually runs today: authentication mounts bunyip alongside the legacy
 local path (`create_api_router` already does this when the mode is `saas`,
-until PMS-981 deprecates local), and email uses `smtp` because the deployment
+until local is deprecated), and email uses `smtp` because the deployment
 sets `SMTP_HOST` explicitly (nc-01: `mail.psa.systems`), so
-`MailerConfig::from_env` selects `SmtpMailer` on every real boot. PMS-1018 is
-the change that read the deployment's configuration and moved the email row
-onto the confirmed value.
+`MailerConfig::from_env` selects `SmtpMailer` on every real boot. An audit of
+the deployment's configuration moved the email row onto that confirmed value.
 
 Secrets, storage and configuration still match `self-hosted` because the SaaS
 deployment sets none of `SECRET_BACKEND`, `STORAGE_PROVIDER` and no
@@ -92,13 +91,13 @@ Two readers of one variable, with two different failure modes:
 `DeploymentMode`: `main` resolves the profile once and passes each module the
 provider NAME it defaults to, via `DeploymentMode::default_provider_for`, so
 `SecretsConfig::resolve` and `StorageProviderKind::resolve` take a `&str`. That
-keeps PMS-904's
+keeps the
 `only_the_auth_service_and_the_startup_wiring_know_the_deployment_mode` guard a
 plain source scan for the type name, with no exception list to maintain, and it
 is the better layering regardless: `secrets` and `storage` care which provider
 they got, not which deployment shape chose it.
 
-## The condition is a conjunction (PMS-905)
+## The condition is a conjunction
 
 Local password auth closes when **both** are true:
 
@@ -110,9 +109,9 @@ Local password auth closes when **both** are true:
 The second half is the whole design. A `saas` deployment whose OIDC
 configuration is missing or broken cannot authenticate anyone through SSO;
 closing the local path behind it leaves **no way in at all**, and recovery means
-editing environment variables and restarting. That is the PMS-289 shape: a
-misconfigured IdP made fatal, which took staging and production down and needed
-PMS-292 to restore service. So in that state the local path stays open and
+editing environment variables and restarting. A misconfigured IdP made fatal
+has taken staging and production down before and needed an emergency rollback
+to restore service, so in that state the local path stays open and
 `create_api_router` logs at `error`:
 
 ```
@@ -134,7 +133,7 @@ The state that would otherwise fall between them is `saas` with no verifier:
 mail keyed on the mode alone would suppress the reset email there while login
 stayed open, leaving a break-glass login nobody could recover a password for.
 
-## What `saas` suppresses, and why (PMS-904)
+## What `saas` suppresses, and why
 
 Three emails exist only to service a local platform password. Each is worse
 than silence when that password is not the credential, because each reads as
@@ -153,7 +152,7 @@ no recipient can redeem and nothing retires before its TTL.
 
 ### Deliberately not suppressed
 
-The **login-approval code** (PMS-658). It is not a notification about an
+The **login-approval code**. It is not a notification about an
 account, it is one half of a challenge-response: `login` returns
 `approval_required: true` with empty tokens and `verify_login_approval` demands
 the emailed code. Suppressing the send would strand the caller mid-login with
@@ -164,11 +163,11 @@ are refused outright when SSO is mounted.
 
 The **staff invitation** is also unchanged, and does not branch by mode.
 `invitations/service.rs` has sent "Sign in to accept the invitation: {app_url}"
-since PMS-244 made acceptance login-driven; there is no password-setup link to
+ever since acceptance became login-driven; there is no password-setup link to
 drop, and that sentence is already correct in both modes, because in `saas`
 signing in at that origin *is* the Bunyip flow.
 
-## What `saas` refuses, and how (PMS-905)
+## What `saas` refuses, and how
 
 Three entry points return **403** with one shared message naming single
 sign-on, so a customer who tries the password box, then "forgot password", then
@@ -195,7 +194,7 @@ three guesses:
 ### Untouched by the mode
 
 - **The portal plane.** A portal identity is a `contacts` row with its own
-  credential lifecycle (PMS-820), federated through Bunyip in neither mode, so
+  credential lifecycle, federated through Bunyip in neither mode, so
   `/portal/auth/*` and portal mail behave identically in both.
 - **`/auth/refresh`.** It renews a session that already exists rather than
   minting one from a password, so it is not a local-credential entry point.
@@ -203,15 +202,15 @@ three guesses:
   which a bunyip-authenticated user has. A TOTP secret enrolled in `saas` is
   only ever checked by the local `login` path, so it does nothing there; that is
   a dead end worth revisiting, but it is not reachable by an unauthenticated
-  caller and is out of PMS-905's scope.
+  caller and falls outside this closure's scope.
 
 ## Mail transport
 
-Independent of everything above. `ApiMailer` (PMS-1482) now exists and sends
-through Bunyip's shared mailer relay (BUNYIP-602) instead of SMTP when an
+Independent of everything above. `ApiMailer` now exists and sends
+through Bunyip's shared mailer relay instead of SMTP when an
 operator sets `MAIL_PROVIDER=bunyip` explicitly. It is not a hosting-profile
-default: PMS-1018 confirmed the deployed `saas` instance already sends through
-plain SMTP directly, so `SAAS_PROVIDER_DEFAULTS`'s Email row stays `smtp` and
+default: the deployed `saas` instance already sends through plain SMTP
+directly, so `SAAS_PROVIDER_DEFAULTS`'s Email row stays `smtp` and
 `DeploymentMode` continues to carry no transport knowledge of its own.
 Composition (what an email says) does not change either way; only the
 transport does. [`self-hosted-vs-saas-mail.md`](self-hosted-vs-saas-mail.md)

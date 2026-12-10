@@ -1,4 +1,4 @@
-//! New-account demo-data seeding (PMS-157, PMS-710).
+//! New-account demo-data seeding.
 //!
 //! On the first authenticated visit by any tenant, seed a small but connected
 //! set of illustrative PSA rows (two companies, four contacts, one service SLA,
@@ -8,8 +8,8 @@
 //! because Bunyip users JIT-land in a pre-existing tenant and never pass through
 //! `TenantService::create_tenant`.
 //!
-//! PMS-710: the automatic path runs in PRODUCTION only. Every new production
-//! signup gets their own personal tenant (PMS-244) and this seeds it; staging is
+//! The automatic path runs in PRODUCTION only. Every new production
+//! signup gets their own personal tenant and this seeds it; staging is
 //! the shared demo environment and is kept clean (seeds nothing), and other
 //! environments seed nothing unless a developer opts in. See [`demo_seed_enabled`].
 //!
@@ -42,7 +42,7 @@ use crate::utils::error::AppResult;
 
 use super::data::{demo_companies, demo_contacts, demo_projects, demo_sla, demo_tickets};
 
-/// Whether the automatic first-visit demo seed runs in this deployment (PMS-710).
+/// Whether the automatic first-visit demo seed runs in this deployment.
 ///
 /// Production seeds every new account so a fresh signup has example PSA data to
 /// explore; demo seeding is on by default there and an operator who does not
@@ -55,7 +55,7 @@ use super::data::{demo_companies, demo_contacts, demo_projects, demo_sla, demo_t
 /// This gates only the automatic path. The explicit admin "Load demo data"
 /// action ([`SeedService::load_demo_data`]) is an operator choice and is NOT
 /// gated here. The shared multi-user landing tenant is also excluded separately
-/// and unconditionally by [`shared_landing_tenant`] (PMS-239). To remove demo
+/// and unconditionally by [`shared_landing_tenant`]. To remove demo
 /// rows seeded before this, run `scripts/wipe_demo_seed.sql`.
 // SPEC-15.2053
 fn demo_seed_enabled() -> bool {
@@ -70,7 +70,7 @@ fn demo_seed_enabled() -> bool {
     })
 }
 
-/// The pure gate decision (PMS-710), split out so it is unit-testable without
+/// The pure gate decision, split out so it is unit-testable without
 /// process env or the `OnceLock` memoization: production always seeds; every
 /// other environment seeds only when the `MOKOSH_DEMO_SEED` override is an
 /// explicit truthy value.
@@ -86,12 +86,12 @@ fn seed_enabled_for(environment: &str, override_flag: Option<&str>) -> bool {
 }
 
 /// The shared multi-user landing tenant, if this deployment funnels users
-/// into one (PMS-239). Bunyip-issued tokens carry no tenant claim yet, so
+/// into one. Bunyip-issued tokens carry no tenant claim yet, so
 /// every OIDC user JIT-lands in `OIDC_DEFAULT_TENANT_ID` (see
 /// `auth::middleware::ensure_user_from_bunyip` / docs §3.3). That tenant is a
 /// shared zone, NOT a fresh single-owner account, so it must never be
 /// auto-seeded with per-account demo data - otherwise every user sees (and can
-/// edit) the same demo rows, which is exactly the bug reported in PMS-239.
+/// edit) the same demo rows, the shared-tenant bug this gate exists to prevent.
 ///
 /// Returns `None` when the env var is unset (single-tenant / test / legacy
 /// deployments), in which case there is no shared tenant to exclude.
@@ -104,7 +104,7 @@ fn shared_landing_tenant() -> Option<Uuid> {
     ) {
         Ok(id) => id,
         Err(e) => {
-            // PMS-1577: the boot-time check (`main.rs`) is supposed to have
+            // The boot-time check (`main.rs`) is supposed to have
             // already refused a set-but-unparseable OIDC_DEFAULT_TENANT_ID,
             // but a refresh after boot can still land one; warn so this
             // silently excludes nothing from auto-seeding instead of
@@ -116,7 +116,7 @@ fn shared_landing_tenant() -> Option<Uuid> {
 }
 
 /// Outcome of an explicit, admin-triggered demo-data load
-/// ([`SeedService::load_demo_data`], PMS-679). Distinct from the best-effort
+/// ([`SeedService::load_demo_data`]). Distinct from the best-effort
 /// auto-seed, which returns nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LoadDemoOutcome {
@@ -139,10 +139,10 @@ pub struct SeedService {
     /// confirmed-claimed-elsewhere). Bounds DB work to once per tenant per
     /// process lifetime.
     seen: Arc<Mutex<HashSet<Uuid>>>,
-    /// The shared multi-user landing tenant to never auto-seed (PMS-239).
+    /// The shared multi-user landing tenant to never auto-seed.
     /// Captured at construction from `OIDC_DEFAULT_TENANT_ID`.
     shared_tenant: Option<Uuid>,
-    /// Whether the automatic first-visit seed runs here (PMS-710). Captured at
+    /// Whether the automatic first-visit seed runs here. Captured at
     /// construction from [`demo_seed_enabled`] (environment + override) so the
     /// process reads the env once; tests pin it via [`Self::with_seed_enabled`].
     enabled: bool,
@@ -206,7 +206,7 @@ impl SeedService {
         if !self.enabled || self.is_seen(tenant_id) {
             return;
         }
-        // PMS-239: never auto-seed the shared multi-user landing tenant. It is
+        // Never auto-seed the shared multi-user landing tenant. It is
         // not a fresh single-owner account - every Bunyip user lands there - so
         // demo rows would be shared by, and editable across, all of them. Mark
         // it seen so we skip the check on every future request this process
@@ -236,13 +236,13 @@ impl SeedService {
     }
 
     /// Load demo data on explicit admin request (the Settings -> Data "Load
-    /// demo data" button, PMS-679). Additive and non-destructive: it seeds
+    /// demo data" button). Additive and non-destructive: it seeds
     /// only when the tenant has no business data, and never wipes. Unlike
     /// [`Self::ensure_demo_seeded`] - the best-effort first-visit auto-seed
     /// that swallows its result - this surfaces the outcome so the UI can
     /// report "loaded" vs. "already has data".
     ///
-    /// Refuses the shared multi-user landing tenant (PMS-239) exactly as the
+    /// Refuses the shared multi-user landing tenant exactly as the
     /// auto-seed does. On a successful load it also claims the `demo_seeded`
     /// flag and marks the in-process `seen` set, so the first-visit auto-seed
     /// stays a no-op for this tenant afterwards. It does NOT consult the
@@ -254,7 +254,7 @@ impl SeedService {
         tenant_id: Uuid,
         user_id: Uuid,
     ) -> AppResult<LoadDemoOutcome> {
-        // PMS-239: the shared landing zone is never a single-owner account, so
+        // The shared landing zone is never a single-owner account, so
         // it must never receive per-account demo rows.
         if self.shared_tenant == Some(tenant_id) {
             return Ok(LoadDemoOutcome::AlreadyHasData);
@@ -335,7 +335,7 @@ impl SeedService {
 
     /// Insert the connected demo dataset (SLA, companies, contacts, projects,
     /// tickets) through the real service create paths, in FK-dependency order.
-    /// Audit rows are attributed to the visiting user (PMS-710).
+    /// Audit rows are attributed to the visiting user.
     ///
     /// SAFETY (PMS-139/PMS-285): the demo seeder is a trusted system actor that
     /// seeds a known tenant id (claimed via `try_claim` in `run`, or an
@@ -473,7 +473,7 @@ mod tests {
 
     #[test]
     fn production_always_seeds() {
-        // PMS-710: production seeds a new account regardless of the override,
+        // Production seeds a new account regardless of the override,
         // including with the legacy `MOKOSH_DEMO_SEED=false` still in its config.
         assert!(seed_enabled_for("production", None));
         assert!(seed_enabled_for("production", Some("false")));

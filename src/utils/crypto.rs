@@ -69,12 +69,12 @@ pub fn decrypt(encrypted: &str, key: &[u8; 32]) -> AppResult<String> {
 /// Parse an encryption key supplied as either 32 raw bytes or 64 hex
 /// characters.
 ///
-/// PMS-188: a 32-character key is now always treated as 32 raw bytes. The
-/// previous code special-cased length 32 and copied the *bytes* of what
-/// might be a hex string, so an operator who supplied a 32-char hex string
-/// got a key that differed from their intent. A 32-char hex string is
-/// ambiguous (is it raw bytes or half a hex key?), so it is rejected: hex
-/// keys must be the unambiguous 64-char form, which is hex-decoded.
+/// A 32-character key is always treated as 32 raw bytes. Earlier code
+/// special-cased length 32 and copied the *bytes* of what might be a hex
+/// string, so an operator who supplied a 32-char hex string got a key that
+/// differed from their intent. A 32-char hex string is ambiguous (is it
+/// raw bytes or half a hex key?), so it is rejected: hex keys must be the
+/// unambiguous 64-char form, which is hex-decoded.
 // SPEC-4.33: 64 hex chars decoded; 32 chars raw only if not all-hex; else rejected.
 pub fn parse_encryption_key(key_hex: &str) -> AppResult<[u8; 32]> {
     // 64 hex characters: hex-decode to 32 bytes.
@@ -151,11 +151,10 @@ pub fn generate_portal_slug() -> String {
         .collect()
 }
 
-/// mokosh-contact-login prompt 011 (PMS-928): random 9-digit numeric
-/// Portal ID used as `companies.portal_id`. Range `[100_000_000,
-/// 1_000_000_000)` (inclusive lower, exclusive upper) so the value is
-/// always renderable as exactly nine digits ("dictable over the phone")
-/// and never overflows into 10-digit territory.
+/// Random 9-digit numeric Portal ID used as `companies.portal_id`. Range
+/// `[100_000_000, 1_000_000_000)` (inclusive lower, exclusive upper) so
+/// the value is always renderable as exactly nine digits ("dictable over
+/// the phone") and never overflows into 10-digit territory.
 ///
 /// 10^9 = 1B ids; at 10M Companies birthday-paradox collision is under
 /// 1%. `ContactService::grant_portal_access` retries UNIQUE-constraint
@@ -169,7 +168,7 @@ pub fn generate_portal_id() -> i64 {
 /// Lowercase hex SHA-256 of an arbitrary string. Used as an
 /// equality-matchable lookup key alongside a slow (Argon2) hash of the same
 /// secret, so a redemption can `SELECT ... WHERE lookup_hash = $1` for the
-/// exact row instead of Argon2-verifying every candidate row (PMS-1244).
+/// exact row instead of Argon2-verifying every candidate row.
 /// Not a substitute for Argon2 verification: SHA-256 is fast and offers no
 /// protection against an offline guess of a low-entropy secret, so it locates
 /// the row only, and the actual credential check stays the Argon2 compare
@@ -197,9 +196,9 @@ pub fn generate_numeric_code(length: usize) -> String {
 /// Hash a password using Argon2id.
 ///
 /// Argon2 is deliberately CPU-expensive, so this runs on the blocking pool
-/// via `spawn_blocking` (PMS-1245) rather than inline on the Tokio worker
-/// thread handling the request: without that, one hash stalls every other
-/// request the worker is multiplexing for the full hashing duration.
+/// via `spawn_blocking` rather than inline on the Tokio worker thread
+/// handling the request: without that, one hash stalls every other request
+/// the worker is multiplexing for the full hashing duration.
 #[cfg(feature = "server")]
 pub async fn hash_password(password: &str) -> AppResult<String> {
     use argon2::{
@@ -222,8 +221,8 @@ pub async fn hash_password(password: &str) -> AppResult<String> {
     .map_err(|e| AppError::Internal(format!("Password hashing task panicked: {}", e)))?
 }
 
-/// Count of every `verify_password` call made in this process. PMS-1244:
-/// the token-redemption paths must run Argon2 verification exactly once per
+/// Count of every `verify_password` call made in this process. The
+/// token-redemption paths must run Argon2 verification exactly once per
 /// redemption attempt, not once per candidate row; integration tests read
 /// this counter around a redemption call to prove it rather than relying on
 /// a mock.
@@ -238,8 +237,7 @@ pub fn verify_password_call_count() -> usize {
 
 /// Verify a password against a hash.
 ///
-/// Runs on the blocking pool for the same reason as [`hash_password`]
-/// (PMS-1245).
+/// Runs on the blocking pool for the same reason as [`hash_password`].
 #[cfg(feature = "server")]
 // SPEC-4.1009: Ok(false) only for a wrong password; a bad stored hash is Internal; every call is
 // counted.
@@ -270,14 +268,14 @@ pub async fn verify_password(password: &str, hash: &str) -> AppResult<bool> {
 /// A fixed, validly-formatted Argon2 hash with no real secret behind it.
 /// Memoized: hashing is the expensive part, and every caller needs the same
 /// constant-cost stand-in, not a fresh one per call. `hash_password` is
-/// async (PMS-1245), so the memoization uses `tokio::sync::OnceCell` rather
-/// than `std::sync::OnceLock`, whose `get_or_init` closure cannot `.await`.
+/// async, so the memoization uses `tokio::sync::OnceCell` rather than
+/// `std::sync::OnceLock`, whose `get_or_init` closure cannot `.await`.
 #[cfg(feature = "server")]
 async fn dummy_password_hash() -> &'static str {
     static DUMMY: tokio::sync::OnceCell<String> = tokio::sync::OnceCell::const_new();
     DUMMY
         .get_or_init(|| async {
-            hash_password("pms-1244-no-token-row-matched")
+            hash_password("dummy-no-token-row-matched")
                 .await
                 .expect("dummy hash always succeeds")
         })
@@ -287,7 +285,7 @@ async fn dummy_password_hash() -> &'static str {
 /// Verify `secret` against `row_hash` when a redemption lookup found a
 /// candidate row, or against a fixed dummy hash when it found none, so a
 /// redemption attempt that matches no row costs the same single Argon2
-/// verify as one that does (PMS-1244). Without this, looking a token up by
+/// verify as one that does. Without this, looking a token up by
 /// its `lookup_hash` before verifying would make "no row matched" return
 /// near-instantly while "a row matched but the token was still wrong" pays
 /// a ~50ms Argon2 verify, turning that timing gap into an oracle for
@@ -395,7 +393,7 @@ mod tests {
 
     #[test]
     fn portal_id_stays_in_9_digit_range() {
-        // mokosh-contact-login prompt 011 (PMS-928): every generated
+        // Every generated
         // Portal ID sits inside the [100_000_000, 1_000_000_000)
         // window so it always renders as exactly 9 digits. 10k
         // samples is the same shape the slug generator's test uses;
@@ -412,7 +410,7 @@ mod tests {
 
     #[test]
     fn portal_id_shows_reasonable_uniqueness() {
-        // mokosh-contact-login prompt 011 (PMS-928): birthday-paradox
+        // Birthday-paradox
         // sanity check. 5k samples over a 900M-value space expect
         // <=~14 collisions on average; assert we stay above 4990
         // uniques so a collapsed RNG (constant, tiny range) trips

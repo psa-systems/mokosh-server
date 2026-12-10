@@ -1,4 +1,4 @@
-//! PMS-1004: what an invoice line says about the work it bills.
+//! What an invoice line says about the work it bills.
 //!
 //! `create_invoice_from_time_entries` used to write `Time entry {uuid}` as the
 //! description of every line it generated. That string is on the API, on the
@@ -61,7 +61,7 @@ pub fn time_entry_line(
     }
 }
 
-/// PMS-1035: the description of a time-entry line that bills only the part
+/// Description of a time-entry line that bills only the part
 /// of the entry past a block-hours allotment.
 ///
 /// [`time_entry_line`] followed by ` - {overage}h over the {prepaid}h block`,

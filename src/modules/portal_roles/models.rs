@@ -11,7 +11,7 @@ pub use crate::modules::contacts::PortalRoleSummary;
 /// endpoint still returns the lean `PortalRoleSummary` because the SPA
 /// grid does not need timestamps.
 ///
-/// PMS-929 (prompt 012): `company_id` distinguishes tenant-wide roles
+/// `company_id` distinguishes tenant-wide roles
 /// (`None`) from Company-scoped ones (`Some(id)`); scope is immutable
 /// once set. `#[serde(default)]` for the same forward-compat reason as
 /// `PortalRoleSummary`.
@@ -33,7 +33,7 @@ pub struct PortalRole {
 /// hint. `capabilities` defaults to empty on the wire, but create refuses
 /// an empty list with 400; a role must carry at least one capability.
 ///
-/// PMS-929 (prompt 012): `company_id` is optional; `None` mints a
+/// `company_id` is optional; `None` mints a
 /// tenant-wide role (existing shape), `Some(id)` mints a role scoped to
 /// that Company. Validated server-side that the Company belongs to the
 /// caller's tenant.
@@ -53,7 +53,7 @@ pub struct CreatePortalRoleRequest {
 /// `None`) is rejected server-side because a role with no capability
 /// grants nothing and the SPA has no way to reason about it.
 ///
-/// PMS-929 (prompt 012): scope is immutable, so no `company_id` here.
+/// Scope is immutable, so no `company_id` here.
 /// A DTO-level omission means a request body carrying that field
 /// silently drops it at deserialization; the service also never touches
 /// `company_id` on the UPDATE.
