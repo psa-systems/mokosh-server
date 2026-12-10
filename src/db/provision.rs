@@ -394,7 +394,7 @@ pub enum RolesProbe {
     /// role. A rotated or newly added `MOKOSH_APP_PASSWORD` therefore took the
     /// fast path, and the request pool then failed with a bare
     /// `password authentication failed for user "mokosh_app"` and the container
-    /// restart-looped, which is what nc-01 did on 2026-09-29 at 12:45 UTC.
+    /// restart-looped, which is what the production host did on 2026-09-29 at 12:45 UTC.
     AppPasswordMismatch,
     MigratorCannotConnect,
 }
@@ -759,12 +759,12 @@ mod tests {
 }
 
 #[cfg(test)]
-mod pms_1469_tests {
+mod role_provisioning_tests {
     use super::*;
 
     const DB: &str = "mokosh";
-    const MIGRATOR_PW: &str = "pms1469-the-drifted-one";
-    const APP_PW: &str = "pms1469-the-configured-app-one";
+    const MIGRATOR_PW: &str = "tkt1469-the-drifted-one";
+    const APP_PW: &str = "tkt1469-the-configured-app-one";
 
     /// The fix. Healing `mokosh_app`'s password emits nothing that names the
     /// migrator.

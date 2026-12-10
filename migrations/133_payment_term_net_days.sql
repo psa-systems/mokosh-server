@@ -1,4 +1,4 @@
--- PMS-990: net terms. `payment_terms` was a name-only lookup (PMS-333), so a
+-- net terms. `payment_terms` was a name-only lookup, so a
 -- due date was either typed by the client or hardcoded to thirty days in the
 -- two server paths that mint invoices on their own. A term now carries the
 -- number of days it means, and the server derives `due_date` from

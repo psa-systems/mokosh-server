@@ -1,4 +1,4 @@
-//! Security response headers (PMS-388).
+//! Security response headers.
 //!
 //! Three of the four browser-facing surfaces (the mokosh-server API, the
 //! mokosh-apps SPA, and the bunyip-web identity UI) shipped with no security
@@ -15,8 +15,8 @@
 //! `not_a_frontend` fallback) to every response.
 //!
 //! A header the handler already set wins: the middleware only fills in the
-//! ones that are absent. PMS-691's `csp_with_script_nonce` helper went away
-//! with the Google OAuth popup in PMS-837 (its only caller); the `or_insert`
+//! ones that are absent. An earlier change's `csp_with_script_nonce` helper went away
+//! with the Google OAuth popup in an earlier change (its only caller); the `or_insert`
 //! contract stays because it is what lets any future handler own its own CSP.
 
 use axum::http::{header::HeaderName, HeaderValue};
@@ -124,7 +124,7 @@ mod tests {
         );
     }
 
-    /// PMS-691 / PMS-837: no response relaxes `script-src` any more. Every
+    /// no response relaxes `script-src` any more. Every
     /// response keeps `default-src 'none'` with no `script-src` at all, so an
     /// injected inline script has nothing to run under.
     #[tokio::test]
@@ -146,7 +146,7 @@ mod tests {
     }
 
     /// The middleware runs after the handler, so it must not overwrite a CSP the
-    /// handler set for itself (PMS-691).
+    /// handler set for itself.
     #[tokio::test]
     async fn handler_set_csp_survives_the_middleware() {
         let handler_csp = "default-src 'none'; img-src 'self'".to_string();

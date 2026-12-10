@@ -208,7 +208,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod pms898_slug_tests {
+mod slug_tests {
     use super::validate_slug;
 
     /// The grammar the regex this replaces enforced, case by case, so the

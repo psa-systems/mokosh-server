@@ -1,6 +1,6 @@
 #!/usr/bin/env nu
 
-# OCI build-cache guard for .forgejo/workflows (PMS-720, GOV-20).
+# OCI build-cache guard for .forgejo/workflows.
 #
 # Invariant: every workflow that runs `docker buildx build` uses the governance
 # `type=gha` runner-cache pattern - a `docker-container` buildx driver (the
@@ -23,7 +23,7 @@
 # Each row names the invariant and the substring(s) that satisfy it. A row with
 # one pattern (as a string) matches that substring; a row with a list satisfies
 # when ANY substring is present, so a workflow may inline `--driver docker-container`
-# OR delegate to the shared `setup-buildx` composite (PMS-1638), which creates
+# OR delegate to the shared `setup-buildx` composite, which creates
 # the builder with that driver internally. The guard still fails any workflow
 # that does neither.
 const REQUIRED = [
@@ -87,7 +87,7 @@ def main [] {
     if ($errors | is-empty) {
         print $"OCI build cache OK: ($files | length) buildx workflow\(s) on the type=gha runner cache"
     } else {
-        print --stderr "ERROR: OCI build-cache rule violated (governance GOV-20)."
+        print --stderr "ERROR: OCI build-cache rule violated (governance an earlier change)."
         print --stderr "Every `docker buildx build` workflow uses the docker-container driver + type=gha cache."
         for e in $errors { print --stderr $"  ($e)" }
         exit 1

@@ -1,7 +1,7 @@
--- PMS-1237 finding 1: repair a request-link template that never picked up
+-- repair a request-link template that never picked up
 -- the salutation greeting.
 --
--- Migration 106 (PMS-774) moved the greeting word out of the composer and
+-- Migration 106 moved the greeting word out of the composer and
 -- into the template, replacing the literal `{{display_name}},` opening of
 -- `forms.request_link` with `{{salutation}},`. Its WHERE clause matched the
 -- exact body migration 103 had left, per the migration-096 contract: a

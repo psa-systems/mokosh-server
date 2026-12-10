@@ -1,4 +1,4 @@
-//! PMS-789: the deployment's product name as a system setting.
+//! the deployment's product name as a system setting.
 //!
 //! The value moved from compile-time literals to a `tenant_settings` row on the
 //! system tenant. What these tests pin is the migration path, because that is
@@ -52,7 +52,7 @@ async fn isolated() -> tokio::sync::MutexGuard<'static, ()> {
 }
 
 fn invites(pool: &PgPool) -> InvitationsService {
-    // PMS-1378: InvitationsService now dispatches the invite mail through
+    // InvitationsService now dispatches the invite mail through
     // NotificationsService::dispatch, so a test that creates an invite and
     // reads back the queued row has to wire the dispatcher too; without
     // it the invite path short-circuits by design and no `notifications`
@@ -101,14 +101,14 @@ async fn reset_mail(pool: &PgPool, email: &str) -> (String, String) {
         "http://localhost:4301".to_string(),
         NotificationsService::with_encryption_key(db, [0u8; 32]),
     )
-    // Self-hosted: a SaaS deployment refuses the reset outright (PMS-905), so
+    // Self-hosted: a SaaS deployment refuses the reset outright, so
     // the mail this asserts on would never be queued in that mode.
     .with_deployment_mode(DeploymentMode::SelfHosted)
     .request_password_reset(Some(common::DEFAULT_TENANT_ID), email)
     .await
     .expect("reset queues mail");
 
-    // PMS-1237: a user recipient is queued by user_id and resolved at send time.
+    // a user recipient is queued by user_id and resolved at send time.
     sqlx::query_as(
         "SELECT subject, body FROM notifications
          WHERE recipient = $1 OR user_id IN (SELECT id FROM users WHERE email = $1)",
@@ -194,7 +194,7 @@ async fn a_deployment_with_no_setting_row_renders_the_unchanged_default(pool: Pg
     assert_eq!(
         invite_subject(&pool, admin, "unchanged@example.test").await,
         "You have been invited to Default on Mokosh",
-        "the outbound copy is byte-identical to the pre-PMS-789 literal"
+        "the outbound copy is byte-identical to the earlier literal"
     );
 }
 
@@ -468,7 +468,7 @@ async fn the_seeded_password_reset_mail_renders_the_configured_name(pool: PgPool
 }
 
 /// The upgrade case for the same mail: a deployment that sets nothing gets the
-/// wording it had before PMS-789, character for character.
+/// wording it had before an earlier change, character for character.
 #[mokosh_test]
 async fn the_seeded_password_reset_mail_is_unchanged_when_nothing_is_configured(pool: PgPool) {
     let _g = isolated().await;
@@ -506,7 +506,7 @@ async fn no_seeded_template_still_names_the_product_literally(pool: PgPool) {
     .fetch_one(&pool)
     .await
     .expect("count templated");
-    // PMS-1140 made this three. `auth.password_reset` and `auth.welcome` are
+    // An earlier change made this three. `auth.password_reset` and `auth.welcome` are
     // migration 116's two, and `auth.portal_welcome` is the MSP admin's copy
     // of the welcome, split off so the shared template stopped serving two
     // audiences. It keeps `{{app_name}}` deliberately: its recipient is the
@@ -516,16 +516,16 @@ async fn no_seeded_template_still_names_the_product_literally(pool: PgPool) {
     // than a lower bound because a new template quietly naming the product is
     // what this test exists to catch.
     //
-    // PMS-1215 made it four: `contact_sync.failing` goes to the MSP admin who
+    // An earlier change made it four: `contact_sync.failing` goes to the MSP admin who
     // connected Google Contacts and points them at the integration in the
     // product, so it names the product through the placeholder too.
     //
-    // PMS-1378 made it five: `invitations.created` is the new dispatcher
+    // An earlier change made it five: `invitations.created` is the new dispatcher
     // entry for the team-invite mail (seeded by migration 265). The invitee
     // is an MSP-side identity being onboarded onto the product, same
     // audience as `auth.welcome`, so it carries `{{app_name}}` too.
     //
-    // PMS-1208 makes it six: `auth.mokosh_grant_invite` is the pending-
+    // An earlier change makes it six: `auth.mokosh_grant_invite` is the pending-
     // invitation email for cross-account grants (seeded by migration 268).
     // The invitee is a Bunyip user being invited to another user's Mokosh
     // account; the subject + body carry `{{app_name}}` so the product name

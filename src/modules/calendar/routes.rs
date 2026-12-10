@@ -34,12 +34,12 @@ pub fn calendar_routes(service: CalendarService) -> Router {
         service: Arc::new(service),
     };
     Router::new()
-        // PMS-60 appointments
+        // appointments
         .route(
             "/appointments",
             get(list_appointments).post(create_appointment),
         )
-        // PMS-58 range alias: the calendar view fetches the appointment
+        // range alias: the calendar view fetches the appointment
         // range (recurring series expanded in-memory) from here. Same
         // handler as `GET /appointments`; a bounded `from`+`to` triggers
         // recurrence expansion. Read-only - mutations stay on
@@ -51,23 +51,23 @@ pub fn calendar_routes(service: CalendarService) -> Router {
                 .put(update_appointment)
                 .delete(delete_appointment),
         )
-        // PMS-61 user availability
+        // user availability
         .route(
             "/users/{user_id}/availability",
             get(get_user_availability).put(replace_user_availability),
         )
-        // PMS-62 time off
+        // time off
         .route("/time-off", get(list_time_off).post(create_time_off))
         .route("/time-off/{id}", get(get_time_off).delete(delete_time_off))
         .route("/time-off/{id}/approval", post(approve_time_off))
-        // PMS-63 on-call
+        // An earlier change on-call
         .route("/on-call-schedules", get(list_on_call).post(create_on_call))
         .route(
             "/on-call-schedules/{id}",
             put(update_on_call).delete(delete_on_call),
         )
         .route("/on-call/now", get(on_call_now))
-        // PMS-403 scheduling templates
+        // scheduling templates
         .route(
             "/scheduling-templates",
             get(list_templates).post(create_template),
@@ -81,7 +81,7 @@ pub fn calendar_routes(service: CalendarService) -> Router {
         .with_state(state)
 }
 
-/// Mount the dispatch board under `/dispatch` (PMS-58). Shares the same
+/// Mount the dispatch board under `/dispatch`. Shares the same
 /// `CalendarService` as the calendar routes; kept as its own router so
 /// `create_api_router` can `nest("/dispatch", ...)` exactly where the
 /// old self-documenting stub lived.
@@ -364,7 +364,7 @@ async fn on_call_now(
 }
 
 // ============================================================================
-// PMS-403 scheduling templates
+// scheduling templates
 // ============================================================================
 
 async fn list_templates(

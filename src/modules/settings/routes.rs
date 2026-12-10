@@ -29,20 +29,20 @@ use crate::utils::pagination::{PaginatedResponse, PaginationParams};
 #[derive(Clone)]
 pub struct SettingsRouterState {
     pub service: Arc<SettingsService>,
-    // PMS-638: the typed email-settings endpoint needs raw DB access (the
+    // the typed email-settings endpoint needs raw DB access (the
     // config lives on the system tenant, encrypted), the AES-256-GCM key to
     // en/decrypt the SMTP password, and the live mailer handle to hot-swap
     // after a change.
     pub db: Database,
     pub enc_key: [u8; 32],
     pub shared_mailer: Arc<SharedMailer>,
-    // PMS-1444: the live Google client handle, swapped after a write so the
+    // the live Google client handle, swapped after a write so the
     // setting takes effect without a restart, exactly as `shared_mailer` is.
     pub google_client: Arc<crate::modules::contact_sync::SharedGoogleClient>,
-    // MAPPS-1101: the live Microsoft 365 Entra client handle, same posture
+    // the live Microsoft 365 Entra client handle, same posture
     // as `google_client`.
     pub microsoft_client: Arc<crate::modules::contact_sync::microsoft_oauth::SharedMicrosoftClient>,
-    // PMS-1444: the providers the Google client is read from and written to.
+    // the providers the Google client is read from and written to.
     pub app_secrets: Arc<crate::app_secrets::AppSecrets>,
 }
 
@@ -65,15 +65,15 @@ pub fn settings_routes(
         app_secrets,
     };
     Router::new()
-        // PMS-115 tenant settings list (paginated across categories).
-        // The PMS-113 PR added `/settings/{category}` for category
+        // tenant settings list (paginated across categories).
+        // The earlier change PR added `/settings/{category}` for category
         // scoping below; the legacy `DELETE /settings/{id}` route was
         // dropped because axum's matchit treats `{id}` and `{category}`
         // as the same path shape and refused to register both. Delete
         // now lives at `DELETE /settings/{category}/{key}` per AC1.
         // SPEC-15.2006, SPEC-15.2007
         .route("/settings", get(list_settings).put(upsert_setting))
-        // PMS-116 module configs. PMS-113 AC2: the tenants-API
+        // module configs. the tenants-API
         // `/api/v1/tenants/:tenant_id/modules/:module` surface
         // delegates to the same SettingsService instance, so this is
         // the single canonical write path even though both URL shapes
@@ -84,19 +84,19 @@ pub fn settings_routes(
             "/settings/modules/{module}",
             get(get_module_config).put(upsert_module_config),
         )
-        // PMS-638: typed email settings (system-tenant config, encrypted SMTP
+        // typed email settings (system-tenant config, encrypted SMTP
         // password, live mailer swap on write). A literal route registered
         // before `/settings/{category}` so it wins over the generic matcher.
         .route("/settings/email", get(get_email).put(put_email))
-        // PMS-788: send-a-test-email action (literal, before the generic
+        // send-a-test-email action (literal, before the generic
         // /settings/{category}/{key} matcher). Lets an operator exercise email
         // without a password reset.
         .route("/settings/email/test-send", post(post_email_test_send))
-        // PMS-1013: verify the live mailer's transport without an unsolicited
+        // verify the live mailer's transport without an unsolicited
         // send. Behind RequireAdmin; SMTP issues a NOOP against the relay and
         // returns the failure verbatim, LogMailer's verify is trivially Ok.
         .route("/settings/email/verify", post(post_email_verify))
-        // PMS-1444: the host's Google OAuth client. Literal, before the generic
+        // the host's Google OAuth client. Literal, before the generic
         // `/settings/{category}` matcher, and deployment-wide like email and
         // app-name rather than a tenant setting: one Google application per
         // installation. The pair itself lives in the declared app-secret
@@ -106,7 +106,7 @@ pub fn settings_routes(
             "/settings/google-contacts-client",
             get(get_google_client).put(put_google_client),
         )
-        // MAPPS-1101: the host's Microsoft 365 Entra OAuth client. Same
+        // the host's Microsoft 365 Entra OAuth client. Same
         // posture as the Google route above - deployment-wide, operator-
         // only, stored in the declared app-secret provider, hot-swapped on
         // write - and parallel SPA page lives at
@@ -115,11 +115,11 @@ pub fn settings_routes(
             "/settings/microsoft-contacts-client",
             get(get_microsoft_client).put(put_microsoft_client),
         )
-        // PMS-789: the deployment-wide product name. Literal, so it is matched
+        // the deployment-wide product name. Literal, so it is matched
         // before the generic `/settings/{category}` below - which writes the
         // CALLER's tenant and is therefore not a way to set a system value.
         .route("/settings/app-name", get(get_app_name).put(put_app_name))
-        // PMS-113 AC1: category- and per-key tenant_settings endpoints.
+        // category- and per-key tenant_settings endpoints.
         // Placed AFTER /settings/modules so the literal "modules"
         // segment matches the module routes first and only a non-
         // "modules" category reaches `get_settings_by_category`.
@@ -133,7 +133,7 @@ pub fn settings_routes(
         .with_state(state)
 }
 
-/// PMS-1350: refuse a non-admin caller access to an administrative
+/// refuse a non-admin caller access to an administrative
 /// category. `Personal` categories pass for every authenticated user.
 fn require_visible(category: &str, u: &crate::modules::auth::CurrentUser) -> AppResult<()> {
     if setting_visibility(category) == SettingVisibility::Administrative && !u.role.is_admin() {
@@ -144,7 +144,7 @@ fn require_visible(category: &str, u: &crate::modules::auth::CurrentUser) -> App
     Ok(())
 }
 
-/// PMS-638: read the deployment-wide email settings. PMS-1280: the
+/// read the deployment-wide email settings. the
 /// deployment's operator only ([`DeploymentOperator`]), as are the other five
 /// deployment-wide handlers below; `RequireAdmin` let any organisation's admin
 /// read and repoint the relay every organisation sends through. The SMTP
@@ -157,7 +157,7 @@ async fn get_email(
     Ok(Json(super::email::get_email_settings(&s.db).await?))
 }
 
-/// PMS-638: write the deployment-wide email settings (admin only), then rebuild
+/// write the deployment-wide email settings (admin only), then rebuild
 /// and hot-swap the live mailer so the change takes effect without a restart.
 // SPEC-15.2005, SPEC-15.2038, SPEC-15.2041
 async fn put_email(
@@ -170,7 +170,7 @@ async fn put_email(
     Ok(Json(view))
 }
 
-/// PMS-1444: whether this deployment's Google client is set, and where it
+/// whether this deployment's Google client is set, and where it
 /// lives. Never either half of it, not even the id.
 // SPEC-15.2005, SPEC-15.2045
 async fn get_google_client(
@@ -182,7 +182,7 @@ async fn get_google_client(
     )))
 }
 
-/// PMS-1444: set the host's Google client, then swap the one the process is
+/// set the host's Google client, then swap the one the process is
 /// using so a Connect that happens a second later uses it.
 // SPEC-15.2005
 async fn put_google_client(
@@ -202,7 +202,7 @@ async fn put_google_client(
     Ok(Json(view))
 }
 
-/// MAPPS-1101: whether this deployment's Microsoft 365 client is set and
+/// whether this deployment's Microsoft 365 client is set and
 /// where it lives. Never either half of it, same posture as the Google
 /// GET.
 async fn get_microsoft_client(
@@ -214,7 +214,7 @@ async fn get_microsoft_client(
     )))
 }
 
-/// MAPPS-1101: set the host's Microsoft Entra client, then swap the one
+/// set the host's Microsoft Entra client, then swap the one
 /// the process is using so a Connect that happens a second later uses it.
 async fn put_microsoft_client(
     State(s): State<SettingsRouterState>,
@@ -233,7 +233,7 @@ async fn put_microsoft_client(
     Ok(Json(view))
 }
 
-/// PMS-788: send a one-off test email to `req.to` through the live mailer, so an
+/// send a one-off test email to `req.to` through the live mailer, so an
 /// operator can confirm outbound email without triggering a password reset.
 /// A malformed address or an SMTP failure surfaces as the mailer's error
 /// rather than being swallowed.
@@ -257,7 +257,7 @@ async fn post_email_test_send(
     Ok(axum::http::StatusCode::NO_CONTENT)
 }
 
-/// PMS-1013: exercise the live mailer's transport with no unsolicited send.
+/// exercise the live mailer's transport with no unsolicited send.
 /// SmtpMailer's `verify` issues a NOOP against the relay so an unreachable
 /// host or a rejected credential surfaces without asking an operator to
 /// receive a test message; LogMailer's `verify` is trivially Ok.
@@ -271,7 +271,7 @@ async fn post_email_verify(
     Ok(axum::http::StatusCode::NO_CONTENT)
 }
 
-/// PMS-789: read the deployment-wide product name (admin only).
+/// read the deployment-wide product name (admin only).
 // SPEC-15.2005
 async fn get_app_name(
     State(s): State<SettingsRouterState>,
@@ -280,7 +280,7 @@ async fn get_app_name(
     Ok(Json(super::app_name::get_app_name_settings(&s.db).await?))
 }
 
-/// PMS-789: write the deployment-wide product name (admin only). The write
+/// write the deployment-wide product name (admin only). The write
 /// refreshes the process cache, so the next mail sent and the next 404 page
 /// rendered carry the new name with no restart.
 // SPEC-15.2005
@@ -320,12 +320,12 @@ async fn upsert_setting(
 ) -> AppResult<Json<TenantSettingResponse>> {
     req.validate()?;
     require_visible(&req.category, &u)?;
-    // PMS-776: the body-carried write of the same rows the per-key route below
+    // the body-carried write of the same rows the per-key route below
     // validates. Without this a branding value reached `tenant_settings`
     // unchecked through the older URL shape.
     validate_setting_value(&req.category, &req.key, &req.value)?;
     if req.category == "branding" {
-        // PMS-1371: the shape check above never looked at whose id follows an
+        // the shape check above never looked at whose id follows an
         // accepted `/api/v1/public/{tenants,companies}/` prefix.
         crate::modules::tenants::branding::assert_branding_value_owned_by_tenant(
             &req.key,
@@ -386,7 +386,7 @@ async fn upsert_module_config(
     ))
 }
 
-// PMS-113 AC1: category + per-key tenant_settings ---------------------------
+// category + per-key tenant_settings ---------------------------
 
 // SPEC-15.2009
 async fn get_settings_by_category(
@@ -424,7 +424,7 @@ async fn put_setting(
     require_visible(&category, &u)?;
     validate_setting_value(&category, &key, &req.value)?;
     if category == "branding" {
-        // PMS-1371: the shape check above never looked at whose id follows an
+        // the shape check above never looked at whose id follows an
         // accepted `/api/v1/public/{tenants,companies}/` prefix.
         crate::modules::tenants::branding::assert_branding_value_owned_by_tenant(
             &key,
@@ -469,7 +469,7 @@ mod tests {
         assert_eq!(req.to, "ops@example.com");
     }
 
-    // PMS-788: the send-test handler routes the address through the live mailer
+    // the send-test handler routes the address through the live mailer
     // (`SharedMailer::send_text`), the same primitive the notifications worker
     // uses. LogMailer records rather than sends, so this exercises the path
     // without SMTP.

@@ -1,4 +1,4 @@
-//! PMS-448 phase 2: integration test for the transition triggers.
+//! integration test for the transition triggers.
 //!
 //! Pins three guarantees:
 //!   - a `ticket.status_changed` rule whose `to_status_id` matches

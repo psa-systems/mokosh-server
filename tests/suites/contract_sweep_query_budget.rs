@@ -1,4 +1,4 @@
-//! PMS-779: the statement budget of the contract lifecycle sweep
+//! the statement budget of the contract lifecycle sweep
 //! (`ContractsService::expire_due_contracts`), pinned as a regression test.
 //!
 //! The sweep drains each tenant's due contracts a batch at a time under

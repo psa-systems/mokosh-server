@@ -1,8 +1,8 @@
-//! PMS-1006: three document templates, chosen once per tenant.
+//! three document templates, chosen once per tenant.
 //!
 //! The choice lives in `tenants.branding.invoice_template` and reaches the
 //! invoice, the credit note and the statement. Two things it must NOT reach:
-//! a document already issued, whose bytes are kept (PMS-959), and the report
+//! a document already issued, whose bytes are kept, and the report
 //! export, which is not a commercial document and stays Classic.
 //!
 //! Every assertion here is a comparison between two renders with one thing
@@ -206,7 +206,7 @@ async fn each_template_renders_its_own_invoice_and_no_setting_means_classic(pool
     );
 }
 
-/// PMS-990's guarantee, per template: previewing a draft shows the bytes the
+/// An earlier change's guarantee, per template: previewing a draft shows the bytes the
 /// send will keep. The send must therefore use the tenant's stored choice and
 /// nothing else.
 #[mokosh_test]
@@ -242,7 +242,7 @@ async fn a_draft_preview_matches_the_document_stored_at_send_for_every_template(
     }
 }
 
-/// PMS-911's rule, extended to the template: changing anything about the
+/// An earlier change's rule, extended to the template: changing anything about the
 /// tenant's presentation after a send leaves the document the customer holds
 /// exactly as it was.
 #[mokosh_test]
@@ -342,7 +342,7 @@ async fn the_template_parameter_previews_a_draft_and_is_refused_on_an_issued_inv
     );
 }
 
-/// A statement stores nothing (PMS-954), so it follows the tenant's template
+/// A statement stores nothing, so it follows the tenant's template
 /// as it stands now.
 #[mokosh_test]
 async fn a_statement_follows_the_current_template(pool: PgPool) {
@@ -431,7 +431,7 @@ async fn a_credit_note_is_issued_in_the_template_that_was_current(pool: PgPool) 
     );
 }
 
-/// The report export is not a document a client receives, and PMS-876 never
+/// The report export is not a document a client receives, and an earlier change never
 /// gave it branding. It stays Classic whatever the tenant picked.
 #[mokosh_test]
 async fn the_report_export_is_unaffected_by_the_template(pool: PgPool) {

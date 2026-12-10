@@ -3,7 +3,7 @@ import { MAX_PER_PAGE, routes } from '../lib/api';
 import { createCompany, enableModule } from '../lib/factories';
 import { runSuffix } from '../lib/run';
 
-// Assets / CMDB CRUD (PMS-155): asset type -> asset -> configuration item. The
+// Assets / CMDB CRUD: asset type -> asset -> configuration item. The
 // module is tenant-gated (RequireAssets, default disabled), enabled first via
 // the admin settings route. Asset-type and asset deletes are admin-gated; the
 // E2E admin satisfies that.

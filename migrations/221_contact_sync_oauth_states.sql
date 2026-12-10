@@ -1,4 +1,4 @@
--- PMS-1212 (PSA-70 phase 2): the in-flight half of an OAuth connect.
+-- the in-flight half of an OAuth connect.
 --
 -- Between "an admin pressed Connect" and "Google redirected them back" there
 -- are two things the callback needs and the browser must not be trusted to
@@ -6,7 +6,7 @@
 -- few minutes the consent screen is open.
 --
 -- The callback is reached by a browser redirect from Google and carries no
--- session, so this row IS the credential. It follows the PMS-136 setup-token
+-- session, so this row IS the credential. It follows the setup-token
 -- shape exactly: the caller holds `{id}.{secret}`, the table holds the id and
 -- an Argon2 hash of the secret, so a leaked database row cannot be replayed as
 -- a state parameter. Single use (`consumed_at`) and short lived

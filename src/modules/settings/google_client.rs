@@ -189,7 +189,7 @@ pub async fn put_google_client(
     live.swap(resolved);
 
     let view = GoogleClientView::of(secrets);
-    // SAFETY (PMS-285): a deployment-wide write addressed to the system tenant,
+    // SAFETY: a deployment-wide write addressed to the system tenant,
     // the same scope `settings::email` writes and the documented
     // `from_trusted` case for an operator handler that is not acting as a
     // member of a tenant.

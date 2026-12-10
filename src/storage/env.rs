@@ -107,7 +107,7 @@ pub fn deprecated() -> impl Iterator<Item = (&'static str, &'static str)> {
         .filter_map(|var| var.deprecated.map(|old| (old, var.name)))
 }
 
-/// Which name supplied a value. PMS-1443 removed the `Deprecated` variant
+/// Which name supplied a value. An earlier change removed the `Deprecated` variant
 /// because the alias is no longer a value source; a deprecated name set in
 /// the environment refuses boot in `check_boot_env` and is never resolved.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,10 +116,10 @@ pub enum SuppliedBy {
     Current,
 }
 
-/// Resolve one setting from a lookup. PMS-1443 removed the alias
+/// Resolve one setting from a lookup. An earlier change removed the alias
 /// fallback: a value only comes back when the current `STORAGE_`-prefixed
 /// name supplies one. A forwarded-but-unset variable arrives as `""`
-/// (PMS-836), so blank is unset here as it is everywhere else and the
+///, so blank is unset here as it is everywhere else and the
 /// value is trimmed before it is judged.
 ///
 /// Takes a lookup rather than reading the process environment, so the rule
@@ -187,13 +187,13 @@ pub fn check_boot_env(lookup: impl Fn(&str) -> Option<String>) -> Result<(), Str
         return Ok(());
     }
     let mut msg = String::from(
-        "PMS-1443: the following environment variables are no longer accepted \
+        "the following environment variables are no longer accepted \
          and the server refuses to boot. Rename each in your compose file:\n",
     );
     for (old, new) in offenders {
         msg.push_str(&format!("  - {old} -> {new}\n"));
     }
-    msg.push_str("The one-release alias grace period ended with PMS-1443; the new names have been accepted since v0.14.0.");
+    msg.push_str("The one-release alias grace period has ended; the new names have been accepted since v0.14.0.");
     Err(msg)
 }
 
@@ -202,7 +202,7 @@ pub fn check_boot_env_from_process() -> Result<(), String> {
     check_boot_env(|name| std::env::var(name).ok())
 }
 
-// PMS-1443: `warn_once` was the "keep working, log once" helper for the
+// `warn_once` was the "keep working, log once" helper for the
 // alias grace period. The aliases are gone; the OnceLock/Mutex/HashSet
 // imports went with it.
 
@@ -269,7 +269,6 @@ mod tests {
             .expect_err("ATTACHMENT_DIR set must refuse boot");
         assert!(err.contains("ATTACHMENT_DIR"), "{err}");
         assert!(err.contains("STORAGE_ROOT"), "{err}");
-        assert!(err.contains("PMS-1443"), "{err}");
     }
 
     #[test]

@@ -1,4 +1,4 @@
--- PMS-448 phase 1: ticket.created workflow rules.
+-- ticket.created workflow rules.
 --
 -- A focused first cut of the workflow engine: a single trigger
 -- (`ticket.created`), structured conditions on the new ticket's

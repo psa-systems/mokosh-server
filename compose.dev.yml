@@ -1,12 +1,10 @@
 ---
 
 # Development environment for Mokosh Server.
-# Usage: just dev   (brings up the Traefik-routed stack; COMPOSE_FILE is
-# compose.dev.yml). PMS-511 folded the former SSO overlay in here, so the
-# Traefik-routed `*.a8n.run` stack is now the only dev stack.
+# Usage: just dev   (brings up the stack; COMPOSE_FILE is compose.dev.yml).
 #
 # Naming convention (see ~/.claude/CLAUDE.md):
-# - Project name `dev-mokosh-${USER}` (PMS-1281) namespaces every resource
+# - Project name `dev-mokosh-${USER}` namespaces every resource
 #   under the `dev-mokosh-` prefix in `docker ps`, `docker volume ls`, and
 #   `docker network ls`, AND is itself per-developer, so a `docker compose`
 #   command run by one developer never lists or removes another's resources
@@ -27,20 +25,14 @@
 # This stack contains the Mokosh API server plus its secrets-management
 # infrastructure (Infisical + its Postgres + Valkey, behind the `infisical`
 # profile). The Mokosh client apps run separately (see ../mokosh-apps) and
-# reach the API through Traefik at https://${USER}-mokosh-api.a8n.run.
+# reach the API at http://localhost:${MOKOSH_HOST_PORT} (default 8080).
 #
 # The Mokosh API server runs as the `server` service, reachable inside the
-# compose network as `server:${MOKOSH_PORT}`. It publishes no LAN-IP host
-# port: the shared Traefik (on the external `traefik-public` network) is the
-# sole ingress and terminates TLS via Let's Encrypt, routing
-# https://${USER}-mokosh-api.a8n.run to the container's $MOKOSH_PORT (see the
-# server's `labels` below).
+# compose network as `server:${MOKOSH_PORT}` and published to the host on
+# loopback at 127.0.0.1:${MOKOSH_HOST_PORT} (default 8080).
 #
 # No service here publishes a host port on a LAN address, and none should:
-# postgres and mailpit publish on loopback only (PMS-496), so host-side tooling
-# (sqlx-cli, the mail UI) reaches them via localhost while the LAN/internet
-# cannot, and the server is reachable through Traefik alone. The LAN-IP variable
-# that once carried such a bind was removed in PMS-863 once nothing read it.
+# every published port binds to loopback only.
 #
 # The Mokosh application database runs inside this stack as the
 # `postgres` service (separate from `infisical-postgres`, which is for
@@ -116,7 +108,7 @@ services:
     networks:
       - private
     ports:
-      # PMS-900: host side from .env, for the same reason as the others.
+      # host side from .env, for the same reason as the others.
       # Changing it means changing `INFISICAL_URL` and `INFISICAL_SITE_URL`
       # in your .env to match: the bootstrap CLI reads the first from the
       # host and Infisical builds its own links from the second, and neither
@@ -134,14 +126,14 @@ services:
       retries: 10
       start_period: 30s
 
-  # PMS-958: an S3-compatible object store for the `s3` storage backend and
+  # an S3-compatible object store for the `s3` storage backend and
   # the `tests/s3_storage.rs` suite. Opt-in behind the `s3` profile
   # (`just dev-s3`), because no integration is a hard requirement: the server
   # keeps writing to the `attachments` volume until STORAGE_BACKEND=s3 is set
   # and it is restarted. Ports publish on loopback only, like postgres and
-  # mailpit (PMS-496).
+  # mailpit.
   #
-  # PMS-1390: source is `docker.io/bitnamilegacy/minio` (mainline MinIO server,
+  # source is `docker.io/bitnamilegacy/minio` (mainline MinIO server,
   # DEVELOPMENT build) because MinIO retracted anonymous access to both
   # `quay.io/minio/minio` and `docker.io/minio/minio` and this dev image
   # became unpullable. Bitnami owns the entrypoint, so no `command:` is
@@ -165,7 +157,7 @@ services:
       - private
     ports:
       # SPEC-10.135
-      # PMS-900: host side from .env, so a second checkout running
+      # host side from .env, so a second checkout running
       # `just dev-s3` does not collide. The server reaches MinIO in-network
       # at `minio:9000`, so these two are host-side tooling only (the console,
       # and `tests/s3_storage.rs` when it is pointed at localhost).
@@ -180,7 +172,7 @@ services:
   # PostgreSQL database for the Mokosh API server (the app's primary
   # store, separate from Infisical's). Reachable in-network as
   # `postgres:5432` and on the host as `127.0.0.1:${MOKOSH_PG_HOST_PORT}`
-  # (loopback only, PMS-496) for sqlx-cli.
+  # (loopback only) for sqlx-cli.
   postgres:
     container_name: dev-mokosh-postgres-${USER:?USER missing - run via just dev}
     # https://hub.docker.com/_/postgres
@@ -188,10 +180,10 @@ services:
     environment:
       POSTGRES_DB: ${MOKOSH_PG_DB:-mokosh}
       POSTGRES_USER: ${MOKOSH_PG_USER:-postgres}
-      # PMS-496: no default. `just ensure-env` generates a per-host secret into
+      # no default. `just ensure-env` generates a per-host secret into
       # .env; fail loudly here rather than silently booting with `postgres`.
       POSTGRES_PASSWORD: ${MOKOSH_PG_PASSWORD:?MOKOSH_PG_PASSWORD missing - run `just dev` (ensure-env generates a per-host secret)}
-      # PMS-489: the split request-serving roles (mokosh_migrator / mokosh_app)
+      # the split request-serving roles (mokosh_migrator / mokosh_app)
       # are no longer provisioned by a postgres initdb.d script. The server
       # self-provisions them at startup from MOKOSH_ADMIN_DATABASE_URL (the
       # POSTGRES_USER superuser), so postgres only needs its own superuser env.
@@ -207,7 +199,7 @@ services:
       - private
     ports:
       # SPEC-10.135
-      # PMS-496: published on LOOPBACK ONLY. host-side sqlx-cli (just
+      # published on LOOPBACK ONLY. host-side sqlx-cli (just
       # migrate-run) connects via localhost:${MOKOSH_PG_HOST_PORT}; sibling
       # containers reach this DB by in-network DNS `postgres:5432` and need no
       # host publish at all. Do NOT reintroduce a LAN-IP bind here: the var
@@ -244,7 +236,7 @@ services:
       - private
     ports:
       # Loopback-only on both ports, and the HOST side of each comes from
-      # .env (PMS-900). Two checkouts on one box each publish mailpit, so a
+      # .env. Two checkouts on one box each publish mailpit, so a
       # literal host port makes the second `just dev` fail with "Bind for
       # 127.0.0.1:1025 failed: port is already allocated"; the note that used
       # to sit here told the reader to edit this file, which a shared
@@ -265,10 +257,8 @@ services:
       HOST: 0.0.0.0
       PORT: ${MOKOSH_PORT:?MOKOSH_PORT missing - run `just dev` (which generates .env from .env.example)}
       ENVIRONMENT: development
-      # The server's own public base URL. Traefik is the sole ingress and this
-      # service publishes no host port, so the only address that reaches it is
-      # the routed hostname below (same value as OIDC_AUDIENCE).
-      BASE_URL: https://${USER}-mokosh-api.a8n.run
+      # The server's own base URL, the loopback address published below.
+      BASE_URL: http://localhost:${MOKOSH_HOST_PORT:-8080}
 
       # Memory cap, not CPU sizing: serialise rustc so the final mokosh_server
       # lib compile does not race another peaking process on a memory-constrained
@@ -278,17 +268,17 @@ services:
       # SPEC-10.138
       CARGO_BUILD_JOBS: ${CARGO_BUILD_JOBS:-1}
 
-      # Reach the in-stack postgres by service-DNS name. PMS-285: the split
+      # Reach the in-stack postgres by service-DNS name. the split
       # roles activate RLS at runtime. DATABASE_URL connects as the privileged
       # `mokosh_migrator` (BYPASSRLS) - it runs migrations + bootstrap + the
       # cross-tenant workers; MOKOSH_APP_DATABASE_URL connects as the
       # unprivileged `mokosh_app` (NOBYPASSRLS) used for every request-serving
       # query, so a forgotten `WHERE tenant_id` filter fail-closes to zero rows.
-      # PMS-489: the server self-provisions both roles at startup. On first boot
+      # the server self-provisions both roles at startup. On first boot
       # mokosh_migrator cannot connect, so the server uses MOKOSH_ADMIN_DATABASE_URL
       # (the postgres superuser) to CREATE the roles with MOKOSH_MIGRATOR_PASSWORD /
       # MOKOSH_APP_PASSWORD, then closes that pool. Subsequent boots skip it.
-      # PMS-496: DB passwords carry no defaults. `just ensure-env` generates
+      # DB passwords carry no defaults. `just ensure-env` generates
       # per-host secrets into .env; an unset value fails the stack loudly rather
       # than silently provisioning the roles with `mokosh_*_dev` / `postgres`.
       DATABASE_URL: postgres://mokosh_migrator:${MOKOSH_MIGRATOR_PASSWORD:?MOKOSH_MIGRATOR_PASSWORD missing - run `just dev` (ensure-env generates a per-host secret)}@postgres:5432/${MOKOSH_PG_DB:-mokosh}
@@ -303,7 +293,7 @@ services:
       # SMTP_HOST empty drops back to LogMailer (links go to docker
       # logs). The .env.example block above these keys is the reference.
       #
-      # PMS-1013: MAIL_PROVIDER=smtp is inferred here from SMTP_HOST
+      # MAIL_PROVIDER=smtp is inferred here from SMTP_HOST
       # (mailpit); leave the variable empty so the .env.example default
       # applies. Set MAIL_PROVIDER=log explicitly to force the LogMailer
       # while the dev mailpit is reachable.
@@ -318,7 +308,7 @@ services:
       SMTP_FROM: ${SMTP_FROM:-Mokosh Dev <noreply@mokosh.localdev>}
       SMTP_TLS: ${SMTP_TLS:-none}
       MAIL_LOG_BODY_ON_DISPATCH: ${MAIL_LOG_BODY_ON_DISPATCH:-}
-      # PMS-1482: Bunyip mailer relay; empty by default, so dev stays on
+      # Bunyip mailer relay; empty by default, so dev stays on
       # the mailpit SMTP path above unless an operator opts in.
       BUNYIP_MAILER_URL: ${BUNYIP_MAILER_URL:-}
       BUNYIP_MAILER_CLIENT_ID: ${BUNYIP_MAILER_CLIENT_ID:-}
@@ -326,28 +316,28 @@ services:
 
       # Infisical is an opt-in profile, so this stays EMPTY on a plain
       # `just dev` and the readiness probe reports "skipped" instead of
-      # 503ing against an absent host (PMS-707). `just dev-infisical`
+      # 503ing against an absent host. `just dev-infisical`
       # writes the service-DNS URL into .env under the MOKOSH_SERVER_
       # name; the plain INFISICAL_URL in .env is the host-side localhost
       # URL that `just infisical-bootstrap` consumes, so the two contexts
       # need two names.
       INFISICAL_ADDRESS: ${MOKOSH_SERVER_INFISICAL_ADDRESS:-}
       INFISICAL_ENVIRONMENT: ${INFISICAL_ENVIRONMENT:-dev}
-      # PMS-967: `database` (the default) or `infisical`. The `:-` default
+      # `database` (the default) or `infisical`. The `:-` default
       # reproduces the code's own fallback in SecretsConfig::from_env, so an
       # unset variable behaves the same here as it does in production.
       SECRET_BACKEND: ${SECRET_BACKEND:-database}
-      # PMS-1424: the APPLICATION tier's own selector. Separate from the line
+      # the APPLICATION tier's own selector. Separate from the line
       # above, which selects the tenant tier: that one accepts only `database`
       # and `infisical`, because a tenant secret is a per-tenant write, so
       # pointing it at `file` stopped the boot while appearing to be the
       # documented way to move SMTP_PASSWORD.
       APP_SECRET_BACKEND: ${APP_SECRET_BACKEND:-database}
-      # PMS-988: directory the application-tier file secret provider reads.
+      # directory the application-tier file secret provider reads.
       # Empty means the file provider is not built; the `:-` default reproduces
       # the code's own behaviour when APP_SECRETS_DIR is unset.
       APP_SECRETS_DIR: ${APP_SECRETS_DIR:-}
-      # PMS-1537: bunyip's host-secrets route and the machine credential that
+      # bunyip's host-secrets route and the machine credential that
       # reads it. Empty in dev, which is what every self-hosted deployment
       # reads: no URL means the bunyip provider is not built, and the Google
       # client pair comes from whatever APP_SECRET_BACKEND names. A dev box
@@ -355,30 +345,30 @@ services:
       BUNYIP_SECRETS_URL: ${BUNYIP_SECRETS_URL:-}
       BUNYIP_SECRETS_CLIENT_ID: ${BUNYIP_SECRETS_CLIENT_ID:-}
       BUNYIP_SECRETS_CLIENT_SECRET: ${BUNYIP_SECRETS_CLIENT_SECRET:-}
-      # PMS-982: `environment`, the only kind reachable via the SINGLE-provider
+      # `environment`, the only kind reachable via the SINGLE-provider
       # slot today. The `:-` default reproduces the code's own fallback in
       # ConfigSelection::from_env.
       CONFIG_BACKEND: ${CONFIG_BACKEND:-environment}
-      # PMS-987: comma-separated priority list of enabled configuration
+      # comma-separated priority list of enabled configuration
       # providers (e.g. `file,database,environment`). Empty means the
-      # hosting profile's default. The chain is DORMANT in PMS-987 - it
+      # hosting profile's default. The chain is DORMANT in an earlier change - it
       # builds but no read path resolves through it yet.
       CONFIG_PROVIDERS: ${CONFIG_PROVIDERS:-}
-      # PMS-987: directory the file configuration provider reads (unset =
+      # directory the file configuration provider reads (unset =
       # not enabled, silent).
       CONFIG_FILE_DIR: ${CONFIG_FILE_DIR:-}
-      # PMS-987: Bunyip API base and machine credential for the Bunyip
+      # Bunyip API base and machine credential for the Bunyip
       # configuration provider. Unset URL means the provider builds empty
       # and issues no request.
       BUNYIP_CONFIG_URL: ${BUNYIP_CONFIG_URL:-}
       BUNYIP_CONFIG_CLIENT_ID: ${BUNYIP_CONFIG_CLIENT_ID:-}
       BUNYIP_CONFIG_CLIENT_SECRET: ${BUNYIP_CONFIG_CLIENT_SECRET:-}
-      # PMS-981: authentication provider enablement, comma-separated in
+      # authentication provider enablement, comma-separated in
       # priority order (`bunyip,local` on saas, `local` on self-hosted). The
       # `:-` blank default reproduces the code's own fallback in
       # AuthProviderSelection::from_env, which resolves an unset value to
       # the hosting profile's default; the seam is DORMANT so this variable
-      # changes nothing today but is declared here (PMS-836) so a future
+      # changes nothing today but is declared here so a future
       # wiring PR does not need a compose.dev.yml change.
       AUTH_PROVIDERS: ${AUTH_PROVIDERS:-}
       INFISICAL_PROJECT_ID: ${INFISICAL_PROJECT_ID:-}
@@ -388,33 +378,34 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET missing - run `just dev` (which generates .env from .env.example)}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY missing - run `just dev` (which generates .env from .env.example)}
 
-      # bunyip-as-OP Resource-Server verifier (the sole OP after PMS-295,
+      # bunyip-as-OP Resource-Server verifier (the sole OP after an earlier change,
       # which removed mokosh-auth / mechanism 2). OIDC_ISSUER must equal the
       # token `iss` AND bunyip's advertised discovery issuer; OIDC_AUDIENCE
       # must equal the `audience` on the mokosh-apps oauth_clients row in
       # bunyip-api. The RS path fetches bunyip's keys over JWKS, so mokosh
       # holds no local signing key and exposes no /oauth2/* endpoints.
-      OIDC_ISSUER: https://${USER}-bunyip-api.a8n.run
-      OIDC_AUDIENCE: https://${USER}-mokosh-api.a8n.run
-      # PMS-998: the client id bunyip addresses a back-channel logout token
+      # Set OIDC_ISSUER in .env to reach a bunyip instance.
+      OIDC_ISSUER: ${OIDC_ISSUER:-https://op.example.com}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-http://localhost:8080}
+      # the client id bunyip addresses a back-channel logout token
       # to, which is the `client_id` of that same oauth_clients row rather
       # than its `audience`. Empty in dev, because bunyip only notifies a
-      # client whose `backchannel_logout_uri` is set (BUNYIP-636) and the dev
+      # client whose `backchannel_logout_uri` is set and the dev
       # client row has none; empty means the receiver refuses everything,
       # which is the right posture for a deployment nothing is notifying.
       OIDC_BACKCHANNEL_CLIENT_ID: ${OIDC_BACKCHANNEL_CLIENT_ID:-}
 
-      # PMS-1193 / BUNYIP-641: Bunyip's suite-wide provider-status aggregator
-      # (BUNYIP-634) calls GET /api/v1/admin/providers/status with HTTP Basic
+      # Bunyip's suite-wide provider-status aggregator
+      # calls GET /api/v1/admin/providers/status with HTTP Basic
       # against these two values. Both empty in dev = the machine-credential
       # path is disabled and the endpoint gates on `RequireAdmin` alone,
-      # which is the pre-PMS-1193 behaviour a self-hosted deployment without
+      # which is the earlier behaviour a self-hosted deployment without
       # Bunyip aggregation runs on. Staging and prod get real values through
       # the SOPS compose-secrets. Reference: bunyip/docs/provider-status-contract.md.
       BUNYIP_STATUS_CLIENT_ID: ${BUNYIP_STATUS_CLIENT_ID:-}
       BUNYIP_STATUS_CLIENT_SECRET: ${BUNYIP_STATUS_CLIENT_SECRET:-}
 
-      # PMS-1208: Bunyip user-directory client (SaaS mode only). All three
+      # Bunyip user-directory client (SaaS mode only). All three
       # unset in dev by default = standalone mode, no lookup runs. Set
       # all three together to enable the pre-invitation existence check
       # against Bunyip's `/v1/users/lookup`. Partial config warns and
@@ -424,12 +415,12 @@ services:
       BUNYIP_DIRECTORY_CLIENT_ID: ${BUNYIP_DIRECTORY_CLIENT_ID:-}
       BUNYIP_DIRECTORY_CLIENT_SECRET: ${BUNYIP_DIRECTORY_CLIENT_SECRET:-}
 
-      # PMS-1212 (PSA-70): Google Contacts OAuth client. Unset locally, so the
+      # Google Contacts OAuth client. Unset locally, so the
       # integration reports itself unconfigured rather than half-working.
 
       # Browser-visible origin of the client that talks to this API. Must
       # equal it byte-for-byte: it is the CORS_ORIGIN default and the base
-      # for emailed reset/invite links. PMS-837 removed the Google OAuth
+      # for emailed reset/invite links. An earlier change removed the Google OAuth
       # client id/secret/redirect keys and the super-admin email allowlist
       # along with the Google sign-in routes.
       CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:4301}
@@ -438,7 +429,7 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
 
-      # MAPPS-649: the per-MSP `PORTAL_HOST_SUFFIX` env retired with the
+      # the per-MSP `PORTAL_HOST_SUFFIX` env retired with the
       # collapse onto a single portal subdomain. The portal now lives at
       # one host (typically `portal.<apex>`) and the visitor addresses
       # their Company from the URL path (`/portal/{portal_id}/*`). If
@@ -447,7 +438,7 @@ services:
       # pointed at `*.client.<apex>`. See
       # docs/dev-docs/portal-single-host-cutover.md.
 
-      # PMS-836: this map enumerates the container's environment, so a variable
+      # this map enumerates the container's environment, so a variable
       # the code reads but that has no line here CANNOT be set from .env - the
       # operator edits .env, sees no error, and the feature stays off. Every
       # remaining variable the server process reads is therefore listed below,
@@ -456,7 +447,7 @@ services:
       # fails `just check` if a new read is added without a line here.
       RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
 
-      # PMS-729 / MAPPS-649: CORS allow-list, comma-separated. Empty
+      # CORS allow-list, comma-separated. Empty
       # passes through as `[CLIENT_ORIGIN]` on the server side. Add the
       # portal origin here when the SPA is served on a separate portal
       # host in dev (e.g. `http://portal.localhost:4301`) so a browser
@@ -465,11 +456,11 @@ services:
       # for the predicate.
       CORS_ORIGIN: ${CORS_ORIGIN:-}
 
-      # MAPPS-920: Domain= attribute for the contact-portal refresh cookie,
+      # Domain= attribute for the contact-portal refresh cookie,
       # set when the SPA runs on a different subdomain of the API's apex.
       PORTAL_COOKIE_DOMAIN: ${PORTAL_COOKIE_DOMAIN:-}
 
-      # MAPPS-425 / PMS-748 / MAPPS-429: the emailed-link and email-branding
+      # the emailed-link and email-branding
       # trio. SPA_BASE_URL falls back to CLIENT_ORIGIN, so it only needs setting
       # on a stack where the SPA is not the login origin; PUBLIC_API_BASE_URL is
       # what makes the tenant logo in a request-form email an absolute src, and
@@ -478,17 +469,17 @@ services:
       ABUSE_CONTACT_EMAIL: ${ABUSE_CONTACT_EMAIL:-}
       PUBLIC_API_BASE_URL: ${PUBLIC_API_BASE_URL:-}
 
-      # PMS-591: shared secret for the BUNYIP-211 `account_deleted` webhook.
+      # shared secret for the `account_deleted` webhook.
       # Empty falls back to the built-in dev value, which only development /
-      # dev / test accept (resolve_secret, PMS-499).
+      # dev / test accept (resolve_secret).
       BUNYIP_WEBHOOK_SECRET: ${BUNYIP_WEBHOOK_SECRET:-}
 
-      # PMS-587 / PMS-809: empty means "use the built-in default" for the
+      # empty means "use the built-in default" for the
       # trusted-proxy ranges, and "exempt nothing" for the outbound SSRF guard.
       TRUSTED_PROXY_CIDR: ${TRUSTED_PROXY_CIDR:-}
       OUTBOUND_PRIVATE_ALLOWLIST: ${OUTBOUND_PRIVATE_ALLOWLIST:-}
 
-      # PMS-657 / BUNYIP-475 / PMS-658 / PMS-983: login-location enrichment and
+      # login-location enrichment and
       # the notify-and-approve gate. All three are off when empty; the gate is
       # now read through `config::flags::LOGIN_APPROVAL_ENABLED`, which parses
       # the same values.
@@ -501,11 +492,11 @@ services:
       # as LOGIN_APPROVAL_ENABLED.
       ALLOW_UNINVITED_BUNYIP_SIGNUP: ${ALLOW_UNINVITED_BUNYIP_SIGNUP:-}
 
-      # PMS-904: self-hosted (default) or saas. Empty means unset, which the
+      # self-hosted (default) or saas. Empty means unset, which the
       # code resolves to self-hosted, so the dev stack sends every email.
       MOKOSH_DEPLOYMENT_MODE: ${MOKOSH_DEPLOYMENT_MODE:-}
 
-      # PMS-1317: the storage root every stored object hangs off. Defaulted to
+      # the storage root every stored object hangs off. Defaulted to
       # the `attachments` named volume below rather than the code's
       # CWD-relative `./attachments`, so an upload survives `just dev`
       # rebuilding the image.
@@ -518,11 +509,11 @@ services:
       STORAGE_ROOT: ${STORAGE_ROOT:-/data/attachments}
       ATTACHMENT_DIR: ${ATTACHMENT_DIR:-}
       ATTACHMENT_MAX_BYTES: ${ATTACHMENT_MAX_BYTES:-}
-      # PMS-923: KB article images. Default reproduces the code's own 5 MiB.
+      # KB article images. Default reproduces the code's own 5 MiB.
       KB_ATTACHMENT_MAX_BYTES: ${KB_ATTACHMENT_MAX_BYTES:-}
       TENANT_LOGO_MAX_BYTES: ${TENANT_LOGO_MAX_BYTES:-}
-      # MAPPS-618/622: the other five branding caps, declared in
-      # src/config/registry.rs by PMS-982. Like their siblings above the `:-`
+      # the other five branding caps, declared in
+      # src/config/registry.rs by an earlier change. Like their siblings above the `:-`
       # default is empty, which IS the code's own fallback: max_bytes discards
       # an unparseable or non-positive value and takes
       # BrandAssetKind::default_max_bytes (1 MiB logo, 512 KiB favicon, 2 MiB
@@ -533,7 +524,7 @@ services:
       BRANDING_COMPANY_LOGO_MAX_BYTES: ${BRANDING_COMPANY_LOGO_MAX_BYTES:-}
       BRANDING_COMPANY_FAVICON_MAX_BYTES: ${BRANDING_COMPANY_FAVICON_MAX_BYTES:-}
       BRANDING_COMPANY_BACKGROUND_MAX_BYTES: ${BRANDING_COMPANY_BACKGROUND_MAX_BYTES:-}
-      # PMS-958, renamed by PMS-1317: which provider stores objects, and the
+      # An earlier change, renamed by an earlier change: which provider stores objects, and the
       # S3-compatible store it uses. Empty resolves to local, so the dev stack
       # keeps writing to the `attachments` volume unless an operator opts in
       # to the `s3` profile's MinIO (`just dev-s3`) and sets these.
@@ -557,7 +548,7 @@ services:
 
       # RS verifier knobs beyond the issuer/audience pair above; empty keeps the
       # built-in 600s JWKS cache and 30s clock leeway. OIDC_DEFAULT_TENANT_ID is
-      # the shared landing tenant bunyip users JIT into (PMS-239).
+      # the shared landing tenant bunyip users JIT into.
       OIDC_JWKS_CACHE_TTL_SECS: ${OIDC_JWKS_CACHE_TTL_SECS:-}
       OIDC_LEEWAY_SECONDS: ${OIDC_LEEWAY_SECONDS:-}
       OIDC_DEFAULT_TENANT_ID: ${OIDC_DEFAULT_TENANT_ID:-}
@@ -570,16 +561,16 @@ services:
       # Stripe REST base, overridable so a test can point checkout at a stub;
       # empty uses https://api.stripe.com.
       STRIPE_API_BASE: ${STRIPE_API_BASE:-}
-      # PayPal REST base, same purpose (PMS-969); empty uses PayPal's own hosts.
+      # PayPal REST base, same purpose; empty uses PayPal's own hosts.
       PAYPAL_API_BASE: ${PAYPAL_API_BASE:-}
 
-      # PMS-710 demo-data gate, the template tenant its rows are copied from,
+      # demo-data gate, the template tenant its rows are copied from,
       # and the upstream version probe. All three are off/default when empty.
       MOKOSH_DEMO_SEED: ${MOKOSH_DEMO_SEED:-}
       MOKOSH_SEED_TENANT_ID: ${MOKOSH_SEED_TENANT_ID:-}
       MOKOSH_UPDATE_CHECK_URL: ${MOKOSH_UPDATE_CHECK_URL:-}
 
-      # MAPPS-457: hard ceiling on POST /api/v1/tenants. Empty leaves creation
+      # hard ceiling on POST /api/v1/tenants. Empty leaves creation
       # uncapped (the code default); a positive integer 409s once the total
       # tenant count reaches it. Kept forwardable in dev so a stress-test can
       # set the cap without a container rebuild.
@@ -588,37 +579,10 @@ services:
       RUST_LOG: ${RUST_LOG:-info,mokosh_server=debug}
     networks:
       - private
-      - traefik-public
-    # Traefik is the sole ingress for the dev stack; the server publishes no
-    # LAN-IP host port. Routing and Let's Encrypt TLS termination come from the
-    # shared Traefik via the labels below. (postgres still publishes its host
-    # port for sqlx-cli; see that service.)
-    #
-    # List (sequence) syntax is REQUIRED here, not the usual map syntax.
-    # Docker Compose interpolates ${USER} inside string VALUES but NOT
-    # inside map KEYS (verified on Compose v2.40). The router name lives
-    # in the label key, so map syntax leaves a literal `${USER}` in the
-    # router name, Traefik rejects it, and the host never routes (default
-    # cert + 404). In list form the whole "key=value" is one string value,
-    # so ${USER} in the router name interpolates correctly.
+    # Loopback only: the API is never published on a LAN address.
     # SPEC-10.142
-    labels:
-      - traefik.enable=true
-      - traefik.docker.network=network-traefik-public
-      - traefik.http.routers.mokosh-api-${USER}.rule=Host(`${USER}-mokosh-api.a8n.run`)
-      - traefik.http.routers.mokosh-api-${USER}.entrypoints=nebula-secure
-      - traefik.http.routers.mokosh-api-${USER}.tls.certresolver=cert-cloudflare
-      - traefik.http.services.mokosh-api-${USER}.loadbalancer.server.port=${MOKOSH_PORT}
-    # The bunyip-as-OP RS verifier (oidc_rs.rs) fetches
-    # `${OIDC_ISSUER}/.well-known/openid-configuration`, but inside the
-    # container the issuer host resolves to the box's PUBLIC edge (self-signed
-    # cert + 404 on the OP path). Pin it to the LOCAL Traefik on the shared
-    # network, which serves the OP with a valid Let's Encrypt cert. Override
-    # BUNYIP_OP_TRAEFIK_IP in .env on a box whose Traefik publishes
-    # nebula-secure on a different IP.
-    # SPEC-10.141
-    extra_hosts:
-      - "${USER}-bunyip-api.a8n.run:${BUNYIP_OP_TRAEFIK_IP:-172.30.0.11}"
+    ports:
+      - "127.0.0.1:${MOKOSH_HOST_PORT:-8080}:${MOKOSH_PORT}"
     # SPEC-10.139
     volumes:
       - ./src:/app/src
@@ -631,30 +595,30 @@ services:
       # cannot find the file, and fails the workspace compile.
       - ./build.rs:/app/build.rs
       - ./migrations:/app/migrations
-      # PMS-640: mount the integration tests so `just pre-push`'s
+      # mount the integration tests so `just pre-push`'s
       # `cargo {check,clippy} --all-targets` inside this container compiles the
       # tests/*.rs binaries. Without this the container never sees tests/, so a
       # harness-breaking signature change (e.g. create_api_router) passed the
       # local hook and only failed in CI. `tests/` is compile-only here (the
       # Postgres-backed run stays in `just test-integration`).
       - ./tests:/app/tests
-      # PMS-1430: the e2e suite, read only, because a `cargo test --lib` guard
-      # reads it. `pms1427_e2e_page_size` scans `e2e/**.ts` for a `per_page`
+      # the e2e suite, read only, because a `cargo test --lib` guard
+      # reads it. `e2e_page_size` scans `e2e/**.ts` for a `per_page`
       # literal above what the API serves and fails loudly when the directory is
       # absent, on purpose: a guard that skips when it cannot see its subject
       # proves nothing. CI checks the whole repository out and passed; the
       # container mounts the tree file by file, so `just pre-push` failed on a
       # missing directory rather than on anything a developer had changed.
       - ./e2e:/app/e2e:ro
-      # PMS-1183: the nextest profile `just test-integration` names
-      # (`--profile ci`, from `.config/nextest.toml`, PMS-1177). This mount
+      # the nextest profile `just test-integration` names
+      # (`--profile ci`, from `.config/nextest.toml`). This mount
       # list enumerates the source tree file by file, so a new top-level
       # config directory is invisible in dev until it is added here, and the
       # recipe failed with an unknown-profile error while CI, which checks the
       # whole repository out, stayed green.
       - ./.config:/app/.config
       - server-target:/app/target
-      # PMS-836: uploads (ticket attachments and tenant logos) land under
+      # uploads (ticket attachments and tenant logos) land under
       # STORAGE_ROOT. Without this they live in the container filesystem and
       # a rebuild loses them, so a dev tenant's logo disappears on the next
       # `just dev`. Mount point must match the STORAGE_ROOT default above.
@@ -690,8 +654,3 @@ volumes:
 networks:
   private:
     name: dev-mokosh-private-${USER:?USER missing - run via just dev}
-  # Shared Traefik ingress network. Genuinely external (owned by the Traefik
-  # stack), so compose attaches rather than creates it; it must already exist.
-  traefik-public:
-    name: network-traefik-public
-    external: true

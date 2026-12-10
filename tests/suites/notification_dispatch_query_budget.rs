@@ -1,4 +1,4 @@
-//! PMS-782 (finding F8): the transaction and statement budget of
+//! (finding F8): the transaction and statement budget of
 //! `NotificationsService::dispatch`, pinned as a regression test.
 //!
 //! `dispatch` used to open a `begin_with_tenant` transaction per rule (for the
@@ -134,7 +134,7 @@ async fn one_dispatch_is_one_transaction(pool: PgPool) {
     let event_type = "test.dispatch_budget";
 
     // Three real users so the fan-out has user rows to write; none of them has
-    // a preference row, so every one accepts every channel (PMS-195 default).
+    // a preference row, so every one accepts every channel (an earlier change default).
     let mut user_ids: Vec<Uuid> = Vec::new();
     for i in 0..RECIPIENT_USERS {
         let id = Uuid::new_v4();
@@ -272,13 +272,13 @@ async fn one_dispatch_is_one_transaction(pool: PgPool) {
     // user-email lookup, the preference read, the three inserts, the
     // set_config and the COMMIT.
     //
-    // PMS-1068: the branding read (PMS-729 phase 2 section 6 slice 5) landed after
-    // PMS-782 wrote this budget and was never added to the count, so a nine-
+    // the branding read (an earlier change section 6 slice 5) landed after
+    // wrote this budget and was never added to the count, so a nine-
     // statement dispatch was being measured against an eight-statement
     // enumeration. It is one statement, not one transaction, because it now
     // runs on the dispatch's own connection.
     //
-    // PMS-1237: a rule naming both user ids and standalone emails now resolves
+    // a rule naming both user ids and standalone emails now resolves
     // the user ids' addresses once (finding 4's cross-list dedup, dropping an
     // email that already belongs to one of the rule's user ids so the same
     // person cannot be queued twice), adding the tenth statement.

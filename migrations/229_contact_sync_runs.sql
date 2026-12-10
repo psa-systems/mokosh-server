@@ -1,4 +1,4 @@
--- PMS-1215 (PSA-70 phase 5): import runs a closed browser tab cannot abort,
+-- import runs a closed browser tab cannot abort,
 -- and a failing connection that says so without anyone reading logs.
 
 BEGIN;
@@ -14,7 +14,7 @@ BEGIN;
 -- RESUMING IS REPLAYING. A run interrupted by a restart is found by its stale
 -- heartbeat and put back in the queue, and starts over from the connection's
 -- `sync_token`, which the sync only advances once every record has landed
--- (PMS-1213). The records it already applied replay as no-ops against their
+--. The records it already applied replay as no-ops against their
 -- stored etags, so the cursor a run resumes from is that token rather than a
 -- page position here: a page token is only valid inside the one read that
 -- issued it, and a resume after a restart is not that read.
@@ -30,7 +30,7 @@ CREATE TABLE contact_sync_runs (
     ),
     requested_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
     -- A rate-limited run goes back to `queued` with this set, rather than to
-    -- `failed`: being asked to wait is not a failure (PSA-70 I).
+    -- `failed`: being asked to wait is not a failure.
     not_before TIMESTAMPTZ,
     attempts INTEGER NOT NULL DEFAULT 0,
     -- The sync token the run read from. NULL is a full read.
@@ -89,7 +89,7 @@ ALTER TABLE contact_sync_connections
     ADD COLUMN failure_notified_at TIMESTAMPTZ;
 
 -- ============================================================================
--- 3. contact_sync.failing: its own event (PMS-1140), seeded, ruled, backfilled
+-- 3. contact_sync.failing: its own event, seeded, ruled, backfilled
 -- ============================================================================
 --
 -- Staff-facing, so it names the product the way every staff mail does.

@@ -1999,7 +1999,7 @@ async fn place_bunyip_caller(
         tracing::info!(
             sub = %sub,
             email = email.as_deref().unwrap_or("<absent>"),
-            "bunyip-authenticated identity has no local placement and no pending invitation; rejecting per MAPPS-458"
+            "bunyip-authenticated identity has no local placement and no pending invitation; rejecting per an earlier change"
         );
         return (None, None);
     }
@@ -2676,7 +2676,7 @@ mod tests {
                 effective_role_from_bunyip(Some("admin"), local),
                 UserRole::Admin,
                 "bunyip admin must not mint a super_admin users row \
-                 (regression from MAPPS-519)"
+                 (regression from an earlier change)"
             );
         }
     }
@@ -2712,7 +2712,7 @@ mod tests {
                     effective,
                     UserRole::SuperAdmin,
                     "bunyip_role={claim:?} local={local:?} must not \
-                     promote to SuperAdmin (regression from MAPPS-519)"
+                     promote to SuperAdmin (regression from an earlier change)"
                 );
             }
         }
@@ -2780,7 +2780,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod pms_1299_tests {
+mod rejection_log_tests {
     use super::*;
 
     #[test]
@@ -2800,7 +2800,7 @@ mod pms_1299_tests {
 
 /// The back-channel logout refusal, as a caller sees it.
 #[cfg(test)]
-mod pms_998_tests {
+mod session_challenge_tests {
     use super::*;
     use crate::modules::auth::backchannel_logout::RevokedSessions;
     use chrono::Utc;
@@ -2874,14 +2874,14 @@ mod pms_998_tests {
 ///   `email_verified`, so a Bunyip token carrying an unverified address was
 ///   enough to be placed as whoever holds that address locally.
 #[cfg(test)]
-mod pms_1309_tests {
+mod placement_tests {
     /// This file's own text. The needles below are assembled rather than
     /// written out, because a scan whose literal sits in its own source matches
     /// itself and passes for ever.
     const SELF: &str = include_str!("middleware.rs");
 
     #[test]
-    fn the_mapps_458_reject_still_refuses_an_uninvited_identity() {
+    fn the_reject_still_refuses_an_uninvited_identity() {
         // Match on the stable prefix (through `!is_platform_admin`) rather
         // than the whole line, because the condition carries an opt-in
         // operand after it. Then assert the two properties this guard
@@ -2896,7 +2896,7 @@ mod pms_1309_tests {
         );
         let at = SELF
             .find(&guard_prefix)
-            .expect("the MAPPS-458 reject block is gone entirely, not merely disabled");
+            .expect("the reject block is gone entirely, not merely disabled");
         let block = &SELF[at..at + 800.min(SELF.len() - at)];
         let end = block
             .find("\n    }\n")
@@ -2904,8 +2904,8 @@ mod pms_1309_tests {
         let body = &block[..end];
         assert!(
             body.contains(&format!("{} (None, None);", "return")),
-            "the MAPPS-458 reject no longer returns, so an uninvited Bunyip identity \
-             falls through to personal-tenant provisioning (the MAPPS-924 bypass): {body}"
+            "the reject no longer returns, so an uninvited Bunyip identity \
+             falls through to personal-tenant provisioning (the bypass): {body}"
         );
         let has_escape_operand =
             body.contains("&& !allow_self_signup") || body.contains("&& !is_platform_admin && !");
@@ -2927,7 +2927,7 @@ mod pms_1309_tests {
         let needle = format!("find_user_placement_by_{}", "email");
         assert!(
             !SELF.contains(&needle),
-            "{needle} is the MAPPS-924 by-email placement fallback; a `sub` lookup that \
+            "{needle} is the by-email placement fallback; a `sub` lookup that \
              misses must not be resolved by address, which accepted an unverified one"
         );
     }

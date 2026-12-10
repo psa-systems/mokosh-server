@@ -1,4 +1,4 @@
-//! Calendar / scheduling DTOs added in the PMS-58 story.
+//! Calendar / scheduling DTOs added in the story.
 
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -22,7 +22,7 @@ pub struct AppointmentResponse {
     pub contact_id: Option<Uuid>,
     pub site_id: Option<Uuid>,
     pub assigned_to_id: Uuid,
-    /// PMS-1481: resolved display name for `assigned_to_id`, from a tenant-
+    /// resolved display name for `assigned_to_id`, from a tenant-
     /// scoped correlated subquery against `users`. `None` only if the user
     /// row is gone or has no name; the calendar renders it without a per-row
     /// `/users/{id}` fetch.
@@ -43,7 +43,7 @@ pub struct AppointmentResponse {
     /// client tell a virtual instance apart from a persisted row.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recurrence_parent_id: Option<Uuid>,
-    /// PMS-791 phase 3 / MAPPS-464: team the appointment is routed to.
+    /// phase 3 / an earlier change: team the appointment is routed to.
     /// Nullable; personal tenants leave empty. Skipped serialization on
     /// null so pre-phase-3 API consumers do not see the extra key.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -79,7 +79,7 @@ pub struct CreateAppointmentRequest {
     /// materialised as rows. A `DTSTART` line is NOT expected here - the
     /// series is anchored on this appointment's `start_time`.
     pub recurrence_rule: Option<String>,
-    /// PMS-791 phase 3 / MAPPS-464: optional team routing. `appointments.team_id`
+    /// phase 3 / an earlier change: optional team routing. `appointments.team_id`
     /// column has existed since migration 008 but was unused until this ticket.
     /// Nullable; personal tenants leave it empty.
     #[serde(default)]
@@ -94,7 +94,7 @@ fn default_utc() -> String {
 }
 
 /// An appointment's `end_time` must be strictly after its `start_time`
-/// (PMS-343): zero-length and inverted ranges are rejected. Shared by the
+///: zero-length and inverted ranges are rejected. Shared by the
 /// create and update service paths so both enforce the same rule (the create
 /// path already enforced it inline; the update path did not, allowing a
 /// partial PUT to invert the range against the stored values).
@@ -115,7 +115,7 @@ pub struct UpdateAppointmentRequest {
     pub timezone: Option<String>,
     pub status: Option<String>,
     pub location: Option<String>,
-    /// PMS-791 phase 3 / MAPPS-464: team reassign; `None` = unchanged.
+    /// phase 3 / an earlier change: team reassign; `None` = unchanged.
     /// Explicit null on the wire (`Option<Option<Uuid>>` shape via
     /// `#[serde(default, deserialize_with = ...)]`) would let a caller
     /// clear the team; not offered in phase 3 to keep the shape simple.
@@ -131,14 +131,14 @@ pub struct AppointmentFilter {
     pub appointment_type: Option<String>,
     pub from: Option<DateTime<Utc>>,
     pub to: Option<DateTime<Utc>>,
-    /// PMS-791 phase 4 / MAPPS-465: filter by team. Mirrors the ticket
+    /// phase 4 / an earlier change: filter by team. Mirrors the ticket
     /// list's team_id filter shape. Cross-tenant team_id would still
     /// pass RLS at the appointments table (both live in the same
     /// tenant); the calendar service does not enforce a membership
     /// check on the caller side - teams are a routing concept, not
     /// an isolation boundary (docs/mokosh-orgs/00-blueprint.md §5).
     pub team_id: Option<Uuid>,
-    /// PMS-791 phase 4: `true` restricts the list to appointments
+    /// `true` restricts the list to appointments
     /// whose `team_id` is one of the caller's `team_members` rows.
     /// Server-resolved from the authenticated caller.
     pub my_teams: Option<bool>,
@@ -260,14 +260,14 @@ pub struct OnCallNowResponse {
     /// resolver here picks the first user_id from
     /// `rotation_config.user_ids[]` deterministically. Real rotation
     /// math (round-robin by week, day-of-week overrides, etc.) is the
-    /// next PMS-63 commit.
+    /// next an earlier change commit.
     pub schedule_id: Uuid,
     pub schedule_name: String,
     pub on_call_user_id: Option<Uuid>,
 }
 
 // ============================================================================
-// Dispatch view (PMS-58)
+// Dispatch view
 // ============================================================================
 
 /// Query for the dispatch board. `from`/`to` bound the window the
@@ -301,7 +301,7 @@ pub struct DispatchResponse {
 }
 
 // ============================================================================
-// Scheduling templates (PMS-403)
+// Scheduling templates
 // ============================================================================
 
 /// A reusable, named scheduling shape. Two kinds: `dispatch` (on-site work,
@@ -406,7 +406,7 @@ mod tests {
 
     #[test]
     fn range_ok_rejects_end_before_start() {
-        // PMS-343: a negative-duration appointment must be rejected.
+        // a negative-duration appointment must be rejected.
         assert!(!appointment_range_ok(
             ts("2026-06-20T15:00:00Z"),
             ts("2026-06-20T14:00:00Z")

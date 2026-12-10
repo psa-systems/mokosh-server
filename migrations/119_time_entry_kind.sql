@@ -1,18 +1,18 @@
--- PMS-942: say whether a time entry is a client's work or the employee's.
+-- say whether a time entry is a client's work or the employee's.
 --
 -- One table held both. A timesheet is an HR record belonging to the MSP; time
 -- billed to a ticket or a project belongs to a client engagement. Nothing in
 -- the schema said which a row was, so approval, billing and reporting rules
 -- could not differ between them without every query restating the distinction.
 --
--- Not two tables. PMS-943 requires a day's timesheet to break down ticket
+-- Not two tables. An earlier change requires a day's timesheet to break down ticket
 -- work, project work and administrative time, so the employee's day and the
 -- client's work are two axes over the same fact. Splitting the rows would mean
 -- unioning them back together in every rollup.
 --
--- Not `company_id IS NULL` either. PMS-413 (migration 062) already created one
+-- Not `company_id IS NULL` either. An earlier change (migration 062) already created one
 -- `internal` company per tenant and pointed `tenants.own_company_id` at it, and
--- MAPPS-243 attributes a General entry to it, so today's overhead time names a
+-- attributes a General entry to it, so today's overhead time names a
 -- company. An inferred axis would make every one of those rows wrong; a named
 -- column tolerates them and lets a query say which kind it wants.
 
@@ -23,7 +23,7 @@ ALTER TABLE time_entries
 -- The backfill is exact rather than a heuristic. "No ticket means internal"
 -- would reclassify a billable client call logged without a ticket as the MSP's
 -- own time, moving hours off the client; `company_id = own_company_id` is the
--- signal PMS-413 established for precisely this question.
+-- signal an earlier change established for precisely this question.
 --
 -- The ticket / project / task / contract conditions are what keep the backfill
 -- from writing a row that the constraint below would then reject, aborting the
@@ -72,4 +72,4 @@ ALTER TABLE time_entries
 CREATE INDEX idx_time_entries_kind ON time_entries (tenant_id, entry_kind);
 
 COMMENT ON COLUMN time_entries.entry_kind IS
-    'PMS-942: `client` is work booked against a customer and eligible for invoicing; `employee` is the MSP''s own time (administrative, overhead, breaks) and never reaches a client invoice.';
+    '`client` is work booked against a customer and eligible for invoicing; `employee` is the MSP''s own time (administrative, overhead, breaks) and never reaches a client invoice.';

@@ -1,4 +1,4 @@
--- PMS-64: one hour-balance row per (contract item, period).
+-- one hour-balance row per (contract item, period).
 --
 -- consume_hours / roll_to_next_period UPSERT the per-period
 -- contract_hour_balances row keyed on

@@ -1,17 +1,17 @@
-//! PMS-1208: pending-invite service for the Mokosh grant lifecycle.
+//! pending-invite service for the Mokosh grant lifecycle.
 //!
 //! `mokosh_grant_invitations` (migration 267) is the pre-mirror
 //! state: an owner invites a bunyip user to see their account, the
 //! invite sits `pending` for up to 7 days, and only when the
 //! invitee accepts does the row propagate into
-//! `mokosh_bunyip_grants` (BUNYIP-674 option B) - which is the
+//! `mokosh_bunyip_grants` (an earlier change option B) - which is the
 //! authoritative shape the request-time gate reads. Bunyip's
 //! existing `mokosh_account_grants` (SaaS-only, cross-account
 //! visibility on the owner's Bunyip surface) is populated from the
 //! same accept event; in standalone mode there is no bunyip side
 //! to write to and the mirror is the whole story.
 //!
-//! Token shape mirrors `portal_setup_tokens` (PMS-136): the wire
+//! Token shape mirrors `portal_setup_tokens`: the wire
 //! token is `{invitation_id}.{secret}`; the id lets `find_by_token`
 //! load exactly one row rather than scan by hash, and the Argon2
 //! `verify_password` over the secret is the constant-time
@@ -275,7 +275,7 @@ impl GrantInvitationsService {
     /// return `Ok(false)` so the endpoint stays enumeration-
     /// resistant against a leaked or stale id.
     ///
-    /// PMS-1486: a pending invitation may already have lost an
+    /// a pending invitation may already have lost an
     /// accept/cancel race to a concurrent `accept` that registered
     /// the grant on Bunyip before this UPDATE committed (`accept`
     /// registers before its own local UPDATE, by design - see that
@@ -330,7 +330,7 @@ impl GrantInvitationsService {
     /// AGAIN against the row (belt-and-braces on `find_by_token`
     /// racing another accept), gates on status + expiry + caller,
     /// marks the row accepted, and upserts the `mokosh_bunyip_grants`
-    /// mirror (BUNYIP-674 option B's authoritative surface). The
+    /// mirror (an earlier change option B's authoritative surface). The
     /// mirror upsert reuses the same idempotency guarantees the
     /// webhook receiver uses, so an accept + a stale `granted`
     /// webhook cannot double-write the mirror.
@@ -362,7 +362,7 @@ impl GrantInvitationsService {
     }
 
     // SPEC-5.241
-    /// PMS-1500: id-scoped accept for a grantee acting on an inbox row.
+    /// id-scoped accept for a grantee acting on an inbox row.
     /// Looks the invitation up by (id, invitee_bunyip_user_id = caller) so a
     /// caller cannot act on someone else's invitation; a mismatch returns
     /// `NotFound` rather than `Forbidden` to keep an invitation id out of
@@ -391,7 +391,7 @@ impl GrantInvitationsService {
     }
 
     // SPEC-5.241
-    /// PMS-1500: id-scoped decline, shaped like `accept_by_id`.
+    /// id-scoped decline, shaped like `accept_by_id`.
     pub async fn decline_by_id(
         pool: &PgPool,
         invitation_id: Uuid,
@@ -406,7 +406,7 @@ impl GrantInvitationsService {
     }
 
     // SPEC-5.242
-    /// PMS-1500: look up an invitation by id, scoped to a grantee. Returns
+    /// look up an invitation by id, scoped to a grantee. Returns
     /// `Some` only when the invitation is bound to the caller directly
     /// (`invitee_bunyip_user_id = caller`) OR when the row is email-only
     /// (NULL `invitee_bunyip_user_id`) and the caller's primary email
@@ -504,7 +504,7 @@ impl GrantInvitationsService {
             .ok_or_else(|| AppError::internal("Owner tenant vanished during accept"))?
             .0;
 
-        // PMS-1208 finding 5: in SaaS mode, register the grant on
+        // in SaaS mode, register the grant on
         // bunyip BEFORE marking the invitation accepted. Bunyip's
         // `mokosh_account_grants` table is what its
         // `POST /v1/grants/{id}/access-token` mint endpoint reads;
@@ -561,7 +561,7 @@ impl GrantInvitationsService {
 
         let Some(accepted) = updated else {
             // Lost the race; re-read by id to answer the caller
-            // precisely on what happened. PMS-1500: the lookup uses
+            // precisely on what happened. the lookup uses
             // the invitation id captured above rather than the token,
             // so this branch is reachable from both the by-token path
             // and the id-scoped path through `accept_by_id`.
@@ -579,7 +579,7 @@ impl GrantInvitationsService {
             .await?
             .ok_or(AppError::internal("Invitation vanished during accept"))?;
 
-            // PMS-1486: the `register_grant` call above already wrote
+            // the `register_grant` call above already wrote
             // an active row into Bunyip's `mokosh_account_grants`
             // before we lost this race (most commonly to a concurrent
             // `cancel`). Nothing else undoes that row - `cancel`
@@ -626,7 +626,7 @@ impl GrantInvitationsService {
                 .accepted_at
                 .expect("accepted_at was just stamped by the UPDATE above"),
             None,
-            // PMS-1208 finding 3: also record the grantee's email so
+            // also record the grantee's email so
             // the standalone MembershipView UNION can render this row
             // in the switcher (bunyip_user_id is NULL there and the
             // sub-based join never fires). In SaaS mode this is

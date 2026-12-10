@@ -1,4 +1,4 @@
-//! PMS-911: an invoice carries the MSP's identity, and a rebrand cannot change
+//! an invoice carries the MSP's identity, and a rebrand cannot change
 //! a document a client already holds.
 //!
 //! The interesting assertions are all comparisons between two renders of the
@@ -141,7 +141,7 @@ async fn an_invoice_renders_with_the_issuing_msp(pool: PgPool) {
     install_test_attachment_env();
     let (_id, email, pw) = common::seed_admin(&pool).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
     let app = common::boot(pool).await;
     let token = common::login(&app, &email, &pw).await;
@@ -188,7 +188,7 @@ async fn an_msp_with_no_branding_still_gets_a_valid_invoice(pool: PgPool) {
     install_test_attachment_env();
     let (_id, email, pw) = common::seed_admin(&pool).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
     let app = common::boot(pool).await;
     let token = common::login(&app, &email, &pw).await;
@@ -209,7 +209,7 @@ async fn a_rebrand_after_sending_leaves_the_invoice_byte_identical(pool: PgPool)
     install_test_attachment_env();
     let (_id, email, pw) = common::seed_admin(&pool).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
     let app = common::boot(pool).await;
     let token = common::login(&app, &email, &pw).await;
@@ -248,7 +248,7 @@ async fn replacing_the_logo_after_sending_leaves_the_invoice_byte_identical(pool
     install_test_attachment_env();
     let (_id, email, pw) = common::seed_admin(&pool).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
     let app = common::boot(pool).await;
     let token = common::login(&app, &email, &pw).await;
@@ -277,7 +277,7 @@ async fn a_draft_follows_current_branding(pool: PgPool) {
     install_test_attachment_env();
     let (_id, email, pw) = common::seed_admin(&pool).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
     let app = common::boot(pool).await;
     let token = common::login(&app, &email, &pw).await;
@@ -302,14 +302,14 @@ async fn a_draft_follows_current_branding(pool: PgPool) {
     );
 }
 
-/// A statement renders live, because PMS-954 made it a read model that stores
+/// A statement renders live, because an earlier change made it a read model that stores
 /// nothing: there is no statement row for a snapshot to hang off.
 #[mokosh_test]
 async fn a_statement_renders_from_current_branding(pool: PgPool) {
     install_test_attachment_env();
     let (_id, email, pw) = common::seed_admin(&pool).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
     let app = common::boot(pool).await;
     let token = common::login(&app, &email, &pw).await;
@@ -364,24 +364,24 @@ async fn a_statement_renders_from_current_branding(pool: PgPool) {
 
 /// A rendered invoice is the same financial data in another format, so it sits
 /// behind the same gate. A new output format must not become a side door around
-/// a permission (PMS-350), and the first draft of `get_invoice_pdf` was exactly
+/// a permission, and the first draft of `get_invoice_pdf` was exactly
 /// that: it carried the module gate and not the finance one, which this test
 /// caught.
 ///
-/// The statement PDF is finance-gated too. PMS-911 left the JSON route beside
-/// it ungated on purpose, and PMS-962 closed that gap along with five others in
+/// The statement PDF is finance-gated too. An earlier change left the JSON route beside
+/// it ungated on purpose, and an earlier change closed that gap along with five others in
 /// the same file, so the two now answer a given role identically.
 #[mokosh_test]
 async fn the_pdf_routes_are_behind_the_billing_gate(pool: PgPool) {
     install_test_attachment_env();
     let (_id, email, pw) = common::seed_admin(&pool).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
     let (_tid, tech_email, tech_pw) = common::seed_user(
         &pool,
         common::DEFAULT_TENANT_ID,
-        "pms911-tech@example.com",
+        "tkt911-tech@example.com",
         "technician",
     )
     .await;

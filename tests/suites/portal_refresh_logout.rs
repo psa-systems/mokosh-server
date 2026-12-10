@@ -1,5 +1,5 @@
-//! PMS-729 phase 2 §5 H1+H2: contact refresh + logout HTTP wire tests,
-//! on the contact plane since PMS-1025 (ported in PMS-1031).
+//! contact refresh + logout HTTP wire tests,
+//! on the contact plane since an earlier change (ported in an earlier change).
 //!
 //! The service-level rotation and revocation logic lives in
 //! `src/modules/contact_portal/service.rs`; this suite pins the HTTP shape
@@ -11,8 +11,8 @@
 //! so a caller cannot tell "unknown token" from "expired" from "replay
 //! detected" without another side channel.
 //!
-//! PMS-1062 restored the two rules the retired portal held and the
-//! PMS-1031 port could not pin: a contact session carries a
+//! An earlier change restored the two rules the retired portal held and the
+//! port could not pin: a contact session carries a
 //! `family_id` (the first session of its rotation chain), a replayed
 //! refresh token revokes every live token in that family, and so does
 //! a logout. Both verify the secret first, so a bare session id (which
@@ -148,7 +148,7 @@ async fn refresh_rotates_both_tokens(pool: PgPool) {
 // after it has already been rotated once fails closed. (The retired
 // portal also revoked the successor; the contact plane does not, see the
 // module comment.)
-// AC (H2, PMS-1062): a replayed refresh token is the stolen-token
+// AC (H2): a replayed refresh token is the stolen-token
 // signal, and it revokes the WHOLE rotation family: the honest
 // customer's current token dies with the replayed one, so both parties
 // are signed out and the customer signs in again. A second login is a
@@ -214,7 +214,7 @@ async fn replayed_refresh_revokes_the_whole_rotation_chain(pool: PgPool) {
     );
 }
 
-// PMS-1062: a session id is not a secret (it rides in the access
+// a session id is not a secret (it rides in the access
 // token's `sid`), so a replay carrying a wrong secret is a plain 401
 // and revokes nothing. Only a GENUINE token presented after its
 // rotation is the theft signal.
@@ -245,7 +245,7 @@ async fn replay_with_a_wrong_secret_revokes_nothing(pool: PgPool) {
     );
 }
 
-// AC (H1, PMS-1062): logout revokes the presented refresh token and
+// AC (H1): logout revokes the presented refresh token and
 // its whole rotation family, so a stolen access token cannot be renewed
 // once the customer signs out.
 #[mokosh_test]
@@ -336,7 +336,7 @@ async fn refresh_with_empty_body_is_validation_error(pool: PgPool) {
     assert_eq!(resp.status(), reqwest::StatusCode::UNPROCESSABLE_ENTITY);
 }
 
-// AC (PMS-1224): logout revokes the ACCESS token too, on the very next
+// AC: logout revokes the ACCESS token too, on the very next
 // request, not merely at its own 15-min expiry. `portal_contact_middleware`
 // re-checks `contact_sessions.revoked_at` for the token's `sid` on every
 // hit, so a logout kills the bearer immediately rather than only closing

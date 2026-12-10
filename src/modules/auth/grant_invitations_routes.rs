@@ -1,4 +1,4 @@
-//! PMS-1208: REST handlers for the grant-invitation lifecycle.
+//! REST handlers for the grant-invitation lifecycle.
 //!
 //! Two mount points, each with its own scoping shape:
 //!
@@ -19,7 +19,7 @@
 //! invitee id.
 //!
 //! The by-token get/accept/decline routes have a SPA caller
-//! (MAPPS-1084 accept-grant page). The owner outbox, grantee inbox,
+//! (an earlier change accept-grant page). The owner outbox, grantee inbox,
 //! and id-scoped cancel/accept/decline routes do not yet.
 
 use crate::utils::json::Json;
@@ -60,7 +60,7 @@ pub struct GrantInvitationsState {
     /// and logs at warn so a fixture without notifications does not
     /// silently swallow the email.
     pub notifications: Option<Arc<NotificationsService>>,
-    /// PMS-1208: Bunyip user-directory client for the SaaS-mode gate.
+    /// Bunyip user-directory client for the SaaS-mode gate.
     /// `Some` when this deployment federates with Bunyip AND the
     /// three `BUNYIP_DIRECTORY_*` config values are all set; `None`
     /// in standalone mode. When `Some` the create handler refuses
@@ -72,7 +72,7 @@ pub struct GrantInvitationsState {
 }
 
 /// POST body for `POST /api/v1/grants/invitations`. `invitee_email`
-/// MUST be present on every call (PMS-1487: it is the only field
+/// MUST be present on every call (it is the only field
 /// persisted into `mokosh_grant_invitations.invitee_email` and read
 /// back as the mailer's recipient, so an id with no address has
 /// nothing to resolve it server-side). `invitee_bunyip_user_id` is
@@ -96,7 +96,7 @@ pub struct CreateInvitationRequest {
 pub struct InvitationResponse {
     pub id: Uuid,
     pub tenant_id: Uuid,
-    /// PMS-1499: tenant slug alongside the id so the SPA can auto-switch
+    /// tenant slug alongside the id so the SPA can auto-switch
     /// into the granted tenant immediately after accept without a second
     /// `/tenants/{id}` fetch. `None` on a server that predates the field,
     /// which keeps the shape backwards compatible for a client that
@@ -142,7 +142,7 @@ impl From<GrantInvitation> for InvitationResponse {
 
 impl InvitationResponse {
     // SPEC-5.262
-    /// PMS-1499: fill `tenant_slug` from `tenants.slug` by `tenant_id`. Runs
+    /// fill `tenant_slug` from `tenants.slug` by `tenant_id`. Runs
     /// on the migrator pool because the grant-invitation handlers either are
     /// pre-auth (by-token) or carry an auth context whose tenant may NOT be
     /// the invitation's tenant (the grantee inbox lists invitations across
@@ -168,7 +168,7 @@ impl InvitationResponse {
 }
 
 // SPEC-5.254, SPEC-5.262
-/// PMS-1499: batch-resolve `tenant_slug` for a list of invitations with one
+/// batch-resolve `tenant_slug` for a list of invitations with one
 /// `WHERE id = ANY($1)` round trip. The grantee inbox is cross-tenant by
 /// design, so a per-row slug lookup would be an N+1 against `tenants`. A row
 /// whose tenant has no slug entry is left `None` to match
@@ -221,7 +221,7 @@ pub struct CreatedInvitationResponse {
 pub struct InvitationMetadata {
     pub mokosh_account_name: String,
     pub mokosh_account_slug: String,
-    /// PMS-1499: inviter display name, resolved from `users` by
+    /// inviter display name, resolved from `users` by
     /// `bunyip_user_id = inviter_bunyip_user_id` on the invitation row.
     /// `None` when the inviter cannot be resolved (standalone-mode
     /// invitation where the inviter has no `bunyip_user_id`, or a
@@ -259,7 +259,7 @@ pub fn grant_invitations_owner_routes(
 // SPEC-5.246: RequireAuth on each handler
 /// Grantee-facing mount. Sits under `/api/v1/my-grants/invitations`.
 ///
-/// PMS-1500: id-scoped accept/decline routes alongside the inbox GET so the
+/// id-scoped accept/decline routes alongside the inbox GET so the
 /// SPA's `TenantSwitcher` can wire Accept/Decline on inbox rows that never
 /// held the plaintext accept token (by mokosh-server's own design, the
 /// plaintext is handed back exactly once on `POST /api/v1/grants/invitations`
@@ -293,7 +293,7 @@ pub fn grant_invitations_grantee_routes(
 /// The property being enforced in source is that a mount cannot
 /// forget to decide: a `None` default here silently skipped the
 /// bunyip grant registration in SaaS mode for every accept between
-/// PMS-1208 landing and this fix, because `accept_invitation`
+/// landing and this fix, because `accept_invitation`
 /// receives the state from this mount and passes its
 /// `bunyip_directory` on to `GrantInvitationsService::accept` (see
 /// the "finding 5" block in `grant_invitations.rs`). The register
@@ -316,7 +316,7 @@ pub fn grant_invitations_by_token_routes(
         .route("/{token}/accept", post(accept_invitation))
         .route("/{token}/decline", post(decline_invitation))
         .with_state(state)
-        // PMS-1506: `find_by_token` runs an Argon2 verify once an id matches,
+        // `find_by_token` runs an Argon2 verify once an id matches,
         // so this unauthenticated, token-driven mount needs the same per-IP
         // backstop every other one in this module has. Layered on the whole
         // router rather than checked per-handler so all three routes share
@@ -342,7 +342,7 @@ async fn create_invitation(
     if invitee_email.is_none() {
         return Err(AppError::validation_required("invitee_email"));
     }
-    // PMS-1487: the column is the mailer's recipient address, so a value
+    // the column is the mailer's recipient address, so a value
     // that cannot even shape-check as an email (e.g. a stringified
     // Bunyip id passed through this field by mistake) is refused here
     // rather than persisted and handed to the dispatcher.
@@ -364,10 +364,10 @@ async fn create_invitation(
             ));
         }
     }
-    // PMS-1658: reject an unknown grant role at create time with a
+    // reject an unknown grant role at create time with a
     // precise 422, rather than storing it and failing opaquely later
     // when `map_grant_role` returns None at accept / consume. The
-    // vocabulary mirrors BUNYIP-674's PMS-1162 set + `read_only` from
+    // vocabulary mirrors an earlier change's an earlier change set + `read_only` from
     // migration 297.
     const GRANT_ROLES: &[&str] = &["admin", "manager", "technician", "finance", "read_only"];
     let role_trimmed = body.role.trim();
@@ -379,7 +379,7 @@ async fn create_invitation(
             ),
         ));
     }
-    // PMS-1208 SaaS-mode gate: in the bunyip-federated deployment
+    // An earlier change SaaS-mode gate: in the bunyip-federated deployment
     // (`bunyip_directory` is `Some`) the grantee eventually signs in
     // through Bunyip and the accept flow binds their Bunyip sub, so
     // an invitation to an email that does not resolve on Bunyip is
@@ -393,8 +393,8 @@ async fn create_invitation(
     // guaranteed by construction, so the gate is only invoked on
     // the email path.
     //
-    // PMS-1208 finding 7: a hit whose `email_verified` is false is
-    // ALSO refused, because BUNYIP-674 option B's grantee JIT gate
+    // a hit whose `email_verified` is false is
+    // ALSO refused, because an earlier change option B's grantee JIT gate
     // refuses to place an unverified identity into someone else's
     // tenant (deliberate: the placeholder path exists only for
     // first-sight owners bunyip is in the middle of verifying, and
@@ -436,7 +436,7 @@ async fn create_invitation(
         invitation,
         accept_token,
     } = GrantInvitationsService::create(
-        // SAFETY (PMS-285): no RLS on `mokosh_grant_invitations` (see
+        // SAFETY: no RLS on `mokosh_grant_invitations` (see
         // migration 267 header); the service's INSERT writes
         // `tenant_id = caller.tenant_id`, which comes from
         // `RequireAdminUser` and cannot be forged by the client body.
@@ -501,7 +501,7 @@ async fn create_invitation(
         ),
     }
 
-    // PMS-1499: fill `tenant_slug` on the create response too so the owner's
+    // fill `tenant_slug` on the create response too so the owner's
     // UI uses the same decode path as the inbox / accept / decline paths.
     let invitation_response: InvitationResponse = InvitationResponse::from(invitation)
         .with_tenant_slug(&state.db)
@@ -529,7 +529,7 @@ fn local_part(email: &str) -> String {
 
 #[cfg(test)]
 mod salutation_greeting {
-    //! PMS-1507: the grant-invite greeting is `{{salutation}},` filled
+    //! the grant-invite greeting is `{{salutation}},` filled
     //! from `salutation(&local_part(email))`. An empty or whitespace-only
     //! local part (e.g. `"@example.com"` or `" @example.com"`) must still
     //! resolve to the bare "Hello" fallback, not an empty string that
@@ -567,7 +567,7 @@ fn display_name_for(caller: &super::CurrentUser) -> String {
 }
 
 // SPEC-5.252
-/// Title-cased human label for the PMS-1162 role vocab.
+/// Title-cased human label for the role vocab.
 fn role_display(role: &str) -> String {
     match role {
         "admin" => "Admin".to_string(),
@@ -617,7 +617,7 @@ async fn list_owner_outbox(
     State(state): State<GrantInvitationsState>,
     RequireAdminUser(caller): RequireAdminUser,
 ) -> AppResult<Json<Vec<InvitationResponse>>> {
-    // SAFETY (PMS-285): no RLS on `mokosh_grant_invitations` (see migration
+    // SAFETY: no RLS on `mokosh_grant_invitations` (see migration
     // 267 header); `find_pending_by_tenant` WHERE-clauses `tenant_id =
     // caller.tenant_id`, which comes from `RequireAdminUser`.
     let rows =
@@ -635,7 +635,7 @@ async fn list_grantee_inbox(
     // may be invited by any number of owners on different tenants).
     // The service reads through the migrator pool for the same
     // reason `find_bunyip_principal_in_tenant` does.
-    // SAFETY (PMS-285): the grantee inbox is cross-tenant by design (an invite
+    // SAFETY: the grantee inbox is cross-tenant by design (an invite
     // lives in the OWNER tenant and the grantee reads from no scoped tenant
     // yet); the WHERE scopes by `invitee_bunyip_user_id = caller.id`, which
     // comes from the bearer and cannot be forged.
@@ -651,7 +651,7 @@ async fn cancel_invitation(
     RequireAdminUser(caller): RequireAdminUser,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
-    // SAFETY (PMS-285): no RLS on `mokosh_grant_invitations`; cancel's UPDATE
+    // SAFETY: no RLS on `mokosh_grant_invitations`; cancel's UPDATE
     // keys on (id, tenant_id = caller.tenant_id) from `RequireAdminUser`.
     let ok = GrantInvitationsService::cancel(
         state.db.pool(),
@@ -673,7 +673,7 @@ async fn get_invitation_by_token(
     State(state): State<GrantInvitationsState>,
     Path(token): Path<String>,
 ) -> AppResult<Json<InvitationMetadata>> {
-    // SAFETY (PMS-285): pre-auth path - the token IS the credential. No
+    // SAFETY: pre-auth path - the token IS the credential. No
     // RLS on `mokosh_grant_invitations`; `find_by_token` scopes by the
     // Argon2-matched row only, which is identity-bearing by itself.
     let invitation = GrantInvitationsService::find_by_token(state.db.pool(), &token)
@@ -691,7 +691,7 @@ async fn get_invitation_by_token(
             .await?;
     let (name, slug) = row.ok_or_else(|| AppError::NotFound("invitation".to_string()))?;
 
-    // PMS-1499: inviter display name. Resolves against `users` by the
+    // inviter display name. Resolves against `users` by the
     // bunyip_user_id the invitation row carries. An unresolved lookup
     // leaves the SPA's existing "unresolved person" helper to render a
     // placeholder; the page does not refuse to load.
@@ -739,14 +739,14 @@ async fn accept_invitation(
     // caller has no bunyip identity and the invitation's
     // `invitee_bunyip_user_id` was NULL at create time, which the
     // service's accept path binds now.
-    // SAFETY (PMS-285): same shape as `get_invitation_by_token`. The
+    // SAFETY: same shape as `get_invitation_by_token`. The
     // token is the credential; no RLS on `mokosh_grant_invitations`.
     let invitation = GrantInvitationsService::find_by_token(state.db.pool(), &token)
         .await?
         .ok_or_else(|| AppError::NotFound("invitation".to_string()))?;
     let owner = invitation.inviter_bunyip_user_id;
 
-    // SAFETY (PMS-285): accept's UPDATE scopes by the token's Argon2
+    // SAFETY: accept's UPDATE scopes by the token's Argon2
     // match AND the caller's `invitee_bunyip_user_id` where the
     // invitation named one at create time; the service refuses when
     // the two disagree. No RLS on `mokosh_grant_invitations`.
@@ -759,7 +759,7 @@ async fn accept_invitation(
     )
     .await?;
     match outcome {
-        // PMS-1499: carry the tenant_slug on accept so the SPA can
+        // carry the tenant_slug on accept so the SPA can
         // auto-switch into the granted tenant immediately without a
         // second `/tenants/{id}` fetch.
         Ok(invitation) => {
@@ -791,12 +791,12 @@ async fn decline_invitation(
     RequireAuth(caller): RequireAuth,
     Path(token): Path<String>,
 ) -> AppResult<Json<InvitationResponse>> {
-    // SAFETY (PMS-285): same shape as the accept handler above - token is the
+    // SAFETY: same shape as the accept handler above - token is the
     // credential, caller.id guards the invitee binding where the invitation
     // named one at create time. No RLS on `mokosh_grant_invitations`.
     let outcome = GrantInvitationsService::decline(state.db.pool(), &token, caller.id).await?;
     match outcome {
-        // PMS-1499: a declined invitation also carries the tenant_slug
+        // a declined invitation also carries the tenant_slug
         // so the SPA renders the toast consistently with accept.
         Ok(invitation) => {
             let response: InvitationResponse = invitation.into();
@@ -821,7 +821,7 @@ async fn decline_invitation(
     }
 }
 
-/// PMS-1500: id-scoped accept for an authenticated grantee acting on an
+/// id-scoped accept for an authenticated grantee acting on an
 /// inbox row. The service's `find_by_id_for_grantee` scopes to the
 /// caller, so a foreign id answers 404 (same shape the by-token path
 /// uses for an unknown token - the invitation's existence is not
@@ -836,7 +836,7 @@ async fn resolve_caller_bunyip_sub(db: &Database, user_id: Uuid) -> AppResult<Op
     // and flatten so a NULL column reaches the "no sub -> None -> 404"
     // branch instead of becoming a decode error (500). Same shape as
     // `my_grants::leave_grant`.
-    // SAFETY (PMS-285): identity-plane read of the caller's own row; the
+    // SAFETY: identity-plane read of the caller's own row; the
     // grantee surface is cross-tenant by design and holds no scoped tenant
     // GUC.
     let sub: Option<Uuid> = sqlx::query_scalar::<_, Option<Uuid>>(
@@ -858,7 +858,7 @@ async fn accept_invitation_by_id(
     let Some(caller_bunyip_user_id) = resolve_caller_bunyip_sub(&state.db, caller.id).await? else {
         return Err(AppError::NotFound("invitation".to_string()));
     };
-    // SAFETY (PMS-285): no RLS on `mokosh_grant_invitations`; the service's
+    // SAFETY: no RLS on `mokosh_grant_invitations`; the service's
     // `accept_by_id` scopes the lookup to the caller's bunyip sub so a foreign
     // row 404s (same shape the by-token accept uses), and the UPDATE in the
     // same transaction scopes by id + invitee again as the race guard.
@@ -906,7 +906,7 @@ async fn decline_invitation_by_id(
     let Some(caller_bunyip_user_id) = resolve_caller_bunyip_sub(&state.db, caller.id).await? else {
         return Err(AppError::NotFound("invitation".to_string()));
     };
-    // SAFETY (PMS-285): no RLS on `mokosh_grant_invitations`; the service's
+    // SAFETY: no RLS on `mokosh_grant_invitations`; the service's
     // `decline_by_id` scopes to the caller's bunyip sub so a foreign row 404s,
     // same shape as the accept-by-id path right above.
     let outcome = GrantInvitationsService::decline_by_id(

@@ -1,4 +1,4 @@
-//! PMS-958: the S3-compatible provider behind [`ObjectProvider`].
+//! the S3-compatible provider behind [`ObjectProvider`].
 //!
 //! No client crate. The trait needs five operations (`PUT`, `GET`, `HEAD`,
 //! `DELETE`, and a `PUT` with `x-amz-copy-source` for the atomic `rename`), no
@@ -8,7 +8,7 @@
 //! test vectors; the [`sigv4`] module below is checked against two of them.
 //! `aws-sdk-s3` would add roughly fifty crates and its own HTTP stack beside
 //! the `reqwest` already here, `rust-s3` fewer but still its own client and XML
-//! and time crates, and either lands in the PMS-781 dependency layer for every
+//! and time crates, and either lands in the dependency layer for every
 //! cold build.
 //!
 //! S3-COMPATIBLE rather than AWS, which is why `S3_ENDPOINT` is required and
@@ -20,7 +20,7 @@
 //! tenant scoping this crate pins for the local layout is the same string on
 //! the wire here, and the same two-tenants-cannot-collide assertions hold.
 //!
-//! Credentials are operator env, per the rule PMS-912 settled: a credential
+//! Credentials are operator env, per the rule an earlier change settled: a credential
 //! that belongs to the deployment lives beside `INFISICAL_CLIENT_SECRET` and
 //! `SMTP_PASSWORD`, and only a credential that belongs to a tenant goes in the
 //! `SecretProvider`. Storage is per deployment. A per-tenant bucket later is a
@@ -94,14 +94,14 @@ impl S3Config {
     /// The rule itself, over a lookup rather than the process environment so
     /// it can be tested under a concurrent runner without `set_var`.
     ///
-    /// A forwarded-but-unset variable arrives as `""` (PMS-836), so blank is
+    /// A forwarded-but-unset variable arrives as `""`, so blank is
     /// unset throughout. The endpoint, bucket and both halves of the credential
     /// are required, because `STORAGE_PROVIDER=s3` with any of them missing is
     /// an operator who asked for S3 and would otherwise get a 500 on the first
     /// upload; the region defaults to `us-east-1`, which is what every
     /// S3-compatible store outside AWS expects to see in the signature.
     ///
-    /// PMS-1317: each setting is read by its `STORAGE_S3_`-prefixed name,
+    /// each setting is read by its `STORAGE_S3_`-prefixed name,
     /// falling back to the bare `S3_*` it replaced. [`env::resolve`] owns that
     /// rule and the blank-is-unset one with it, so a compose file that
     /// forwards the new name unset cannot shadow a working old one.
@@ -437,7 +437,7 @@ impl ObjectProvider for S3Provider {
     /// destination either holds the whole object or nothing, because S3 does
     /// not expose a partially written object. The delete can still fail after
     /// a successful copy, and that leaves a complete duplicate at the source
-    /// rather than a truncated object at the destination; the PMS-960 mover
+    /// rather than a truncated object at the destination; the mover
     /// checks the destination first, so a retry reports the object moved and
     /// the duplicate is litter, never a wrong answer.
     ///
@@ -872,7 +872,7 @@ mod tests {
             let err = S3Config::parse(vars(&pairs)).expect_err("must fail");
             assert!(err.to_string().contains(missing), "{missing}: {err}");
         }
-        // Blank is unset (PMS-836): a forwarded-but-empty variable arrives as "".
+        // Blank is unset: a forwarded-but-empty variable arrives as "".
         let mut pairs = FULL.to_vec();
         pairs[1] = ("STORAGE_S3_BUCKET", "   ");
         let err = S3Config::parse(vars(&pairs)).expect_err("blank is unset");

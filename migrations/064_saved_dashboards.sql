@@ -1,4 +1,4 @@
--- PMS-453 (Phase 1): saved dashboards.
+-- (Phase 1): saved dashboards.
 --
 -- A `saved_dashboards` row holds a per-user dashboard definition - a
 -- name and a JSONB `layout` blob the SPA reads to know which widgets to
@@ -8,10 +8,10 @@
 -- migration. The default-flag column lets the user pin one of their
 -- dashboards as the post-login landing page.
 --
--- Scheduled report delivery (Phase 2 of PMS-453) is intentionally NOT
+-- Scheduled report delivery (Phase 2 of an earlier change) is intentionally NOT
 -- in this migration. That work needs a `scheduled_reports` table plus a
 -- background worker that drains cron expressions; both are tracked as a
--- follow-up under PMS-453.
+-- follow-up under an earlier change.
 
 CREATE TABLE saved_dashboards (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

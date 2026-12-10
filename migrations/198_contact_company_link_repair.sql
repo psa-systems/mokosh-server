@@ -1,6 +1,6 @@
--- PMS-1069: give every `contacts.company_id` back its `contact_companies` row.
+-- give every `contacts.company_id` back its `contact_companies` row.
 --
--- PMS-806 made `company_id` a MIRROR of the primary link and the service
+-- An earlier change made `company_id` a MIRROR of the primary link and the service
 -- re-derives it from `contact_companies` on every contact update, so a contact
 -- carrying a `company_id` with no link loses that company on the first edit of
 -- any field, with no error and no audit entry naming a removed link.

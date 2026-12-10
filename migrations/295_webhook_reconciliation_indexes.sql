@@ -1,4 +1,4 @@
--- Index the webhook reconciliation lookup (PMS-1560).
+-- Index the webhook reconciliation lookup.
 --
 -- Migration 278 added `external_provider` / `external_invoice_id` to
 -- `invoices` and deferred the index to whichever later phase reads the

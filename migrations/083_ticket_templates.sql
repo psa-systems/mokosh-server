@@ -1,4 +1,4 @@
--- PMS-448 AC4: ticket templates.
+-- ticket templates.
 --
 -- A ticket template is a named, tenant-scoped pre-fill for the
 -- new-ticket form: "Server is down" pre-fills the subject

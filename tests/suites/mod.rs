@@ -1,5 +1,5 @@
 //! Every Postgres-backed suite, as a module of the one test binary
-//! (PMS-1520). Adding a suite means a file here and a line below.
+//!. Adding a suite means a file here and a line below.
 
 pub mod app_name_setting;
 pub mod app_secret_set;
@@ -18,6 +18,7 @@ pub mod audit_list;
 pub mod auth;
 pub mod auth_api_keys;
 pub mod auth_provider_local_only;
+pub mod batched_line_inserts;
 pub mod bill_and_claim_filters;
 pub mod bill_delegation;
 pub mod bill_expense_line_validation;
@@ -175,11 +176,6 @@ pub mod paypal_pay_now;
 pub mod per_user_isolation;
 pub mod personal_tenant_seed;
 pub mod platform_admin;
-pub mod pms1381_batched_line_inserts;
-pub mod pms1381_reminder_portal_batch;
-pub mod pms1477_unresolved_person;
-pub mod pms1491_unresolved_person;
-pub mod pms711_stripe_pay_now;
 pub mod portal_access_requests;
 pub mod portal_dashboard;
 pub mod portal_expanded_caps;
@@ -205,6 +201,7 @@ pub mod quotes;
 pub mod rbac_route_coverage;
 pub mod readiness;
 pub mod recurring_invoicing;
+pub mod reminder_portal_batch;
 pub mod report_pdf_export;
 pub mod reports;
 pub mod request_form_multi_person;
@@ -234,6 +231,7 @@ pub mod sla_notify;
 pub mod staff_directory;
 pub mod statements;
 pub mod status;
+pub mod stripe_pay_now;
 pub mod super_admin_seat_restore;
 pub mod switch_tenant_and_additional;
 pub mod system_shared_class;
@@ -258,6 +256,8 @@ pub mod tickets;
 pub mod time_tracking;
 pub mod timesheet_history;
 pub mod timesheets_feature_flag;
+pub mod unresolved_person;
+pub mod unresolved_person_tickets_approvals;
 pub mod update_ticket_query_budget;
 pub mod upload_body_limit_branding;
 pub mod upload_body_limit_kb_attachment;

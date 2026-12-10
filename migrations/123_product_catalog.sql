@@ -1,4 +1,4 @@
--- PMS-955: a product catalog a contract item and an invoice line can reference.
+-- a product catalog a contract item and an invoice line can reference.
 --
 -- Products have been billable for as long as `invoice_lines.line_type` has
 -- allowed `'product'`, but only as free text: a name, a description and a price
@@ -7,7 +7,7 @@
 -- disagree. This is the price list that fixes that, and nothing more.
 --
 -- It is NOT an inventory system. There is no quantity on hand, no purchasing
--- and no vendor: that is PMS-821's territory. And it introduces no second
+-- and no vendor: that is an earlier change's territory. And it introduces no second
 -- pricing concept beside `rate_cards`, which prices LABOUR by work type and by
 -- the hour; a product is a thing sold by the unit, which is a different axis.
 
@@ -41,7 +41,7 @@ CREATE INDEX idx_products_active ON products (tenant_id, is_active);
 CREATE UNIQUE INDEX idx_products_sku ON products (tenant_id, sku) WHERE sku IS NOT NULL;
 
 -- Case-insensitive name uniqueness, for the same reason companies have it
--- (PMS-400): two catalog rows both reading "Microsoft 365 Business Standard"
+--: two catalog rows both reading "Microsoft 365 Business Standard"
 -- with different prices is precisely the confusion this table exists to remove,
 -- and it is invisible on screen.
 CREATE UNIQUE INDEX idx_products_name ON products (tenant_id, lower(name));
@@ -60,7 +60,7 @@ CREATE INDEX idx_contract_items_product ON contract_items (product_id) WHERE pro
 -- Stated here because it is the load-bearing half of the design: a line must
 -- never read through to the catalog at render time, or last year's invoice
 -- re-prices itself the day somebody edits a product, and an issued invoice is
--- immutable (PMS-953).
+-- immutable.
 
 -- Fail-closed RLS, the shape every tenant-scoped table carries since
 -- 038_rls_fail_closed.sql and that `tests/rls_coverage.rs` enforces.

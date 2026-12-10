@@ -1,4 +1,4 @@
-//! PMS-1120: the `users` <-> `identities` mirror had a lock-order cycle.
+//! the `users` <-> `identities` mirror had a lock-order cycle.
 //!
 //! Two triggers, two orders. `sync_user_to_identity_and_membership` locked the
 //! `users` row, then `tenant_memberships`, then `identities`;
@@ -49,7 +49,7 @@ async fn seed_person(pool: &PgPool, email: &str) -> (Uuid, Uuid) {
     (user_id, identity_id)
 }
 
-/// The residual case PMS-1114 left behind: one transaction changing a mirrored
+/// The residual case an earlier change left behind: one transaction changing a mirrored
 /// column on each plane, for the same person, at the same time.
 ///
 /// Both must commit. A `40P01` here is the cycle, whichever transaction loses
@@ -123,7 +123,7 @@ async fn two_mirrored_writes_on_opposite_planes_do_not_deadlock(pool: PgPool) {
                 .to_string();
             panic!(
                 "{label} failed with {code}: {e}. A deadlock here is the \
-                 users <-> identities lock-order cycle (PMS-1120)."
+                 users <-> identities lock-order cycle."
             );
         }
     }

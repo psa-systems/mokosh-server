@@ -543,7 +543,7 @@ pub struct ConsumeOutcome {
 }
 
 #[cfg(test)]
-mod pms956_billing_rule_tests {
+mod billing_rule_tests {
     use super::*;
 
     /// The compatibility rule, and the reason `derive` is one function rather

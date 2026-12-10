@@ -20,7 +20,7 @@ use crate::utils::pagination::PaginationParams;
 
 use super::models::*;
 
-/// PMS-1171: the footer sentence, composed whole.
+/// the footer sentence, composed whole.
 ///
 /// The templates wrote it out with the address interpolated inline (`Sent on
 /// behalf of {{msp_name}}. Questions? Reply to {{msp_support_email}}.`), so a
@@ -29,7 +29,7 @@ use super::models::*;
 /// a bare full stop.
 ///
 /// `render_template` is a flat `{{key}}` replacer with no conditionals
-/// (PMS-1140), so a value that can legitimately be absent CANNOT be
+///, so a value that can legitimately be absent CANNOT be
 /// interpolated into prose: the punctuation around it has nowhere to go. The
 /// sentence has to be composed where a condition can be expressed, which is
 /// here - exactly as `OrgIdentity::contact_line` and `logo_html` already do,
@@ -65,7 +65,7 @@ fn footer_line_html(msp_name: &str, support_email: &str) -> String {
     }
 }
 
-/// PMS-1172: what `{{msp_primary_color}}` is when the tenant set none.
+/// what `{{msp_primary_color}}` is when the tenant set none.
 ///
 /// A colour, never an empty string: the templates put this inside CSS
 /// (`border-bottom:3px solid {{msp_primary_color}}`, `background:...`), where
@@ -73,7 +73,7 @@ fn footer_line_html(msp_name: &str, support_email: &str) -> String {
 /// button stops looking like a button.
 const DEFAULT_PRIMARY_COLOR: &str = "#111827";
 
-/// PMS-1172: the emailed logo `src`, absolute or empty.
+/// the emailed logo `src`, absolute or empty.
 ///
 /// `tenants.branding->>'logo_url'` is a PATH by design - the write validator
 /// pins it to `PUBLIC_TENANT_PATH_PREFIX` - so it needs the deployment's
@@ -103,7 +103,7 @@ fn absolute_logo_url(public_api_base: Option<&str>, stored: &str) -> String {
 pub struct NotificationsService {
     db: Database,
     encryption_key: [u8; 32],
-    /// PMS-1172: `PUBLIC_API_BASE_URL`, the origin a third party reaches this
+    /// `PUBLIC_API_BASE_URL`, the origin a third party reaches this
     /// deployment at, used to make `{{msp_logo_url}}` absolute. `None` means
     /// the deployment never set one, and the logo key is then empty rather
     /// than a relative path no mail client can resolve.
@@ -120,7 +120,7 @@ impl NotificationsService {
     /// There is no zero-key constructor on purpose: a previous version
     /// of this service silently fell back to `[0u8; 32]`, which made
     /// the at-rest encryption a no-op for any caller that forgot to
-    /// pass the key (see PMS-92). Forcing the key through this
+    /// pass the key. Forcing the key through this
     /// constructor makes that mistake impossible.
     // SPEC-7.589: no zero-key constructor exists, so a caller cannot silently make config_encrypted a no-op.
     pub fn with_encryption_key(db: Database, encryption_key: [u8; 32]) -> Self {
@@ -131,16 +131,16 @@ impl NotificationsService {
         }
     }
 
-    /// PMS-1172: tell this service where a third party reaches the API, so the
+    /// tell this service where a third party reaches the API, so the
     /// emailed logo can be an absolute URL. Same shape as
     /// `FormsService::with_public_api_base`, and blank counts as unset because
-    /// a forwarded-but-unset variable arrives as an empty string (PMS-836).
+    /// a forwarded-but-unset variable arrives as an empty string.
     pub fn with_public_api_base(mut self, base: Option<String>) -> Self {
         self.public_api_base = base.filter(|b| !b.trim().is_empty());
         self
     }
 
-    // PMS-87 channels CRUD ----------------------------------------------------
+    // channels CRUD ----------------------------------------------------
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     // SPEC-7.1001: list ordering and sort rejection for channels, templates and rules.
     pub async fn list_channels(
@@ -332,7 +332,7 @@ impl NotificationsService {
         Ok(())
     }
 
-    // PMS-88 templates CRUD ---------------------------------------------------
+    // templates CRUD ---------------------------------------------------
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_templates(
         &self,
@@ -496,7 +496,7 @@ impl NotificationsService {
         Ok(())
     }
 
-    // PMS-89 user preferences -------------------------------------------------
+    // user preferences -------------------------------------------------
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     // SPEC-7.588: lists only the authenticated caller's own rows (tenant_id + user_id), ordered by event_type, paginated.
     pub async fn list_user_preferences(
@@ -567,7 +567,7 @@ impl NotificationsService {
         })
     }
 
-    // PMS-90 inbox ------------------------------------------------------------
+    // inbox ------------------------------------------------------------
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_inbox(
         &self,
@@ -579,7 +579,7 @@ impl NotificationsService {
             .await
     }
 
-    /// PMS-1083: the contact arm of `GET /notifications`, the rows the
+    /// the contact arm of `GET /notifications`, the rows the
     /// dispatcher wrote against `notifications.contact_id`.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id, contact_id = %contact_id))]
     pub async fn list_inbox_for_contact(
@@ -648,7 +648,7 @@ impl NotificationsService {
             .await
     }
 
-    /// PMS-1083: the contact arm of `POST /notifications/{id}/read`. A
+    /// the contact arm of `POST /notifications/{id}/read`. A
     /// row that is not the contact's own is a 404, never a 403, so the
     /// route confirms nothing about another inbox.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id, contact_id = %contact_id))]
@@ -697,7 +697,7 @@ impl NotificationsService {
         Ok(())
     }
 
-    // PMS-91 rules CRUD -------------------------------------------------------
+    // rules CRUD -------------------------------------------------------
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_rules(
         &self,
@@ -871,16 +871,16 @@ impl NotificationsService {
         Ok(())
     }
 
-    // PMS-729 phase 2 §6 slice 5: branding-context injection ---------------
+    // branding-context injection ---------------
 
     /// Fold `{{msp_name}}` / `{{msp_logo_url}}` / `{{msp_primary_color}}`
     /// / `{{msp_support_email}}` into the render context so every
     /// template gets tenant-branded output without the dispatch caller
     /// having to thread the fields in by hand.
     ///
-    /// PMS-1172: a key has to be safe IN THE POSITION THE TEMPLATE USES IT,
+    /// a key has to be safe IN THE POSITION THE TEMPLATE USES IT,
     /// and "degrade to an empty string" is not that. The renderer is a flat
-    /// `{{key}}` replacer with no conditionals (PMS-1140), so an empty value
+    /// `{{key}}` replacer with no conditionals, so an empty value
     /// leaves whatever wraps it standing: the portal sign-in mail shipped
     /// `Reply to .`, `border-bottom:3px solid ;` and `background:;` - the last
     /// of which renders the only call to action as plain text rather than a
@@ -893,7 +893,7 @@ impl NotificationsService {
     /// So each key is emitted in a form its template can use unchanged: the
     /// logo absolute or absent, the colour always a real colour. The support
     /// address is the one that cannot be fixed here, because what wraps it is
-    /// prose and markup; PMS-1171 composes that sentence whole.
+    /// prose and markup; an earlier change composes that sentence whole.
     /// `{{msp_name}}` defaults to "Mokosh Platform" so subject lines
     /// like "{{msp_name}} - Reset your password" stay readable even for
     /// the default/system tenant.
@@ -901,7 +901,7 @@ impl NotificationsService {
     /// Caller-supplied keys ALWAYS win: a test that passes an explicit
     /// `msp_name` in context sees that value, not the DB one.
     ///
-    /// Reads `tenants` on the caller's connection (PMS-1068), whose
+    /// Reads `tenants` on the caller's connection, whose
     /// transaction has already set the tenant GUC, rather than opening a
     /// second one of its own.
     async fn enrich_with_branding(
@@ -938,7 +938,7 @@ impl NotificationsService {
         } else {
             name
         };
-        // PMS-1171: the name the footer sentence will use, resolved BEFORE the
+        // the name the footer sentence will use, resolved BEFORE the
         // closure below borrows `obj`. A caller-supplied `msp_name` wins here
         // too, or a test that passes one would see it in every key except the
         // composed sentence.
@@ -965,7 +965,7 @@ impl NotificationsService {
                 .map(|s| s.to_string())
                 .unwrap_or_default()
         };
-        // PMS-1172: absolute, or empty. A relative path renders as a broken
+        // absolute, or empty. A relative path renders as a broken
         // image in every client, which is worse than no logo at all, and the
         // stored value is deliberately relative (`PUBLIC_TENANT_PATH_PREFIX`).
         ensure_key(
@@ -975,7 +975,7 @@ impl NotificationsService {
                 &branding_str("logo_url"),
             )),
         );
-        // PMS-1172: always a real colour. This one lands inside CSS, where an
+        // always a real colour. This one lands inside CSS, where an
         // empty value leaves `background:;` and the button disappears.
         // SPEC-7.601: msp_primary_color is always a non-empty color value, defaulting to "#111827" (DEFAULT_PRIMARY_COLOR) when blank or absent.
         let color = branding_str("primary_color");
@@ -992,7 +992,7 @@ impl NotificationsService {
             "msp_support_email",
             serde_json::Value::String(support_email.clone()),
         );
-        // PMS-1171: the whole sentence, because the renderer cannot express
+        // the whole sentence, because the renderer cannot express
         // "only if there is an address". `msp_support_email` stays supplied
         // for a tenant who has customised their own template around it.
         // SPEC-7.1005: the footer line uses the tenant's stored support email.
@@ -1008,7 +1008,7 @@ impl NotificationsService {
         Ok(context)
     }
 
-    // PMS-92 dispatcher -------------------------------------------------------
+    // dispatcher -------------------------------------------------------
     /// Look up active rules matching `event_type`, expand recipients
     /// (rule-defined + caller-supplied via context), render the template
     /// with `{{key}}` placeholders pulled from `context`, and persist
@@ -1033,9 +1033,9 @@ impl NotificationsService {
     ///
     /// A rule whose `template_id` is NULL, or whose template row is gone,
     /// is skipped with a `warn!` and contributes nothing to the returned
-    /// fanout count (PMS-701).
+    /// fanout count.
     ///
-    /// PMS-782: the whole call runs in ONE `begin_with_tenant` transaction
+    /// the whole call runs in ONE `begin_with_tenant` transaction
     /// (rule lookup, template reads, preference reads and the inserts), and
     /// each fan-out is written with one batched `INSERT ... SELECT ... FROM
     /// UNNEST` per (rule, channel, recipient kind) instead of a transaction
@@ -1045,7 +1045,7 @@ impl NotificationsService {
     /// rather than half the recipients, which is the right semantic here
     /// because retries live on the row, not on the dispatch.
     ///
-    /// PMS-1068: the branding read and the template batch load had drifted back
+    /// the branding read and the template batch load had drifted back
     /// out of that transaction into two of their own, so the reads that decided
     /// WHAT to queue could not see the transaction that queued it. Both now run
     /// on the caller's connection, and
@@ -1069,9 +1069,9 @@ impl NotificationsService {
         let mut fanout = 0u64;
         for message in messages {
             // A placeholder the context cannot supply would otherwise
-            // ship as literal braces to the recipient (PMS-702). Only
+            // ship as literal braces to the recipient. Only
             // dispatch warns: `preview` renders the same unresolved keys
-            // on purpose and returns them to the caller (PMS-808).
+            // on purpose and returns them to the caller.
             // SPEC-7.574: dispatch (unlike preview) logs one warn per message with a non-empty unresolved list; the placeholders still ship as literal {{key}} text.
             if !message.unresolved.is_empty() {
                 tracing::warn!(
@@ -1129,7 +1129,7 @@ impl NotificationsService {
                 .await?
                 .rows_affected();
             }
-            // PMS-1083: the contact's inbox row, against `contact_id`
+            // the contact's inbox row, against `contact_id`
             // (migration 142). `contact_ids` is empty off the `in_app`
             // channel by construction.
             // SPEC-7.577: one row per contact_id via a single UNNEST statement, status = 'pending'; this branch only fires for in-app rows since contact_ids is empty for any other channel.
@@ -1162,7 +1162,7 @@ impl NotificationsService {
 
     /// Render what [`dispatch`](Self::dispatch) would send for
     /// `(event_type, context)` without queueing, sending or writing
-    /// anything (PMS-808). One entry per (rule, channel) pair, in the
+    /// anything. One entry per (rule, channel) pair, in the
     /// order `dispatch` processes them.
     ///
     /// Values that only exist at send time (a minted token and its link,
@@ -1226,12 +1226,12 @@ impl NotificationsService {
     /// whatever user preferences suppress) and template rendering.
     ///
     /// Shared by [`dispatch`](Self::dispatch), which queues the result,
-    /// and [`preview`](Self::preview), which returns it (PMS-808). It is
+    /// and [`preview`](Self::preview), which returns it. It is
     /// deliberately one function: a preview rendered by a second copy of
     /// this logic would drift from what actually gets sent, which is
     /// worse than having no preview at all. Nothing here writes.
     ///
-    /// Reads run on the caller's connection (PMS-782) so the whole
+    /// Reads run on the caller's connection so the whole
     /// dispatch, rule lookup through insert, is one transaction.
     // SPEC-7.560: render_event (and enrich_with_branding it calls) never opens a second transaction; both run their reads on the connection the caller's transaction already set the tenant GUC on.
     async fn render_event(
@@ -1241,7 +1241,7 @@ impl NotificationsService {
         event_type: &str,
         context: &serde_json::Value,
     ) -> AppResult<Vec<RenderedNotification>> {
-        // PMS-729 phase 2 §6 slice 5: enrich the render context with the
+        // enrich the render context with the
         // MSP's identity (name + branding) so every template can reference
         // `{{msp_name}}` / `{{msp_logo_url}}` / `{{msp_primary_color}}` /
         // `{{msp_support_email}}` without the caller having to thread those
@@ -1253,7 +1253,7 @@ impl NotificationsService {
         let enriched_context = self
             .enrich_with_branding(&mut *conn, tenant_id, context.clone())
             .await?;
-        // PMS-789: the deployment's name is supplied here rather than by each
+        // the deployment's name is supplied here rather than by each
         // of the dispatch call sites, so no template can name the product and
         // find `{{app_name}}` unresolved because one caller forgot it.
         let merged = with_app_name(&enriched_context);
@@ -1278,7 +1278,7 @@ impl NotificationsService {
             .get("recipient_email")
             .and_then(|v| v.as_str())
             .map(|s| s.to_string());
-        // PMS-729 phase 2 §7 slice B / I12: portal-inbox recipient. When a
+        // portal-inbox recipient. When a
         // caller stamps `recipient_contact_id` into the context, the
         // dispatcher writes an in_app row against `notifications.contact_id`
         // so the portal inbox picks it up. Rule-level contact recipients
@@ -1297,7 +1297,7 @@ impl NotificationsService {
         // Absent / malformed values simply skip the columns and leave
         // NULL (matches the auth.* / system-event case, where there
         // is no single entity to deep-link). Stamped on every row of
-        // every recipient kind since PMS-1083 (MAPPS-656 recorded the
+        // every recipient kind since an earlier change (an earlier change recorded the
         // pair as parsed and never written).
         // SPEC-7.570: entity_type/entity_id are taken from context; entity_type must be non-empty and at most 50 chars, entity_id must parse as a UUID, otherwise the column stays NULL with no rejection error.
         let ctx_entity_type: Option<String> = context
@@ -1316,9 +1316,9 @@ impl NotificationsService {
         // (N+1 against `notification_templates`); a busy dispatch with
         // 4-5 rules on the same event would spend most of its wall-
         // clock on template lookups. One IN() call keyed by tenant
-        // still passes the RLS policy (same GUC posture per PMS-261):
+        // still passes the RLS policy (same GUC posture):
         // it runs on the caller's connection, whose transaction already
-        // set the GUC, rather than opening a second one (PMS-1068).
+        // set the GUC, rather than opening a second one.
         let template_ids: Vec<Uuid> = rules.iter().filter_map(|r| r.template_id).collect();
         let template_index: HashMap<Uuid, TemplateRow> = if template_ids.is_empty() {
             HashMap::new()
@@ -1335,27 +1335,27 @@ impl NotificationsService {
 
         let mut messages: Vec<RenderedNotification> = Vec::new();
         for rule in rules {
-            // PMS-1237 finding 2: a rule scoped by `conditions` only fires
+            // a rule scoped by `conditions` only fires
             // for a matching dispatch context.
             // SPEC-7.564: a rule whose conditions do not match the dispatch context is skipped entirely (see rule_conditions_match for the match semantics).
             if !rule_conditions_match(&rule.conditions, context) {
                 continue;
             }
 
-            // PMS-782 batch: templates were loaded up front (see
+            // batch: templates were loaded up front (see
             // `template_index` above), so the per-rule lookup is one hash hit
-            // rather than a round-trip. Main's per-rule fetch was PMS-261's
+            // rather than a round-trip. Main's per-rule fetch was an earlier change's
             // RLS-safe read; the batch runs inside the caller's tenant
             // transaction and therefore keeps the RLS GUC set for the read.
             let template = rule
                 .template_id
                 .and_then(|tid| template_index.get(&tid).cloned());
 
-            // PMS-701: no template means nothing renderable. The old
+            // no template means nothing renderable. The old
             // fallback body was the whole dispatch JSON (recipient
             // addresses, user ids, ticket text) mailed to a real
             // recipient. Skip the rule and log the misconfiguration.
-            // PMS-1238: a deactivated template does not send, whatever its rule says.
+            // a deactivated template does not send, whatever its rule says.
             // SPEC-7.565: a rule with no template_id, a missing template, or an inactive template is skipped, logged via warn!, and contributes zero to the fanout count; dispatch never falls back to a synthetic subject/body.
             let template = template.filter(|t| t.is_active.unwrap_or(true));
             let Some(template) = template else {
@@ -1402,7 +1402,7 @@ impl NotificationsService {
                 }
             }
 
-            // PMS-1237 finding 4: `user_ids` and `emails` are each deduped
+            // `user_ids` and `emails` are each deduped
             // against themselves above, but a recipient named by both a user
             // id (rule.recipients or `recipient_user_id`) and their own email
             // address (rule.recipients or `recipient_email`) was not deduped
@@ -1421,7 +1421,7 @@ impl NotificationsService {
                 emails.retain(|e| !user_addresses_lower.contains(&e.to_lowercase()));
             }
 
-            // PMS-729 phase 2 §7 slice B / I12: contact recipients. Same
+            // contact recipients. Same
             // shape as user_ids / emails; a rule can enumerate
             // `contacts: [uuid, ...]` in its recipients JSONB, and the
             // dispatch caller can add one more via
@@ -1442,7 +1442,7 @@ impl NotificationsService {
                 }
             }
 
-            // PMS-195: batch-load every recipient's preference row up front
+            // batch-load every recipient's preference row up front
             // instead of querying once per (channel, user) pair inside the
             // nested loop below (was N+1).
             // SPEC-7.585: user and contact preference rows are each batch-loaded in exactly one query per dispatch call, never once per (recipient, channel) pair in a nested loop.
@@ -1452,12 +1452,12 @@ impl NotificationsService {
             // Portal notification-preferences: same shape as user prefs
             // but keyed on contact_id (see contact_notification_preferences,
             // migration 120). A contact who opted out sees no fanout on
-            // in_app for this event (PMS-1083).
+            // in_app for this event.
             let contact_prefs = self
                 .load_contact_preferences(&mut *conn, tenant_id, &contact_ids, event_type)
                 .await?;
 
-            // PMS-782: rendered once per rule, not once per channel. The
+            // rendered once per rule, not once per channel. The
             // inputs (this rule's template, the caller's context) do not vary
             // by channel, so every channel of a rule got a byte-identical
             // substitution pass.
@@ -1474,7 +1474,7 @@ impl NotificationsService {
                 None => (None, Vec::new()),
             };
             let (body, body_unresolved) = render_template(&template.body_text, context);
-            // PMS-700: render the authored HTML alternative alongside the
+            // render the authored HTML alternative alongside the
             // text and persist it on the row, so the worker sends one
             // multipart message instead of re-resolving the template
             // (which could have been edited after the row was queued).
@@ -1514,7 +1514,7 @@ impl NotificationsService {
                     } else {
                         emails.clone()
                     },
-                    // PMS-1083: a contact is an inbox recipient only. On
+                    // a contact is an inbox recipient only. On
                     // any other channel the row would need an address the
                     // dispatcher does not resolve for a contact.
                     contact_ids: if channel == "in_app" {
@@ -1577,7 +1577,7 @@ impl NotificationsService {
         }
         // On the dispatch's own connection, so a contact recipient does
         // not open a second transaction beside the one the fanout is in
-        // (the PMS-782 budget: one BEGIN per dispatch).
+        // (the budget: one BEGIN per dispatch).
         let rows: Vec<(Uuid, Option<bool>, Vec<String>)> = sqlx::query_as(
             r#"SELECT contact_id, is_enabled, channel_types
                FROM contact_notification_preferences
@@ -1595,7 +1595,7 @@ impl NotificationsService {
     }
 
     /// Batch-load the `user_notification_preferences` rows for every
-    /// recipient in one query (PMS-195), keyed by `user_id`. A user with
+    /// recipient in one query, keyed by `user_id`. A user with
     /// no row is simply absent from the map (treated as accept-all by
     /// [`accepts_channel`]).
     async fn load_user_preferences(
@@ -1627,7 +1627,7 @@ impl NotificationsService {
 
 /// One (rule, channel) pair after rule lookup, template load, recipient
 /// expansion and rendering: exactly what `dispatch` is about to queue,
-/// and what `preview` returns instead of queueing it (PMS-808).
+/// and what `preview` returns instead of queueing it.
 struct RenderedNotification {
     rule_name: String,
     template_id: Uuid,
@@ -1639,7 +1639,7 @@ struct RenderedNotification {
     /// `in_app` channel, which needs a user or a contact to show the
     /// row to.
     emails: Vec<String>,
-    /// PMS-1083: recipients with a `contacts` row, already filtered by
+    /// recipients with a `contacts` row, already filtered by
     /// their `contact_notification_preferences` for this (event_type,
     /// channel). Written against `notifications.contact_id` on the
     /// `in_app` channel only: a contact's inbox is what the contact
@@ -1663,7 +1663,7 @@ struct RenderedNotification {
 /// (project default). Row with `is_enabled = false` = reject. Row with
 /// `is_enabled = true` = accept only if `channel_types` contains the
 /// channel.
-/// PMS-1237 finding 2: a rule's `conditions` (validated, persisted and
+/// a rule's `conditions` (validated, persisted and
 /// returned by the API since migration 013) narrows which notifications of
 /// its `event_type` it fires for, but nothing consulted it: every active
 /// rule for an event type fired regardless of what it named. Absent or `{}`
@@ -1710,7 +1710,7 @@ fn accepts_channel(pref: Option<&(Option<bool>, Vec<String>)>, channel: &str) ->
 pub const RENDER_TRACE_TARGET: &str = "mokosh::notifications::render";
 
 /// Add `app_name` to a render context, overwriting any value the caller
-/// supplied (PMS-789).
+/// supplied.
 ///
 /// Overwriting rather than defaulting: the product name is a property of the
 /// deployment, so a caller-supplied one would let context data rename the
@@ -1741,9 +1741,9 @@ fn with_app_name(context: &serde_json::Value) -> serde_json::Value {
 /// `Display` representation.
 ///
 /// Returns the rendered text plus the de-duplicated list of keys that
-/// did not resolve (PMS-702), so the caller can log a template typo
+/// did not resolve, so the caller can log a template typo
 /// instead of shipping literal braces to a customer.
-/// PMS-701: a rule without a template can never render a message, so
+/// a rule without a template can never render a message, so
 /// reject it at write time instead of letting `dispatch` skip it later.
 /// The route-level `#[validate(required)]` catches the HTTP path; this
 /// covers every other caller of the service.
@@ -1754,7 +1754,7 @@ fn require_template_id(request: &UpsertNotificationRuleRequest) -> AppResult<Uui
         .ok_or_else(|| AppError::validation_field("template_id", "is required"))
 }
 
-/// PMS-1296: how a substituted value is written into the output.
+/// how a substituted value is written into the output.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Escape {
     /// Subject and plain-text body: the value is written as given.
@@ -1785,7 +1785,7 @@ pub fn render_template_as(
             out.push_str(value);
         }
     };
-    // PMS-782: one trace event per substitution pass, so the render count of a
+    // one trace event per substitution pass, so the render count of a
     // dispatch is observable (it used to be one pass per channel of the same
     // rule, rendering byte-identical output N times).
     // SPEC-7.608: exactly one tracing::trace! event at RENDER_TRACE_TARGET per render pass (subject/body_text/body_html are three separate passes, one per rule, not one per channel).
@@ -1979,7 +1979,7 @@ mod tests {
         require_template_id(&req).expect("service guard accepts");
     }
 
-    /// PMS-701: `dispatch` used to fall back to a synthetic subject and a
+    /// `dispatch` used to fall back to a synthetic subject and a
     /// body holding the serialized dispatch context (recipient addresses,
     /// user ids, ticket text). Fail if either literal reappears anywhere
     /// under `src/`. The needles are split so this guard never matches
@@ -2105,7 +2105,7 @@ impl From<InboxRow> for NotificationInboxItemResponse {
     }
 }
 
-/// PMS-1083: whose inbox a read addresses. A staff user's rows hang
+/// whose inbox a read addresses. A staff user's rows hang
 /// off `notifications.user_id`, a contact's off `contact_id`
 /// (migration 142); the two never share a row.
 #[derive(Debug, Clone, Copy)]
@@ -2141,7 +2141,7 @@ impl From<RuleRow> for NotificationRuleResponse {
     }
 }
 
-/// PMS-1068: the reads that decide what a dispatch queues run inside the
+/// the reads that decide what a dispatch queues run inside the
 /// transaction that queues it.
 ///
 /// [`NotificationsService::dispatch`] and [`NotificationsService::preview`]
@@ -2153,8 +2153,8 @@ impl From<RuleRow> for NotificationRuleResponse {
 /// request handling.
 ///
 /// That is not a rule the compiler can express: `self.db` is in scope
-/// throughout, so `begin_with_tenant` compiles anywhere. PMS-782 stated the
-/// rule in a doc comment and two later changes broke it anyway (the PMS-729
+/// throughout, so `begin_with_tenant` compiles anywhere. An earlier change stated the
+/// rule in a doc comment and two later changes broke it anyway (the earlier change
 /// branding read, and the template batch load that replaced a per-rule
 /// transaction with one transaction where it needed none), so the source is
 /// what gets read - the `billing::routes::finance_gate` and
@@ -2218,12 +2218,12 @@ mod one_transaction_per_dispatch {
         assert!(
             offenders.is_empty(),
             "these run on the caller's connection and must not open a transaction \
-             of their own (PMS-1068); read on the `conn` argument instead: {offenders:?}",
+             of their own; read on the `conn` argument instead: {offenders:?}",
         );
     }
 }
 
-/// PMS-1172: a branding key has to be usable where its template puts it.
+/// a branding key has to be usable where its template puts it.
 #[cfg(test)]
 mod branding_context {
     use super::{absolute_logo_url, footer_line, footer_line_html, DEFAULT_PRIMARY_COLOR};
@@ -2286,21 +2286,21 @@ mod branding_context {
         }
     }
 
-    /// PMS-1171: the sentence is complete with an address and complete
+    /// the sentence is complete with an address and complete
     /// without one. `Reply to .` is what the templates shipped for months.
     #[test]
     fn the_footer_is_a_sentence_either_way() {
         assert_eq!(
-            footer_line("Niceguy IT", "help@niceguyit.example"),
-            "Sent on behalf of Niceguy IT. Questions? Reply to help@niceguyit.example."
+            footer_line("Example MSP", "help@example.com"),
+            "Sent on behalf of Example MSP. Questions? Reply to help@example.com."
         );
         assert_eq!(
-            footer_line("Niceguy IT", ""),
-            "Sent on behalf of Niceguy IT.",
+            footer_line("Example MSP", ""),
+            "Sent on behalf of Example MSP.",
             "no address means no sentence about replying, not a sentence with a hole"
         );
         for blank in ["", "   ", "\t"] {
-            let line = footer_line("Niceguy IT", blank);
+            let line = footer_line("Example MSP", blank);
             assert!(!line.contains("Reply to"), "{line}");
             assert!(!line.ends_with(" ."), "{line}");
         }
@@ -2311,13 +2311,13 @@ mod branding_context {
     #[test]
     fn the_html_footer_links_the_address_or_omits_the_clause() {
         assert_eq!(
-            footer_line_html("Niceguy IT", "help@niceguyit.example"),
-            "Sent on behalf of Niceguy IT. Questions? Reply to \
-             <a href=\"mailto:help@niceguyit.example\">help@niceguyit.example</a>."
+            footer_line_html("Example MSP", "help@example.com"),
+            "Sent on behalf of Example MSP. Questions? Reply to \
+             <a href=\"mailto:help@example.com\">help@example.com</a>."
                 .replace("             ", "")
         );
-        let empty = footer_line_html("Niceguy IT", "  ");
-        assert_eq!(empty, "Sent on behalf of Niceguy IT.");
+        let empty = footer_line_html("Example MSP", "  ");
+        assert_eq!(empty, "Sent on behalf of Example MSP.");
         assert!(!empty.contains("mailto:"), "{empty}");
     }
 

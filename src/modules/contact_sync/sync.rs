@@ -1,8 +1,8 @@
-//! PMS-1213 (PSA-70 phase 3): one sync of one connection.
+//! one sync of one connection.
 //!
 //! Reads the source through [`ContactSyncProvider`] and decides, per record,
 //! whether it updates a linked contact, links to one, asks a human, or becomes
-//! a new contact. Scheduling, run rows and progress are PMS-1215; this is the
+//! a new contact. Scheduling, run rows and progress are an earlier change; this is the
 //! part that has to be right about the data.
 //!
 //! # What a sync may change on a Mokosh contact
@@ -11,7 +11,7 @@
 //! also uses for their personal life, so the rules lean towards keeping what
 //! Mokosh holds:
 //!
-//! * A field locked in `contact_field_locks` is never written (PSA-70 H).
+//! * A field locked in `contact_field_locks` is never written.
 //! * On the FIRST link to an existing contact, a field is only filled when it
 //!   is empty. The contact existed before the import and whatever it holds was
 //!   put there on purpose.
@@ -19,20 +19,20 @@
 //!   names, title, department and a freeform company name - but a value the
 //!   source no longer has is never cleared. An import adds and corrects; it
 //!   does not erase, for the same reason a deletion in the source is only
-//!   flagged (PSA-70 I).
+//!   flagged.
 //! * `email` is only ever filled, never replaced: it is how the contact is
 //!   matched and how a portal contact signs in, and a changed address in
 //!   somebody's phone must not change who can sign in to the portal.
 //! * Phones are only ever added, compared by [`normalize::phone_key`].
 //! * A company is never linked. A record whose organisation matches exactly
 //!   one existing company carries a SUGGESTION on its link row for a human to
-//!   confirm (PSA-70 G).
+//!   confirm.
 //! * The names of the selected labels a record carries are added to the
 //!   contact's `tags`, so "imported because it is labelled Client" is visible
 //!   and filterable in the CRM. An unselected label never becomes a tag: the
 //!   selection is what the admin agreed to bring in.
 //!
-//! # Idempotency (PSA-70 I)
+//! # Idempotency
 //!
 //! A record whose etag matches its link is not read further. Every write is
 //! computed as a difference, so an unchanged record writes nothing - no
@@ -41,7 +41,7 @@
 //! never asked again. `tests/suites/contact_sync_engine.rs` runs the same sync twice
 //! and compares.
 //!
-//! # A person's "stop" wins (PMS-1214)
+//! # A person's "stop" wins
 //!
 //! A record a person unlinked from a contact is skipped rather than re-linked
 //! by its email, and a record whose imported data was removed on request is
@@ -56,7 +56,7 @@
 //! next changes in the source, while replaying a delta is harmless because
 //! the whole pass is idempotent.
 //!
-//! # Chunked commit boundary (PMS-1303)
+//! # Chunked commit boundary
 //!
 //! The per-record "its own transaction" above is the SEMANTIC boundary, not
 //! the wire boundary. Records are applied in chunks of [`CHUNK_SIZE`] inside
@@ -85,7 +85,7 @@ use super::matching::{decide, IncomingKeys, LocalContact, MatchDecision};
 use super::normalize::{name_key, phone_key};
 use super::provider::{ContactSyncProvider, SourceContact, SourceEmail, SourceError};
 
-/// PMS-1663 finding: three sites in this file mapped an unknown stored
+/// three sites in this file mapped an unknown stored
 /// phone_type to the enum default silently. The call sites are inside
 /// `map/collect` closures where propagation would reshape the chain,
 /// and PhoneType::Other is a safe default (the number is still
@@ -109,7 +109,7 @@ use crate::modules::contacts::ContactService;
 use crate::utils::error::{AppError, AppResult};
 
 /// The Mokosh field names a lock can name, as `contact_field_locks.field`
-/// stores them. The contact update path that writes locks is PMS-1214.
+/// stores them. The contact update path that writes locks is an earlier change.
 pub mod fields {
     pub const FIRST_NAME: &str = "first_name";
     pub const LAST_NAME: &str = "last_name";
@@ -119,7 +119,7 @@ pub mod fields {
     pub const COMPANY_NAME: &str = "company_name";
     pub const PHONES: &str = "phones";
     pub const TAGS: &str = "tags";
-    /// PMS-1288: the canonical `note` (vCard `NOTE`).
+    /// the canonical `note` (vCard `NOTE`).
     pub const NOTES: &str = "notes";
 
     // SPEC-15.560
@@ -154,14 +154,14 @@ pub struct SyncReport {
     /// Records carrying none of the selected labels.
     pub not_selected: u32,
     /// Records a person unlinked, or whose imported data was removed on
-    /// request (PMS-1214). Never re-linked, never re-imported.
+    /// request. Never re-linked, never re-imported.
     pub excluded: u32,
     /// Links newly flagged as deleted in the source.
     pub deleted_in_source: u32,
     pub failed: u32,
     /// Records the source returned for this pass.
     pub total: u32,
-    /// Stopped at a checkpoint because a person cancelled the run (PMS-1215).
+    /// Stopped at a checkpoint because a person cancelled the run.
     /// Nothing after the checkpoint was applied and the cursor did not move.
     pub cancelled: bool,
     /// What did not land, per record, capped at [`MAX_RECORDED_FAILURES`].
@@ -180,7 +180,7 @@ pub struct RecordFailure {
 // SPEC-15.569
 pub const MAX_RECORDED_FAILURES: usize = 50;
 
-/// PMS-1303: how many records share one `begin_with_tenant` transaction in
+/// how many records share one `begin_with_tenant` transaction in
 /// the per-chunk apply loop AND how many between progress-row writes. The
 /// two are now one constant because the checkpoint runs between chunks (so
 /// a long-lived chunk tx does not fight the `contact_sync_runs` UPDATE)
@@ -212,7 +212,7 @@ struct ConnectionRow {
     provider: String,
     sync_status: String,
     /// What a link records as the source it came from. For a `vcard` run
-    /// (PMS-1290) this is overwritten with the uploaded file's name, which is
+    /// this is overwritten with the uploaded file's name, which is
     /// what "imported from" means for a file.
     account_email: String,
     is_active: bool,
@@ -290,7 +290,7 @@ struct Snapshot {
     links: HashMap<String, LinkRow>,
     /// `(external_id, contact_id)` pairs a human already resolved.
     answered: HashSet<(String, Uuid)>,
-    /// External ids a reviewer chose not to import (PMS-1215). A skip is about
+    /// External ids a reviewer chose not to import. A skip is about
     /// the record, not the pairs it was asked about: a contact created later
     /// that also matches it is not a reason to ask again.
     skipped: HashSet<String>,
@@ -312,10 +312,10 @@ pub struct ContactSyncEngine {
 ///
 /// The one decision both [`ContactSyncEngine::apply_record`] and
 /// [`ContactSyncEngine::preview`] act on, so a preview cannot drift from the
-/// import it previews (PMS-1242): the import performs the plan, the preview
+/// import it previews: the import performs the plan, the preview
 /// counts it.
 enum Plan<'a> {
-    /// A person unlinked it or had its data removed (PMS-1214).
+    /// A person unlinked it or had its data removed.
     Excluded,
     /// Deleted in the source, linked, and not flagged yet.
     FlagDeleted(&'a LinkRow),
@@ -343,7 +343,7 @@ fn plan<'a>(
     mapped: &MappedContact,
     full_read: bool,
 ) -> Plan<'a> {
-    // A person said stop (PMS-1214): an unlinked record is not re-linked by
+    // A person said stop: an unlinked record is not re-linked by
     // its email a minute later, and a removed one is not imported back.
     // Checked before anything else, deletion included, because there is
     // nothing left of either for a deletion to flag.
@@ -366,7 +366,7 @@ fn plan<'a>(
     }
     if !record.group_ids.iter().any(|g| selected.contains(g)) {
         // iCloud's delta carries group membership on the group card, not the
-        // member's own (PMS-1341), so an incremental run whose card set held
+        // member's own, so an incremental run whose card set held
         // no group card for this record reports `group_ids: []` regardless of
         // its real memberships; a full read has no such gap, and neither does
         // an incremental one that DID carry a group card naming this record
@@ -498,7 +498,7 @@ pub struct ImportPreview {
 }
 
 /// Whether the import made the contact or found it (migration 228). Removal of
-/// imported data (PSA-70 K) deletes only the first kind.
+/// imported data deletes only the first kind.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum LinkOrigin {
     Created,
@@ -563,7 +563,7 @@ impl ContactSyncEngine {
 
     /// [`Self::run`], writing progress to `contact_sync_runs` row `run_id`
     /// every [`CHUNK_SIZE`] records and stopping at the first checkpoint
-    /// after a cancel was requested (PMS-1215).
+    /// after a cancel was requested.
     // SPEC-15.566 to 15.572
     pub async fn run_tracked(
         &self,
@@ -585,7 +585,7 @@ impl ContactSyncEngine {
                 "This contact sync connection is not active.".to_string(),
             ));
         }
-        // PMS-1663 F: a corrupt stored `selected_groups` used to decode
+        // a corrupt stored `selected_groups` used to decode
         // to an empty set and the next condition fired "Choose at least
         // one group" - a misleading 409 that pointed the admin at the
         // settings page while the real problem was the stored value.
@@ -606,9 +606,9 @@ impl ContactSyncEngine {
                 ));
             }
         };
-        // An empty selection is "not chosen yet", never "everything" (PSA-70 E).
+        // An empty selection is "not chosen yet", never "everything".
         if selected.is_empty() {
-            // PMS-1409: the provider's own word for a group. An address book is
+            // the provider's own word for a group. An address book is
             // synced and an uploaded file is imported, which is why the verb
             // differs too.
             return Err(AppError::Conflict(if source.lists_everything() {
@@ -620,7 +620,7 @@ impl ContactSyncEngine {
                 "Choose at least one category to import before importing.".to_string()
             }));
         }
-        // PMS-1290: a file run links its contacts to the file it imports.
+        // a file run links its contacts to the file it imports.
         if connection.provider == super::file_import::VCARD {
             let file: Option<(Uuid, String)> = match run_id {
                 Some(run_id) => {
@@ -683,7 +683,7 @@ impl ContactSyncEngine {
             self.checkpoint(tenant_id, run_id, &report, 0).await?;
         }
         // Captured once: a full account read makes an absent `group_ids` on a
-        // record authoritative (PMS-1433), while an incremental delta's
+        // record authoritative, while an incremental delta's
         // absence just means this run's card set had no group card to say so.
         let full_read = report.full_read;
         let mut snapshot = self
@@ -692,7 +692,7 @@ impl ContactSyncEngine {
         let ctx = AuditCtx::system(tenant_id.get());
         let mut seen: HashSet<&str> = HashSet::new();
 
-        // PMS-1303: chunk the per-record apply inside one `begin_with_tenant`
+        // chunk the per-record apply inside one `begin_with_tenant`
         // per chunk, with a SAVEPOINT around each record so a single bad
         // record does not poison the chunk (which would silently fail every
         // later record in the chunk and change `report.failed` from an
@@ -726,7 +726,7 @@ impl ContactSyncEngine {
                 seen.insert(record.external_id.as_str());
                 // Guard against intra-chunk poisoning: a per-record error
                 // rolls back only that record, not the whole chunk. Matches
-                // the pre-PMS-1303 shape where each record had its own tx.
+                // the earlier shape where each record had its own tx.
                 sqlx::query("SAVEPOINT contact_sync_record")
                     .execute(&mut *tx)
                     .await?;
@@ -835,7 +835,7 @@ impl ContactSyncEngine {
                 })
                 .cloned()
                 .collect();
-            // PMS-1303: the absent-sweep is its own transaction, same
+            // the absent-sweep is its own transaction, same
             // chunked shape as the per-record apply above.
             for chunk in absent.chunks(CHUNK_SIZE) {
                 let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -875,7 +875,7 @@ impl ContactSyncEngine {
         Ok(report)
     }
 
-    /// A reviewer linked a queued record to a contact (PMS-1215), on the
+    /// A reviewer linked a queued record to a contact, on the
     /// caller's transaction. The same first-link rule the sync uses: only
     /// empty fields are filled, from the snapshot the reviewer compared.
     // SPEC-15.585
@@ -920,7 +920,7 @@ impl ContactSyncEngine {
         Ok(())
     }
 
-    /// A reviewer decided a queued record is nobody Mokosh holds (PMS-1215):
+    /// A reviewer decided a queued record is nobody Mokosh holds:
     /// create it exactly as the sync would have.
     // SPEC-15.585
     #[allow(clippy::too_many_arguments)]
@@ -1026,7 +1026,7 @@ impl ContactSyncEngine {
         .bind(match serde_json::to_value(&report.failures) {
             Ok(v) => v,
             Err(e) => {
-                // PMS-1663 F: a serialize failure here used to default
+                // a serialize failure here used to default
                 // to `Value::Null` with no trace, dropping every
                 // failure record from the run. Log at warn with the
                 // run id so the drift is findable; write `[]` so the
@@ -1045,7 +1045,7 @@ impl ContactSyncEngine {
         match cancel {
             Some(v) => Ok(v),
             None => {
-                // PMS-1663 F: the RETURNING with fetch_optional yields
+                // the RETURNING with fetch_optional yields
                 // None when the run row vanished (operator cleared it
                 // mid-sync). The old `.unwrap_or(false)` read that as
                 // "not cancelled" and the sync pressed on against a
@@ -1242,7 +1242,7 @@ impl ContactSyncEngine {
         })
     }
 
-    /// Apply one planned record inside an EXTERNAL transaction. PMS-1303
+    /// Apply one planned record inside an EXTERNAL transaction. An earlier change
     /// introduces this split so `run_tracked` can hold one `begin_with_tenant`
     /// across a chunk of records instead of opening and committing per record.
     ///
@@ -1406,7 +1406,7 @@ impl ContactSyncEngine {
         }
     }
 
-    /// What importing would do, without doing it (PMS-1242, PSA-70 E).
+    /// What importing would do, without doing it.
     ///
     /// Reads the whole account once and runs every record through [`plan`],
     /// the same decision the import makes, against the same snapshot, writing
@@ -2039,7 +2039,7 @@ fn source_snapshot(
         "labels": labels,
         "dropped": mapped.dropped,
     });
-    // PMS-1290: which upload proposed this record, so the reviewer can see it
+    // which upload proposed this record, so the reviewer can see it
     // and the link an answer writes says where the contact came from.
     if let (Some(file), Some(object)) = (connection.import_file_id, snapshot.as_object_mut()) {
         object.insert("import_file_id".to_string(), json!(file));

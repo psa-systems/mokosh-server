@@ -1,9 +1,9 @@
 # cargo-nextest configuration for the Postgres-backed `tests/suites/*.rs` suite.
 # Read by both `integration.yml` (`cargo nextest run --profile ci`) and
 # `just test-integration`, so CI and the local recipe run the identical
-# profile (PMS-1177).
+# profile.
 
-# PMS-1394: which suites run on every pull request and which do not, decided
+# which suites run on every pull request and which do not, decided
 # HERE and in one place.
 #
 # A suite belongs in `UNSUPPORTED` when it covers functionality nothing
@@ -13,7 +13,7 @@
 # extracting its server binary, checksumming it and health-polling it before a
 # single assertion runs. That setup is also the fragile part - a third-party
 # rehost of an archived upstream, which retracted anonymous pulls once already
-# and broke this job on every branch at once (PMS-1390).
+# and broke this job on every branch at once.
 #
 # What is deliberately NOT given up: the code stays, the tests stay, and they
 # are still COMPILED by the pull-request job, because the one test binary
@@ -22,7 +22,7 @@
 # how often the assertions are executed, to weekly in
 # `integration-unsupported.yml`.
 #
-# PMS-1520: the filters select by MODULE PATH rather than by binary name.
+# the filters select by MODULE PATH rather than by binary name.
 # Every suite is a module of one binary now, so `binary(s3_storage)` matches
 # nothing; `test(/^suites::s3_storage::/)` is the same selection, anchored so a
 # suite whose name contains another's cannot be dragged in with it.
@@ -75,16 +75,16 @@ fail-fast = false
 period = "60s"
 terminate-after = 3
 
-# PMS-1426: the case whose verdict is a WALL CLOCK, retried.
+# the case whose verdict is a WALL CLOCK, retried.
 #
-# It was two until PMS-1436. The notification worker's open-transaction test is
+# It was two until an earlier change. The notification worker's open-transaction test is
 # no longer one of them: it measured every backend on its database, and scoping
 # the probe to the worker's `application_name` removed the noise instead of
 # tolerating it, so its retry and its widened threshold both came off. A retry
 # that is still needed after the measurement is fixed is a different question
 # from one that stands in for fixing it.
 #
-# Between PMS-1398 and PMS-1426 the integration job failed 10 of 64
+# Between an earlier change the integration job failed 10 of 64
 # pull-request runs, and all 10 were these two tests: 9 the /health p99 and 1
 # the open-transaction age. Not one was a real assertion failure, and not one
 # was on a change that could have affected the thing measured. That is the
@@ -108,7 +108,7 @@ terminate-after = 3
 # measurement window, and nextest reports that as FLAKY rather than silently,
 # so a test that starts needing its retries is visible in the job output.
 #
-# PMS-1283's thread reservation stays on the p99 case. It was the right idea
+# An earlier change's thread reservation stays on the p99 case. It was the right idea
 # and it is not sufficient: it governs nextest's own concurrency and says
 # nothing about the other workflows on the runner.
 # SPEC-10.159: the one test in [profile.ci] with a retry.
@@ -118,7 +118,7 @@ threads-required = "num-test-threads"
 retries = 2
 
 
-# PMS-1394: the complement of `ci`, run weekly by
+# the complement of `ci`, run weekly by
 # `integration-unsupported.yml` and locally by
 # `just test-integration-unsupported`.
 #

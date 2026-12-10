@@ -15,7 +15,7 @@
 -- need the parent id. `checked_at` + `checked_by_user_id` move together:
 -- a check sets both, an uncheck clears both.
 --
--- Tenant-first (PMS-1318). Granted to `mokosh_app` (PMS-1265). RLS on
+-- Tenant-first. Granted to `mokosh_app`. RLS on
 -- both tables; the step table carries its own `tenant_id` so the policy
 -- scopes without a join, which keeps the per-step UPDATE on the fast
 -- path.

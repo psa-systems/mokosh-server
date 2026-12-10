@@ -10,7 +10,7 @@
 //! and from the staff-plane `auth_middleware`: the JWT `typ` claim
 //! check ("contact") is what stops cross-plane replay.
 //!
-//! PMS-985: the `ContactSession` this attaches carries identity and
+//! the `ContactSession` this attaches carries identity and
 //! scope only, never capabilities. The token's `caps` claim is dropped
 //! here on purpose, so a handler that needs to know what the caller may
 //! do has to load it from `portal_roles` for the request it is serving.
@@ -66,7 +66,7 @@ pub async fn portal_contact_middleware(
     let auth_state = match bearer(&request) {
         Some(token) => match state.service.decode_token(token) {
             Ok(claims) => {
-                // PMS-1222: gate on the same conditions `login` checks
+                // gate on the same conditions `login` checks
                 // BEFORE trusting the JWT further. A suspended tenant,
                 // a contact whose portal access was revoked, or a
                 // locked-out contact must all die on the next request,
@@ -77,15 +77,15 @@ pub async fn portal_contact_middleware(
                     .await
                 {
                     Ok(true) => {
-                        // PMS-1224: the session this access token names was
+                        // the session this access token names was
                         // revoked (or purged) since it was minted. `sid`
                         // exists precisely so a session can be killed
                         // mid-life; without this check the token still
                         // served every contact route until its own
-                        // 15-minute TTL expired. PMS-1259: asked of the
+                        // 15-minute TTL expired. asked of the
                         // rotation family, so an ordinary refresh does not
                         // count as a revocation.
-                        // PMS-1659 F2: distinguish a DB fault from a
+                        // distinguish a DB fault from a
                         // revocation. The old `.is_err()` folded every
                         // outcome into the same info "session family is
                         // revoked" log, so an outage read as a routine
@@ -135,7 +135,7 @@ pub async fn portal_contact_middleware(
                         );
                         ContactAuthState::default()
                     }
-                    // PMS-1577: a database error deciding access is not the
+                    // a database error deciding access is not the
                     // same answer as a genuine revocation, so it is logged
                     // distinctly; the response is unchanged either way.
                     Err(e) => {

@@ -1,6 +1,6 @@
 ---
 
-# PMS-1394: the suites that do NOT run on every pull request.
+# the suites that do NOT run on every pull request.
 #
 # `integration.yml` beside this one is the merge gate and runs the supported
 # suites. This workflow runs their complement: the tests for functionality
@@ -26,7 +26,7 @@
 # how you run it on demand, which is what to do on a PR that touches
 # `src/storage/` before merging it.
 #
-# DEV-612: this workflow compiles and declares neither `push: main` nor
+# this workflow compiles and declares neither `push: main` nor
 # `pull_request: main`, so it gates nothing and repeats nothing. It is a
 # scheduled check, not a merge gate; the gate is `integration.yml`.
 name: Integration (unsupported)
@@ -43,7 +43,7 @@ jobs:
     name: unsupported integration tests
     # Dev label: this job runs `cargo nextest` natively on the runner, and only
     # the dev image ships the C toolchain + OpenSSL headers that needs. Base
-    # fails at `linker cc not found` (PMS-706), the same reason integration.yml
+    # fails at `linker cc not found`, the same reason integration.yml
     # carries this label.
     # SPEC-10.23
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
@@ -81,7 +81,7 @@ jobs:
 
       # SPEC-10.337
       - name: Cache Rust build
-        # PMS-1639: share the key with integration.yml's PR job and
+        # share the key with integration.yml's PR job and
         # cache-warm.yml's warm-integration job. Workspace fingerprints
         # are identical between the supported and unsupported profiles
         # (`.config/nextest.toml` partitions which cases RUN, not what
@@ -94,7 +94,7 @@ jobs:
 
       # SPEC-10.329
       - name: Cache cargo-nextest tarball
-        # PMS-1641: same version-keyed tarball cache as integration.yml.
+        # same version-keyed tarball cache as integration.yml.
         # The weekly cron runs infrequently enough that a fresh download
         # on key miss is not a hot path, but a key hit (same version
         # restored from the warm or PR runs on the same runner) still
@@ -106,15 +106,15 @@ jobs:
 
       - name: Install cargo-nextest
         # SPEC-10.24: pinned nextest 0.9.145 / SHA-256 32aa...867, same pin as integration.yml
-        # PMS-1177: nextest schedules test CASES from every archived binary
+        # nextest schedules test CASES from every archived binary
         # concurrently instead of running one suite to
         # completion before starting the next, which is where most of the
         # previous wall clock went.
         #
-        # PMS-1251: `cargo install --locked cargo-nextest` compiled nextest
+        # `cargo install --locked cargo-nextest` compiled nextest
         # and its dependency tree from source on every cache-miss run (717
         # `Compiling` lines total, 333 of them nextest's own tree; every run
-        # logged `No cache found` on 2026-09-17, per DEV-758). A pinned
+        # logged `No cache found` on 2026-09-17). A pinned
         # release archive replaces it. get.nexte.st publishes no checksum
         # file, so the archive's SHA-256 is pinned here and verified with
         # `sha256sum --check --strict`, the same pattern the MinIO step below
@@ -142,14 +142,12 @@ jobs:
           tar --extract --gzip --file /tmp/nextest.tar.gz --directory "${cargo_bin}"
 
       - name: Cap build parallelism
-        # nproc/2 cap: never claim more than half the host (see "Concurrency
-        # cap" in CI.md of dev.a8n.run/niceguyit/governance; not a file in
-        # this repository).
+        # nproc/2 cap: never claim more than half the host.
         run: echo "CARGO_BUILD_JOBS=$(($(nproc) / 2))" >> "$GITHUB_ENV"
 
       # SPEC-10.338
       - name: Start MinIO for the S3 storage suite
-        # PMS-958. `tests/suites/s3_storage.rs` round-trips the S3 backend against a
+        # An earlier change. `tests/suites/s3_storage.rs` round-trips the S3 backend against a
         # real object store and skips (loudly) when STORAGE_S3_ENDPOINT is unset, so
         # this step is what makes it run here. A `services:` entry cannot do
         # it: the MinIO image carries no command, `server /data` has to be
@@ -234,12 +232,12 @@ jobs:
 
       - name: Disable Postgres durability
         # SPEC-10.27: disable durability and create DB roles identically to integration.yml
-        # PMS-1251: this `postgres` service is thrown away with the job, so
+        # this `postgres` service is thrown away with the job, so
         # fsync/synchronous_commit/full_page_writes buy crash safety this
         # database never needs to survive into. Measured locally against
         # postgres:18.2-alpine3.23 on 2026-09-17: the 229-migration run drops
         # from 1.12-1.32s to 0.60-0.71s and `CREATE DATABASE ... TEMPLATE`
-        # from 104-146ms to 35-39ms. PMS-1254 moved the migration run to once
+        # from 104-146ms to 35-39ms. An earlier change moved the migration run to once
         # per job, so what is paid about 1,300 times per run is now the clone.
         # Kept out of
         # scripts/test-db-roles.sql, which also runs against the dev cluster,
@@ -256,7 +254,7 @@ jobs:
           psql "${DATABASE_URL}" --set=ON_ERROR_STOP=1 --command 'SHOW fsync'
 
       - name: Create the DB roles the migrations grant to
-        # PMS-988: migration 207 (`app_secrets`) ends with `GRANT ... TO
+        # migration 207 (`app_secrets`) ends with `GRANT ... TO
         # mokosh_app`, and Postgres rejects a GRANT to a role that does not
         # exist (42704), so every test in the suite failed at migration 207
         # before its body ran. A real deployment never reaches
@@ -287,7 +285,7 @@ jobs:
         #
         # A failure in this job does NOT mean the tree is broken: it means
         # something nothing currently uses has stopped working, or that the
-        # MinIO pin above went stale the way it did in PMS-1390. Read the
+        # MinIO pin above went stale the way it did in an earlier change. Read the
         # failure before treating it as a code regression.
         run: |
           started=$(date +%s)

@@ -1,5 +1,5 @@
--- PMS-128 split: extensions, tenants table, default tenant row.
--- (Originally part of the monolithic 001_initial_schema.sql; see PMS-128.)
+-- extensions, tenants table, default tenant row.
+-- (Originally part of the monolithic 001_initial_schema.sql.)
 
 -- Mokosh Server Initial Schema
 -- This migration creates the core tables for Mokosh Server

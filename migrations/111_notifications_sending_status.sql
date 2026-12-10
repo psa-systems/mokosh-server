@@ -1,4 +1,4 @@
--- PMS-782: the dispatcher no longer delivers inside its claiming transaction.
+-- the dispatcher no longer delivers inside its claiming transaction.
 --
 -- A tick now claims its batch by flipping the rows to 'sending' (bumping
 -- attempt_count and stamping next_attempt_at = NOW() + the claim timeout),

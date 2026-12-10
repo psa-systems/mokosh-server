@@ -1,9 +1,9 @@
-//! PMS-737: one client request covering several people.
+//! one client request covering several people.
 //!
 //! The shape is a parent ticket with a child per person, because every
 //! per-ticket mechanism is per person: the SLA clock, the time entries, the
 //! billing and the technician's checklist. Five starters on one ticket would
-//! make the PMS-732 measured duration an average over requests rather than
+//! make the earlier change measured duration an average over requests rather than
 //! over people, which is what that report exists to measure.
 //!
 //! The parent is a container by decision: no SLA, no assignee, no time.
@@ -192,7 +192,7 @@ async fn a_link_for_several_people_files_a_child_per_person(pool: PgPool) {
     for child in &tickets[1..] {
         assert_eq!(child.2, Some(parent_id), "every child names the parent");
     }
-    // Each person is their own submission, which is what the PMS-732 report
+    // Each person is their own submission, which is what the report
     // counts.
     let submissions: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM form_submissions WHERE tenant_id = $1 AND ticket_id IS NOT NULL",
@@ -252,7 +252,7 @@ async fn the_number_of_people_is_bounded(pool: PgPool) {
     assert!(f.tickets().await.is_empty(), "no parent for a refused link");
 }
 
-/// PMS-732 stays an average over PEOPLE: time is recorded on children, the
+/// stays an average over PEOPLE: time is recorded on children, the
 /// parent has none, and the report counts the children.
 #[mokosh_test]
 async fn the_measured_duration_averages_over_children(pool: PgPool) {

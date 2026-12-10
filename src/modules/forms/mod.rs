@@ -1,6 +1,6 @@
-//! PMS-731: form definitions with per-field validation.
+//! form definitions with per-field validation.
 //!
-//! The substrate the PMS-730 MACD request flow consumes: define a form,
+//! The substrate the earlier change MACD request flow consumes: define a form,
 //! describe its ordered field set, validate a submission field by field, and
 //! store the submission tenant-scoped.
 //!
@@ -10,11 +10,11 @@
 //! required". There was nothing to extract, and a cross-repo dependency would
 //! have bought four lines.
 //!
-//! Scope is bounded by the MACD field list reviewed on PMS-731: six field
+//! Scope is bounded by the MACD field list reviewed on an earlier change: six field
 //! types and five rules, with numeric range and file upload deliberately
 //! absent because nothing in that list needs them. See migration 100.
 
-// PMS-759: server-side builder drafts, so a half-built form survives a
+// server-side builder drafts, so a half-built form survives a
 // different machine and not just a different tab.
 #[cfg(feature = "server")]
 mod drafts;

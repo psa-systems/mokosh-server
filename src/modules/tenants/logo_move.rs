@@ -2,12 +2,12 @@
 //!
 //! The live logo was stored at `tenant-logos/{tenant}.{ext}`: a shared
 //! directory with the tenant in the FILENAME. It was the last kind still shaped
-//! that way, after PMS-960 moved KB attachments out of exactly that shape. The
+//! that way, after an earlier change moved KB attachments out of exactly that shape. The
 //! layout is now `{tenant}/logo.{ext}` like every other stored object, which
 //! leaves the files already on a customer's volume in the wrong place. This is
 //! what walks them over.
 //!
-//! It is the PMS-960 mover with one difference, and the difference is what the
+//! It is the mover with one difference, and the difference is what the
 //! comments below are about: a KB attachment has a row of its own to sweep, and
 //! a logo does not. There is no `tenant_logos` table. What says a tenant has a
 //! logo is `tenants.branding->>'logo_mime'`, and the extension the file is
@@ -19,7 +19,7 @@
 //!
 //! ## Why a one-shot rather than a scheduled job
 //!
-//! This ran as an hourly [`Job`](crate::scheduler::Job) until PMS-1320, for the
+//! This ran as an hourly [`Job`](crate::scheduler::Job) until an earlier change, for the
 //! reason the KB attachment mover beside it did: the
 //! [`Scheduler`](crate::scheduler::Scheduler) fires every job once immediately
 //! at startup, so an hourly registration bought the one-shot behaviour plus a
@@ -86,19 +86,19 @@ impl TenantLogoMover {
 
     /// One pass over every tenant whose logo may still be at the old location.
     ///
-    /// No batch cap, for the PMS-960 reason and one stronger: there is at most
+    /// No batch cap, for the reason and one stronger: there is at most
     /// one logo per tenant, so the whole set is bounded by the tenant count and
     /// a rename is a metadata operation.
     // SPEC-5.388, SPEC-5.389, SPEC-5.390
     pub async fn run_tick(&self) -> AppResult<LogoMoveOutcome> {
-        // SAFETY (PMS-285): this runs on the BYPASSRLS migrator pool because it
+        // SAFETY: this runs on the BYPASSRLS migrator pool because it
         // is a cross-tenant sweep with no `app.current_tenant` to set - the
         // same shape as the KB attachment mover and the calendar, SLA and
         // billing workers. It reads tenant ids and a branding mime only, and
         // every write below re-derives its tenant from the row it just read.
         //
         // The ledger join is a LEFT JOIN and the `f.id IS NULL` arm is not
-        // optional: a logo uploaded before PMS-957 gave `files` a writer has no
+        // optional: a logo uploaded before an earlier change gave `files` a writer has no
         // row at all, and a sweep that only looked at ledger rows would leave
         // exactly the oldest logos behind.
         let pending: Vec<(Uuid, String)> = sqlx::query_as(
@@ -156,7 +156,7 @@ impl TenantLogoMover {
     /// IS the tenant id for a logo (`TenantLogoStore::store` says why: one
     /// object per tenant, upserted, so replacing a logo does not add a second
     /// row to the usage rollup). A tenant with no ledger row updates nothing
-    /// and is left to PMS-957's own writers; this job exists to move files, not
+    /// and is left to an earlier change's own writers; this job exists to move files, not
     /// to backfill a ledger.
     // SPEC-5.389
     async fn record_moved(&self, tenant_id: Uuid, key: &ObjectKey) -> AppResult<()> {
@@ -178,7 +178,7 @@ impl TenantLogoMover {
 
 impl TenantLogoMover {
     /// The name this pass is logged under, and the only thing left of the
-    /// `Job` impl it used to carry (PMS-1320). It is handed to
+    /// `Job` impl it used to carry. It is handed to
     /// [`crate::scheduler::one_shot::spawn_once`] at boot rather than
     /// registered on the scheduler: this corrects history once and never
     /// becomes due again, so an hourly interval was a recurring job doing a

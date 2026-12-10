@@ -140,7 +140,7 @@ impl MokoshBunyipGrantService {
             }
         }
 
-        // SAFETY (PMS-285 / PMS-692 shape): the table is cross-tenant
+        // SAFETY (shape): the table is cross-tenant
         // and RLS-exempt (see `tests/suites/rls_coverage.rs`'s
         // `ALLOWED_WITHOUT_RLS`), so this read runs on the raw
         // NOBYPASSRLS pool without a GUC. `mokosh_app` holds SELECT on

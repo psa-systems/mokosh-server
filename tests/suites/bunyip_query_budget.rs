@@ -1,11 +1,11 @@
-//! PMS-777: the per-request query budget of the Bunyip Resource-Server auth
+//! the per-request query budget of the Bunyip Resource-Server auth
 //! path, pinned as a regression test.
 //!
 //! Every authenticated `/api/v1/*` call runs this path before any handler code,
 //! so its cost is a throughput ceiling on a 20-connection pool, not a latency
 //! footnote. It used to issue NINE statements over nine pool checkouts for an
 //! already-provisioned caller: `users` twice, `tenant_invitations` once, the
-//! three `ensure_default_config` provisioning probes, and the PMS-698 tenant
+//! three `ensure_default_config` provisioning probes, and the tenant
 //! gate - with three of them wrapped in a `BEGIN` / `set_config` / `ROLLBACK`
 //! transaction, for twenty round trips in all.
 //!
@@ -140,10 +140,10 @@ fn claims(sub: Uuid) -> AtClaims {
         mokosh_grant_id: None,
         mokosh_grant_role: None,
         mokosh_grant_account_id: None,
-        // PMS-998: no OP session named, so the back-channel logout check
+        // no OP session named, so the back-channel logout check
         // cannot apply to these fixtures.
         sid: None,
-        // PMS-1458: not requesting `profile`; keep the budget stable.
+        // not requesting `profile`; keep the budget stable.
         given_name: None,
         family_name: None,
     }
@@ -165,7 +165,7 @@ async fn an_authenticated_bunyip_request_costs_two_statements(pool: PgPool) {
     let (auth, tenants, invitations) = services(&pool);
     let sub = Uuid::new_v4();
 
-    // MAPPS-458 (PMS-728 slice 2): bunyip is no longer an onboarding surface, so
+    // (an earlier change slice 2): bunyip is no longer an onboarding surface, so
     // a first-sight identity is placed only when a pending invitation matches
     // its verified address. This test measured the cost of an ALREADY-PLACED
     // caller and never the first placement, so the invitation is setup: it is
@@ -278,7 +278,7 @@ async fn an_authenticated_bunyip_request_costs_two_statements(pool: PgPool) {
          round trip: {statements:#?}"
     );
 
-    // No transaction: the pre-PMS-777 path wrapped three of its reads in
+    // No transaction: the earlier path wrapped three of its reads in
     // `begin_with_tenant`, paying `BEGIN` + `set_config` + `ROLLBACK` round
     // trips to run one SELECT.
     for noise in ["BEGIN", "set_config", "ROLLBACK", "COMMIT"] {

@@ -1,6 +1,6 @@
-//! PMS-483: ticket-note attachment upload / download / delete.
+//! ticket-note attachment upload / download / delete.
 //!
-//! Storage: PMS-910 moved that decision to `crate::storage`, which owns the
+//! Storage: An earlier change moved that decision to `crate::storage`, which owns the
 //! root and the layout for every kind of stored object. A blob is addressed by
 //! `(tenant_id, attachment_id)` and this module never builds a path; the
 //! on-disk name is still just the attachment uuid so a hostile
@@ -24,21 +24,21 @@
 //! server-side before the bytes are written to disk; oversize uploads
 //! return 413.
 //!
-//! ## Inline images (PMS-941)
+//! ## Inline images
 //!
 //! A ticket description or note is markdown, so an author can embed an image in
 //! it. The browser then fetches that image as `<img src="...">`, which carries
 //! no `Authorization` header, and the SPA holds a bearer rather than a cookie:
 //! there is no authenticated form of that request to make. So the bytes come
 //! back from `GET /api/v1/public/tickets/attachments/{id}`, with no session, no
-//! cookie and no signature, exactly as PMS-923 does for KB article images. The
+//! cookie and no signature, exactly as an earlier change does for KB article images. The
 //! attachment's v4 UUID is the credential.
 //!
 //! That read serves ONLY rows with `is_inline` set, and only
 //! [`AttachmentService::create_inline`] sets it. Everything else in this table
 //! stays behind the authenticated, company-scoped download routes below,
 //! because it was stored under that contract: a portal upload from a customer,
-//! or an attachment on the inbound email that opened the ticket (PMS-450). The
+//! or an attachment on the inbound email that opened the ticket. The
 //! table has no MIME allowlist and a 25 MiB cap, so "serve any attachment by
 //! id" would have made an invoice or a log bundle world-readable to anyone
 //! holding a UUID. Inline uploads are image-only (`utils::inline_image`, which
@@ -74,20 +74,20 @@ use crate::utils::upload_limits::{body_limit_bytes, oversized_upload_error};
 /// matches what the ticket spec cites as the v1 default.
 // SPEC-7.45: the default maximum attachment size is DEFAULT_MAX_BYTES (25 MiB); the inline-image maximum is INLINE_MAX_BYTES (5 MiB), both enforced at upload time.
 const DEFAULT_MAX_BYTES: u64 = 25 * 1024 * 1024;
-/// PMS-783: an attachment blob is addressed by a v4 uuid and is never rewritten
+/// an attachment blob is addressed by a v4 uuid and is never rewritten
 /// in place (a replacement is a new row under a new uuid, and `delete_one`
 /// removes it), so the bytes behind one URL are immutable and a year is safe.
 /// `private` because both download routes are authenticated and company-scoped:
 /// no shared cache may keep a copy. Revise the `immutable` half if in-place
 /// replacement is ever added.
 const CACHE_CONTROL_VALUE: &str = "private, max-age=31536000, immutable";
-/// PMS-941: the inline-image read is unauthenticated, so `public` rather than
+/// the inline-image read is unauthenticated, so `public` rather than
 /// `private` - a shared cache in front of the API may keep a copy, which is the
 /// point of a route a browser hits once per rendered page. Immutability is the
 /// same property the private value relies on: the uuid names one set of bytes
 /// for its whole life.
 const INLINE_CACHE_CONTROL_VALUE: &str = "public, max-age=31536000, immutable";
-/// PMS-941: cap for an image embedded in a description or note, matching the KB
+/// cap for an image embedded in a description or note, matching the KB
 /// article image. Deliberately not `ATTACHMENT_MAX_BYTES`: 25 MiB is a size for
 /// a file somebody chose to download, whereas this one is fetched by every
 /// browser that renders the ticket, and it is served without a session. Taken
@@ -136,7 +136,7 @@ pub struct AttachmentResponse {
     pub uploaded_by_id: Option<Uuid>,
     pub created_by_contact_id: Option<Uuid>,
     pub created_at: DateTime<Utc>,
-    /// PMS-941: true only for a row the inline-image upload path created, which
+    /// true only for a row the inline-image upload path created, which
     /// is the same set of rows the public read will serve.
     pub is_inline: bool,
     /// Where to point an `<img>`, or `None`. `None` for every attachment that
@@ -154,7 +154,7 @@ struct AttachmentRow {
     file_name: String,
     file_size: i32,
     mime_type: String,
-    /// PMS-910: still written, because the column is `NOT NULL` and every
+    /// still written, because the column is `NOT NULL` and every
     /// existing row holds one, but no longer READ: a blob is opened through the
     /// store from `(tenant_id, id)` instead, so a path in this row cannot send
     /// a read anywhere the store would not.
@@ -189,9 +189,9 @@ impl From<AttachmentRow> for AttachmentResponse {
 pub struct AttachmentService {
     db: Database,
     config: AttachmentConfig,
-    /// PMS-910: where the bytes go. This module no longer knows.
+    /// where the bytes go. This module no longer knows.
     pub(crate) store: Arc<dyn ObjectProvider>,
-    /// PMS-957: one row per stored file, so the tenant rollup is a fact.
+    /// one row per stored file, so the tenant rollup is a fact.
     ledger: FileLedger,
 }
 
@@ -205,7 +205,7 @@ impl AttachmentService {
         }
     }
 
-    /// PMS-910: the layout lives in `crate::storage` now. This still resolves a
+    /// the layout lives in `crate::storage` now. This still resolves a
     /// location because `ticket_attachments.storage_path` is `NOT NULL` and
     /// every existing row holds one; on the local provider the value is
     /// byte-identical to what this method built before, and on any other it
@@ -247,7 +247,7 @@ impl AttachmentService {
     /// also require the ticket's company matches the contact's
     /// company. Returns NotFound on any mismatch.
     ///
-    /// PMS-936: made `pub` so the dual-plane portal attach-file route
+    /// made `pub` so the dual-plane portal attach-file route
     /// (which lives on the tickets router, not this attachments
     /// router) can reuse the same leak-free scope check.
     pub async fn assert_ticket_visible_to_company(
@@ -271,7 +271,7 @@ impl AttachmentService {
         Ok(())
     }
 
-    /// PMS-941: verify the ticket exists in the tenant, with no note and no
+    /// verify the ticket exists in the tenant, with no note and no
     /// company in the question. An inline image hangs off the ticket, because
     /// it is embedded while the description or the note is still being written
     /// and there may be no note row yet to hang it from.
@@ -338,7 +338,7 @@ impl AttachmentService {
         .await
     }
 
-    /// PMS-450 AC3: persist an inbound email attachment. Unlike the
+    /// persist an inbound email attachment. Unlike the
     /// agent / portal upload paths this allows a NULL `note_id` (an
     /// attachment on a freshly-created email ticket hangs off the
     /// ticket, not a note) and attributes authorship to the sender
@@ -366,14 +366,14 @@ impl AttachmentService {
             bytes,
             None,
             Some(contact_id),
-            // PMS-450 attachments arrive from an inbound email and were never
+            // attachments arrive from an inbound email and were never
             // offered a public URL; see the module header.
             false,
         )
         .await
     }
 
-    /// PMS-936: persist a ticket-level attachment uploaded via the
+    /// persist a ticket-level attachment uploaded via the
     /// portal contact plane (or staff, when the same endpoint is
     /// reached with a staff bearer). Takes an `Option<Uuid>` for each
     /// of the two attribution columns so the caller can stamp
@@ -436,7 +436,7 @@ impl AttachmentService {
         let safe_name = sanitize_filename(&file_name);
         let safe_mime = sanitize_mime_type(&mime_type);
 
-        // PMS-692: `ticket_attachments` is RLS-covered; the INSERT's WITH CHECK
+        // `ticket_attachments` is RLS-covered; the INSERT's WITH CHECK
         // compares `tenant_id` to the `app.current_tenant` GUC, so it must run in
         // a `begin_with_tenant` transaction. On the NOBYPASSRLS serving
         // connection an unset GUC rejects the write outright.
@@ -465,7 +465,7 @@ impl AttachmentService {
         .fetch_one(&mut *tx)
         .await?;
         tx.commit().await?;
-        // PMS-957: after the feature row, and under the same id, so the ledger
+        // after the feature row, and under the same id, so the ledger
         // row and the attachment are one object rather than two that can
         // disagree. `uploaded_by_id` is None for a portal upload (the actor is
         // a `contacts` row) and for inbound email (there is no actor), which is
@@ -491,7 +491,7 @@ impl AttachmentService {
 
     /// Metadata only: the row, never the blob.
     ///
-    /// PMS-783: this used to be a `get` that also read the file into a `Vec`,
+    /// this used to be a `get` that also read the file into a `Vec`,
     /// which made every caller pay up to `ATTACHMENT_MAX_BYTES` of heap even
     /// when it only wanted one column (the portal delete's ownership check
     /// reads `created_by_contact_id` and nothing else). The download handlers
@@ -511,7 +511,7 @@ impl AttachmentService {
         .ok_or_else(|| AppError::NotFound("attachment".into()))
     }
 
-    /// PMS-941: store an image the author is embedding in a description or a
+    /// store an image the author is embedding in a description or a
     /// note, and hand back the public URL to put in the markdown.
     ///
     /// Three things separate this from [`Self::create`], and each one is what
@@ -556,9 +556,9 @@ impl AttachmentService {
         .await
     }
 
-    /// PMS-941: the row behind the PUBLIC inline-image read.
+    /// the row behind the PUBLIC inline-image read.
     ///
-    /// SAFETY (PMS-285 / PMS-941): this runs on the BYPASSRLS migrator pool
+    /// SAFETY: this runs on the BYPASSRLS migrator pool
     /// because it has no tenant to set the `app.current_tenant` GUC to. The
     /// caller presents an attachment id and nothing else - no session, no
     /// cookie, no signature - so there is no tenant context to derive. It is
@@ -572,7 +572,7 @@ impl AttachmentService {
     /// was never meant to be public all return exactly the same 404. That last
     /// case is the one that matters: the answer must not tell a caller holding
     /// a guessed uuid that they found something.
-    // SAFETY (PMS-285 / PMS-941): this runs on the BYPASSRLS migrator pool, tenant-less by construction; see the doc comment above for why.
+    // SAFETY: this runs on the BYPASSRLS migrator pool, tenant-less by construction; see the doc comment above for why.
     // SPEC-7.49: read_public_inline uses the BYPASSRLS migrator pool (tenant-less lookup), justified by the SAFETY note above per the repo's pool-safety convention.
     async fn read_public_inline(&self, attachment_id: Uuid) -> AppResult<AttachmentRow> {
         let pool: &PgPool = self.db.migrator_pool();
@@ -592,7 +592,7 @@ impl AttachmentService {
 
     // SPEC-7.1116: row deleted first, then the blob; a blob failure errors, a ledger failure only warns.
     async fn delete_one(&self, tenant_id: Uuid, attachment_id: Uuid) -> AppResult<()> {
-        // PMS-692: RLS-covered write - run under the tenant GUC so the DELETE's
+        // RLS-covered write - run under the tenant GUC so the DELETE's
         // USING/WITH CHECK matches, then commit.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let row: Option<(String,)> = sqlx::query_as(
@@ -610,11 +610,11 @@ impl AttachmentService {
         };
         // Best-effort blob removal: a missing file is not a hard
         // error since the DB row is already gone (mirrors the soft-
-        // delete posture of other modules). PMS-910: addressed by tenant and
+        // delete posture of other modules). addressed by tenant and
         // id rather than by the path the row carried, so a stale or hostile
         // value in that column cannot unlink something else.
         let _ = path;
-        // PMS-1238: a failed unlink is reported, not swallowed.
+        // a failed unlink is reported, not swallowed.
         self.store
             .delete(&ObjectKey::ticket_attachment(tenant_id, attachment_id))
             .await?;
@@ -632,7 +632,7 @@ enum Uploader {
     Agent {
         user_id: Uuid,
     },
-    // Contact-plane retirement fallout; retained pending MAPPS-656/657 restoration decision
+    // Contact-plane retirement fallout; retained pending an earlier change restoration decision
     #[allow(dead_code)]
     Portal {
         contact_id: Uuid,
@@ -711,7 +711,7 @@ pub struct AttachmentsRouterState {
 
 // SPEC-7.1113: note attachments list/upload/download/delete, each scoped to a note of the ticket.
 pub fn agent_attachment_routes(service: AttachmentService) -> Router {
-    // PMS-1233: read the caps before `service` moves into the state, so each
+    // read the caps before `service` moves into the state, so each
     // route's `DefaultBodyLimit` matches the cap its own handler enforces
     // rather than axum's undocumented 2 MiB default.
     let attachment_max_bytes = service.config.max_bytes;
@@ -720,17 +720,17 @@ pub fn agent_attachment_routes(service: AttachmentService) -> Router {
         service: Arc::new(service),
     };
     Router::new()
-        // PMS-941: ticket-scoped, note-free, image-only. The upload an author
+        // ticket-scoped, note-free, image-only. The upload an author
         // makes while embedding a picture in a description or a note, before
         // there is necessarily a note row to hang it from.
         //
-        // Merge note (PMS-936/PMS-941): the original PMS-941 URL was
-        // `POST /tickets/{id}/attachments`, but PMS-936 shipped a dual-plane
+        // Merge note: the original an earlier change URL was
+        // `POST /tickets/{id}/attachments`, but an earlier change shipped a dual-plane
         // general-attachment handler at that exact URL on the mokosh-contact-
         // login track (JSON body, `tickets:attach_file` gated for contacts,
         // `created_by_contact_id` stamping). Both routes are wanted; both
         // panic axum at Router construction if they share a (method, path).
-        // Move the PMS-941 image-only inline upload to
+        // Move the image-only inline upload to
         // `/tickets/{id}/attachments/inline` so the generic attachment URL
         // stays the shared plane and the inline-image contract lives at
         // a URL that names its constraint.
@@ -814,7 +814,7 @@ async fn upload_agent(
     Ok(Json(resp))
 }
 
-/// PMS-941: UNAUTHENTICATED READ AHEAD. What this handler stores is what
+/// UNAUTHENTICATED READ AHEAD. What this handler stores is what
 /// `get_public_inline_attachment` will hand to anyone holding the id, so the
 /// validation in `create_inline` is the whole of the protection.
 // SPEC-7.1117: stores an is_inline image with no note; only inline rows carry a public url.
@@ -911,7 +911,7 @@ fn if_none_match_matches(headers: &HeaderMap, etag: &str) -> bool {
     })
 }
 
-/// PMS-783: stream the blob and let the client revalidate.
+/// stream the blob and let the client revalidate.
 ///
 /// The body is a `ReaderStream` over the open file, so the response holds one
 /// chunk at a time instead of the whole attachment; `content-length` comes from
@@ -965,7 +965,7 @@ async fn attachment_response(
         .into_response())
 }
 
-/// PMS-941: the same streaming body as [`attachment_response`], with the three
+/// the same streaming body as [`attachment_response`], with the three
 /// header differences a public image needs.
 ///
 /// No `Content-Disposition`: the private download declares `attachment` so a
@@ -1099,7 +1099,7 @@ mod tests {
         assert!(!path.starts_with("http"), "nothing here knows the API base");
     }
 
-    /// PMS-941: a URL in the response is a promise the public route keeps.
+    /// a URL in the response is a promise the public route keeps.
     /// Every other attachment in this table 404s there, so advertising a URL
     /// for one would be telling the client to fetch something that does not
     /// answer - and, worse, would read as though the file were public.
@@ -1151,7 +1151,7 @@ mod tests {
              row is indistinguishable from an unknown id"
         );
         assert!(
-            body.contains("SAFETY (PMS-285"),
+            body.contains("// SAFETY"),
             "the migrator-pool read needs its pool-safety note"
         );
     }
@@ -1188,7 +1188,7 @@ mod tests {
 
     #[test]
     fn a_download_never_buffers_the_whole_blob() {
-        // The finding this file fixes (PMS-783 F6) was a `tokio::fs::read` of
+        // The finding this file fixes was a `tokio::fs::read` of
         // up to ATTACHMENT_MAX_BYTES on every download. Guard the shape, not
         // just the incident: a re-added whole-file read would compile fine.
         let body = code_only();

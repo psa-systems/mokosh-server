@@ -1,8 +1,8 @@
--- PMS-1507: route the `auth.mokosh_grant_invite` greeting through
+-- route the `auth.mokosh_grant_invite` greeting through
 -- `{{salutation}}` instead of its own `Hello {{invitee_display_name}},`
 -- literal.
 --
--- Migration 268 (PMS-1208) seeded this template with a fourth independent
+-- Migration 268 seeded this template with a fourth independent
 -- greeting mechanism: a literal "Hello {{invitee_display_name}}," filled
 -- from `local_part(&invitation.invitee_email)`, with no trimming and no
 -- blank-name fallback. Nine prior corrective migrations (106, 116, 203,
@@ -38,14 +38,14 @@ BEGIN
 
     GET DIAGNOSTICS matched = ROW_COUNT;
     PERFORM mokosh_assert_content_rows_matched(
-        matched, expected, 'auth.mokosh_grant_invite body_text greeting (PMS-1507)');
+        matched, expected, 'auth.mokosh_grant_invite body_text greeting');
 
     IF expected = 0 THEN
         RAISE EXCEPTION
             'no notification_templates row carries the auth.mokosh_grant_invite '
             'Hello {{invitee_display_name}}, body_text opening, so this migration '
             'would be a silent no-op: the seeded text this guards on has moved '
-            '(PMS-1507/PMS-1117)'
+            ''
             USING ERRCODE = 'check_violation';
     END IF;
 
@@ -64,14 +64,14 @@ BEGIN
 
     GET DIAGNOSTICS matched = ROW_COUNT;
     PERFORM mokosh_assert_content_rows_matched(
-        matched, expected, 'auth.mokosh_grant_invite body_html greeting (PMS-1507)');
+        matched, expected, 'auth.mokosh_grant_invite body_html greeting');
 
     IF expected = 0 THEN
         RAISE EXCEPTION
             'no notification_templates row carries the auth.mokosh_grant_invite '
             '<p>Hello {{invitee_display_name}},</p> body_html opening, so this '
             'migration would be a silent no-op: the seeded text this guards on '
-            'has moved (PMS-1507/PMS-1117)'
+            'has moved'
             USING ERRCODE = 'check_violation';
     END IF;
 END $$;

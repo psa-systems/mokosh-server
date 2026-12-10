@@ -6,13 +6,7 @@ Professional Services Automation (PSA) platform for MSPs: a REST API server buil
 
 ![Mokosh walkthrough](docs/assets/mokosh-walkthrough.gif)
 
-The image above is a placeholder. BUNYIP-587 records the shared Bunyip-to-Mokosh walkthrough and replaces it at the same path.
-
-## Try it
-
-Live staging: **<https://msp.a8n.systems>**. Sign in through the platform and click through the product; the walkthrough starts in Bunyip and moves into Mokosh.
-
-> Staging shows features **in development**, not a polished demo. State is **wiped on every deploy** - accounts and data are throwaway. Do not reuse a real password.
+The image above is a placeholder.
 
 ## Documentation
 

@@ -35,7 +35,7 @@ import { loginViaSpa } from '../lib/login';
 // next run captures via the bearer header normally.
 //
 // Why network sniff and not POST /api/v1/auth/login directly?
-//   - mokosh hosts no OP and no token endpoint (PMS-295 removed the OP
+//   - mokosh hosts no OP and no token endpoint (an earlier change removed the OP
 //     subsystem it used to ship); bunyip is the OP and this suite has
 //     no client credentials for a service-to-service grant against it.
 //   - Legacy POST /api/v1/auth/login only works against rows in mokosh's
@@ -208,7 +208,7 @@ setup('capture bearer from the SPA login', async ({ page }) => {
   mkdirSync(dirname(TOKEN_FILE), { recursive: true });
   writeFileSync(TOKEN_FILE, token!);
 
-  // PMS-641: onboard the E2E fixture account. Bunyip's userinfo for the E2E
+  // onboard the E2E fixture account. Bunyip's userinfo for the E2E
   // user carries no given_name/family_name, so JIT provisioning
   // (auth::service upsert_user_from_oidc) leaves profile_completed_at NULL and
   // the mokosh-apps AuthGuard bounces every login to /onboarding/profile before
@@ -226,7 +226,7 @@ setup('capture bearer from the SPA login', async ({ page }) => {
     const meRes = await apiCtx.put(routes.authMe, {
       data: { first_name: 'E2E', last_name: 'Tester' },
     });
-    // PMS-645: best-effort, NOT fatal. A failed setup project makes Playwright
+    // best-effort, NOT fatal. A failed setup project makes Playwright
     // SKIP every dependent spec (including the ~23 API specs that need no
     // onboarding), and reports the browser specs as "did not run" instead of
     // letting them fail with the /onboarding/profile bounce that is the real
@@ -234,12 +234,12 @@ setup('capture bearer from the SPA login', async ({ page }) => {
     // survives and a genuine onboarding failure still surfaces as the browser
     // bounce.
     if (meRes.ok()) {
-      console.log('[setup] ensured E2E account profile is complete (PMS-641)');
+      console.log('[setup] ensured E2E account profile is complete');
     } else {
       console.error(
         `[setup] WARNING: onboarding PUT ${routes.authMe} returned ${meRes.status()}: ` +
           `${await meRes.text()}. The E2E account may still be bounced to ` +
-          `/onboarding/profile; the browser specs will surface it (PMS-645).`,
+          `/onboarding/profile; the browser specs will surface it.`,
       );
     }
   } finally {
@@ -271,21 +271,21 @@ setup('capture bearer from the SPA login', async ({ page }) => {
   //
   // Filter to the OP host and its parent domain. Cookies on bunyip-as-OP
   // deploys are split: the OP-session cookie lives on the OP host
-  // (e.g. `api.msp.a8n.systems`) while the hub access/refresh cookies live
-  // on the apex (`a8n.systems`). Including both covers the authorize
+  // (e.g. `api.app.example.com`) while the hub access/refresh cookies live
+  // on the apex (`example.com`). Including both covers the authorize
   // path completely without sweeping in unrelated cookies (font CDNs,
   // analytics, etc.) that would just bloat the file. Normalise
-  // leading-dot domains before comparing so `.a8n.systems` matches
-  // `a8n.systems` as expected.
+  // leading-dot domains before comparing so `.example.com` matches
+  // `example.com` as expected.
   // OP cookies are a SECONDARY artifact: only oidc.spec.ts replays them; the
   // 20+ bearer-auth specs run purely off the token persisted above. So the whole
   // capture is guarded: on any failure, or an empty match, persist an EMPTY OP
   // storage state and continue, and oidc.spec.ts degrades to a skip while every
   // other api spec still runs.
   //
-  // PMS-1408: the guard stays, and its reason is no longer a pending runner fix.
-  // It was written for the PMS-592 post-login crash, which is fixed (DEV-396's
-  // --shm-size, DEV-756's fonts, and the login fill in `e2e/lib/login.ts`), but
+  // the guard stays, and its reason is no longer a pending runner fix.
+  // It was written for the post-login crash, which is fixed (an earlier change's
+  // --shm-size, an earlier change's fonts, and the login fill in `e2e/lib/login.ts`), but
   // the guard is not about that crash: cookie capture reads browser state over
   // the wire, and anything that makes THAT fail - a closed context, a slow
   // teardown, an OP that moved host - would otherwise take down a token that was
@@ -333,7 +333,7 @@ setup('capture bearer from the SPA login', async ({ page }) => {
       );
     }
   } catch (e) {
-    // PMS-1408: error, not warn, and carrying the stack. This branch means a
+    // error, not warn, and carrying the stack. This branch means a
     // capture that was expected to work did not, and the run then goes GREEN
     // with oidc.spec.ts skipped - so if it is logged at warning level with only
     // a message, the one line explaining a silently reduced suite is the easiest
@@ -357,8 +357,8 @@ setup('capture bearer from the SPA login', async ({ page }) => {
 
 // Compute the set of cookie-domain values the OIDC test cares about, given
 // the configured OP base URL. Includes the OP host itself plus the
-// immediate parent domain (so e.g. `api.a8n.systems` yields both
-// `api.a8n.systems` and `a8n.systems`). Single-label hosts (`localhost`)
+// immediate parent domain (so e.g. `api.example.com` yields both
+// `api.example.com` and `example.com`). Single-label hosts (`localhost`)
 // and IP literals return just themselves: stripping a leading label off
 // `127.0.0.1` produces the bogus `0.0.1`, which would match no real
 // cookie but would clutter the diagnostic line. We deliberately do NOT

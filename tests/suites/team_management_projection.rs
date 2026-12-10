@@ -1,7 +1,7 @@
-//! PMS-1162: the team-management projection guard.
+//! the team-management projection guard.
 //!
 //! `PUT /teams/{id}` and the sibling membership writes widen the admin-only
-//! gate PMS-791 shipped: an app-role admin (`super_admin | admin`) still
+//! gate an earlier change shipped: an app-role admin (`super_admin | admin`) still
 //! passes unconditionally, AND the row's own `manager_id` also passes so the
 //! accountable owner of a team can self-manage without holding an admin
 //! role at the tenant level. Every other user, including a
@@ -61,7 +61,7 @@ async fn admin_can_edit_team_metadata_without_manager_binding(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-1162: an admin passes the projection guard regardless of manager_id"
+        "an admin passes the projection guard regardless of manager_id"
     );
 }
 
@@ -84,7 +84,7 @@ async fn technician_who_is_manager_can_edit_team_metadata(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-1162: the row's own manager_id passes the projection guard even without an admin role"
+        "the row's own manager_id passes the projection guard even without an admin role"
     );
 }
 
@@ -108,7 +108,7 @@ async fn technician_who_is_not_manager_is_403(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::FORBIDDEN,
-        "PMS-1162: a non-admin whose id does not match manager_id is refused"
+        "a non-admin whose id does not match manager_id is refused"
     );
 }
 
@@ -135,7 +135,7 @@ async fn user_role_manager_class_does_not_auto_grant_edit(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::FORBIDDEN,
-        "PMS-1162: UserRole::Manager is not admin AND does not auto-match a row's manager_id"
+        "UserRole::Manager is not admin AND does not auto-match a row's manager_id"
     );
 }
 
@@ -172,7 +172,7 @@ async fn membership_writes_share_the_same_projection_guard(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::FORBIDDEN,
-        "PMS-1162: membership writes share the projection guard"
+        "membership writes share the projection guard"
     );
 
     // Admin adding the same member: 201.
@@ -187,6 +187,6 @@ async fn membership_writes_share_the_same_projection_guard(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::CREATED,
-        "PMS-1162: the same admin gate that clears update_team clears add_member"
+        "the same admin gate that clears update_team clears add_member"
     );
 }

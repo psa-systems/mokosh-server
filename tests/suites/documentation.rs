@@ -1,4 +1,4 @@
-//! PMS-800: the per-client documentation aggregate at
+//! the per-client documentation aggregate at
 //! `GET /api/v1/companies/{company_id}/documentation` composes three
 //! owning services (assets, credential vault, KB) into one response.
 //! Each test here pins one of the three axes.

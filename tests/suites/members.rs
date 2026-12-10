@@ -1,4 +1,4 @@
-//! MAPPS-877 phase 1: `GET /api/v1/members` returns the merged list of
+//! `GET /api/v1/members` returns the merged list of
 //! native `users` rows plus active cross-account grants from
 //! `mokosh_bunyip_grants`. A placed grantee (a users row whose
 //! `bunyip_user_id` matches a grant) is collapsed to one `User` row
@@ -258,7 +258,7 @@ async fn list_members_gates_on_require_manager(pool: PgPool) {
     assert_eq!(admin_resp.status(), StatusCode::OK);
 }
 
-/// T13: the MAPPS-562 `system+<slug>@mokosh.local` attribution user is
+/// T13: the `system+<slug>@mokosh.local` attribution user is
 /// hidden here the same way `list_users` hides it.
 ///
 /// The row is provisioned by migration 166 for every pre-existing
@@ -375,7 +375,7 @@ async fn list_members_rejects_an_unknown_kind_at_validation(pool: PgPool) {
 /// T4: pagination boundaries. Five native users, `per_page=2` walks three
 /// pages in (last_name, first_name, email, id) order with the right
 /// `total` on every page, proving the `LIMIT`/`OFFSET` pushed into SQL
-/// (PMS-1495) still lands on page boundaries correctly.
+/// still lands on page boundaries correctly.
 #[mokosh_test]
 async fn list_members_paginates_on_page_boundaries(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;

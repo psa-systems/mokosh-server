@@ -1,11 +1,11 @@
-//! PMS-1333: voiding an invoice, as its own act.
+//! voiding an invoice, as its own act.
 //!
 //! Voiding used to happen BY crediting: an invoice credited for its full total
-//! was moved to `void` (PMS-953, narrowed by PMS-1226). That read a credited
+//! was moved to `void` (narrowed by an earlier change). That read a credited
 //! invoice as a cancelled one, which it is not, and it left `void` with no
-//! writer of its own once the arm came out - the state PMS-953 had found it
+//! writer of its own once the arm came out - the state an earlier change had found it
 //! in. Three comments already named a `void_invoice` that did not exist, and
-//! PMS-1227 had closed the one path a client used (`PUT /invoices/{id}` with
+//! An earlier change had closed the one path a client used (`PUT /invoices/{id}` with
 //! `{"status":"void"}`), so voiding a draft answered 422 pointing at a method
 //! nobody had written.
 //!
@@ -177,7 +177,7 @@ async fn a_sent_invoice_cannot_be_voided(pool: PgPool) {
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
     let invoice_id = draft_invoice(&app, &token, company_id, "500").await;
     send(&app, &token, &invoice_id).await;

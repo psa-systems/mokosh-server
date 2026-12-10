@@ -1,10 +1,10 @@
--- MAPPS-1142: the single-use state an invoice-issuer OAuth round trip hangs on.
+-- the single-use state an invoice-issuer OAuth round trip hangs on.
 --
 -- Its own table rather than a wider CHECK on `contact_sync_oauth_states`,
 -- which is contact sync's: the two flows share a shape and nothing else. One
 -- table would mean a provider list that spans two subsystems, an RLS policy
 -- two features depend on, and a sweep that cannot be reasoned about without
--- knowing both. The shape is copied deliberately (PSA-70, MAPPS-1101) because
+-- knowing both. The shape is copied deliberately because
 -- a second shape for one problem is a second thing to get wrong.
 --
 -- What the row holds and why each piece is here:
@@ -25,7 +25,7 @@
 -- `consumed_at` is set BEFORE the exchange, so a slow or failing exchange
 -- cannot be replayed with the same state.
 --
--- PMS-1265: granted to `mokosh_app`, which is the role that serves.
+-- granted to `mokosh_app`, which is the role that serves.
 
 CREATE TABLE IF NOT EXISTS invoice_issuer_oauth_states (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

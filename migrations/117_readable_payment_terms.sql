@@ -1,13 +1,13 @@
--- PMS-934: the seeded payment terms are identifiers sitting in a display
+-- the seeded payment terms are identifiers sitting in a display
 -- column.
 --
 -- `payment_terms.name` is the only human-facing string on the row, it is what
 -- the invoice form's dropdown renders verbatim, and it is tenant-editable
--- through the Settings hub (MAPPS-170) so an MSP can call its terms whatever it
+-- through the Settings hub so an MSP can call its terms whatever it
 -- calls them. Migration 050 seeded it with `due_on_receipt`, `net15`, `net30`
 -- and `net60`, carried across from the legacy free-text `invoices.payment_terms`
 -- string it replaced. That was right for the backfill join and wrong for the
--- dropdown, which is where MAPPS-599 reported it.
+-- dropdown, which is where an earlier change reported it.
 --
 -- Renaming is safe because nothing resolves a term by name: storage is the
 -- normalized FK `invoices.payment_term_id`, which 050 chose for exactly this

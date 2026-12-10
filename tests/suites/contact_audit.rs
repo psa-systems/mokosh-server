@@ -1,4 +1,4 @@
-//! PMS-1089: contact-plane auth events land in the shared `audit_log`
+//! contact-plane auth events land in the shared `audit_log`
 //! under `entity_type = 'portal_contact'`, the contact in `entity_id`
 //! and the subtype in `new_values.event`. The writes are best-effort
 //! (they never fail the auth flow), so this suite is what catches a
@@ -237,7 +237,7 @@ async fn password_reset_and_change_write_rows(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(reset.status(), reqwest::StatusCode::NO_CONTENT);
-    // PMS-1343: redemption is `portal.setup_password` now. The distinct
+    // redemption is `portal.setup_password` now. The distinct
     // `portal.password_reset` subtype had exactly one writer, the removed
     // self-service reset, so an audit reader sees one event for "a portal
     // password was set by link" however the link was issued.
@@ -324,7 +324,7 @@ async fn mfa_setup_enable_disable_write_rows(pool: PgPool) {
     assert_one(&pool, contact.id, "portal.mfa_disabled", "update").await;
 }
 
-// Signing out another browser (PMS-1085) writes a row on the contact
+// Signing out another browser writes a row on the contact
 // who revoked; the refused own-session delete and an id that is not
 // the caller's write nothing.
 #[mokosh_test]
@@ -405,7 +405,7 @@ async fn revoking_another_session_writes_a_row(pool: PgPool) {
     assert_eq!(dead.status(), reqwest::StatusCode::UNAUTHORIZED);
 }
 
-// The magic-link redeem (PMS-1077) shares the second-factor rows with
+// The magic-link redeem shares the second-factor rows with
 // the password login: a wrong code writes `portal.mfa_failed`, the
 // pre-signal writes nothing, and the completed link writes
 // `portal.login_link`.

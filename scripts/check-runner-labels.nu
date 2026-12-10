@@ -1,11 +1,11 @@
 #!/usr/bin/env nu
 
-# Runner-label guard for .forgejo/workflows (PMS-719, PMS-1286).
+# Runner-label guard for .forgejo/workflows.
 #
 # The dev label is for jobs that compile on the runner: only that image ships
 # `cc` / `gcc` / `ld` plus glibc and OpenSSL headers. The base label is for
 # everything else. A native cargo job on the base label dies at `linker cc not
-# found` on a cold cache (PMS-705, PMS-706, CLAUDE-203), and the fix is the
+# found` on a cold cache, and the fix is the
 # label, never a run-time `zypper install gcc`.
 #
 # Fails when a workflow installs a C toolchain at run time, when a workflow

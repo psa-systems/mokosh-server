@@ -1,4 +1,4 @@
-//! PMS-966: the payment-provider seam resolves by stored column, not by literal.
+//! the payment-provider seam resolves by stored column, not by literal.
 //!
 //! Two things are worth proving from outside the crate. The first is that a
 //! provider nothing can serve is now refused at the moment an operator switches
@@ -66,7 +66,7 @@ async fn seed_gateway(pool: &PgPool, provider: &str, is_active: bool) {
     .execute(pool)
     .await
     .expect("seed gateway");
-    // PMS-1312: the connected fact is `integrations.status` now, so a seeded
+    // the connected fact is `integrations.status` now, so a seeded
     // gateway needs the row that makes it connected, the way migration 256 gave
     // one to every gateway a deployment already had.
     common::connect_seeded_gateway(pool, common::DEFAULT_TENANT_ID, provider, is_active).await;
@@ -92,7 +92,7 @@ async fn put_gateway(
         .expect("put gateway")
 }
 
-/// The silence this issue removes. Before PMS-966 this stored an active row
+/// The silence this issue removes. Before an earlier change this stored an active row
 /// that no resolution path would ever read, and answered 200.
 #[mokosh_test]
 async fn activating_a_provider_nothing_can_serve_is_refused(pool: PgPool) {
@@ -230,7 +230,7 @@ async fn a_tenant_with_only_an_unserveable_gateway_answers_like_an_unconfigured_
     );
 }
 
-/// PMS-1165: the app says where each provider should deliver webhooks.
+/// the app says where each provider should deliver webhooks.
 ///
 /// The endpoint carries the tenant's UUID, and that id is deliberately never
 /// rendered in the SPA, so before this an admin was asked for a webhook

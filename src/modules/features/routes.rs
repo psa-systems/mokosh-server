@@ -69,7 +69,6 @@ pub struct FeatureView {
     pub key: &'static str,
     pub label: &'static str,
     pub help: &'static str,
-    pub issue: &'static str,
     pub enabled: bool,
     /// `None` for a feature nobody has ever flipped, which is the normal state
     /// and is why the list is built from the registry rather than the table.
@@ -124,7 +123,6 @@ async fn list_features(
                 key: feature.key(),
                 label: feature.label(),
                 help: feature.help(),
-                issue: feature.issue(),
                 enabled: row.map(|r| r.enabled).unwrap_or(false),
                 updated_at: row.map(|r| r.updated_at),
                 updated_by: row.and_then(|r| r.updated_by),
@@ -171,7 +169,6 @@ async fn set_feature(
         key: feature.key(),
         label: feature.label(),
         help: feature.help(),
-        issue: feature.issue(),
         enabled: row.enabled,
         updated_at: Some(row.updated_at),
         updated_by: row.updated_by,

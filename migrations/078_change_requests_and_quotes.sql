@@ -1,8 +1,8 @@
--- PMS-484: parent tables for the change_request + quote approval
--- targets that PMS-470 widened the polymorphic approvals surface to
+-- parent tables for the change_request + quote approval
+-- targets that earlier change widened the polymorphic approvals surface to
 -- accept.
 --
--- PMS-470 routed `/change-requests/{id}/approvals` and
+-- An earlier change routed `/change-requests/{id}/approvals` and
 -- `/quotes/{id}/approvals` but the handlers short-circuited with 400
 -- because the parent rows the route-layer `assert_parent_exists`
 -- check needs did not exist in the schema yet. This migration ships

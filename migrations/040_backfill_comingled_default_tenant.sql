@@ -1,4 +1,4 @@
--- PMS-263 (PMS-255 step 8): backfill + verification for co-mingled
+-- (an earlier change step 8): backfill + verification for co-mingled
 -- default-tenant business rows.
 --
 -- Resolved decision (product owner, recorded in
@@ -7,14 +7,14 @@
 -- is NO legacy co-mingled business data to re-home or quarantine. The data
 -- backfill is therefore intentionally a no-op: there is nothing to move. This
 -- also avoids the unsafe path the analysis flagged earlier, where personal
--- tenants are provisioned lazily on login (PMS-243/245) and a one-shot SQL
+-- tenants are provisioned lazily on login and a one-shot SQL
 -- backfill would have no tenant to resolve most owners to.
 --
 -- What stays valuable is the invariant this issue exists to prove: under
 -- personal-tenant isolation no user-created (business) row may sit in the
 -- shared default tenant 00000000-0000-0000-0000-000000000001. That tenant is
 -- the co-mingling landing zone every normal user is re-homed OFF of
--- (PMS-243/245), so a business row left there is exactly the cross-user leak
+--, so a business row left there is exactly the cross-user leak
 -- this issue targets. Seed lookup/config rows (migration 023) legitimately stay
 -- in the default tenant as the per-tenant copy template (TenantService::
 -- copy_default_config) and are NOT business, so they are excluded.
@@ -27,12 +27,12 @@
 --
 -- A standalone, human-runnable form of the same query (for attaching its output
 -- to a PR / ad-hoc audit) lives in
--- dev-docs/audits/pms-263-verify-no-comingled-business-rows.sql.
+-- dev-docs/audits/verify-no-comingled-business-rows.sql.
 
 DO $$
 DECLARE
     default_tenant CONSTANT uuid := '00000000-0000-0000-0000-000000000001';
-    -- Business tables (user-created records) per the PMS-255 inventory in
+    -- Business tables (user-created records) per the inventory in
     -- dev-docs/rls-per-user-isolation.md. Lookup/config, auth and per-tenant
     -- sequence tables are intentionally excluded: lookup rows are seeded into
     -- the default tenant on purpose and are not owned by any one user.
@@ -82,7 +82,7 @@ BEGIN
         -- Build the message with format() (%s placeholders) and raise it via a
         -- single %, because RAISE treats %s as "substitute, then literal s".
         msg := format(
-            'PMS-263 verification failed: business rows co-mingled in the default tenant %s:%s%s',
+            'verification failed: business rows co-mingled in the default tenant %s:%s%s',
             default_tenant, chr(10), offenders
         );
         RAISE EXCEPTION '%', msg USING ERRCODE = 'check_violation';

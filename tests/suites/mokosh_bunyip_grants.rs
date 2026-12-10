@@ -1,4 +1,4 @@
-//! BUNYIP-674 integration tests for the `mokosh_bunyip_grants` mirror
+//! integration tests for the `mokosh_bunyip_grants` mirror
 //! and the `mokosh_grant_changed` webhook receiver.
 //!
 //! Exercises the DB shape directly (via
@@ -228,7 +228,7 @@ async fn a_duplicate_granted_event_is_idempotent(pool: PgPool) {
 
 /// A `revoked` event for a triple the mirror never saw the `granted`
 /// for still lands the row in the revoked state (the receiver's
-/// no-op-on-unknown contract). The parent BUNYIP-674 ticket names this
+/// no-op-on-unknown contract). The parent an earlier change ticket names this
 /// as the "race where mokosh missed the granted webhook still lands
 /// in the correct state" case.
 #[mokosh_test]
@@ -284,17 +284,17 @@ fn claims_with_grant(sub: Uuid, mokosh_account_id: Option<&str>) -> AtClaims {
         mokosh_grant_id: mokosh_account_id.map(|_| Uuid::new_v4().to_string()),
         mokosh_grant_role: mokosh_account_id.map(|_| "manager".to_string()),
         mokosh_grant_account_id: mokosh_account_id.map(str::to_string),
-        // PMS-998: no OP session named, so the back-channel logout check
+        // no OP session named, so the back-channel logout check
         // cannot apply to these fixtures.
         sid: None,
-        // PMS-1458: grant tokens do not request `profile`; the drift
+        // grant tokens do not request `profile`; the drift
         // check sees `None` and no-ops.
         given_name: None,
         family_name: None,
     }
 }
 
-/// BUNYIP-674 end-to-end: a token without a grant claim passes the gate
+/// end-to-end: a token without a grant claim passes the gate
 /// with no DB touch; a token with an active grant passes; a token whose
 /// grant is revoked is refused with Forbidden.
 #[mokosh_test]
@@ -364,7 +364,7 @@ async fn ensure_grant_still_active_if_claimed_gates_on_the_mirror(pool: PgPool) 
     ));
 }
 
-/// BUNYIP-674 option B, phase 1: the new (bunyip_user_id, tenant_id)
+/// option B, phase 1: the new (bunyip_user_id, tenant_id)
 /// resolver finds a placement row keyed on the caller's Bunyip sub in
 /// a specific tenant. Two owner rows for the SAME bunyip sub in two
 /// different tenants (the shape a grantee turns into) are both
@@ -447,20 +447,20 @@ async fn find_bunyip_principal_in_tenant_returns_the_row_for_that_tenant(pool: P
     assert!(absent.is_none());
 }
 
-/// BUNYIP-674 option B phase 2 / MAPPS-877: the vocab mapper carries
-/// the whole PMS-1162 role set onto Mokosh's [`UserRole`]. Every
+/// option B phase 2 / an earlier change: the vocab mapper carries
+/// the whole an earlier change role set onto Mokosh's [`UserRole`]. Every
 /// mapping is now a bijection - `read_only` promotes to the
 /// first-class [`UserRole::ReadOnly`] variant that landed alongside
 /// migration 297, and `RequireWriteAccess` (and the request-path
 /// `require_write_for_mutations` middleware) refuse mutations from
 /// that role.
 #[test]
-fn map_grant_role_covers_the_pms_1162_vocabulary() {
+fn map_grant_role_covers_the_vocabulary() {
     assert_eq!(map_grant_role("admin"), Some(UserRole::Admin));
     assert_eq!(map_grant_role("manager"), Some(UserRole::Manager));
     assert_eq!(map_grant_role("technician"), Some(UserRole::Technician));
     assert_eq!(map_grant_role("finance"), Some(UserRole::Finance));
-    // MAPPS-877: promoted to the first-class ReadOnly role. Before
+    // promoted to the first-class ReadOnly role. Before
     // this it deliberately mapped to Technician for lack of a
     // read-only tier, so a read_only grantee had technician-level
     // WRITE access on the granted tenant (they could create
@@ -477,7 +477,7 @@ fn map_grant_role_covers_the_pms_1162_vocabulary() {
     assert_eq!(map_grant_role("super_admin"), None);
 }
 
-/// BUNYIP-674 option B phase 2: `active_grant_role` returns the role
+/// option B phase 2: `active_grant_role` returns the role
 /// on an active row and `None` on a revoked one, drawing off the
 /// same 30s cache `is_grant_active` populates so the request-path
 /// pair of reads pays for ONE database round-trip.
@@ -538,7 +538,7 @@ async fn active_grant_role_reads_through_the_shared_cache(pool: PgPool) {
     );
 }
 
-/// BUNYIP-674 option B phase 2: JIT-provisioning a grantee places the
+/// option B phase 2: JIT-provisioning a grantee places the
 /// row at the grant's role in the target tenant. A duplicate call
 /// (the same sub + tenant) upserts on the partial UNIQUE index and
 /// keeps ONE row.
@@ -607,7 +607,7 @@ async fn place_grantee_user_jits_the_row_and_is_idempotent(pool: PgPool) {
     assert_eq!(count.0, 1);
 }
 
-/// BUNYIP-674 option B phase 3: `tombstone_grantee_placement` sets
+/// option B phase 3: `tombstone_grantee_placement` sets
 /// `deleted_at` on the row so `find_bunyip_principal_in_tenant` stops
 /// seeing it. A follow-up `place_grantee_user` on the same triple
 /// clears the tombstone (the re-grant heals the revoke).
@@ -682,7 +682,7 @@ async fn tombstone_then_reinstate_via_place_grantee_user(pool: PgPool) {
 }
 
 /// Migration 221's backfill invariant: an OWNER row inserted with only
-/// `id` (as every pre-BUNYIP-674 code path does) is not visible to the
+/// `id` (as every earlier code path does) is not visible to the
 /// new resolver, because bunyip_user_id is NULL on it. This pins that
 /// the fallback belongs at the CALLER (a request-time resolver runs
 /// the new lookup first and falls back to `find_bunyip_principal` for
@@ -701,7 +701,7 @@ async fn a_row_with_no_bunyip_user_id_is_invisible_to_the_new_resolver(pool: PgP
     .await
     .unwrap();
 
-    // Pre-BUNYIP-674 shape: id = sub, bunyip_user_id defaulted to NULL.
+    // Older shape: id = sub, bunyip_user_id defaulted to NULL.
     let sub = Uuid::new_v4();
     sqlx::query(
         "INSERT INTO users (id, tenant_id, email, first_name, last_name, role, \
@@ -733,7 +733,7 @@ async fn a_row_with_no_bunyip_user_id_is_invisible_to_the_new_resolver(pool: PgP
     assert_eq!(via_old.user.id, sub);
 }
 
-/// PMS-1295: a `granted` event older than the stored revoked row leaves
+/// a `granted` event older than the stored revoked row leaves
 /// it revoked, and a re-delivery of the same event changes nothing.
 #[mokosh_test]
 async fn a_stale_granted_event_never_reinstates_and_a_duplicate_is_a_no_op(pool: PgPool) {

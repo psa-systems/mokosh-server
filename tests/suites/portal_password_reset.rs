@@ -1,22 +1,22 @@
-//! PMS-729 phase 2 §5 H3: the contact-plane password-link redemption
+//! the contact-plane password-link redemption
 //! contract, over HTTP.
 //!
-//! PMS-1343 removed the self-service half. There is no `forgot-password` and
+//! An earlier change removed the self-service half. There is no `forgot-password` and
 //! no `reset-password`: the MSP owns the client relationship and therefore
 //! owns the reset, reissuing the link from the contact record
 //! (`POST /contacts/{id}/resend-portal-invite`). What that link lands on is
 //! `POST /contact/auth/set-password`, and the contract it redeems under is
 //! unchanged, which is why these cases moved rather than went: the token is
 //! still the `{contact_id}.{secret}` shape hashed with Argon2 and single use
-//! (PMS-820), still 204 then 410 on a replay, 400 on an expired or unknown
+//!, still 204 then 410 on a replay, 400 on an expired or unknown
 //! token, and 400 with the policy message on a weak password with the token
 //! left unused.
 //!
 //! Only the entry point changed. `set_password` is the function
 //! `reset_password` used to delegate to, so these were always testing it.
 //!
-//! `PUT /contact/auth/me/password` (PMS-1086) is pinned at the end of this
-//! file, and a successful redemption revoking every live session (PMS-1062)
+//! `PUT /contact/auth/me/password` is pinned at the end of this
+//! file, and a successful redemption revoking every live session
 //! is pinned below.
 
 use crate::common;
@@ -38,7 +38,7 @@ async fn seed_portal_contact(pool: &PgPool, email: &str) -> common::PortalContac
     common::seed_portal_contact(pool, company, email, &[]).await
 }
 
-/// Redeem a password link, which since PMS-1343 is the one the MSP reissued.
+/// Redeem a password link, which since an earlier change is the one the MSP reissued.
 async fn redeem(app: &common::TestApp, token: &str, password: &str) -> reqwest::Response {
     app.client
         .post(app.url("/api/v1/contact/auth/set-password"))
@@ -48,7 +48,7 @@ async fn redeem(app: &common::TestApp, token: &str, password: &str) -> reqwest::
         .expect("send set-password")
 }
 
-/// PMS-1343: the self-service pair is gone from the router, not merely unused.
+/// the self-service pair is gone from the router, not merely unused.
 ///
 /// Asserted over HTTP rather than by reading the router, because what matters
 /// is what a customer's browser gets when it posts to the address the removed
@@ -122,7 +122,7 @@ fn in_thirty_minutes() -> chrono::DateTime<chrono::Utc> {
     chrono::Utc::now() + chrono::Duration::minutes(30)
 }
 
-// PMS-1343: the two forgot-password cases that stood here - unknown email
+// the two forgot-password cases that stood here - unknown email
 // still 204, known email 204 plus a token row - went with the endpoint. The
 // enumeration resistance they pinned was a property of a customer-facing
 // lookup that no longer exists: nothing on the contact plane now takes an
@@ -283,7 +283,7 @@ async fn set_password_weak_password_returns_400_and_token_unused(pool: PgPool) {
     assert_eq!(retry.status(), reqwest::StatusCode::NO_CONTENT);
 }
 
-// PMS-1062: a reset ends every session the contact holds, on every
+// a reset ends every session the contact holds, on every
 // device, so a refresh token stolen before the reset does not survive
 // it. The new password signs in fresh.
 #[mokosh_test]
@@ -350,7 +350,7 @@ async fn set_password_revokes_every_live_session(pool: PgPool) {
     );
 }
 
-// ---- PMS-1086: change password while signed in ------------------------
+// ---- change password while signed in ------------------------
 
 async fn change_password(
     app: &common::TestApp,

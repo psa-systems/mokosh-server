@@ -1,9 +1,9 @@
 #!/usr/bin/env nu
 
-# Keep CLAUDE.md an index, not an essay collection (PMS-1437).
+# Keep CLAUDE.md an index, not an essay collection.
 #
 # CLAUDE.md is loaded into every agent session. It had grown to 138 KB because
-# each convention landed as a multi-paragraph bullet; PMS-1437 moved the full
+# each convention landed as a multi-paragraph bullet; an earlier change moved the full
 # text under docs/ and left one line per rule. This guard stops the regrowth:
 # a size budget, a line-length cap (fenced code exempt), and every docs/ link
 # and anchor CLAUDE.md points at must resolve, so the index cannot rot.
@@ -90,9 +90,9 @@ def errors-for [text: string, root: string] {
 def self-test [] {
     let root = (mktemp --directory)
     mkdir ($root | path join "docs/invariants")
-    "# Billing\n\n## Invoice tax (PMS-1029)\n\nText.\n" | save ($root | path join "docs/invariants/billing.md")
+    "# Billing\n\n## Invoice tax\n\nText.\n" | save ($root | path join "docs/invariants/billing.md")
 
-    let good = "# CLAUDE.md\n\n- Tax ([PMS-1029](docs/invariants/billing.md#invoice-tax-pms-1029))\n"
+    let good = "# CLAUDE.md\n\n- Tax ([details](docs/invariants/billing.md#invoice-tax))\n"
     let cases = [
         [name, text, expect];
         ["a clean index passes", $good, 0]
@@ -133,7 +133,7 @@ def main [
         let bytes = ($text | encode utf-8 | bytes length)
         print $"CLAUDE.md OK: ($bytes) of ($MAX_BYTES) bytes, no prose line over ($MAX_LINE) characters, every docs/ link and anchor resolves"
     } else {
-        print --stderr "ERROR: CLAUDE.md is an index; its detail lives under docs/ (PMS-1437)."
+        print --stderr "ERROR: CLAUDE.md is an index; its detail lives under docs/."
         for e in $errors { print --stderr $"  ($e)" }
         exit 1
     }

@@ -1,4 +1,4 @@
--- PMS-806: a contact carries an ordered list of typed phone numbers and links
+-- a contact carries an ordered list of typed phone numbers and links
 -- to any number of companies, one of which is primary.
 --
 -- `contacts.phone` / `mobile` / `fax` / `company_id` stay on the table and stay
@@ -7,7 +7,7 @@
 -- every create and update (`ContactService::recompute_contact_mirrors`). This
 -- is a deliberate denormalization, not deferred work: it is what keeps every
 -- existing query, index, seed fixture, portal lookup and the current SPA
--- working unchanged while the SPA catches up (MAPPS-481).
+-- working unchanged while the SPA catches up.
 --
 -- Mirror rule, in one place:
 --   phone      = the number of the primary phone entry

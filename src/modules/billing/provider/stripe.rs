@@ -210,7 +210,7 @@ impl PaymentProvider for StripeProvider {
             .and_then(|v| v.to_str().ok())
             .ok_or(AppError::Unauthorized)?;
         let now = chrono::Utc::now().timestamp();
-        // DEV-514: the constant-time signature verifier lives in the shared
+        // the constant-time signature verifier lives in the shared
         // dunite-stripe-core crate (also consumed by a8n-tools and bunyip).
         verify_webhook_signature(
             self.webhook_secret.as_bytes(),
@@ -416,7 +416,7 @@ const SIGNATURE_HEADER: &str = "Stripe-Signature";
 /// handler answers 200 rather than provoking retries.
 // SPEC-13.722, SPEC-13.723, SPEC-13.726, SPEC-13.727
 fn parse_stripe_event(raw_body: &[u8]) -> AppResult<PaymentEvent> {
-    // DEV-514: envelope parse (id + type + raw JSON) comes from the shared
+    // envelope parse (id + type + raw JSON) comes from the shared
     // dunite-stripe-core crate; mokosh maps `data.object` to its own
     // PaymentEvent below.
     let event = parse_event_envelope(raw_body)
@@ -687,7 +687,7 @@ fn payment_method_id(value: &Value) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    // DEV-514: the Stripe-Signature verifier + money conversion now live in
+    // the Stripe-Signature verifier + money conversion now live in
     // dunite-stripe-core and are unit-tested there; these tests cover mokosh's
     // own event -> PaymentEvent mapping on top of the shared envelope parse.
     use super::*;

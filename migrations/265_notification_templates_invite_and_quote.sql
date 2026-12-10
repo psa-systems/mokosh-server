@@ -1,4 +1,4 @@
--- PMS-1378: route the team invite and the quote-send email through
+-- route the team invite and the quote-send email through
 -- NotificationsService::dispatch instead of a direct INSERT or a direct
 -- mailer call, so the SPA preview button (`POST /notifications/preview`)
 -- shows what the recipient will actually read.
@@ -7,12 +7,12 @@
 --
 --   invitations.created  - sent by InvitationsService::create when a team
 --                          invite is accepted by email. Login-driven
---                          acceptance (PMS-244): the link is the Mokosh
+--                          acceptance: the link is the Mokosh
 --                          login, not a per-invite accept URL.
 --   quote.sent           - sent by QuoteService::mail_quote_to_client on
 --                          the sent transition. The portal link is a
 --                          per-tenant login URL plus `?next=/quotes/{id}`
---                          (MAPPS-779).
+--                          .
 --
 -- Bodies carry the same wording the two hardcoded paths spell out today,
 -- with `{{key}}` placeholders the dispatcher resolves from the context JSON.

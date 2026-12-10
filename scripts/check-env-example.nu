@@ -1,15 +1,15 @@
 #!/usr/bin/env nu
 
-# Environment-variable parity guard (PMS-836).
+# Environment-variable parity guard.
 #
 # Three sets have to agree:
-#   CODE     every key the configuration registry declares (PMS-982), plus every
+#   CODE     every key the configuration registry declares, plus every
 #            env var `src/` and `crates/` still read directly
 #   TEMPLATE every key assigned in .env.example, commented-out lines included
 #   COMPOSE  every key in the `server` service's environment map in
 #            compose.dev.yml
 #
-# PMS-982 made the registry (src/config/registry.rs) the source of truth for the
+# An earlier change made the registry (src/config/registry.rs) the source of truth for the
 # first set: a value the application reads is declared there and asked for
 # through `crate::config::get`, so scanning the read SITE no longer sees the
 # name. That is also what closed this script's own hole. It extracted a key only
@@ -27,7 +27,7 @@
 # edits .env, gets no error, and the feature silently stays off. That is how
 # SPA_BASE_URL, ABUSE_CONTACT_EMAIL, PUBLIC_API_BASE_URL and TENANT_LOGO_MAX_BYTES
 # shipped unreachable. A TEMPLATE key nothing consumes is the mirror defect: it
-# reads as configuration and is inert (STRIPE_SECRET_KEY, PMS-836 CF-13).
+# reads as configuration and is inert (STRIPE_SECRET_KEY, an earlier change CF-13).
 #
 # Every deliberate asymmetry is listed in ALLOWLIST below with its reason.
 
@@ -35,14 +35,14 @@
 # literal. A read through one of these is a read, and missing them is how
 # BUNYIP_WEBHOOK_SECRET stayed invisible to a plain `env::var` grep.
 #
-# `resolve_secret` was in this list and is not any more: PMS-982 made it take a
+# `resolve_secret` was in this list and is not any more: An earlier change made it take a
 # `&ConfigKey`, so its three secrets are declared in the registry and are found
 # there instead.
 const ENV_HELPERS = ["require_env" "required_env"]
 
 # Same idea, for helpers that take the env var NAME as their SECOND argument.
 # `parse_tenant_arg_env(args, "MOKOSH_SHOWCASE_TENANT_ID", "showcase")` is a
-# read, and the first-argument regex above could not see it (PMS-853).
+# read, and the first-argument regex above could not see it.
 const ENV_HELPERS_ARG2 = ["parse_tenant_arg_env"]
 
 # Names in CODE that deliberately have no .env.example key.
@@ -61,12 +61,10 @@ const CODE_NOT_IN_TEMPLATE = {
     INFISICAL_ADMIN_LAST_NAME: "host-side bootstrap CLI; lives in .env.infisical"
     INFISICAL_IDENTITY_NAME: "host-side bootstrap CLI; lives in .env.infisical"
     INFISICAL_PROJECT_NAME: "host-side bootstrap CLI; lives in .env.infisical"
-    INFISICAL_ADDRESS: "container-side name; .env carries it as MOKOSH_SERVER_INFISICAL_ADDRESS so the host-side and in-network URLs stay separate (PMS-707)"
-    NEXTEST_RUN_ID: "nextest sets this on every test process it spawns; the MOKOSH_TEST_POOL_DIAG hook reads it to tag pool-exhaustion log lines (PMS-1735). Never a runtime server setting."
-    NEXTEST_TEST_GROUP: "nextest sets this when a test group is configured; the MOKOSH_TEST_POOL_DIAG hook reads it to tag pool-exhaustion log lines (PMS-1735). Never a runtime server setting."
-    MOKOSH_TEST_POOL_DIAG: "opt-in flag the mokosh-test pool-exhaustion diagnostic reads (PMS-1735). The diagnostic fires inside the test harness, not the server, so there is no .env.example key to set; set it from the integration-shard job when a repro is needed. Never a runtime server setting."
-    OIDC_ISSUER: "dev value is derived from ${USER} in compose.dev.yml so it always matches the Traefik route; compose does not interpolate a .env override, so a key here would be inert. Both names and the reason are documented in the .env.example prose block above OIDC_DEFAULT_TENANT_ID (PMS-853)"
-    OIDC_AUDIENCE: "dev value is derived from ${USER} in compose.dev.yml so it always matches the Traefik route; compose does not interpolate a .env override, so a key here would be inert. Both names and the reason are documented in the .env.example prose block above OIDC_DEFAULT_TENANT_ID (PMS-853)"
+    INFISICAL_ADDRESS: "container-side name; .env carries it as MOKOSH_SERVER_INFISICAL_ADDRESS so the host-side and in-network URLs stay separate"
+    NEXTEST_RUN_ID: "nextest sets this on every test process it spawns; the MOKOSH_TEST_POOL_DIAG hook reads it to tag pool-exhaustion log lines. Never a runtime server setting."
+    NEXTEST_TEST_GROUP: "nextest sets this when a test group is configured; the MOKOSH_TEST_POOL_DIAG hook reads it to tag pool-exhaustion log lines. Never a runtime server setting."
+    MOKOSH_TEST_POOL_DIAG: "opt-in flag the mokosh-test pool-exhaustion diagnostic reads. The diagnostic fires inside the test harness, not the server, so there is no .env.example key to set; set it from the integration-shard job when a repro is needed. Never a runtime server setting."
 }
 
 # Names in CODE that deliberately have no compose.dev.yml server line.
@@ -86,14 +84,14 @@ const CODE_NOT_IN_COMPOSE = {
     INFISICAL_ADMIN_LAST_NAME: "host-side bootstrap CLI runs on the host"
     INFISICAL_IDENTITY_NAME: "host-side bootstrap CLI runs on the host"
     INFISICAL_PROJECT_NAME: "host-side bootstrap CLI runs on the host"
-    NEXTEST_RUN_ID: "nextest sets this on every test process it spawns; the MOKOSH_TEST_POOL_DIAG hook reads it to tag pool-exhaustion log lines (PMS-1735). Never a runtime server setting."
-    NEXTEST_TEST_GROUP: "nextest sets this when a test group is configured; the MOKOSH_TEST_POOL_DIAG hook reads it to tag pool-exhaustion log lines (PMS-1735). Never a runtime server setting."
-    MOKOSH_TEST_POOL_DIAG: "opt-in flag the mokosh-test pool-exhaustion diagnostic reads (PMS-1735). Setting it in dev is pointless because the diagnostic fires inside the test harness, not the server; set it from the integration-shard job when a repro is needed. Never a runtime server setting."
+    NEXTEST_RUN_ID: "nextest sets this on every test process it spawns; the MOKOSH_TEST_POOL_DIAG hook reads it to tag pool-exhaustion log lines. Never a runtime server setting."
+    NEXTEST_TEST_GROUP: "nextest sets this when a test group is configured; the MOKOSH_TEST_POOL_DIAG hook reads it to tag pool-exhaustion log lines. Never a runtime server setting."
+    MOKOSH_TEST_POOL_DIAG: "opt-in flag the mokosh-test pool-exhaustion diagnostic reads. Setting it in dev is pointless because the diagnostic fires inside the test harness, not the server; set it from the integration-shard job when a repro is needed. Never a runtime server setting."
 }
 
 # Keys in TEMPLATE that no Rust file and no compose.dev.yml interpolation reads.
 #
-# PMS-853 emptied this: the eight integration credentials (TACTICAL_RMM_*,
+# An earlier change emptied this: the eight integration credentials (TACTICAL_RMM_*,
 # TWILIO_*, SLACK_*, TEAMS_WEBHOOK_URL) were deleted from .env.example because
 # nothing reads them, and the dead host-side Infisical key was renamed onto
 # INFISICAL_URL, which the bootstrap CLI has always read. An entry belongs here
@@ -102,13 +100,13 @@ const CODE_NOT_IN_COMPOSE = {
 const TEMPLATE_UNREAD = {}
 
 # The configuration registry file, whose declarations are the authoritative
-# list of keys the application reads through the provider (PMS-982).
+# list of keys the application reads through the provider.
 const REGISTRY_FILE = "src/config/registry.rs"
 
 # SPEC-10.373: registry parse failures
 
 # Every key `declare_keys!` declares, with its tier. The macro body is
-# `<Tier> <IDENT> = "NAME", since "vX.Y.Z", required|optional;` per line (PMS-1442), and the tier is captured so a mismatch
+# `<Tier> <IDENT> = "NAME", since "vX.Y.Z", required|optional;` per line, and the tier is captured so a mismatch
 # between the name and the constant is visible rather than silently accepted.
 def registry-keys [] {
     if not ($REGISTRY_FILE | path exists) {

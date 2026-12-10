@@ -1,21 +1,21 @@
--- PMS-1211 (PSA-70 phase 1): one-way contact import from an external directory.
+-- one-way contact import from an external directory.
 --
 -- Google is the only provider this epic implements, and the shape is the RMM
 -- integration's (migration 014): a connection row per provider carrying the
 -- schedule and the last outcome, and a mapping child keyed on the provider's
 -- own id. That pattern has carried four provider discriminators against one
 -- implementation since 2024, which is the whole argument for copying it rather
--- than inventing a second external-identity shape for Microsoft 365 (PSA-11)
+-- than inventing a second external-identity shape for Microsoft 365
 -- to break later.
 --
 -- Two rules this schema enforces rather than documents.
 --
 -- ONE-WAY. Nothing here records anything to send back to Google. There is no
 -- outbound queue, no dirty flag, no pending-write column, because the OAuth
--- scope requested (PMS-1212) is `contacts.readonly` and a write is not
+-- scope requested is `contacts.readonly` and a write is not
 -- something a bug could perform.
 --
--- ORG-LEVEL. `UNIQUE (tenant_id, provider)` is the decision on PSA-70 (B): the
+-- ORG-LEVEL. `UNIQUE (tenant_id, provider)` is the decision on an earlier change (B): the
 -- business connects one Workspace account, an admin does it once, and the
 -- imported contacts belong to the tenant. Per-user connections are not a
 -- column left unread here: they would need per-user visibility on imported
@@ -45,7 +45,7 @@ CREATE TABLE contact_sync_connections (
         CHECK (sync_interval_minutes >= 5),
     last_sync_at TIMESTAMPTZ,
     -- `throttled` and `reconnect_required` are their own outcomes rather than
-    -- flavours of `failed` (PSA-70 J): a rate limit is the provider asking us
+    -- flavours of `failed`: a rate limit is the provider asking us
     -- to wait and must not read as a broken integration, and a revoked grant
     -- is the one state where a human has something to do.
     sync_status VARCHAR(24) NOT NULL DEFAULT 'never' CHECK (
@@ -56,14 +56,14 @@ CREATE TABLE contact_sync_connections (
     ),
     last_error TEXT,
     -- People API incremental cursor. Opaque, and expires: `410
-    -- EXPIRED_SYNC_TOKEN` falls back to a full resync (PMS-1213), so a NULL
+    -- EXPIRED_SYNC_TOKEN` falls back to a full resync, so a NULL
     -- here means "next sync is a full one" rather than an error.
     sync_token TEXT,
     -- The contact groups an admin opted into, as provider group ids. Empty
     -- means nothing has been selected yet and no import should run: a blank
-    -- selection must never read as "import everything" (PSA-70 E).
+    -- selection must never read as "import everything".
     selected_groups JSONB NOT NULL DEFAULT '[]'::jsonb,
-    -- When an admin disconnected. The row is KEPT (PSA-70 J): imported
+    -- When an admin disconnected. The row is KEPT: imported
     -- contacts stay as local records, and their provenance has to keep
     -- naming where they came from.
     disconnected_at TIMESTAMPTZ,
@@ -83,7 +83,7 @@ CREATE INDEX idx_contact_sync_connections_due
     WHERE is_active AND disconnected_at IS NULL;
 
 -- ============================================================================
--- 2. contact_sync_links - the provenance record (PSA-70 C)
+-- 2. contact_sync_links - the provenance record
 -- ============================================================================
 CREATE TABLE contact_sync_links (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -92,7 +92,7 @@ CREATE TABLE contact_sync_links (
     -- record of where a contact came from. `provider` and
     -- `source_account_email` are copied here for exactly that reason - after
     -- a disconnect the contact is a local record that can still say it was
-    -- imported from Google, and from which account (PSA-70 J).
+    -- imported from Google, and from which account.
     connection_id UUID REFERENCES contact_sync_connections(id) ON DELETE SET NULL,
     provider VARCHAR(32) NOT NULL,
     source_account_email VARCHAR(255) NOT NULL,
@@ -100,12 +100,12 @@ CREATE TABLE contact_sync_links (
     -- never parsed for meaning.
     external_id VARCHAR(255) NOT NULL,
     -- People API `etag`: the version. An unchanged etag is the cheapest
-    -- "nothing to do" there is, which is half of idempotency (PSA-70 I).
+    -- "nothing to do" there is, which is half of idempotency.
     etag VARCHAR(255),
     contact_id UUID NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
     last_synced_at TIMESTAMPTZ,
     -- Set when the source says the record is gone. It archives nothing and
-    -- deletes nothing (PSA-70 I): somebody tidying their phone must not remove
+    -- deletes nothing: somebody tidying their phone must not remove
     -- a customer contact from the CRM.
     deleted_in_source_at TIMESTAMPTZ,
     -- Set when a human unlinks this contact, which leaves the contact intact
@@ -125,7 +125,7 @@ CREATE INDEX idx_contact_sync_links_contact
     ON contact_sync_links (tenant_id, contact_id);
 
 -- ============================================================================
--- 3. contact_field_locks - the conflict rule (PSA-70 H)
+-- 3. contact_field_locks - the conflict rule
 -- ============================================================================
 --
 -- A field a human edited in Mokosh is locked against sync. The alternative,
@@ -140,7 +140,7 @@ CREATE TABLE contact_field_locks (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     contact_id UUID NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
-    -- The Mokosh field name as the mapping table (PSA-70 F) spells it, e.g.
+    -- The Mokosh field name as the mapping table spells it, e.g.
     -- `first_name`, `email`, `title`. Not CHECKed against a list here: the
     -- writer validates against the mapping, and a CHECK would be a second,
     -- drifting copy of it in a place migrations cannot change.
@@ -154,7 +154,7 @@ CREATE INDEX idx_contact_field_locks_contact
     ON contact_field_locks (tenant_id, contact_id);
 
 -- ============================================================================
--- 4. contact_sync_candidates - the review queue (PSA-70 D)
+-- 4. contact_sync_candidates - the review queue
 -- ============================================================================
 --
 -- Anything short of an exact normalized-email match is a question for a human,
@@ -194,7 +194,7 @@ CREATE TABLE contact_sync_candidates (
 
 -- One open question per pair. A re-sync that sees the same ambiguity finds
 -- this row instead of queueing the question again, which is what keeps the
--- queue idempotent (PSA-70 I).
+-- queue idempotent.
 CREATE UNIQUE INDEX idx_contact_sync_candidates_open
     ON contact_sync_candidates (connection_id, external_id, candidate_contact_id)
     WHERE status = 'open';

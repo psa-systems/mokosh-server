@@ -1,4 +1,4 @@
-//! PMS-1214 (PSA-70 phase 4): the parts that decide whether a person trusts
+//! the parts that decide whether a person trusts
 //! the integration.
 //!
 //! An edit in Mokosh survives the next sync, a deletion in Google changes no
@@ -30,7 +30,7 @@ const CLIENTS: &str = "contactGroups/clients";
 
 const STRIPE_TEST_KEY: [u8; 32] = [0u8; 32];
 
-/// PMS-1369: a call-recording Stripe stub, so the removal test below can
+/// a call-recording Stripe stub, so the removal test below can
 /// assert the detach was actually invoked, not merely that the row is gone.
 /// Same one-server-per-binary shape as `tests/contact_delete_detaches_payment_method.rs`.
 fn stripe_detach_calls() -> &'static Mutex<Vec<String>> {
@@ -61,7 +61,7 @@ fn stripe_stub_base() -> &'static str {
         });
         let base = rx.recv().expect("stub base");
         std::env::set_var("STRIPE_API_BASE", &base);
-        // PMS-982: the config generation is resolved and held, so the
+        // the config generation is resolved and held, so the
         // `set_var` above is not seen until it is rebuilt.
         mokosh_server::config::refresh();
         base
@@ -89,7 +89,7 @@ async fn seed_stripe_gateway(pool: &PgPool) {
     .execute(pool)
     .await
     .expect("seed stripe gateway");
-    // PMS-1312: the connected fact is `integrations.status` now, so a seeded
+    // the connected fact is `integrations.status` now, so a seeded
     // gateway needs the row that makes it connected, the way migration 256 gave
     // one to every gateway a deployment already had.
     common::connect_seeded_gateway(pool, common::DEFAULT_TENANT_ID, "stripe", true).await;
@@ -290,7 +290,7 @@ async fn seed_connection(pool: &PgPool) -> Uuid {
     id
 }
 
-/// PSA-70 H: the edit is what locks, the next sync leaves it, and a release
+/// the edit is what locks, the next sync leaves it, and a release
 /// hands the field back to the source.
 #[mokosh_test]
 async fn an_edit_locks_the_field_and_survives_the_next_sync(pool: PgPool) {
@@ -377,7 +377,7 @@ async fn an_edit_locks_the_field_and_survives_the_next_sync(pool: PgPool) {
     );
 }
 
-/// PMS-1288: `NOTE` is a canonical field, so the sync writes it on create,
+/// `NOTE` is a canonical field, so the sync writes it on create,
 /// follows the source on update, and a person's edit locks it like any other.
 #[mokosh_test]
 async fn an_imported_note_follows_the_source_until_someone_edits_it(pool: PgPool) {
@@ -461,7 +461,7 @@ async fn an_edit_to_a_local_contact_locks_nothing(pool: PgPool) {
     assert_eq!(f.count("SELECT count(*) FROM contact_field_locks").await, 0);
 }
 
-/// PSA-70 I: a deletion in Google is visible and changes nothing.
+/// a deletion in Google is visible and changes nothing.
 #[mokosh_test]
 async fn a_deletion_in_the_source_is_surfaced_and_changes_no_field(pool: PgPool) {
     let f = Fixture::new(pool).await;
@@ -511,7 +511,7 @@ async fn a_deletion_in_the_source_is_surfaced_and_changes_no_field(pool: PgPool)
     );
 }
 
-/// PSA-70 J: disconnecting keeps every contact, as a local record that still
+/// disconnecting keeps every contact, as a local record that still
 /// says where it came from, and stops locking edits to it.
 #[mokosh_test]
 async fn a_disconnect_keeps_every_contact_as_a_local_record(pool: PgPool) {
@@ -615,7 +615,7 @@ async fn an_unlinked_contact_is_left_alone_and_not_relinked(pool: PgPool) {
     );
 }
 
-/// PSA-70 K, the imported case: the contact goes, nothing of the person is
+/// An earlier change K, the imported case: the contact goes, nothing of the person is
 /// kept in the removal's own audit row, and no later sync - not even on a
 /// reconnected account - imports them back.
 #[mokosh_test]
@@ -670,7 +670,7 @@ async fn removing_a_created_contact_deletes_it_and_it_never_comes_back(pool: PgP
     assert_eq!(f.count("SELECT count(*) FROM contacts").await, 0);
 }
 
-/// PMS-1369: the same rollback-delete `DELETE FROM contacts` that
+/// the same rollback-delete `DELETE FROM contacts` that
 /// `removing_a_created_contact_deletes_it_and_it_never_comes_back` exercises
 /// must detach a saved card on the provider side first, exactly like the
 /// staff `delete_contact` path.
@@ -703,7 +703,7 @@ async fn removing_a_created_contact_detaches_its_saved_payment_method(pool: PgPo
             .lock()
             .unwrap()
             .contains(&provider_pm_id),
-        "PMS-1369: the rollback-delete must detach the saved card before removing the contact"
+        "the rollback-delete must detach the saved card before removing the contact"
     );
     assert_eq!(f.count("SELECT count(*) FROM contacts").await, 0);
     assert_eq!(
@@ -713,7 +713,7 @@ async fn removing_a_created_contact_detaches_its_saved_payment_method(pool: PgPo
     );
 }
 
-/// PSA-70 K, the linked case: a contact the CRM already held keeps its record
+/// An earlier change K, the linked case: a contact the CRM already held keeps its record
 /// and loses only what the import attached.
 #[mokosh_test]
 async fn removing_a_linked_contact_keeps_the_crm_record(pool: PgPool) {
@@ -838,7 +838,7 @@ async fn only_an_admin_removes_imported_data_and_says_why(pool: PgPool) {
     assert_eq!(f.count("SELECT count(*) FROM contacts").await, 1);
 }
 
-/// PMS-1260: the list says where each contact came from in the same page
+/// the list says where each contact came from in the same page
 /// read, and filters by it. An unlinked contact still came from Google.
 #[mokosh_test]
 async fn the_list_says_where_a_contact_came_from_and_filters_by_it(pool: PgPool) {

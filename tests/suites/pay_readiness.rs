@@ -1,4 +1,4 @@
-//! MAPPS-666 (mokosh-invoices P1a): `GET /api/v1/invoices/{id}/payment-
+//! (mokosh-invoices P1a): `GET /api/v1/invoices/{id}/payment-
 //! readiness` five-shape matrix. Same seed pattern as
 //! `tests/portal_invoice_pay.rs`; the readiness read never mints a
 //! checkout session so the tenant does not need a Stripe gateway to
@@ -196,7 +196,7 @@ async fn seed_pending_invoice(pool: &PgPool, tenant_id: Uuid, company_id: Uuid) 
 /// the discriminator string, so it must equal `"stripe"` to match
 /// `provider::is_supported`.
 async fn seed_stripe_gateway(pool: &PgPool, tenant_id: Uuid) {
-    // PMS-1181: readiness now BUILDS the provider rather than reading the
+    // readiness now BUILDS the provider rather than reading the
     // discriminator, because a row whose credential is missing reported the
     // invoice as ready to pay and the customer met the failure instead of the
     // admin. So the row carries a credential that parses; it is still never
@@ -218,13 +218,13 @@ async fn seed_stripe_gateway(pool: &PgPool, tenant_id: Uuid) {
     .execute(pool)
     .await
     .expect("seed stripe gateway");
-    // PMS-1312: the connected fact is `integrations.status` now, so a seeded
+    // the connected fact is `integrations.status` now, so a seeded
     // gateway needs the row that makes it connected, the way migration 256 gave
     // one to every gateway a deployment already had.
     common::connect_seeded_gateway(pool, tenant_id, "stripe", true).await;
 }
 
-/// MAPPS-671: set the admin override on the tenant's active Stripe row.
+/// set the admin override on the tenant's active Stripe row.
 async fn set_stripe_client_display_name(pool: &PgPool, tenant_id: Uuid, label: &str) {
     sqlx::query(
         "UPDATE payment_gateway_configs SET client_display_name = $2 \
@@ -257,27 +257,27 @@ async fn readiness_ready_when_gateway_and_payable(pool: PgPool) {
     assert_eq!(
         body["gateway_ready"].as_bool(),
         Some(true),
-        "MAPPS-666: gateway configured -> gateway_ready = true, got {body}"
+        "gateway configured -> gateway_ready = true, got {body}"
     );
     assert_eq!(
         body["invoice_payable"].as_bool(),
         Some(true),
-        "MAPPS-666: sent invoice with balance > 0 -> invoice_payable = true"
+        "sent invoice with balance > 0 -> invoice_payable = true"
     );
     assert_eq!(
         body["button_label"].as_str(),
         Some("Pay with card"),
-        "MAPPS-666: Stripe -> 'Pay with card' default label"
+        "Stripe -> 'Pay with card' default label"
     );
     assert!(
         body["balance_due_display"]
             .as_str()
             .is_some_and(|s| s.contains("100")),
-        "MAPPS-666: balance_due_display carries the amount"
+        "balance_due_display carries the amount"
     );
 }
 
-/// PMS-1200: `min_partial_amount_display` goes through the promoted
+/// `min_partial_amount_display` goes through the promoted
 /// `money()` formatter like `balance_due_display`, which never special-cases
 /// `$` for USD, so a non-USD tenant's amounts must carry their own currency
 /// code rather than a dollar sign borrowed from the old hand-rolled format.
@@ -305,11 +305,11 @@ async fn readiness_min_partial_amount_display_carries_its_own_currency(pool: PgP
         .expect("balance_due_display present");
     assert!(
         balance_due_display.ends_with("AUD"),
-        "PMS-1200: balance_due_display must carry AUD, got {balance_due_display}"
+        "balance_due_display must carry AUD, got {balance_due_display}"
     );
     assert!(
         !balance_due_display.contains('$'),
-        "PMS-1200: balance_due_display must not special-case $, got {balance_due_display}"
+        "balance_due_display must not special-case $, got {balance_due_display}"
     );
 
     let min_partial_amount_display = body["min_partial_amount_display"]
@@ -317,11 +317,11 @@ async fn readiness_min_partial_amount_display_carries_its_own_currency(pool: PgP
         .expect("min_partial_amount_display present for a Billing Contact with pay_partial");
     assert!(
         min_partial_amount_display.ends_with("AUD"),
-        "PMS-1200: min_partial_amount_display must carry AUD, not $, got {min_partial_amount_display}"
+        "min_partial_amount_display must carry AUD, not $, got {min_partial_amount_display}"
     );
     assert!(
         !min_partial_amount_display.contains('$'),
-        "PMS-1200: min_partial_amount_display must not special-case $, got {min_partial_amount_display}"
+        "min_partial_amount_display must not special-case $, got {min_partial_amount_display}"
     );
 }
 
@@ -345,19 +345,19 @@ async fn readiness_not_payable_when_draft(pool: PgPool) {
     assert_eq!(
         body["invoice_payable"].as_bool(),
         Some(false),
-        "MAPPS-666: draft invoice -> invoice_payable = false"
+        "draft invoice -> invoice_payable = false"
     );
     // Gateway can still be ready even when this invoice can't be paid.
     assert_eq!(
         body["gateway_ready"].as_bool(),
         Some(true),
-        "MAPPS-666: draft-invoice does not affect gateway_ready"
+        "draft-invoice does not affect gateway_ready"
     );
 }
 
-/// PMS-1431: a Pending invoice (never sent to the customer) must not be
+/// a Pending invoice (never sent to the customer) must not be
 /// reported payable. `create_invoice_checkout_session` and the payment-
-/// recording paths already refuse Pending (PMS-999); before this fix
+/// recording paths already refuse Pending; before this fix
 /// `invoice_payable` still included Pending, so the portal rendered a
 /// "Pay now" button for an invoice the checkout endpoint would then refuse
 /// - or worse, a webhook would silently drop if a session was already
@@ -382,12 +382,12 @@ async fn readiness_not_payable_when_pending(pool: PgPool) {
     assert_eq!(
         body["invoice_payable"].as_bool(),
         Some(false),
-        "PMS-1431: pending invoice -> invoice_payable = false"
+        "pending invoice -> invoice_payable = false"
     );
     assert_eq!(
         body["gateway_ready"].as_bool(),
         Some(true),
-        "PMS-1431: pending-invoice does not affect gateway_ready"
+        "pending-invoice does not affect gateway_ready"
     );
 }
 
@@ -411,11 +411,11 @@ async fn readiness_not_ready_when_no_gateway(pool: PgPool) {
     assert_eq!(
         body["gateway_ready"].as_bool(),
         Some(false),
-        "MAPPS-666: no active gateway -> gateway_ready = false"
+        "no active gateway -> gateway_ready = false"
     );
     assert!(
         body["button_label"].is_null(),
-        "MAPPS-666: no gateway -> button_label is null, got {body}"
+        "no gateway -> button_label is null, got {body}"
     );
 }
 
@@ -438,11 +438,11 @@ async fn readiness_cross_company_404(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::NOT_FOUND,
-        "MAPPS-666: cross-Company invoice must 404, not leak the row's payability"
+        "cross-Company invoice must 404, not leak the row's payability"
     );
 }
 
-/// MAPPS-671 (mokosh-invoices P2a): the admin-set button label wins
+/// (mokosh-invoices P2a): the admin-set button label wins
 /// when set. Same seed as the ready-and-payable happy path plus one
 /// UPDATE to set the override.
 #[mokosh_test]
@@ -471,11 +471,11 @@ async fn readiness_button_label_uses_override_when_set(pool: PgPool) {
     assert_eq!(
         body["button_label"].as_str(),
         Some("Pay with your credit card"),
-        "MAPPS-671: the admin's override replaces the provider default"
+        "the admin's override replaces the provider default"
     );
 }
 
-/// MAPPS-671: whitespace-only override does not ship a blank button.
+/// whitespace-only override does not ship a blank button.
 #[mokosh_test]
 async fn readiness_button_label_falls_back_when_override_is_blank(pool: PgPool) {
     let app = common::boot(pool.clone()).await;
@@ -497,11 +497,11 @@ async fn readiness_button_label_falls_back_when_override_is_blank(pool: PgPool) 
     assert_eq!(
         body["button_label"].as_str(),
         Some("Pay with card"),
-        "MAPPS-671: whitespace-only override must fall through to the provider default"
+        "whitespace-only override must fall through to the provider default"
     );
 }
 
-/// MAPPS-670 (mokosh-invoices P1e): the portal must never see a draft
+/// (mokosh-invoices P1e): the portal must never see a draft
 /// invoice, and the exclusion runs server-side so the paginated `total`
 /// agrees with the returned rows.
 #[mokosh_test]
@@ -525,25 +525,25 @@ async fn list_invoices_contact_plane_hides_drafts(pool: PgPool) {
     assert_eq!(
         rows.len(),
         1,
-        "MAPPS-670: contact list must contain only the sent invoice, got {body}"
+        "contact list must contain only the sent invoice, got {body}"
     );
     assert_eq!(
         rows[0]["id"].as_str(),
         Some(sent_id.to_string().as_str()),
-        "MAPPS-670: the surviving row is the sent invoice"
+        "the surviving row is the sent invoice"
     );
     assert!(
         rows.iter().all(|r| r["status"].as_str() != Some("draft")),
-        "MAPPS-670: no draft may leak into the contact list"
+        "no draft may leak into the contact list"
     );
     assert_eq!(
         body["meta"]["total"].as_u64(),
         Some(1),
-        "MAPPS-670: `total` must count only the visible rows, not the hidden drafts"
+        "`total` must count only the visible rows, not the hidden drafts"
     );
 }
 
-/// MAPPS-670: `exclude_draft` is not a client-tunable filter. A contact
+/// `exclude_draft` is not a client-tunable filter. A contact
 /// posting `?exclude_draft=false` in the query string must NOT re-expose
 /// drafts (the field is `serde(skip_deserializing)` and the route sets
 /// it unconditionally for the contact plane).
@@ -567,7 +567,7 @@ async fn list_invoices_contact_plane_ignores_client_exclude_draft_override(pool:
     let rows = body["data"].as_array().expect("data array");
     assert!(
         rows.iter().all(|r| r["status"].as_str() != Some("draft")),
-        "MAPPS-670: exclude_draft override in the URL must NOT re-expose drafts to a contact"
+        "exclude_draft override in the URL must NOT re-expose drafts to a contact"
     );
 }
 
@@ -589,11 +589,11 @@ async fn readiness_no_invoices_read_cap_403(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::FORBIDDEN,
-        "MAPPS-666: contact without invoices:read must 403"
+        "contact without invoices:read must 403"
     );
 }
 
-// MAPPS-705: `dashboard/summary` must not leak counts / recent-activity
+// `dashboard/summary` must not leak counts / recent-activity
 // rows past the caller's read caps.
 
 #[mokosh_test]
@@ -616,12 +616,12 @@ async fn dashboard_summary_hides_invoices_from_no_invoices_read_cap(pool: PgPool
     assert_eq!(
         body["unpaid_invoices"].as_i64(),
         Some(0),
-        "MAPPS-705: contact without invoices:read must see zero on the unpaid_invoices tile, got {body}"
+        "contact without invoices:read must see zero on the unpaid_invoices tile, got {body}"
     );
     let activity = body["recent_activity"].as_array().expect("recent_activity");
     assert!(
         activity.iter().all(|r| r["kind"].as_str() != Some("invoice")),
-        "MAPPS-705: no invoice row may appear in recent_activity for a contact without invoices:read, got {body}"
+        "no invoice row may appear in recent_activity for a contact without invoices:read, got {body}"
     );
 }
 
@@ -644,11 +644,11 @@ async fn dashboard_summary_surfaces_invoices_when_caller_holds_invoices_read(poo
     assert_eq!(
         body["unpaid_invoices"].as_i64(),
         Some(1),
-        "MAPPS-705: contact with invoices:read must see the seeded sent invoice"
+        "contact with invoices:read must see the seeded sent invoice"
     );
     let activity = body["recent_activity"].as_array().expect("recent_activity");
     assert!(
         activity.iter().any(|r| r["kind"].as_str() == Some("invoice")),
-        "MAPPS-705: invoice row must appear in recent_activity for a contact holding invoices:read, got {body}"
+        "invoice row must appear in recent_activity for a contact holding invoices:read, got {body}"
     );
 }

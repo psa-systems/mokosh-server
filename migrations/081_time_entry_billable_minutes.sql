@@ -1,4 +1,4 @@
--- PMS-395: track billable minutes separately from worked (actual) minutes.
+-- track billable minutes separately from worked (actual) minutes.
 --
 -- Until now a single `duration_minutes` was BOTH the worked time and the
 -- billing basis, and rounding mutated that one figure to match the billing

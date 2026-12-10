@@ -219,7 +219,7 @@ impl DispatcherWorker {
     /// CTE keeps two live workers from claiming the same row.
     // SPEC-7.1008: claim and settle run across tenants on the migrator pool.
     async fn claim(&self, limit: i64) -> AppResult<Vec<ClaimedRow>> {
-        // SAFETY (PMS-285): the dispatcher drains pending `notifications` across
+        // SAFETY: the dispatcher drains pending `notifications` across
         // EVERY tenant in one `FOR UPDATE SKIP LOCKED` batch (the worker owns the
         // cadence), so it cannot set a single tenant GUC and runs on the migrator
         // (BYPASSRLS) pool. Each row carries its own `tenant_id` for the delivery
@@ -432,7 +432,7 @@ impl DispatcherWorker {
             return Ok(());
         }
 
-        // SAFETY (PMS-285): a claimed batch spans tenants, so the write-back
+        // SAFETY: a claimed batch spans tenants, so the write-back
         // runs on the migrator (BYPASSRLS) pool for the same reason the claim
         // does. Every row is addressed by the id this tick claimed.
         let mut tx = self.db.migrator_pool().begin().await?;

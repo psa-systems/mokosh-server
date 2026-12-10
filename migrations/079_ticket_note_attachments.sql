@@ -1,14 +1,14 @@
--- PMS-483: ticket-note attachments storage upgrade.
+-- ticket-note attachments storage upgrade.
 --
 -- The `ticket_attachments` table has existed since migration 005 but
 -- had no upload route, no portal posture, and required a non-NULL
 -- `uploaded_by_id` (which assumed every uploader was a tenant user).
 --
--- PMS-483 ships the upload / download / delete surface on both the
+-- ships the upload / download / delete surface on both the
 -- agent tree (`/api/v1/tickets/{id}/notes/{note_id}/attachments`) and
 -- the portal tree (`/api/v1/portal/tickets/{id}/notes/{note_id}/...`).
 -- A portal contact is NOT a user row, so the schema needs to record
--- contact-side authorship symmetric with how PMS-468 widened
+-- contact-side authorship symmetric with how an earlier change widened
 -- `ticket_notes.created_by_contact_id`.
 --
 -- Two changes:

@@ -1,7 +1,7 @@
 # Mail transport: self-hosted vs SaaS
 
 Three `Mailer` implementations exist in `src/utils/email.rs`: `LogMailer`,
-`SmtpMailer` and `ApiMailer` (PMS-1482). Which one a process builds is decided
+`SmtpMailer` and `ApiMailer`. Which one a process builds is decided
 once, at boot, by `EmailProviderKind` through the single construction path in
 `build_mailer`; nothing downstream (composition, the `Mailer` trait's own
 callers) knows or cares which one it got.
@@ -12,14 +12,14 @@ callers) knows or cares which one it got.
 |---|---|---|
 | `log` | `LogMailer` | writes the message to the log, sends nothing |
 | `smtp` | `SmtpMailer` | direct SMTP to `SMTP_HOST`, this process's own connection |
-| `bunyip` | `ApiMailer` | HTTPS `POST /v1/mailer/send` to Bunyip's shared mailer relay (BUNYIP-602) |
+| `bunyip` | `ApiMailer` | HTTPS `POST /v1/mailer/send` to Bunyip's shared mailer relay |
 
 `log` and `smtp` are the two hosting-profile defaults (see
-[Default providers](self-hosted-vs-saas.md#default-providers-pms-1011)):
+[Default providers](self-hosted-vs-saas.md#default-providers)):
 `self-hosted` defaults to `log`, `saas` defaults to `smtp`. `bunyip` is not
 either profile's default; it is only ever selected by an operator setting
-`MAIL_PROVIDER=bunyip` explicitly. PMS-1018 confirmed the deployed `saas`
-instance already sends through plain SMTP directly (`mail.psa.systems`), so
+`MAIL_PROVIDER=bunyip` explicitly. An earlier change confirmed the deployed `saas`
+instance already sends through plain SMTP directly (`mail.example.net`), so
 this doc does not change that: `bunyip` exists as a selectable name in
 `ProviderKind::known_providers()` without being anybody's row in
 `SAAS_PROVIDER_DEFAULTS`.
@@ -34,7 +34,7 @@ without any mail infrastructure.
 **Either mode, `SMTP_HOST` set (and `MAIL_PROVIDER` unset or `smtp`):**
 `SmtpMailer`. The process holds its own SMTP connection, authenticating with
 `SMTP_USERNAME`/`SMTP_PASSWORD` when set, and sends the composed message
-directly to that server. This is the deployed `saas` shape today (PMS-1018).
+directly to that server. This is the deployed `saas` shape today.
 
 **Either mode, `MAIL_PROVIDER=bunyip`:** `ApiMailer`. The process holds no SMTP
 configuration of its own; `build_mailer` reads `BUNYIP_MAILER_URL`,

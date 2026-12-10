@@ -1,6 +1,6 @@
-//! MAPPS-1142: connecting a Xero organisation or a QuickBooks company.
+//! connecting a Xero organisation or a QuickBooks company.
 //!
-//! The round trip the rest of MAPPS-1099 was waiting on. What is asserted
+//! The round trip the rest of an earlier change was waiting on. What is asserted
 //! here is mostly what a connection flow must REFUSE: a replayed state, an
 //! expired one, a secret that does not verify, and a Xero grant covering
 //! more than one organisation. The happy path is one case because it is the
@@ -32,7 +32,7 @@ use mokosh_test::mokosh_test;
 use serde_json::{json, Value};
 use sqlx::PgPool;
 
-/// PMS-1580: the settings page a callback lands on exists only in
+/// the settings page a callback lands on exists only in
 /// mokosh-apps, never on the apex `CLIENT_ORIGIN` serves. Deliberately not
 /// `https://api.msp.example`, the fixture's `public_api_base`, so a
 /// destination built from the wrong origin cannot pass by coincidence.
@@ -348,7 +348,7 @@ async fn quickbooks_without_a_realm_is_refused(pool: PgPool) {
     assert!(integration_row(&pool, "quickbooks").await.is_none());
 }
 
-/// PMS-1580: a failed callback redirects to the SPA too, not the apex
+/// a failed callback redirects to the SPA too, not the apex
 /// `CLIENT_ORIGIN` serves. Exercised through the actual HTTP handler
 /// (`invoice_issuer_public_routes`), since `app_base` is only read there and
 /// in `InvoiceIssuerConnectService::complete`'s success path, already
@@ -503,7 +503,7 @@ async fn a_grant_over_several_organisations_is_refused(pool: PgPool) {
 /// `configured` is the deployment's answer and the one the catalog cannot
 /// give: a built provider on a deployment holding no client id still
 /// cannot be connected, and a page that offered Connect for it would be
-/// MAPPS-1121 again.
+/// again.
 #[mokosh_test]
 async fn the_overview_answers_for_the_deployment_and_for_the_tenant(pool: PgPool) {
     let (_script, base) = start_stub().await;
@@ -644,7 +644,7 @@ async fn disconnecting_forgets_the_credential_and_stops_delegating(pool: PgPool)
     assert!(view.delegated);
 }
 
-/// MAPPS-1154: the overview says whether the DEPLOYMENT has delegated
+/// the overview says whether the DEPLOYMENT has delegated
 /// issuing switched on, which is the gate that is off everywhere by
 /// default.
 ///
@@ -700,7 +700,7 @@ async fn the_overview_says_whether_the_deployment_has_switched_it_on(pool: PgPoo
     assert!(view.delegated && view.delegation_enabled);
 }
 
-/// MAPPS-1155: delegating bills is a second decision, taken on the
+/// delegating bills is a second decision, taken on the
 /// connected row and not by consenting, and the overview reports it apart
 /// from the invoice one.
 #[mokosh_test]
@@ -796,7 +796,7 @@ async fn bills_cannot_be_delegated_to_a_disconnected_provider(pool: PgPool) {
     );
 }
 
-/// PMS-1541: the reimburse-from account is set through the service and
+/// the reimburse-from account is set through the service and
 /// read back on the overview.
 ///
 /// Read back as well as written, because a settings field that cannot show
@@ -931,7 +931,7 @@ async fn a_deployment_without_an_application_cannot_connect(pool: PgPool) {
     );
 }
 
-/// PMS-1533: two tenants connecting to the same Xero organisation is a
+/// two tenants connecting to the same Xero organisation is a
 /// collision, not a race. Without `idx_integrations_provider_external_org`
 /// both rows would carry `external_organisation_id = 'xero-org-1'` and
 /// `tenant_for_external_organisation` would have no way to tell them apart.

@@ -7,7 +7,7 @@ import { env } from '../lib/env';
 // already-authenticated OP session; the code is captured from the 302
 // Location WITHOUT following the redirect.
 //
-// PMS-143: uses the `oidcTest` fixture instead of the default `test`. The
+// uses the `oidcTest` fixture instead of the default `test`. The
 // fixture replays the OP session cookies that setup persists to
 // `e2e/.auth/op-state.json` via `request.newContext({ storageState })`
 // and deliberately omits the bearer header (bunyip's authorize handler
@@ -17,20 +17,20 @@ import { env } from '../lib/env';
 // assert the full OP token-flow contract against staging, not to
 // exercise mokosh's RS path.
 //
-// PMS-435: quarantined (`test.fixme`) - blocked on a server-side bunyip bug,
-// not an e2e cookie-forwarding defect. The PMS-434 diagnostic run (#2098)
+// quarantined (`test.fixme`) - blocked on a server-side bunyip bug,
+// not an e2e cookie-forwarding defect. The diagnostic run (#2098)
 // proved the OP session cookie is captured and replayed correctly: setup
-// logged `KEEP .a8n.systems#bunyip_op_session` and persisted all three OP
+// logged `KEEP .example.com#bunyip_op_session` and persisted all three OP
 // cookies (`access_token, refresh_token, bunyip_op_session`) to
 // `op-state.json`, and `oidcTest` loads that storageState into the request
 // context. Despite the session cookie being present on the right domain,
 // `/oauth2/authorize` still 302s to `/login` with no `state`, so the test
 // fails at the `state` assertion ("state mismatch", received null). That
 // bounce is bunyip's COOKIE_DOMAIN / `bunyip_op_session` scoping issue tracked
-// in BUNYIP-146, not a mokosh-server regression - every other api test and
-// staging health pass. Quarantine (same convention as auth.spec.ts / PMS-148)
+// in an earlier change, not a mokosh-server regression - every other api test and
+// staging health pass. Quarantine (same convention as auth.spec.ts / an earlier change)
 // so this external blocker stops gating unrelated PRs; un-fixme when
-// BUNYIP-146 ships.
+// ships.
 test.describe('OIDC token flow', () => {
   test.fixme('authorize -> token -> userinfo -> refresh', async ({ request }) => {
     const oidc = await discoverOidc(request, env.opBaseURL);
@@ -95,12 +95,12 @@ test.describe('OIDC token flow', () => {
     //   - `/login`   => bunyip rejected the bunyip_op_session cookie (session
     //                   missing / expired / revoked).
     //   - `/consent` => session is valid, but a requested scope is not in
-    //                   granted_scopes for this (user, client). Since BUNYIP-140
+    //                   granted_scopes for this (user, client). Since an earlier change
     //                   scopes only reach granted_scopes via /oauth2/consent, a
     //                   non-interactive client that never visited the consent
     //                   screen (e.g. offline_access not pre-granted) lands here.
     // Surface path + param KEYS only; values are redacted because the nested
-    // return_to echoes state/nonce. See BUNYIP-146.
+    // return_to echoes state/nonce. See an earlier change.
     if (!redirected.searchParams.get('code')) {
       const paramKeys = [...redirected.searchParams.keys()].join(',') || '(none)';
       throw new Error(
@@ -108,7 +108,7 @@ test.describe('OIDC token flow', () => {
           `${redirected.origin}${redirected.pathname} ` +
           `(param keys: ${paramKeys}; error=${redirected.searchParams.get('error') ?? 'none'}). ` +
           `A /login target => the bunyip_op_session cookie was not accepted; a /consent target => ` +
-          `the session is valid but a requested scope is not granted for this client (BUNYIP-146).`,
+          `the session is valid but a requested scope is not granted for this client.`,
       );
     }
     expect(

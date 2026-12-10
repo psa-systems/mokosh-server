@@ -1,6 +1,6 @@
 # Google Contacts: verification against a real account
 
-PSA-70 phase 10 (PMS-1216). This is the pass that cannot be automated here, and this file exists so it is one
+phase 10. This is the pass that cannot be automated here, and this file exists so it is one
 sitting rather than an afternoon of rediscovering how to force each condition.
 
 ## What this covers, and what it does not
@@ -18,7 +18,7 @@ fails, suspect the assumption about Google rather than the code, and check the s
 
 ## Before you start
 
-- The HOST's Google client configured (PMS-1430). This is the operator's job, not the tester's and not a tenant's:
+- The HOST's Google client configured. This is the operator's job, not the tester's and not a tenant's:
   the pair is a governed application-tier secret (`GOOGLE_CONTACTS_CLIENT_ID`, `GOOGLE_CONTACTS_CLIENT_SECRET`)
   served by whichever provider `SECRET_BACKEND` names, which on the hosted deployment is Infisical under `/app`.
   There is no Settings form: a tenant admin sees "configured" or "not available on this deployment".
@@ -151,7 +151,7 @@ and the connection's `last_error`, because those carry the provider's own words 
 
 ## Registering the host's Google client (operator)
 
-Done once per deployment, by whoever runs it. A tenant never does this, which is the whole of PMS-1430.
+Done once per deployment, by whoever runs it. A tenant never does this, which is the whole of an earlier change.
 
 1. In the Google Cloud console, create a project or pick one.
 2. APIs and Services, Library: enable the **Google People API**. Without it every import fails with `SERVICE_DISABLED`.
@@ -165,12 +165,12 @@ Done once per deployment, by whoever runs it. A tenant never does this, which is
 6. Put the id and the secret in the provider this deployment DECLARES. Both or neither: one without the other is
    a boot error naming the missing half.
 
-   On a deployment somebody can already sign in to, Settings has a page for this (PMS-1444): two fields, the
+   On a deployment somebody can already sign in to, Settings has a page for this: two fields, the
    secret write-only, and the value is live as soon as it saves, with no restart. That is the normal path and it
    needs no shell.
 
    What follows is the BOOTSTRAP path, for a deployment with nobody signed in yet, which is every deployment on
-   its first day (PMS-1441).
+   its first day.
 
    ```
    MOKOSH_SECRET_INPUT=<the id>     mokosh-server provider-set --secret GOOGLE_CONTACTS_CLIENT_ID     --from-env MOKOSH_SECRET_INPUT
@@ -183,7 +183,7 @@ Done once per deployment, by whoever runs it. A tenant never does this, which is
    provider; anything else means stop. Restart before expecting it to work: the pair is resolved once at boot.
 
    Which provider is declared is not a choice made here. `SECRET_BACKEND` unset means the hosting profile's
-   default, which for `saas` is the DATABASE, not Infisical, on every deployment today (PMS-1440). Creating the
+   default, which for `saas` is the DATABASE, not Infisical, on every deployment today. Creating the
    entries in Infisical instead would leave them found by the boot survey and not by the reader, which is
    `Misplaced` and refuses to start. Run `provider-status` first if unsure; it names the declared provider.
 
@@ -203,9 +203,9 @@ A client nobody owns is one nobody renews, so what follows is the record rather 
 | | |
 |---|---|
 | Google Cloud project | `psa-systems-495317`, project number `106937243070` |
-| Owner | david@niceguyit.biz |
-| Developer contact | david@niceguyit.biz |
-| User support email | vas@niceguyit.biz |
+| Owner | user@example.com |
+| Developer contact | user@example.com |
+| User support email | support@example.com |
 | Application home page | not recorded |
 | Privacy policy URL | not recorded |
 | Authorized domains | not recorded |
@@ -233,18 +233,18 @@ What publishing unverified does cost, until verification completes:
 
 The cap is the one with a hard edge. It is not 100 concurrent users or 100 per tenant; it is 100 users who have ever granted, so for a product sold to MSPs whose staff each connect an account it is a ceiling that arrives without warning and cannot be raised except by verification.
 
-**One Owner, one named person.** The accounts are on the `niceguyit.biz` Workspace rather than personal Gmail,
-which is better than the common case, but `david@` is the single Owner of the project every deployment's Google
+**One Owner, one named person.** The accounts are on the `example.org` Workspace rather than personal Gmail,
+which is better than the common case, but the owner account is the single Owner of the project every deployment's Google
 Contacts integration depends on. If that account is suspended, offboarded or simply loses access, the client
 cannot be rotated and the integration cannot be repaired on any deployment at once. The fix is one console action:
-add a second Owner (`vas@` is already the support contact) or hand the project to a Workspace group. Worth doing
+add a second Owner (the support account is already the support contact) or hand the project to a Workspace group. Worth doing
 before verification rather than after, because Google's correspondence goes to the developer contact and a
 transfer mid-review restarts it.
 
-**The product and the project are on different domains.** The account domain is `niceguyit.biz`; the product,
-its API and its apex are `psa.systems`. Google requires the home page and the privacy policy to sit on a domain
-verified to the submitting account, so verification needs `psa.systems` verified in Search Console by an account
-with access to this project, and the authorized-domains list has to name the domain actually used. `psa.systems`
+**The product and the project are on different domains.** The account domain is `example.org`; the product,
+its API and its apex are `example.net`. Google requires the home page and the privacy policy to sit on a domain
+verified to the submitting account, so verification needs `example.net` verified in Search Console by an account
+with access to this project, and the authorized-domains list has to name the domain actually used. `example.net`
 is served by bunyip-web, which is the natural host for the policy page. That is the thing to settle before
 submitting, because a privacy-policy URL that 404s or sits on an unverified domain is a rejection rather than a
 question.

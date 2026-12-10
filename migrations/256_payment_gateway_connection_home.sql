@@ -1,4 +1,4 @@
--- PMS-1312: whether a payment provider is connected for a tenant moves into
+-- whether a payment provider is connected for a tenant moves into
 -- `integrations`.
 --
 -- Migration 252 created that table and deliberately left Stripe and PayPal out
@@ -12,7 +12,7 @@
 --
 -- What moves is exactly that one fact. Everything else about a gateway stays
 -- where it is: the credential stays in the secret provider under
--- `SecretKind::PaymentGateway` (PMS-967, PMS-968), and `is_test_mode`,
+-- `SecretKind::PaymentGateway`, and `is_test_mode`,
 -- `client_display_name` and `min_partial_amount` stay on the gateway row,
 -- because they are settings of a payment gateway and not of an installation in
 -- general. That is why this is a backfill and not a table merge.
@@ -89,4 +89,4 @@ WHERE g.provider IN ('stripe', 'paypal')
 ON CONFLICT (tenant_id, provider) DO NOTHING;
 
 COMMENT ON COLUMN payment_gateway_configs.is_active IS
-    'RETIRED by PMS-1312 and kept for one release. Whether a payment provider is connected for a tenant lives in `integrations.status`; this column is a one-way mirror written only by integrations::connection::set_payment_connection so a rolled-back image still serves, and read by nothing. Dropped in the release after every deployment has taken migration 256.';
+    'RETIRED by an earlier change and kept for one release. Whether a payment provider is connected for a tenant lives in `integrations.status`; this column is a one-way mirror written only by integrations::connection::set_payment_connection so a rolled-back image still serves, and read by nothing. Dropped in the release after every deployment has taken migration 256.';

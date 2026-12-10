@@ -1,5 +1,8 @@
 //! Database module for PostgreSQL connection and operations
 
+#[cfg(feature = "server")]
+mod checksum_repair;
+
 // SPEC-2.3
 #[cfg(feature = "server")]
 mod pool;

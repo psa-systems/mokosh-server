@@ -1,4 +1,4 @@
--- MAPPS-637: per-Company email uniqueness for portal contacts.
+-- per-Company email uniqueness for portal contacts.
 --
 -- The `contacts.portal_password_hash` column is per-row and the
 -- portal login flow is per-Company (each Portal ID resolves to

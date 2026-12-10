@@ -28,19 +28,19 @@ pub fn sla_routes(service: SlaService) -> Router {
     };
     // SPEC-7.1028: route table; GETs need auth only, writes need an admin.
     Router::new()
-        // PMS-108 policies
+        // policies
         .route("/sla/policies", get(list_policies).post(create_policy))
         .route(
             "/sla/policies/{id}",
             get(get_policy).put(update_policy).delete(delete_policy),
         )
-        // PMS-109 targets
+        // targets
         .route(
             "/sla/policies/{id}/targets",
             get(list_targets).post(upsert_target),
         )
         .route("/sla/targets/{id}", axum::routing::delete(delete_target))
-        // PMS-110 business hours
+        // business hours
         .route(
             "/sla/business-hours",
             get(list_business_hours).post(create_business_hours),
@@ -49,7 +49,7 @@ pub fn sla_routes(service: SlaService) -> Router {
             "/sla/business-hours/{id}",
             put(update_business_hours).delete(delete_business_hours),
         )
-        // PMS-111 holiday calendars
+        // holiday calendars
         .route(
             "/sla/holiday-calendars",
             get(list_holiday_calendars).post(create_holiday_calendar),
@@ -58,7 +58,7 @@ pub fn sla_routes(service: SlaService) -> Router {
             "/sla/holiday-calendars/{id}",
             put(update_holiday_calendar).delete(delete_holiday_calendar),
         )
-        // PMS-112 evaluator (manual trigger; PMS-1564 wires the ticket
+        // evaluator (manual trigger; an earlier change wires the ticket
         // service to call SlaService::evaluate_for_ticket on create and
         // on status change)
         .route("/sla/tickets/{id}/evaluate", post(evaluate_for_ticket))

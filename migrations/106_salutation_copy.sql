@@ -1,4 +1,4 @@
--- PMS-774: one salutation for every transactional message.
+-- one salutation for every transactional message.
 --
 -- Two templates opened two different ways. `forms.request_link` put no
 -- greeting word in the template at all and relied on the composer passing the
@@ -13,7 +13,7 @@
 -- stays in the template, so it lands directly after either form. The composers
 -- still supply `display_name` as the bare name: `render_template` has no
 -- conditionals and renders an unsupplied key as literal braces to the client
--- (the MAPPS-425 defect), so a tenant holding a CUSTOMISED template that still
+-- (the defect), so a tenant holding a CUSTOMISED template that still
 -- names `{{display_name}}` keeps rendering.
 --
 -- Migrations are immutable once applied (021, 101, 102 and 103 seeded and

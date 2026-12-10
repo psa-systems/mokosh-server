@@ -1,4 +1,4 @@
-//! PMS-711: Stripe "Pay Now" webhook reconciliation, end to end.
+//! Stripe "Pay Now" webhook reconciliation, end to end.
 //!
 //! Drives the real `POST /api/v1/stripe/webhooks/{tenant_id}` route through the
 //! NOBYPASSRLS app role (`boot_rls`), signing each synthetic event with the
@@ -92,7 +92,7 @@ async fn seed_stripe_gateway(pool: &sqlx::PgPool) {
     .execute(pool)
     .await
     .expect("seed stripe gateway");
-    // PMS-1312: the connected fact is `integrations.status` now, so a seeded
+    // the connected fact is `integrations.status` now, so a seeded
     // gateway needs the row that makes it connected, the way migration 256 gave
     // one to every gateway a deployment already had.
     common::connect_seeded_gateway(pool, DEFAULT_TENANT_ID, "stripe", true).await;

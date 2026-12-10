@@ -1,7 +1,7 @@
-//! PMS-959: the document that was sent is kept, not re-rendered.
+//! the document that was sent is kept, not re-rendered.
 //!
 //! The case that matters is the one a re-render cannot survive. Branding is
-//! frozen (PMS-911) and `pdf::render` is deterministic, so regenerating an
+//! frozen and `pdf::render` is deterministic, so regenerating an
 //! invoice from its snapshot agrees with what was sent - right up until
 //! somebody edits the renderer, at which point every past invoice quietly
 //! reprints differently. A test cannot edit the renderer, so it does the thing
@@ -99,7 +99,7 @@ async fn sending_an_invoice_stores_its_document(pool: PgPool) {
     install_test_attachment_env();
     let (_id, email, pw) = common::seed_admin(&pool).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &pw).await;
@@ -117,7 +117,7 @@ async fn sending_an_invoice_stores_its_document(pool: PgPool) {
     let stored = std::fs::read(&path).expect("stored bytes");
     assert!(stored.starts_with(b"%PDF-"));
 
-    // PMS-957: every stored object gets a ledger row, this one included.
+    // every stored object gets a ledger row, this one included.
     let row = ledger_row(&pool, invoice_id.parse().expect("uuid")).await;
     assert_eq!(
         row.as_ref().map(|(kind, _)| kind.as_str()),
@@ -141,7 +141,7 @@ async fn the_route_serves_the_stored_bytes_not_a_fresh_render(pool: PgPool) {
     install_test_attachment_env();
     let (_id, email, pw) = common::seed_admin(&pool).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
     let app = common::boot(pool).await;
     let token = common::login(&app, &email, &pw).await;
@@ -165,13 +165,13 @@ async fn the_route_serves_the_stored_bytes_not_a_fresh_render(pool: PgPool) {
 }
 
 /// A rebrand after sending leaves the stored document alone, which is the
-/// PMS-911 guarantee now backed by bytes on disk rather than by re-derivation.
+/// guarantee now backed by bytes on disk rather than by re-derivation.
 #[mokosh_test]
 async fn a_rebrand_cannot_reach_a_stored_document(pool: PgPool) {
     install_test_attachment_env();
     let (_id, email, pw) = common::seed_admin(&pool).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
     let app = common::boot(pool).await;
     let token = common::login(&app, &email, &pw).await;
@@ -200,7 +200,7 @@ async fn a_draft_renders_live_and_stores_nothing(pool: PgPool) {
     install_test_attachment_env();
     let (_id, email, pw) = common::seed_admin(&pool).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &pw).await;
@@ -220,13 +220,13 @@ async fn a_draft_renders_live_and_stores_nothing(pool: PgPool) {
 }
 
 /// A credit note gets its document at creation, because it is issued the
-/// instant it exists (PMS-953) and has no separate send transition.
+/// instant it exists and has no separate send transition.
 #[mokosh_test]
 async fn a_credit_note_gets_its_document_at_creation(pool: PgPool) {
     install_test_attachment_env();
     let (_id, email, pw) = common::seed_admin(&pool).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &pw).await;
@@ -284,7 +284,7 @@ async fn voiding_a_credit_note_leaves_its_document_alone(pool: PgPool) {
     install_test_attachment_env();
     let (_id, email, pw) = common::seed_admin(&pool).await;
     let company_id = common::seed_company(&pool).await;
-    // PMS-993: an invoice cannot be sent without a billing contact.
+    // an invoice cannot be sent without a billing contact.
     common::seed_billing_contact(&pool, company_id).await;
     let app = common::boot(pool).await;
     let token = common::login(&app, &email, &pw).await;
@@ -331,7 +331,7 @@ async fn voiding_a_credit_note_leaves_its_document_alone(pool: PgPool) {
 }
 
 /// The credit-note PDF is behind the finance gate like every other financial
-/// read in that file (PMS-962).
+/// read in that file.
 #[mokosh_test]
 async fn the_credit_note_pdf_is_finance_gated(pool: PgPool) {
     install_test_attachment_env();
@@ -339,7 +339,7 @@ async fn the_credit_note_pdf_is_finance_gated(pool: PgPool) {
     let (_tid, tech_email, tech_pw) = common::seed_user(
         &pool,
         common::DEFAULT_TENANT_ID,
-        "pms959-tech@example.com",
+        "tkt959-tech@example.com",
         "technician",
     )
     .await;
@@ -360,9 +360,9 @@ async fn the_credit_note_pdf_is_finance_gated(pool: PgPool) {
     );
 }
 
-/// PMS-990: the preview IS the document. A draft renders live and stores
+/// the preview IS the document. A draft renders live and stores
 /// nothing; the send renders once more and stores that. Because `pdf::render`
-/// is a pure function of the document (PMS-911 made it byte-deterministic)
+/// is a pure function of the document (an earlier change made it byte-deterministic)
 /// and the branding is the same at both moments, the bytes an operator
 /// previewed are the bytes the client receives. Nothing here regenerates on
 /// edit or freezes on finalize as a mechanism: a live render plus a store at

@@ -1,14 +1,14 @@
-//! PMS-1211 (PSA-70 phase 1): the seam an external contact directory is read
+//! the seam an external contact directory is read
 //! through.
 //!
-//! ONE interface with ONE implementation, the `RmmProvider` shape (PMS-966),
-//! not a plugin system. It exists because Microsoft 365 contacts (PSA-11) is
+//! ONE interface with ONE implementation, the `RmmProvider` shape,
+//! not a plugin system. It exists because Microsoft 365 contacts is
 //! the next provider and the schema, the matching, the review queue and the
 //! sync worker should not have to change to take it. Everything provider-
 //! specific - the field mask, the pagination, the sync-token semantics - lives
 //! behind here; everything above it works in [`SourceContact`].
 //!
-//! # One canonical contact model (PMS-1288)
+//! # One canonical contact model
 //!
 //! [`SourceContact`] is the ONE shape every source normalizes into, and it is
 //! shaped after vCard (RFC 6350) because that is the contact standard the
@@ -43,7 +43,7 @@
 //! # One-way, at the permission level
 //!
 //! There is no write method on this trait, and there will not be one. The
-//! OAuth scope this integration requests is `contacts.readonly` (PMS-1212), so
+//! OAuth scope this integration requests is `contacts.readonly`, so
 //! Mokosh cannot alter somebody's address book even by mistake. A future
 //! provider that needs write access is a different trait and a different
 //! consent screen, not an extra method here.
@@ -59,14 +59,14 @@ use crate::utils::error::AppError;
 /// column's CHECK and this constant are two statements of the same fact, and a
 /// connection naming anything else cannot be built.
 ///
-/// `vcard` is an uploaded file (PMS-1290): one tenant-level source row whose
+/// `vcard` is an uploaded file: one tenant-level source row whose
 /// reads are the file a run imports, so it is never scheduled and has no
 /// credential.
 // SPEC-15.670
 pub const SUPPORTED: &[&str] = &["google", "vcard", "icloud", "microsoft"];
 
 /// A group a source may offer for the records that carry no group at all, so
-/// they can be selected like any other (PMS-1290: a `.vcf` card with no
+/// they can be selected like any other (a `.vcf` card with no
 /// `CATEGORIES`). Selecting it imports those records; it is never written to a
 /// contact as a tag, because "no category" is not a label anyone gave them.
 pub const UNGROUPED_ID: &str = "mokosh:ungrouped";
@@ -78,10 +78,10 @@ pub fn is_supported(provider: &str) -> bool {
 }
 
 /// What a provider is CALLED in a message an admin reads, and what its group ids
-/// look like (PMS-1409).
+/// look like.
 ///
 /// A table rather than a `provider == ICLOUD` at each refusal, because the
-/// failure this exists to prevent is a mixed message: PMS-1341 shipped the
+/// failure this exists to prevent is a mixed message: An earlier change shipped the
 /// iCloud provider while seven refusals still said "Google label", "Google has
 /// revoked this connection" or "a different Google account", and an admin who
 /// pasted an app-specific password would have been told to reconnect an account
@@ -147,7 +147,7 @@ pub fn words(provider: &str) -> Words {
     }
 }
 
-/// One contact group or label, for the opt-in selection (PSA-70 E).
+/// One contact group or label, for the opt-in selection.
 ///
 /// `member_count` is what the preview counts against, so a person choosing
 /// "Clients" knows they are importing 40 records and not 2,000.
@@ -213,8 +213,8 @@ impl From<String> for SourceEmail {
 /// A contact's photo, as a source can describe one.
 ///
 /// Neither variant carries bytes Mokosh keeps, and neither is ever fetched:
-/// photos are dropped (PSA-70 F), and a URI a `.vcf` names can point anywhere,
-/// so dereferencing it server-side is an SSRF vector (PMS-805). The variant is
+/// photos are dropped, and a URI a `.vcf` names can point anywhere,
+/// so dereferencing it server-side is an SSRF vector. The variant is
 /// kept so the preview can say a photo was left behind, and why.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SourcePhoto {
@@ -231,7 +231,7 @@ pub enum SourcePhoto {
 /// One contact as the source holds it, before any Mokosh policy is applied.
 ///
 /// Deliberately close to the wire and deliberately lossless about what arrived:
-/// the single-valued collapse (PSA-70 F, primary email wins) happens in the
+/// the single-valued collapse (primary email wins) happens in the
 /// mapping layer, so the record here still carries what was dropped and a
 /// future `contact_emails` table would need no change to this type.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -240,7 +240,7 @@ pub struct SourceContact {
     /// e.g. `people/c12345`, stored verbatim and never parsed for meaning.
     pub external_id: String,
     /// The provider's version. An unchanged etag is the cheapest possible
-    /// "nothing to do", which is half of idempotency (PSA-70 I).
+    /// "nothing to do", which is half of idempotency.
     pub etag: Option<String>,
     /// The source's own display name. Kept because a single-name record
     /// ("Prince", "Björk") has no family name to split into, and guessing one
@@ -254,13 +254,13 @@ pub struct SourceContact {
     pub phones: Vec<SourcePhone>,
     /// The source's organisation name. FREE TEXT, and never a company id:
     /// turning it into a `companies` row is a suggestion for a human to
-    /// confirm (PSA-70 G), because auto-creating from arbitrary strings fills
+    /// confirm, because auto-creating from arbitrary strings fills
     /// a CRM with garbage somebody then has to clean up by hand.
     pub organization: Option<String>,
     pub title: Option<String>,
     pub department: Option<String>,
     /// The groups this contact belongs to, as provider group ids. The opt-in
-    /// selection (PSA-70 E) is checked against these.
+    /// selection is checked against these.
     pub group_ids: Vec<String>,
     /// Free text about the person (vCard `NOTE`). Untrusted like every
     /// other field: the mapping passes it through the same invisible-character
@@ -275,7 +275,7 @@ pub struct SourceContact {
     /// mask) leaves it empty and lists them statically instead.
     pub dropped_properties: Vec<String>,
     /// The source says this record is gone. Surfaced, never acted on as a
-    /// delete (PSA-70 I).
+    /// delete.
     pub deleted: bool,
 }
 
@@ -289,12 +289,12 @@ pub struct SourceChanges {
     /// The provider refused the cursor we sent and this is a full snapshot
     /// rather than a delta. Google answers `410 EXPIRED_SYNC_TOKEN`; the
     /// caller must treat the result as the whole truth rather than as changes
-    /// (PSA-70 I), which is why it is a flag on the result and not an error.
+    ///, which is why it is a flag on the result and not an error.
     pub was_full_resync: bool,
 }
 
 /// Why a read of the source failed, by the outcome it means for the
-/// connection (PSA-70 J).
+/// connection.
 ///
 /// Typed rather than an `AppError` because the three cases are three
 /// different `sync_status` values and a caller must not have to read a
@@ -364,7 +364,7 @@ pub trait ContactSyncProvider: Send + Sync {
 
     /// Whether a full read is the WHOLE source, so a linked record absent from
     /// it was deleted there. True for an address book. False for an uploaded
-    /// file (PMS-1290), which holds whatever someone exported: a contact
+    /// file, which holds whatever someone exported: a contact
     /// missing from today's file is not a contact deleted anywhere, and
     /// reading it as one would flag every contact the last file imported.
     // SPEC-15.673
@@ -381,12 +381,12 @@ mod tests {
     /// in two files that no compiler relates. A provider added to the column
     /// and not here is a connection row nothing can read; added here and not
     /// to the column, it is a row that cannot be written. Both have shipped in
-    /// this codebase before (PMS-966), so the guard reads the migration.
+    /// this codebase before, so the guard reads the migration.
     #[test]
     fn the_supported_list_matches_the_migration_check() {
         // The latest statement of the CHECK: migration 220 created it, 238
-        // widened it for `vcard`, 254 for `icloud` (PMS-1341), and 276 for
-        // `microsoft` (MAPPS-1101). This constant moves with the newest one,
+        // widened it for `vcard`, 254 for `icloud`, and 276 for
+        // `microsoft`. This constant moves with the newest one,
         // which is the whole point of the guard reading a file rather than a
         // list somebody keeps.
         const MIGRATION: &str = include_str!("../../../migrations/276_microsoft_contact_sync.sql");
@@ -413,8 +413,8 @@ mod tests {
     /// Nothing outside the list is servable, so a stored row naming one cannot
     /// be silently skipped.
     ///
-    /// `icloud` left this list under PMS-1341, `microsoft` left under
-    /// MAPPS-1101: each was an example of a provider the build did not yet
+    /// `icloud` left this list under an earlier change, `microsoft` left under
+    /// each was an example of a provider the build did not yet
     /// serve, and each now does.
     #[test]
     fn an_unknown_provider_is_not_supported() {

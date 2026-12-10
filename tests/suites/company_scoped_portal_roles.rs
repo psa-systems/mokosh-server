@@ -1,4 +1,4 @@
-//! PMS-929 (mokosh-contact-login prompt 012): Company-scoped portal
+//! (mokosh-contact-login prompt 012): Company-scoped portal
 //! role CRUD + assignment scope-check tests.
 //!
 //! Covers the two shapes migration 148 unlocks:

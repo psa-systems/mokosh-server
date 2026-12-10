@@ -1,4 +1,4 @@
-//! PMS-1233 regression: the tenant logo route must raise
+//! the tenant logo route must raise
 //! `axum::extract::DefaultBodyLimit` to match its own configured cap, or
 //! axum's undocumented 2 MiB framework default pre-empts every upload above
 //! that size with a generic 400 before `oversized_upload_error` ever runs.

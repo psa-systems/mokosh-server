@@ -6,7 +6,7 @@
 # `just test-integration`, which runs the unsharded profile (sharding is a CI
 # scheduling concern).
 #
-# DEV-612: pull_request only. The `push: main` run landed after the merge, so it
+# pull_request only. The `push: main` run landed after the merge, so it
 # gated nothing, and re-ran a 440s suite against a tree the pull-request run had
 # usually already tested.
 #
@@ -46,7 +46,7 @@
 # `cache-warm.yml` archives the same `cargo nextest archive` on push
 # to main so the shared build cache is populated for a later pull-request run
 # to restore. The warm job archives and discards; it does not run tests, so
-# the "same tree twice" trap DEV-612's deleted `check-single-build.nu` existed
+# the "same tree twice" trap an earlier change's deleted `check-single-build.nu` existed
 # to catch does not fire for the warm run.
 #
 # `build` compiles the nextest archive ONCE under the full

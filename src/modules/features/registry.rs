@@ -161,18 +161,6 @@ impl Feature {
         }
     }
 
-    /// The owning issue, for code, logs and the admin page's provenance. Never
-    /// customer-facing copy.
-    pub const fn issue(self) -> &'static str {
-        match self {
-            Feature::IntegrationsOverview => "MAPPS-971",
-            Feature::AssetsSearchV2 => "PMS-1486",
-            Feature::AssetsCatalog => "PMS-1492",
-            Feature::DelegatedInvoiceIssuer => "MAPPS-1099",
-            Feature::DelegatedBills => "MAPPS-1155",
-        }
-    }
-
     /// The variant a stored key names, or `None` for a key no variant matches.
     pub fn from_key(key: &str) -> Option<Self> {
         Self::ALL.iter().copied().find(|f| f.key() == key)

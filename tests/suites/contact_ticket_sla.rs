@@ -1,4 +1,4 @@
-//! PMS-1087: `GET /tickets/{id}/sla` on the contact plane. A contact
+//! `GET /tickets/{id}/sla` on the contact plane. A contact
 //! holding `tickets:read` sees the SLA targets and state of its own
 //! Company's ticket; a foreign ticket is a 404 like an unknown id; the
 //! state is `compute_sla_status` over the same clock the list badge

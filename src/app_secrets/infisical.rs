@@ -6,7 +6,7 @@
 //! `/mokosh/integrations`, this one under `/app`), so a deployment on
 //! Infisical addresses tenant-scoped and application-scope secrets in the
 //! same project without collision. The folder is CREATED by an operator
-//! ahead of writes landing (PMS-1012); reads treat "the folder does not
+//! ahead of writes landing; reads treat "the folder does not
 //! exist yet" the same as "no value at this key", which is the Infisical
 //! client's 404 = None contract.
 //!
@@ -128,7 +128,7 @@ impl AppSecretProvider for InfisicalProvider {
             .contains_key(secret.name())
     }
 
-    /// PMS-1012: write the value into Infisical's application folder and
+    /// write the value into Infisical's application folder and
     /// update the cache in one call, so a read that follows the write sees
     /// it. The cache is only touched on a successful upstream write.
     // SPEC-3.1010: write-through to /app; cache updated only after the upstream write succeeded.
@@ -163,7 +163,7 @@ impl AppSecretProvider for InfisicalProvider {
         Ok(())
     }
 
-    /// PMS-1012: remove the secret from Infisical's application folder and
+    /// remove the secret from Infisical's application folder and
     /// drop it from the cache. Absence is not an error, matching
     /// [`InfisicalClient::delete_secret`]'s contract.
     async fn delete(&self, secret: GovernedSecret) -> AppResult<()> {

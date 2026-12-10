@@ -1,12 +1,12 @@
 //! Network address classification and the shared outbound-URL SSRF guard.
 //!
-//! PMS-805 lifted [`is_non_public_ip`] out of `AuthService`, where it had been a
-//! private helper for the login-location check (PMS-657). The website probe
+//! An earlier change lifted [`is_non_public_ip`] out of `AuthService`, where it had been a
+//! private helper for the login-location check. The website probe
 //! needs the same predicate as its SSRF guard, and two copies of "which
 //! addresses are not on the public internet" would drift the first time one of
 //! them learned about a new reserved range.
 //!
-//! PMS-809 promoted the probe's whole resolve-then-screen gate here as
+//! An earlier change promoted the probe's whole resolve-then-screen gate here as
 //! [`guard_outbound_url`], because the probe was not the only place the server
 //! fetches a URL it did not hardcode: the ticket-automation `webhook` action
 //! and the Tactical RMM provider both connect to tenant-supplied URLs. The
@@ -139,7 +139,7 @@ pub struct PrivateTargetAllowlist {
 
 impl PrivateTargetAllowlist {
     /// Parse a comma-separated list. An empty list allows nothing, which is the
-    /// fail-closed default: the guard behaves exactly as PMS-805 wrote it.
+    /// fail-closed default: the guard behaves exactly as an earlier change wrote it.
     // SPEC-4.11: address/CIDR entries exempt networks, others exempt a hostname; blank input exempts nothing.
     pub fn parse(raw: &str) -> Self {
         let mut hosts = Vec::new();
@@ -189,7 +189,7 @@ static PRIVATE_TARGETS: OnceLock<PrivateTargetAllowlist> = OnceLock::new();
 /// no exemption at all, so a deployment that never configures it gets the
 /// strict guard.
 ///
-/// PMS-982: the value comes from the configuration provider, which reports a
+/// the value comes from the configuration provider, which reports a
 /// variable that is set but unreadable itself. The `OnceLock` stays, so when
 /// the allowlist is parsed is unchanged.
 // SPEC-4.1043: read once per process via config; counts logged at info; WEB_PORTS is 80, 443.
@@ -217,7 +217,7 @@ pub fn private_target_allowlist() -> &'static PrivateTargetAllowlist {
 /// resolved address refuses the URL: a name resolving to both a public and a
 /// private address is exactly the shape an SSRF attempt takes.
 ///
-/// The residual is the same one PMS-805 stated: a DNS rebinding attack that
+/// The residual is the same one an earlier change stated: a DNS rebinding attack that
 /// changes the answer between this check and the connect is not covered without
 /// an IP-pinned connector.
 // SPEC-4.9, SPEC-4.10: scheme/host/port screened before DNS; resolved
@@ -296,8 +296,8 @@ pub fn loggable_url_authority(raw: &str) -> String {
 mod tests {
     use super::*;
 
-    /// PMS-805 lifted the predicate here precisely so a second copy could not
-    /// drift from the first, and PMS-809 lifted the whole resolve-and-screen
+    /// An earlier change lifted the predicate here precisely so a second copy could not
+    /// drift from the first, and an earlier change lifted the whole resolve-and-screen
     /// gate for the same reason. A prose note would not have held, so the
     /// "exactly one definition" half of that is enforced here: re-adding a
     /// private copy of either to any module fails this test.

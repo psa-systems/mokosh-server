@@ -1,7 +1,7 @@
 //! Quotes module: the sales document that precedes a Project.
 //!
-//! PMS-672 (phase 2 of the PMS-670 Quotes epic) wires the HTTP + service
-//! layer on top of the schema PMS-671 landed in
+//! (phase 2 of the earlier change Quotes epic) wires the HTTP + service
+//! layer on top of the schema an earlier change landed in
 //! `092_quotes_entity.sql`. Before this module the only code touching
 //! `quotes` was `modules::approvals`, which existence-checks the parent
 //! row so `/quotes/{id}/approvals` can hang off it; the entity had no

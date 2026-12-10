@@ -1,6 +1,6 @@
-//! Safe custom report builder (PMS-180).
+//! Safe custom report builder.
 //!
-//! PMS-93 rejected an ad-hoc SQL query builder for v1 (injection /
+//! An earlier change rejected an ad-hoc SQL query builder for v1 (injection /
 //! performance risk). This is the safe alternative: the user never writes
 //! SQL or raw column names. They compose a report from a server-side
 //! **catalog** of sources, each exposing a whitelisted set of dimensions
@@ -149,7 +149,7 @@ const TIME: Source = Source {
             label: "Billable",
             sql: "CASE WHEN te.is_billable THEN 'Billable' ELSE 'Non-billable' END",
         },
-        // PMS-395: realization is reported per project and per contract, the
+        // realization is reported per project and per contract, the
         // two client/contract linkage columns on time_entries.
         Dim {
             key: "project",
@@ -178,7 +178,7 @@ const TIME: Source = Source {
             label: "Hours",
             sql: "ROUND(COALESCE(SUM(te.duration_minutes), 0)::numeric / 60, 2)",
         },
-        // PMS-395: worked (actual) vs billed minutes, and the realization
+        // worked (actual) vs billed minutes, and the realization
         // ratio (billed / worked) so reports can show over/under-billing per
         // project and contract. Both sums fall back to duration_minutes for
         // legacy rows that predate the worked/billable backfill.
@@ -440,7 +440,7 @@ pub async fn run(
     selects.extend(dims.iter().map(|d| format!("({})::text", d.sql)));
     selects.extend(measures.iter().map(|m| format!("({})::text", m.sql)));
 
-    // PMS-1491: the "assignee" dimension on the "tickets" source masks an
+    // the "assignee" dimension on the "tickets" source masks an
     // unresolved name behind the 'Unassigned' SQL placeholder (see TICKETS
     // above), which is indistinguishable from a ticket that legitimately has
     // no assignee unless the raw id is read too. When that dimension is

@@ -1,4 +1,4 @@
--- PMS-183: add a 'draft' (unsubmitted) approval state for time entries so a
+-- add a 'draft' (unsubmitted) approval state for time entries so a
 -- submitted timesheet can be withdrawn back to draft, and a freshly logged
 -- entry starts unsubmitted instead of immediately awaiting approval.
 --

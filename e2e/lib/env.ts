@@ -31,8 +31,8 @@ function optional(name: string): string | undefined {
 }
 
 // Derive the API host from the SPA host by prepending `api.`. The canonical
-// staging deploy serves the SPA at `msp.a8n.systems` and the API at
-// `api.msp.a8n.systems` (prod: `msp.psa.systems` -> `api.msp.psa.systems`).
+// staging deploy serves the SPA at `app.example.com` and the API at
+// `api.app.example.com` (prod: `app.example.net` -> `api.app.example.net`).
 // Returns null when the SPA host is already prefixed or the URL cannot be
 // parsed.
 function deriveApiBase(spaUrl: string): string | null {
@@ -46,8 +46,8 @@ function deriveApiBase(spaUrl: string): string | null {
 }
 
 // Required: no domain is ever hardcoded as a fallback. The SPA host differs
-// per environment (staging `https://msp.a8n.systems`, prod
-// `https://msp.psa.systems`), so the operator must inject it explicitly.
+// per environment (staging `https://app.example.com`, prod
+// `https://app.example.net`), so the operator must inject it explicitly.
 // SPEC-10.197: E2E_BASE_URL is required with no hardcoded fallback; apiBaseURL
 // resolves E2E_API_BASE_URL, else api.<host>, else the base URL itself.
 const spaBaseURL = required('E2E_BASE_URL');
@@ -66,7 +66,7 @@ export const env = {
   baseURL: spaBaseURL,
   // Where the mokosh PSA JSON API lives. The api project and teardown hit
   // this host for `/api/v1/*`. Defaults to prepending `api.` to
-  // E2E_BASE_URL (so `msp.a8n.systems` -> `api.msp.a8n.systems`); override
+  // E2E_BASE_URL (so `app.example.com` -> `api.app.example.com`); override
   // with E2E_API_BASE_URL when the deployment uses a different naming
   // scheme. OIDC traffic (`/oauth2/*`, `/.well-known/*`) goes to
   // `opBaseURL` below, which can be a different host on bunyip-as-OP deploys.
@@ -115,7 +115,7 @@ export const env = {
 const REQUIRED: Array<{ name: string; purpose: string }> = [
   {
     name: 'E2E_BASE_URL',
-    purpose: 'SPA host the suite navigates to (e.g. https://msp.a8n.systems); no default',
+    purpose: 'SPA host the suite navigates to (e.g. https://app.example.com); no default',
   },
   { name: 'E2E_EMAIL', purpose: 'login email of the dedicated E2E account' },
   { name: 'E2E_PASSWORD', purpose: 'password for E2E_EMAIL' },

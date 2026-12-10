@@ -1,9 +1,9 @@
--- PMS-937: contact-initiated approval requests need a way to
+-- contact-initiated approval requests need a way to
 -- attribute the requester back to the portal contact who filed them.
 --
 -- Migration 066 shipped `requested_by_id UUID NOT NULL REFERENCES
 -- users(id)` on the assumption that every approval came from an
--- agent user on the ticket. PMS-937 opens `POST
+-- agent user on the ticket. An earlier change opens `POST
 -- /api/v1/tickets/{id}/approvals/request` to portal contacts so a
 -- customer can ask the MSP for formal sign-off directly, and the
 -- requester is now a `contacts` row rather than a `users` row.

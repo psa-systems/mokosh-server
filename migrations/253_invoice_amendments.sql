@@ -1,7 +1,7 @@
--- PMS-1334: an amendment is a second invoice that replaces a sent one.
+-- an amendment is a second invoice that replaces a sent one.
 --
 -- A sent invoice is not edited: the customer holds the document, which is why
--- `InvoiceStatus::is_frozen` refuses writes and why PMS-953 made a credit note
+-- `InvoiceStatus::is_frozen` refuses writes and why an earlier change made a credit note
 -- the correction. That leaves no answer for "the invoice is wrong and nothing
 -- has been paid", where a credit note plus a fresh invoice means the customer
 -- receives three documents for one mistake.
@@ -14,13 +14,13 @@
 --
 -- One column, on the amendment, naming what it replaces. The reverse direction
 -- (Stripe's `latest_revision`) is deliberately NOT stored: it is derivable from
--- this column, and PMS-953's rule is that a derived fact gets one home, since
+-- this column, and an earlier change's rule is that a derived fact gets one home, since
 -- the second one is the only one that can be silently wrong.
 ALTER TABLE invoices
     ADD COLUMN amends_invoice_id UUID REFERENCES invoices(id) ON DELETE SET NULL;
 
 COMMENT ON COLUMN invoices.amends_invoice_id IS
-    'PMS-1334: the sent invoice this one replaces. NULL on an ordinary invoice.';
+    'the sent invoice this one replaces. NULL on an ordinary invoice.';
 
 -- The lookups are "does this invoice already have a draft amendment" (refusing
 -- a second one, Stripe's constraint) and "what replaced this invoice", both of

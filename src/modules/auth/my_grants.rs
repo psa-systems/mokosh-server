@@ -1,4 +1,4 @@
-//! PMS-1210: the grantee-side "Leave account" endpoint.
+//! the grantee-side "Leave account" endpoint.
 //!
 //! Cloudflare's account-membership model lets a member leave an account they
 //! were granted access to from their own dashboard, distinct from an
@@ -11,7 +11,7 @@
 //! it from the `TenantSwitcher`. In SaaS mode the mirror on Bunyip picks up
 //! the revoke through the existing webhook shape; the outbound "grantee-left"
 //! call to bunyip-api is deferred to a companion BUNYIP ticket (see the
-//! PMS-1210 description), because the mokosh-server side is
+//! description), because the mokosh-server side is
 //! standalone-complete without it and the SaaS half needs a receiver on the
 //! other end.
 //!
@@ -78,7 +78,7 @@ async fn leave_grant(
     // `bunyip_user_id`; any one placement answers for the sub. Read on the
     // migrator pool because `users` is RLS-covered and this handler holds no
     // tenant GUC (the endpoint is identity-plane, not tenant-scoped).
-    // PMS-1658 finding: `users.bunyip_user_id` is nullable, so a
+    // `users.bunyip_user_id` is nullable, so a
     // `query_scalar::<Option<Uuid>>` + `fetch_optional` decoded a
     // NULL column as a decode error (500) rather than reaching the
     // "no Bunyip id -> 404" branch the doc below describes. Read
@@ -86,7 +86,7 @@ async fn leave_grant(
     // and flatten: `None` = row missing or column NULL, both of
     // which collapse to the "no grant to leave" 404 below.
     let bunyip_user_id: Option<Uuid> = sqlx::query_scalar::<_, Option<Uuid>>(
-        // SAFETY (PMS-285): identity-plane read of the caller's own row. No
+        // SAFETY: identity-plane read of the caller's own row. No
         // tenant GUC because the endpoint is cross-tenant by design: the
         // caller might be revoking a row on a tenant they are not currently
         // scoped to.

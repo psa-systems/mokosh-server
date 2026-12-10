@@ -1,4 +1,4 @@
-//! PMS-1213 (PSA-70 phase 3): the Google People API implementation of
+//! the Google People API implementation of
 //! [`ContactSyncProvider`].
 //!
 //! Two endpoints and nothing else, both reads:
@@ -20,11 +20,11 @@
 //!
 //! * An expired sync token (reason `EXPIRED_SYNC_TOKEN`, answered as `410` or
 //!   as `400 FAILED_PRECONDITION`) is not an error: the client reads
-//!   everything again and says so in `was_full_resync` (PSA-70 I).
+//!   everything again and says so in `was_full_resync`.
 //! * `429`, `503` and a `403` whose reason is a rate limit are retried with
 //!   exponential backoff and full jitter, honouring `Retry-After`; still
 //!   refused after [`RetryPolicy::max_attempts`], it is
-//!   [`SourceError::Throttled`], never a failure (PSA-70 I).
+//!   [`SourceError::Throttled`], never a failure.
 //! * `401`, and a `403` that is not a rate limit, is
 //!   [`SourceError::Unauthorized`]: the grant or its scope is gone and a human
 //!   has to reconnect.
@@ -46,7 +46,7 @@ use super::provider::{
 };
 
 /// The People API origin. Fixed rather than configured, and not screened by
-/// `utils::net::guard_outbound_url`: no tenant can edit it (PMS-805's
+/// `utils::net::guard_outbound_url`: no tenant can edit it (an earlier change's
 /// exemption for the Stripe API base). A test hands the client a local stub
 /// through [`GoogleContactsProvider::with_base_url`].
 pub const PEOPLE_API_BASE: &str = "https://people.googleapis.com";
@@ -111,7 +111,7 @@ impl RetryPolicy {
 /// A tenant's Google Contacts, read with one access token.
 ///
 /// Built per sync: the access token lasts an hour and is never stored
-/// (PMS-1212), so the provider does not outlive the run that refreshed it.
+///, so the provider does not outlive the run that refreshed it.
 pub struct GoogleContactsProvider {
     http: reqwest::Client,
     base_url: String,
@@ -191,7 +191,7 @@ impl GoogleContactsProvider {
 
             // Only the reason tokens are read out of the body, never kept.
             //
-            // PMS-1663 F: an unreadable error body used to collapse to
+            // an unreadable error body used to collapse to
             // "" via `unwrap_or_default`, so a 400/403 whose body refused
             // to decode was classified without the reason tokens and
             // nothing said so. Log the body-read failure (without the
@@ -688,7 +688,7 @@ mod tests {
         assert_eq!(contact.display_name.as_deref(), Some("Ada Lovelace"));
         let addresses: Vec<&str> = contact.emails.iter().map(|e| e.address.as_str()).collect();
         assert_eq!(addresses, vec!["ada@work.example", "ada@home.example"]);
-        // PMS-1288: a user's own label rides along, lowercased like a phone's.
+        // a user's own label rides along, lowercased like a phone's.
         assert_eq!(contact.emails[0].label.as_deref(), Some("billing desk"));
         assert_eq!(contact.emails[1].label.as_deref(), Some("home"));
         assert_eq!(contact.phones[0].canonical.as_deref(), Some("+14155551234"));
@@ -861,11 +861,11 @@ mod tests {
 
     /// The request mask covers what the mapping reads, and nothing the mapping
     /// drops.
-    /// PMS-1356: one way, enforced in source rather than promised in a doc.
+    /// one way, enforced in source rather than promised in a doc.
     ///
     /// `oauth::tests::the_scopes_are_read_only` pins the PERMISSION and this pins
     /// the BEHAVIOUR, which are two different things: two-way is a planned option
-    /// (PMS-1356 sequenced it after one-way, and PMS-1340's ladder is the kind of
+    /// (an earlier change sequenced it after one-way, and an earlier change's ladder is the kind of
     /// change that widens a scope set for an unrelated reason), and the way it
     /// arrives by accident is one mutating call added here while somebody is
     /// looking at something else. So this module's own text is read back: every

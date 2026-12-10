@@ -1,9 +1,9 @@
-//! PMS-1430: the host's Google client, served from Infisical, with no copy in
+//! the host's Google client, served from Infisical, with no copy in
 //! the database.
 //!
 //! Runs when `INFISICAL_ADDRESS` is set and skips, saying so, when it is not.
 //! That is the `tests/s3_storage.rs` shape and it is in the `unsupported`
-//! nextest profile for the same reason (PMS-1394): standing Infisical up costs
+//! nextest profile for the same reason: standing Infisical up costs
 //! the pull-request job a second service and its own Postgres, for a provider
 //! the code is deliberately agnostic about. `just dev-infisical` plus
 //! `just infisical-bootstrap` is what fills those variables locally.
@@ -13,7 +13,7 @@
 //! The reader is not. `OauthClient::from_app_secrets` takes an `AppSecrets` and
 //! asks it for two governed secrets; which provider answers is `SECRET_BACKEND`'s
 //! business, and the four shapes of the pair are pinned as pure functions in
-//! `contact_sync::oauth::pms1430_host_client`. What needs a real Infisical is the
+//! `contact_sync::oauth::tkt1430_host_client`. What needs a real Infisical is the
 //! deployment claim: that the hosted shape actually works end to end, that the
 //! value comes out of the `/app` folder, and that nothing on the way put a copy
 //! in Postgres.
@@ -33,7 +33,7 @@ const SECRET: GovernedSecret = GovernedSecret::GoogleContactsClientSecret;
 /// A value this suite can recognise again, so a leftover from another run or
 /// another developer's project cannot make the assertions pass.
 fn marker() -> String {
-    format!("pms1430-{}", uuid::Uuid::new_v4().simple())
+    format!("tkt1430-{}", uuid::Uuid::new_v4().simple())
 }
 
 /// The provider under test, or `None` with a skip line when Infisical is not
@@ -59,7 +59,7 @@ async fn provider() -> Option<mokosh_server::app_secrets::InfisicalProvider> {
 /// and Postgres holds neither half.
 ///
 /// The database check is deliberately broad: every text-ish column of the two
-/// tables that ever held this credential under PMS-1264 and PMS-1340, plus the
+/// tables that ever held this credential under an earlier change, plus the
 /// application-tier `app_secrets` table, because the claim being made is "not in
 /// the database" rather than "not in the row I happen to remember".
 #[mokosh_test]

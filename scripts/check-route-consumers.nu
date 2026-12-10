@@ -1,14 +1,14 @@
 #!/usr/bin/env nu
 
-# PMS-1263: a mounted route needs a caller or a dated reason it has none.
+# a mounted route needs a caller or a dated reason it has none.
 #
 # For every `.route("<path>", ...)` literal under any src/modules/*/*.rs file
-# (PMS-1498: not just the literal filename `routes.rs` - a module's router can
+# (not just the literal filename `routes.rs` - a module's router can
 # live in a differently named file, e.g. auth/grant_invitations_routes.rs)
 # this looks for the path in the SPA source (`mokosh-apps/src/`, a sibling
 # checkout, or $MOKOSH_APPS_DIR). A route the SPA never names fails unless its
-# file carries a "parity record" comment (the PMS-840 convention) that
-# includes an ISO date AND names the route's path literal (MAPPS-1083: the
+# file carries a "parity record" comment (the convention) that
+# includes an ISO date AND names the route's path literal (the
 # dated-parity-record precondition alone no longer covers routes the record
 # did not name). The match is deliberately loose: the first static segment of
 # the path plus every later static segment must each appear in the client
@@ -54,7 +54,7 @@ def routes_in [text: string] {
     $text | parse --regex '\.route\(\s*"(?P<path>[^"]*)"' | get path
 }
 
-# MAPPS-1083: a parity record exempts ONLY the route paths its comment
+# a parity record exempts ONLY the route paths its comment
 # names, not every route the file mounts. A route is "recorded" iff a
 # `//`-prefixed line in the same file names its path literal verbatim. The
 # dated-parity-record precondition (`has_record`) still applies, so a file
@@ -71,7 +71,7 @@ def recorded_in [text: string, path: string] {
 def consumed [path: string, client: string] {
     let segs = (static_segments $path)
     if ($segs | is-empty) { return true }
-    # MAPPS-986: match each static segment on an identifier boundary rather
+    # match each static segment on an identifier boundary rather
     # than as a plain substring, so a route segment that happens to be a
     # substring of an unrelated client struct field (`capabilities` inside
     # `supported_capabilities`) cannot pass silently. The first segment
@@ -91,9 +91,9 @@ def consumed [path: string, client: string] {
 
 def unconsumed_in [files: list<string>, client: string] {
     $files | each {|f|
-        # PMS-1498: strip `#[cfg(test)]` tail so an in-test fixture route is
+        # strip `#[cfg(test)]` tail so an in-test fixture route is
         # not mistaken for a mounted one.
-        # MAPPS-1083: scope the exemption. A route is unconsumed iff the
+        # scope the exemption. A route is unconsumed iff the
         # client never names it AND its path literal is not called out in a
         # `//` line of this file; a dated parity record alone no longer
         # covers routes the record did not name.
@@ -114,12 +114,12 @@ def self_test [] {
     mkdir $"($d)/a" $"($d)/b" $"($d)/c" $"($d)/d" $"($d)/e"
     'Router::new().route("/things/{id}/frob", get(x)).route("/used", get(y))' | save $"($d)/a/routes.rs"
     "// parity record 2026-09-18: /nope is unbuilt\nRouter::new().route(\"/nope\", get(x))" | save $"($d)/b/routes.rs"
-    # MAPPS-986: a route whose later static segment is a substring of an
+    # a route whose later static segment is a substring of an
     # unrelated client identifier (`capabilities` inside
     # `supported_capabilities`) must still be reported as unconsumed. The
     # old `str contains` match passed this silently.
     'Router::new().route("/integrations/capabilities", get(x))' | save $"($d)/c/routes.rs"
-    # PMS-1498: a route-mounting file named anything other than `routes.rs`
+    # a route-mounting file named anything other than `routes.rs`
     # (e.g. `grant_invitations_routes.rs`) must still be scanned, and a
     # `.route(...)` inside its trailing `#[cfg(test)]` module must not be,
     # so an in-test fixture route can't be mistaken for a mounted one.
@@ -129,7 +129,7 @@ def self_test [] {
         '    fn t() { Router::new().route("/not-a-real-route", get(x)); }' +
         "\n}\n"
     ) | save $"($d)/d/grant_invitations_routes.rs"
-    # MAPPS-1083: a file with a parity record naming one route must still
+    # a file with a parity record naming one route must still
     # fail an unrelated route in the same file that the record does not
     # name. The old file-wide exemption passed this silently.
     (

@@ -17,7 +17,7 @@
 //!   and digits); anything else stays digits-only. A national number without a
 //!   country code is never guessed into one. Fewer than seven digits has no
 //!   key, because a short number (an extension, a PBX code) matches far too
-//!   much. Phone matches only ever QUEUE for review (PSA-70 D), so a number
+//!   much. Phone matches only ever QUEUE for review, so a number
 //!   compared digits-only costs a question, never a merge.
 //! * **Name**: Unicode lowercase, internal whitespace collapsed, trimmed.
 //!   Script is preserved - `Иван Петров` is a valid key - and a name is never

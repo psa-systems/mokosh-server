@@ -1,4 +1,4 @@
-//! Quote DTOs (PMS-672).
+//! Quote DTOs.
 
 // These model enums expose `from_str(&str) -> Option<Self>` as a deliberate
 // infallible-style parser API; they intentionally do not implement
@@ -12,7 +12,7 @@ use uuid::Uuid;
 use validator::Validate;
 
 /// Quote status; mirrors the CHECK constraint on `quotes.status`
-/// (PMS-671).
+///.
 ///
 /// The lifecycle splits internal sign-off from client sign-off:
 ///
@@ -31,7 +31,7 @@ use validator::Validate;
 /// Two things write the internal three. A staff user sets them through
 /// `PUT /quotes/{id}`, which is what [`Self::is_staff_settable`] permits and
 /// what "Submit for Approval" and "Mark approved" call; and a decision on a
-/// staff-addressed approval moves them too (PMS-1624,
+/// staff-addressed approval moves them too (an earlier change,
 /// [`super::approval_sync`]). The manual `approved` is refused while a
 /// decision is outstanding, so there is one authority at a time.
 ///
@@ -42,10 +42,10 @@ use validator::Validate;
 /// This paragraph has been wrong in both directions. It used to claim the
 /// internal three were "driven by the existing polymorphic approvals
 /// surface" while nothing in `src/modules/approvals/` wrote them, and
-/// somebody reading that and finding no writer filed PMS-1573 saying
-/// `approved` was unreachable. PMS-1573 corrected it to say the approvals
+/// somebody reading that and finding no writer filed an earlier change saying
+/// `approved` was unreachable. An earlier change corrected it to say the approvals
 /// surface was deliberately not the writer and that wiring it would be a
-/// product decision; PMS-1624 is that decision, taken. The other three
+/// product decision; an earlier change is that decision, taken. The other three
 /// approval targets are still gated by nothing, which remains that
 /// surface's stated position (see the header of
 /// `src/modules/approvals/routes.rs`).
@@ -107,8 +107,8 @@ impl QuoteStatus {
     /// invoice once the customer can quote the totals back at you.
     ///
     /// Moving a quote out of one of these states is deliberately not an
-    /// edit: `sent` is written by the PMS-673 send route, the client
-    /// decision by the portal, and `converted` by the PMS-674 conversion.
+    /// edit: `sent` is written by the send route, the client
+    /// decision by the portal, and `converted` by the conversion.
     pub fn is_frozen(&self) -> bool {
         matches!(
             self,
@@ -137,7 +137,7 @@ impl QuoteStatus {
     }
 
     // SPEC-13.1356, SPEC-13.1354
-    /// Statuses a client contact may see through the portal (PMS-673).
+    /// Statuses a client contact may see through the portal.
     ///
     /// Everything before `sent` is internal working state: a `draft` or
     /// `submitted` quote is not finished, and `approved` only means staff
@@ -156,9 +156,9 @@ impl QuoteStatus {
     /// Statuses a staff user may set directly through `PUT /quotes/{id}`.
     ///
     /// Excludes every status that belongs to another actor or route:
-    /// `sent` (the PMS-673 send route), `accepted` / `declined` (the
+    /// `sent` (the send route), `accepted` / `declined` (the
     /// client, through the portal), `expired` (derived from
-    /// `valid_until`), and `converted` (the PMS-674 conversion). Without
+    /// `valid_until`), and `converted` (the conversion). Without
     /// this a staff user could forge a client's acceptance with a plain
     /// header update.
     pub fn is_staff_settable(&self) -> bool {
@@ -171,7 +171,7 @@ impl QuoteStatus {
 
 // SPEC-13.1374
 /// Quote line type; mirrors the CHECK constraint on
-/// `quote_lines.line_type` (PMS-671).
+/// `quote_lines.line_type`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum QuoteLineType {
@@ -217,7 +217,7 @@ pub struct QuoteLineResponse {
     pub unit_price: Decimal,
     pub total: Decimal,
     pub sort_order: i32,
-    /// PMS-1038: counts toward the taxable subtotal. Stored per line.
+    /// counts toward the taxable subtotal. Stored per line.
     pub is_taxable: bool,
 }
 
@@ -240,7 +240,7 @@ pub struct QuoteResponse {
     pub valid_until: Option<NaiveDate>,
     pub subtotal: Decimal,
     pub tax_amount: Decimal,
-    /// PMS-1038: the rate `tax_amount` is derived from, frozen on the quote.
+    /// the rate `tax_amount` is derived from, frozen on the quote.
     /// `None` means the amount was given and `recompute_totals` leaves it.
     pub tax_rate_id: Option<Uuid>,
     pub tax_rate: Option<Decimal>,
@@ -248,17 +248,17 @@ pub struct QuoteResponse {
     pub currency: Option<String>,
     pub requested_by_id: Option<Uuid>,
     pub sent_at: Option<DateTime<Utc>>,
-    /// Client sign-off, written by the PMS-673 portal routes.
+    /// Client sign-off, written by the portal routes.
     pub decided_at: Option<DateTime<Utc>>,
     pub decided_by_contact_id: Option<Uuid>,
     pub decision_notes: Option<String>,
-    /// Set by the PMS-674 conversion.
+    /// Set by the conversion.
     pub converted_project_id: Option<Uuid>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     /// `Some` on `GET /:id`, `None` on list rollups.
     pub lines: Option<Vec<QuoteLineResponse>>,
-    /// PMS-1462: delivery record. Matches the invoice shape.
+    /// delivery record. Matches the invoice shape.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub delivery_method: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -286,7 +286,7 @@ pub struct QuoteFilter {
 /// A line on create/update.
 ///
 /// `quantity` and `unit_price` are intentionally signed, matching
-/// `CreateInvoiceLineRequest` (PMS-306): a discount or adjustment line
+/// `CreateInvoiceLineRequest`: a discount or adjustment line
 /// carries a negative value, so a non-negative constraint would reject
 /// legitimate lines.
 #[derive(Debug, Clone, Serialize, Deserialize, Validate)]
@@ -298,7 +298,7 @@ pub struct QuoteLineRequest {
     pub unit_price: Decimal,
     #[serde(default)]
     pub sort_order: i32,
-    /// PMS-1038: default taxable.
+    /// default taxable.
     #[serde(default = "default_true")]
     pub is_taxable: bool,
 }
@@ -326,7 +326,7 @@ pub struct CreateQuoteRequest {
     /// client-supplied value would be ignored, so accepting one would only
     /// invite the caller to believe it mattered.
     pub tax_amount: Option<Decimal>,
-    /// PMS-1038: the rate to derive the tax from; absent, the tenant's
+    /// the rate to derive the tax from; absent, the tenant's
     /// default. Ignored when `tax_amount` is given.
     pub tax_rate_id: Option<Uuid>,
     #[serde(default)]
@@ -336,9 +336,9 @@ pub struct CreateQuoteRequest {
 
 // SPEC-13.1391: the former `PortalQuoteDecisionRequest` type was never
 // wired to a route; `QuoteDecisionBody` in `routes.rs` now carries the
-// same bound inline (PMS-1661).
+// same bound inline.
 
-/// Body of `POST /quotes/{id}/convert` (PMS-674).
+/// Body of `POST /quotes/{id}/convert`.
 ///
 /// Carries only the fields a quote cannot supply. Name, scope, client,
 /// and budget are mapped from the quote itself, so they are deliberately
@@ -383,7 +383,7 @@ fn validate_project_dates(req: &ConvertQuoteRequest) -> Result<(), validator::Va
 }
 
 /// The client's sign-off, as handed from the portal route to the service
-/// (PMS-673).
+///.
 ///
 /// Bundled rather than passed as loose parameters so the identity fields
 /// travel together: `company_id` is the scope check and `contact_id` is
@@ -417,12 +417,12 @@ pub struct UpdateQuoteRequest {
     #[validate(length(min = 3, max = 3))]
     pub currency: Option<String>,
     pub tax_amount: Option<Decimal>,
-    /// PMS-1038: naming a rate re-derives the tax on every line change from
+    /// naming a rate re-derives the tax on every line change from
     /// then on; giving `tax_amount` clears the rate and keeps the amount.
     pub tax_rate_id: Option<Uuid>,
     /// Only the internal-workflow statuses are settable here. The client
-    /// decision (`accepted` / `declined`) is written by the PMS-673 portal
-    /// routes, and `converted` by the PMS-674 conversion, so neither can
+    /// decision (`accepted` / `declined`) is written by the portal
+    /// routes, and `converted` by the conversion, so neither can
     /// be forged through this endpoint.
     pub status: Option<QuoteStatus>,
     #[validate(nested)]

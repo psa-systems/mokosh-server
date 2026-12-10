@@ -279,7 +279,7 @@ async fn contact_login_with_wrong_password_401s(pool: PgPool) {
 }
 
 /// mokosh-contact-login prompt 004: contact login against a suspended
-/// tenant 401s. Mirrors MAPPS-557 on the retired portal plane.
+/// tenant 401s. Mirrors an earlier change on the retired portal plane.
 #[mokosh_test]
 async fn contact_login_against_suspended_tenant_401s(pool: PgPool) {
     let (_contact_id, slug, token) = seed_portal_contact(&pool, "suspend@mcl.example").await;
@@ -316,7 +316,7 @@ async fn contact_login_against_suspended_tenant_401s(pool: PgPool) {
     );
 }
 
-// PMS-1343: the forgot-password enumeration-resistance case went with the
+// the forgot-password enumeration-resistance case went with the
 // endpoint. Nothing on the contact plane now takes an email and answers
 // whether it is known, so there is no oracle left to resist.
 
@@ -422,7 +422,7 @@ async fn contact_portal_host_returns_hint_for_known_and_404s_for_unknown(pool: P
 }
 
 // ============================================================================
-// MAPPS-647 / PMS-917 AC4: negative tests against every contact-plane auth
+// negative tests against every contact-plane auth
 // path so a contact with `portal_password_hash IS NULL` cannot mint a session
 // on any surface. The password-login NULL-hash branch, the DTO empty-password
 // refusal, `refresh` without a prior session, and `reset-password` returning
@@ -430,7 +430,7 @@ async fn contact_portal_host_returns_hint_for_known_and_404s_for_unknown(pool: P
 // is already covered by `tests/contact_magic_link_login.rs:913`.
 // ============================================================================
 
-/// PMS-917 AC4: a contact whose `portal_password_hash IS NULL` is refused
+/// a contact whose `portal_password_hash IS NULL` is refused
 /// with the same 401 shape as a wrong-password login. Pins the
 /// `ok_or(Unauthorized)` branch in `contact_portal::service::login`.
 #[mokosh_test]
@@ -453,16 +453,16 @@ async fn contact_login_with_no_credential_returns_401(pool: PgPool) {
     assert_eq!(
         resp.status(),
         reqwest::StatusCode::UNAUTHORIZED,
-        "PMS-917: NULL portal_password_hash must 401, indistinguishable from wrong-password"
+        "NULL portal_password_hash must 401, indistinguishable from wrong-password"
     );
 }
 
-/// PMS-917 AC4: an empty submitted password is refused by DTO validation
+/// an empty submitted password is refused by DTO validation
 /// before it reaches the hash-compare, so the "empty submitted password"
 /// branch cannot slip through even if a future service-layer refactor
 /// weakens the NULL-hash guard.
 ///
-/// PMS-1033: the status is 422, not the 400 this case pinned when it was
+/// the status is 422, not the 400 this case pinned when it was
 /// written. `AppError::Validation` maps to 422 crate-wide
 /// (`src/utils/error.rs`), which is what every other validator case in the
 /// suite reads back, so the test was the stale side and no handler moved.
@@ -488,7 +488,7 @@ async fn contact_login_with_empty_password_returns_422(pool: PgPool) {
     assert_eq!(
         resp.status(),
         reqwest::StatusCode::UNPROCESSABLE_ENTITY,
-        "PMS-917: DTO validator must refuse an empty password with 422"
+        "DTO validator must refuse an empty password with 422"
     );
     let body: serde_json::Value = resp.json().await.expect("validation body is JSON");
     assert_eq!(
@@ -506,7 +506,7 @@ async fn contact_login_with_empty_password_returns_422(pool: PgPool) {
     );
 }
 
-/// PMS-917 AC4: `refresh` cannot originate a session for a no-credential
+/// `refresh` cannot originate a session for a no-credential
 /// contact. A forged/unknown refresh token 401s without touching the
 /// contact row, so a NULL-hash contact has no way to obtain access tokens
 /// through this path either.
@@ -528,16 +528,16 @@ async fn contact_refresh_with_bogus_token_returns_401(pool: PgPool) {
     assert_eq!(
         resp.status(),
         reqwest::StatusCode::UNAUTHORIZED,
-        "PMS-917: refresh must 401 on an unknown token; no session may be minted"
+        "refresh must 401 on an unknown token; no session may be minted"
     );
     let cookie_header = resp.headers().get("set-cookie");
     assert!(
         cookie_header.is_none(),
-        "PMS-917: refresh 401 must not Set-Cookie a contact session, got {cookie_header:?}"
+        "refresh 401 must not Set-Cookie a contact session, got {cookie_header:?}"
     );
 }
 
-/// PMS-917 AC4: redeeming a password link writes `portal_password_hash` and returns
+/// redeeming a password link writes `portal_password_hash` and returns
 /// 204 without any session material. Even though it now legitimately gives
 /// a no-credential contact a credential, it does so WITHOUT minting a
 /// session; the SPA then has to drive `POST /contact/auth/login` with the
@@ -548,7 +548,7 @@ async fn redeeming_a_password_link_returns_no_session(pool: PgPool) {
         seed_portal_contact(&pool, "reset-nosession@mcl.example").await;
     let app = common::boot(pool.clone()).await;
 
-    // PMS-1343: the seed's token is redeemed through `set-password`, which
+    // the seed's token is redeemed through `set-password`, which
     // is where the MSP's reissued link lands and the function the removed
     // `reset-password` always delegated to.
     let strong = "Kq7$mZ2n#PxR9wLf";
@@ -562,15 +562,15 @@ async fn redeeming_a_password_link_returns_no_session(pool: PgPool) {
     assert_eq!(
         resp.status(),
         reqwest::StatusCode::NO_CONTENT,
-        "PMS-917: redemption must 204 with no body"
+        "redemption must 204 with no body"
     );
     assert!(
         resp.headers().get("set-cookie").is_none(),
-        "PMS-917: redemption must not Set-Cookie a contact session"
+        "redemption must not Set-Cookie a contact session"
     );
     let body = resp.text().await.unwrap_or_default();
     assert!(
         body.trim().is_empty(),
-        "PMS-917: reset-password must return an empty body (no tokens), got {body:?}"
+        "reset-password must return an empty body (no tokens), got {body:?}"
     );
 }

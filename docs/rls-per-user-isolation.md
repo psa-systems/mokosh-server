@@ -61,7 +61,7 @@ in the 2026-06-12 draft had all moved by the time anyone followed them.
   serves every request, so a serving query that skips `begin_with_tenant` fail-closes to zero
   rows instead of leaking; `migrator_pool` connects as `mokosh_migrator` (`BYPASSRLS`) and is
   reserved for migrations, bootstrap, the cross-tenant workers and the pre-auth paths, each
-  carrying a `// SAFETY (PMS-285` note at the call site. `scripts/check-pool-safety.nu`
+  carrying a `// SAFETY (an earlier change` note at the call site. `scripts/check-pool-safety.nu`
   (wired into `just check`) fails a PR that adds a bare `.pool()` serving call without one.
   In dev and CI without the role split both pools are the same connection, and a superuser or
   `BYPASSRLS` role bypasses RLS unconditionally: role posture, not the policy, is what decides
@@ -188,7 +188,7 @@ plan. Status belongs in YouTrack, not here; follow the issue ids.
 1. **GUC plumbing - route every PSA service query through `begin_with_tenant`.**
    `Database::begin_with_tenant` (`src/db/pool.rs`) opens the transaction and sets
    `app.current_tenant`. `scripts/check-pool-safety.nu` is the standing gate: a serving
-   `.pool()` call needs an adjacent `// SAFETY (PMS-285` note saying why it legitimately
+   `.pool()` call needs an adjacent `// SAFETY (an earlier change` note saying why it legitimately
    skips the GUC.
 2. **Flip RLS fail-closed + add `WITH CHECK` + `BYPASSRLS` migration role.**
    `migrations/038_rls_fail_closed.sql` for the policy;
@@ -211,7 +211,7 @@ plan. Status belongs in YouTrack, not here; follow the issue ids.
    reaches it. `InvitationsService::newest_pending_for` is the other deliberate pre-auth
    cross-tenant bridge, on the migrator pool and pinned by the same test.
    `TenantService::list_tenants` enumerates the RLS-exempt `tenants` root on the migrator pool
-   and is gated on `super_admin` at the route. All three carry their `// SAFETY (PMS-285` note.
+   and is gated on `super_admin` at the route. All three carry their `// SAFETY (an earlier change` note.
 6. **Audit background workers + `from_trusted` escape hatches.** The workers
    enumerate tenants on the migrator pool, then bridge each unit of work through
    `TenantId::from_trusted`; `src/modules/audit/context.rs` documents that seam.
@@ -339,7 +339,7 @@ strict per-user isolation for everything editable.
   (`migrations/040_backfill_comingled_default_tenant.sql`) is intentionally a no-op; it instead
   asserts the end-state invariant fail-loud (no business row sits in the default tenant
   `00000000-0000-0000-0000-000000000001`; lookup/auth/seq rows are excluded). The standalone
-  verification query is `docs/dev-docs/pms-263-verify-no-comingled-business-rows.sql`. This also
+  verification query is `docs/dev-docs/verify-no-comingled-business-rows.sql`. This also
   sidesteps the unsafe one-shot path: personal tenants are provisioned lazily on login,
   so a bulk SQL backfill would have no tenant to resolve most owners to.
 - **Portal identity.** Portal runs on a `contacts`-row identity (`CurrentContact`,
@@ -350,7 +350,7 @@ strict per-user isolation for everything editable.
   lifecycle under `/api/v1/portal/auth/*`. Per-user isolation is deliberately NOT
   applied to portal contacts: the plane stays company-scoped and is revisited with the orgs
   work. `PortalService::login` is a pre-auth `(tenant_slug, email)` resolve on the migrator
-  pool with the `// SAFETY (PMS-285` note pointing back at this section; keep the two in step
+  pool with the `// SAFETY (an earlier change` note pointing back at this section; keep the two in step
   if the decision changes.
 - ~~**Lookup classification.**~~ Resolved: see "Borderline tables (confirmed
   classification)" above. `business_hours` is editable-lookup; `payment_gateway_configs` and

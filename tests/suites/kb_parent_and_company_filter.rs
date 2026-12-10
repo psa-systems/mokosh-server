@@ -213,7 +213,7 @@ async fn list_filters_by_company_id(pool: PgPool) {
     assert_eq!(items[0]["title"], "Onboarding an Acme workstation");
 }
 
-/// PMS-816: a variant of a variant collapses the "generic / client-specific"
+/// a variant of a variant collapses the "generic / client-specific"
 /// shape into an untyped tree. A create pointing at a parent that itself has
 /// a parent must be refused.
 #[mokosh_test]
@@ -280,7 +280,7 @@ async fn a_parent_that_already_has_a_parent_is_refused(pool: PgPool) {
     );
 }
 
-/// PMS-816: an article that already has children cannot be given a parent
+/// an article that already has children cannot be given a parent
 /// of its own, for the same one-level-only reason. An update that would
 /// turn an existing parent into a child must be refused.
 #[mokosh_test]

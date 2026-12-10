@@ -1,4 +1,4 @@
-//! Integration test: PMS-730 client request forms (MACD) by magic link.
+//! Integration test: An earlier change client request forms (MACD) by magic link.
 //!
 //! Covers the acceptance criteria end to end: an agent sends a client a link,
 //! the link resolves to a server-defined form, an invalid submission is
@@ -163,7 +163,7 @@ fn field_codes(body: &serde_json::Value) -> Vec<(String, String)> {
     pairs
 }
 
-/// MAPPS-425: the client received a link to the apex and a subject reading
+/// the client received a link to the apex and a subject reading
 /// `... request form from {{tenant_name}}`.
 ///
 /// The link host is the whole defect: `/request-forms/:token` exists only in
@@ -194,7 +194,7 @@ async fn the_emailed_link_points_at_the_spa_and_names_the_tenant(pool: PgPool) {
     );
     assert!(
         !body.contains("http://localhost/request-forms/"),
-        "a link on the login origin is the MAPPS-425 404; got body={body}"
+        "a link on the login origin is the earlier change 404; got body={body}"
     );
 
     let tenant_name: String = sqlx::query_scalar("SELECT name FROM tenants WHERE id = $1")
@@ -212,7 +212,7 @@ async fn the_emailed_link_points_at_the_spa_and_names_the_tenant(pool: PgPool) {
     );
 }
 
-/// PMS-748: the email has to say who sent it, who it was meant for, how to ask
+/// the email has to say who sent it, who it was meant for, how to ask
 /// a question, and how to complain. Before this it said none of the four: a
 /// client received a request for personal details from an organisation name
 /// alone, closing with "if you were not expecting this, you can ignore this
@@ -276,13 +276,13 @@ async fn the_email_names_the_sender_the_client_and_how_to_get_help(pool: PgPool)
     );
 }
 
-/// MAPPS-429 / PMS-836: a mail client cannot resolve a relative `src`, so the
+/// a mail client cannot resolve a relative `src`, so the
 /// tenant logo in a request-form email has to be absolute, built from
 /// `PUBLIC_API_BASE_URL`.
 ///
 /// The harness sets that base to `http://api.localhost`, deliberately not the
 /// server's own origin, so a relative path or a path joined onto the wrong base
-/// cannot pass by coincidence. PMS-836 is why this is asserted end to end:
+/// cannot pass by coincidence. An earlier change is why this is asserted end to end:
 /// `compose.dev.yml` enumerates the dev container's environment and had no
 /// `PUBLIC_API_BASE_URL` line, so on the dev stack the value never arrived, the
 /// block rendered empty, and nothing said so.
@@ -379,7 +379,7 @@ async fn the_public_form_names_the_msp(pool: PgPool) {
         "this definition carries no contact details, and none must be invented"
     );
 
-    // PMS-776: the other branch of the same field. A definition carrying its
+    // the other branch of the same field. A definition carrying its
     // own contact used to be returned raw, so "the service desk on 555-0100"
     // reached a client with nothing saying whose service desk it is.
     let resp = app
@@ -529,7 +529,7 @@ async fn a_valid_submission_creates_a_ticket_carrying_the_data_and_the_article(p
     assert_eq!(
         receipt.as_object().map(|o| o.len()),
         Some(2),
-        "the receipt carries the ticket number and, since PMS-737, how many \
+        "the receipt carries the ticket number and, since an earlier change, how many \
          submissions the link has left, and nothing else about the tenant"
     );
     assert_eq!(
@@ -581,7 +581,7 @@ async fn a_valid_submission_creates_a_ticket_carrying_the_data_and_the_article(p
 
     // The description renders the answers under the form's own labels, in the
     // form's order, so whoever works the ticket reads what the client saw.
-    // PMS-747: as a Markdown list. The SPA renders this field as Markdown,
+    // as a Markdown list. The SPA renders this field as Markdown,
     // where the plain newlines this used to emit are not line breaks, so every
     // answer collapsed into one run-on paragraph.
     let description = db_description.expect("description");
@@ -677,7 +677,7 @@ async fn a_link_is_single_use(pool: PgPool) {
     assert_eq!(tickets, 1, "exactly one ticket for one link");
 }
 
-/// PMS-1370: two concurrent submissions for the same single-use link must not
+/// two concurrent submissions for the same single-use link must not
 /// both create a ticket. Before the fix, `tickets.create_ticket` ran ahead of
 /// the `uses_remaining` claim, so both requests could pass the earlier
 /// resolve check, both create a ticket, and only afterward would the claim
@@ -794,7 +794,7 @@ async fn an_expired_or_guessed_link_is_refused_identically(pool: PgPool) {
     assert_eq!(resp.status(), reqwest::StatusCode::BAD_REQUEST);
 }
 
-/// PMS-773 AC1: the public request-form surface is the least tolerant of a
+/// the public request-form surface is the least tolerant of a
 /// bare refusal (an external client mid-form, with no account, several of whom
 /// can share one NAT address), so its 429 carries the wait the limiter already
 /// computed instead of logging it and dropping it. The quota check runs before
@@ -832,7 +832,7 @@ async fn the_public_form_429_carries_the_wait(pool: PgPool) {
     assert_rate_limited(refused_write).await;
 }
 
-/// The 429 contract every rate-limited surface shares (PMS-773): the wait in
+/// The 429 contract every rate-limited surface shares: the wait in
 /// the header and in the body, and never cached.
 async fn assert_rate_limited(resp: reqwest::Response) {
     assert_eq!(resp.status(), reqwest::StatusCode::TOO_MANY_REQUESTS);
@@ -859,7 +859,7 @@ async fn assert_rate_limited(resp: reqwest::Response) {
     assert_eq!(body["retry_after_seconds"], retry_after);
 }
 
-/// PMS-838: a form retired after its link went out answers 410 on both GET
+/// a form retired after its link went out answers 410 on both GET
 /// and POST, and the message is a complete sentence. The two handlers used
 /// to disagree (`submit_via_request_link` returned 409 with a mid-clause
 /// message, `public_form_for_token` served the form as if nothing had

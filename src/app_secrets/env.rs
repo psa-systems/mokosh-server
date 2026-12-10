@@ -1,7 +1,7 @@
 //! The environment provider: read `{NAME}_FILE` compose secrets, never the
 //! plain variable.
 //!
-//! Bunyip's `secret_file_env` (`crates/bunyip-domain/src/config.rs`, BUNYIP-38)
+//! Bunyip's `secret_file_env` (`crates/bunyip-domain/src/config.rs`)
 //! is the shape this adopts. A `SMTP_PASSWORD=hunter2` in a compose
 //! `environment:` block is visible to `docker inspect` and to every child
 //! process; the operator's actual home for a compose deployment is a mounted
@@ -30,7 +30,7 @@ impl AppSecretProvider for EnvironmentProvider {
 
     /// Read one governed secret from `{NAME}_FILE`, and only from there. An
     /// empty file, an empty path and a missing variable all collapse to
-    /// `None`: empty is not a secret (BUNYIP-621), and every provider in
+    /// `None`: empty is not a secret, and every provider in
     /// this module agrees on that so the classification cannot report a
     /// blank as held.
     ///

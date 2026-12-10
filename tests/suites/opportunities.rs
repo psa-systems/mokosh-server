@@ -210,7 +210,7 @@ async fn creating_against_a_foreign_company_is_rejected(pool: PgPool) {
 /// An `update` racing a `close` that commits first: both read
 /// `closed_at IS NULL` before either writes, so the pre-write guard alone
 /// (`existing.closed_at.is_some()`) cannot catch the loser, exactly the
-/// failing interleaving PMS-1434 describes. A third transaction holds the
+/// failing interleaving an earlier change describes. A third transaction holds the
 /// opportunity's row lock; a direct SQL statement standing in for the
 /// concurrent `close` (the "equivalent direct post-close call" the issue's
 /// acceptance criteria allows) queues for that lock first, then the `update`

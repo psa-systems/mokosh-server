@@ -1,4 +1,4 @@
--- PMS-128 split: KB categories + articles + versions.
+-- KB categories + articles + versions.
 
 -- ============================================================================
 -- KNOWLEDGE BASE

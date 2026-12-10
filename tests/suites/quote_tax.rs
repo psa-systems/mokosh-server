@@ -1,5 +1,5 @@
-//! PMS-1038: a quote's tax is derived from the tenant's rate over its
-//! taxable lines, the PMS-1029 shape on quotes. The customer signs the
+//! a quote's tax is derived from the tenant's rate over its
+//! taxable lines, the shape on quotes. The customer signs the
 //! quote's total, so the figure is one they accept, and the rate is frozen on
 //! the quote so a later edit to `tax_rates` cannot move a total they saw.
 
@@ -107,7 +107,7 @@ async fn tax_follows_the_rate_over_the_taxable_lines_and_every_line_change(pool:
     )
     .await;
     // Subtotal 280.05 keeps the exempt line; the tax base is the taxable
-    // 250.05, and 250.05 * 13% = 32.5065 -> 32.51 (PMS-1078: the total was
+    // 250.05, and 250.05 * 13% = 32.5065 -> 32.51 (the total was
     // asserted as 282.56, which dropped the exempt line from the subtotal).
     assert_eq!(dec(&with_line["subtotal"]), Decimal::new(28005, 2));
     assert_eq!(dec(&with_line["tax_amount"]), Decimal::new(3251, 2));

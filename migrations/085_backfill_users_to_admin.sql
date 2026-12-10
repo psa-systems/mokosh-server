@@ -1,4 +1,4 @@
--- MAPPS-330: every Mokosh user is an admin of their own instance.
+-- every Mokosh user is an admin of their own instance.
 --
 -- Existing rows seeded under the old taxonomy (technician / manager /
 -- dispatcher / sales / finance) predate this doctrine and would otherwise sit

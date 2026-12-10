@@ -1,6 +1,6 @@
--- PMS-987: application-tier CONFIGURATION held in the database.
+-- application-tier CONFIGURATION held in the database.
 --
--- app_config is the sibling of app_secrets (PMS-988), and the split between
+-- app_config is the sibling of app_secrets, and the split between
 -- the two is deliberate. app_secrets holds AES-256-GCM ciphertext keyed by
 -- the deployment's ENCRYPTION_KEY, so a leaked row dump is unusable without
 -- the key. app_config holds PLAINTEXT, because configuration is not the

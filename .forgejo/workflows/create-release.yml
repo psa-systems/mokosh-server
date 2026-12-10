@@ -1,7 +1,7 @@
 ---
 
 # Create a Forgejo release when a release/* branch is merged to main, by calling
-# the reusable workflow in psa-systems/common (PMS-786). The release logic,
+# the reusable workflow in psa-systems/common. The release logic,
 # including the changelog format, lives there and is shared by every consumer.
 #
 # What this replaced, and where each part went (the private copy had a `gate`
@@ -19,7 +19,7 @@
 #   `success` and kept the repo badge green. With a single `if:`-gated caller a
 #   non-release merge skips the only job. That is a badge-cosmetics difference,
 #   not a release-correctness one, and it is the trade every other consumer
-#   already takes; PMS-786's PR body records it.
+#   already takes; an earlier change's PR body records it.
 #
 # `runs-on` is set on the caller job, not left to the reusable workflow: this
 # Forgejo does not carry a caller's `${{ vars.* }}` into the expanded job's
@@ -29,9 +29,9 @@
 # `secrets: inherit` is required. A called workflow receives no secret it is not
 # passed, and the release POST needs FORGEJO_PAT (write:repository).
 #
-# common also accepts a `release/v*` TAG-push caller (PC-68), kept there for
+# common also accepts a `release/v*` TAG-push caller, kept there for
 # backward compatibility; `just publish-release`, the recipe that fed it, was
-# retired when every consumer moved to release-on-merge (PC-86). This repo
+# retired when every consumer moved to release-on-merge. This repo
 # already stayed on the merge trigger, so the bump changes nothing here.
 name: Create release
 
@@ -49,7 +49,7 @@ jobs:
     if: >-
       github.event.pull_request.merged == true
       && startsWith(github.event.pull_request.head.ref, 'release/v')
-    # PMS-1554: explicit Forgejo URL so Renovate's github-actions
+    # explicit Forgejo URL so Renovate's github-actions
     # manager stops treating `psa-systems/common` as github.com.
     uses: https://dev.a8n.run/psa-systems/common/.forgejo/workflows/create-release.yml@main
     # Base label: the reusable job runs git and two HTTP calls to the Forgejo

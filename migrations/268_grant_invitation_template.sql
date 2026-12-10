@@ -1,4 +1,4 @@
--- PMS-1208: seed the `auth.mokosh_grant_invite` notification template.
+-- seed the `auth.mokosh_grant_invite` notification template.
 --
 -- Separate migration from 222 (the invitations table) so the schema
 -- change and the seed data are reversible independently, and so
@@ -7,7 +7,7 @@
 -- next tenant creation without needing to re-read the table shape.
 --
 -- Context contract, populated by `GrantInvitationsService::create` -
--- see also PMS-1140 (the "one audience per template" rule) which is
+-- see also an earlier change (the "one audience per template" rule) which is
 -- what stops this from being folded into `auth.welcome` or
 -- `auth.portal_grant`. This template targets a BUNYIP user being
 -- invited to see another Bunyip user's Mokosh account:

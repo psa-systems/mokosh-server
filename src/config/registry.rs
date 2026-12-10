@@ -1,6 +1,6 @@
 //! Every configuration key this application reads, declared with its tier.
 //!
-//! The registry is the half of PMS-982 that the abstraction alone does not
+//! The registry is the half of an earlier change that the abstraction alone does not
 //! give you. Bunyip had a working Infisical client and still served secrets
 //! from the database, because nothing said which keys existed or forced the
 //! read through the seam. A key that is not declared here cannot be asked for:
@@ -9,7 +9,7 @@
 //!
 //! `.env.example` is the rendered, operator-facing form of this list, and
 //! `scripts/check-env-example.nu` fails the build when the two disagree, in
-//! either direction. That is what makes a computed-key read visible: PMS-982
+//! either direction. That is what makes a computed-key read visible: An earlier change
 //! found `BrandingAssetStore::max_bytes` reading a name a literal-only scanner
 //! could not see, and five of its six keys were in neither `.env.example` nor
 //! `compose.dev.yml`.
@@ -17,14 +17,14 @@
 //! Keys read OUTSIDE the provider are not here. They are the bootstrap entry
 //! points and the providers of record, each listed in
 //! [`crate::config::guard::ENTRY_POINTS`] with the reason it may go around the
-//! seam; their release facts live in `src/config/variables.toml` (PMS-1442).
+//! seam; their release facts live in `src/config/variables.toml`.
 //!
-//! # Release facts (PMS-1442)
+//! # Release facts
 //!
 //! Each key states its `since` release and whether boot requires it; `just
 //! config-docs` renders both into `docs/configuration.md`.
 //!
-//! # Feature annotation (PMS-1075)
+//! # Feature annotation
 //!
 //! A key may carry an optional `feature = "..."` line beside its tier. When it
 //! does, boot warns if no provider held the key, naming the feature that will
@@ -37,12 +37,12 @@
 //! `ABUSE_CONTACT_EMAIL`, `IP2LOCATION_DB_PATH`, `OUTBOUND_PRIVATE_ALLOWLIST`,
 //! the six branding caps - and a warning that fires on a healthy deployment
 //! is one operators learn to skip, which makes the real one invisible, the
-//! failure mode PMS-1009 exists to remove. So a key carries a `feature` only
+//! failure mode an earlier change exists to remove. So a key carries a `feature` only
 //! when its absence disables a specific capability that no boot check already
 //! fatal-fails on, and the current registry marks none: `ENCRYPTION_KEY` and
 //! `JWT_SECRET` already boot-fail through `resolve_secret`, `SMTP_HOST` unset
 //! selects `LogMailer` on purpose, `LOGIN_APPROVAL_ENABLED` unset is off by
-//! design (PMS-658), and every other candidate carries a documented default
+//! design, and every other candidate carries a documented default
 //! an operator selects on purpose. Keys are annotated here as features
 //! surface where absence is silent-and-wrong.
 
@@ -89,16 +89,16 @@ impl fmt::Display for Tier {
 pub struct ConfigKey {
     name: &'static str,
     tier: Tier,
-    /// PMS-1075: the sentence naming what stops working when no provider
+    /// the sentence naming what stops working when no provider
     /// holds this key. `None` means the key is legitimately unset and its
     /// absence is not something to warn about at boot; see the module-level
     /// note for why the default is silence.
     feature: Option<&'static str>,
-    /// PMS-1442: the release that introduced the key, e.g. `v0.14.0`.
+    /// the release that introduced the key, e.g. `v0.14.0`.
     since: &'static str,
-    /// PMS-1442: the server refuses to start without it outside dev/test.
+    /// the server refuses to start without it outside dev/test.
     required: bool,
-    /// PMS-1442: the release that made an older key required; `None` when it
+    /// the release that made an older key required; `None` when it
     /// was required from `since` or is optional.
     required_since: Option<&'static str>,
 }
@@ -120,7 +120,7 @@ impl ConfigKey {
     }
 
     /// The release that introduced this key (`docs/configuration.md`'s
-    /// "Added in" column, PMS-1442).
+    /// "Added in" column).
     pub fn since(&self) -> &'static str {
         self.since
     }
@@ -137,7 +137,7 @@ impl ConfigKey {
     }
 
     /// Test-only constructor: the real registry marks no key with a feature
-    /// today (see the module note above), so PMS-1075's filter behaviour is
+    /// today (see the module note above), so an earlier change's filter behaviour is
     /// exercised through a fabricated key whose name never leaks into the
     /// shipping [`REGISTRY`]. Kept `pub(crate)` so it cannot be used to fake
     /// a runtime key outside this crate.
@@ -171,7 +171,7 @@ impl fmt::Display for ConfigKey {
 /// wrong error for what is actually an unknown-key problem.
 ///
 /// The one place a config-store `set`/`delete` checks before writing
-/// (PMS-1228), so the refusal lives once rather than once per provider.
+///, so the refusal lives once rather than once per provider.
 pub fn tier_of(name: &str) -> Option<Tier> {
     REGISTRY
         .iter()
@@ -185,8 +185,8 @@ pub fn tier_of(name: &str) -> Option<Tier> {
 /// there is no way to add one without the other. Each declaration reads as
 /// `Tier NAME = "NAME", since "vX.Y.Z", optional;` (or `required;`, or
 /// `required "vA.B.C";` for a key that became required after it was added,
-/// PMS-1442) and may be preceded by doc comments and, optionally,
-/// a single `#[feature = "sentence"]` attribute (PMS-1075) that boot uses to
+/// An earlier change) and may be preceded by doc comments and, optionally,
+/// a single `#[feature = "sentence"]` attribute that boot uses to
 /// name what will not work if no provider holds the key. Keys without a
 /// feature attribute are legitimately-unset by design; see the module-level
 /// note for why silence is the default.
@@ -228,7 +228,7 @@ macro_rules! declare_keys {
 // SPEC-6.4, SPEC-6.5: the required set and the since/required_since facts are the per-key tail of each line below.
 declare_keys! {
     // -- Bootstrap: what a provider is made from ------------------------------
-    // A configuration provider backed by the database (PMS-987) is built from
+    // A configuration provider backed by the database is built from
     // these, so they cannot be served by one without asking the database for
     // the credential used to reach the database.
 
@@ -237,19 +237,19 @@ declare_keys! {
     /// Privileged (`mokosh_migrator`) connection string.
     Bootstrap DATABASE_URL = "DATABASE_URL", since "v0.1.0", required;
     // SPEC-6.66: request-serving URL; required since v0.14.0.
-    /// Request-serving (`mokosh_app`) connection string (PMS-285).
+    /// Request-serving (`mokosh_app`) connection string.
     Bootstrap MOKOSH_APP_DATABASE_URL = "MOKOSH_APP_DATABASE_URL", since "v0.3.0", required "v0.14.0";
     // SPEC-6.69: required since v0.4.0.
     /// AES-256-GCM key for at-rest encryption, which a database-backed
     /// provider would need in order to read anything it stored.
     Bootstrap ENCRYPTION_KEY = "ENCRYPTION_KEY", since "v0.1.0", required "v0.4.0";
     // SPEC-6.73: blank means the file secret provider is not built.
-    /// PMS-988: directory the file-backed application-tier secret provider
+    /// directory the file-backed application-tier secret provider
     /// reads. A provider is built from this at boot, so it is bootstrap; unset
     /// means the file provider is not enabled and holds nothing.
     Bootstrap APP_SECRETS_DIR = "APP_SECRETS_DIR", since "v0.14.0", optional;
 
-    // PMS-987: the configuration chain and the two providers whose
+    // the configuration chain and the two providers whose
     // construction values themselves live under Configuration. Bootstrap
     // because every one of them is what a provider is BUILT FROM (a
     // directory, an API base, a machine credential), and configuration
@@ -273,10 +273,10 @@ declare_keys! {
     Bootstrap BUNYIP_CONFIG_CLIENT_SECRET = "BUNYIP_CONFIG_CLIENT_SECRET", since "v0.14.0", optional;
     // SPEC-6.77: enablement list, resolved once; the profile default stands when blank.
     // SPEC-2.227
-    /// PMS-981: authentication provider enablement, a comma-separated priority
+    /// authentication provider enablement, a comma-separated priority
     /// list (`bunyip,local` by default in `saas`; `local` in `self-hosted`).
     /// Bootstrap because provider enablement is bootstrap configuration
-    /// (PMS-1009): the resolved chain is built once at startup and a change
+    ///: the resolved chain is built once at startup and a change
     /// needs a restart, since the trait objects the chain is made of are
     /// already holding the old shape.
     Bootstrap AUTH_PROVIDERS = "AUTH_PROVIDERS", since "v0.14.0", optional;
@@ -301,7 +301,7 @@ declare_keys! {
     Application CORS_ORIGIN = "CORS_ORIGIN", since "v0.2.0", optional;
     // SPEC-6.61
     /// Optional `Domain=` attribute for the contact-portal refresh cookie
-    /// (`mokosh:contact_token`). Set to the shared apex (e.g. `.a8n.run`) when
+    /// (`mokosh:contact_token`). Set to the shared apex (e.g. `.example.com`) when
     /// the SPA runs on tenant-*.<apex> and reaches the API host at a different
     /// subdomain, so the cookie reaches `/api/v1/contact/auth/refresh` from
     /// that origin; unset leaves the cookie host-scoped as before.
@@ -320,11 +320,11 @@ declare_keys! {
     // -- Mail ----------------------------------------------------------------
 
     // SPEC-6.90
-    /// PMS-1013: named email provider selection. Explicit `log` or `smtp` wins
+    /// named email provider selection. Explicit `log` or `smtp` wins
     /// over the hosting profile's default and over the implicit `SMTP_HOST`
     /// signal; unset falls back to the profile default (self-hosted: `log`,
     /// saas: `smtp`), or to `smtp` when the operator set `SMTP_HOST` but chose
-    /// no provider name (backward compat with the pre-PMS-1013 implicit rule).
+    /// no provider name (backward compat with the earlier implicit rule).
     /// An unusable `smtp` selection (no host) is a boot error, and an explicit
     /// `log` while `SMTP_HOST` is set warns rather than silently discarding
     /// the operator's relay configuration.
@@ -340,8 +340,8 @@ declare_keys! {
     /// Debug aid: log the composed body of each dispatched email at `info`. Off by default.
     Application MAIL_LOG_BODY_ON_DISPATCH = "MAIL_LOG_BODY_ON_DISPATCH", since "v0.19.0", optional;
     // SPEC-6.92
-    /// PMS-1482: base URL of Bunyip's mailer relay (`POST /v1/mailer/send`,
-    /// BUNYIP-602) that `MAIL_PROVIDER=bunyip` sends through instead of SMTP.
+    /// base URL of Bunyip's mailer relay (`POST /v1/mailer/send`,
+    /// An earlier change) that `MAIL_PROVIDER=bunyip` sends through instead of SMTP.
     Application BUNYIP_MAILER_URL = "BUNYIP_MAILER_URL", since "v0.16.0", optional;
     /// Machine-credential client id presented as HTTP Basic to the relay.
     Application BUNYIP_MAILER_CLIENT_ID = "BUNYIP_MAILER_CLIENT_ID", since "v0.16.0", optional;
@@ -358,7 +358,7 @@ declare_keys! {
     Application OIDC_LEEWAY_SECONDS = "OIDC_LEEWAY_SECONDS", since "v0.3.0", optional;
     // SPEC-6.80
     Application OIDC_DEFAULT_TENANT_ID = "OIDC_DEFAULT_TENANT_ID", since "v0.3.0", optional;
-    // PMS-998: the OIDC client id bunyip addresses a back-channel logout
+    // the OIDC client id bunyip addresses a back-channel logout
     // token to. NOT OIDC_AUDIENCE, which is the resource-server audience the
     // access token carries: bunyip mints a logout token with `aud =
     // client_id`, so the two are different values and the receiver refuses
@@ -383,14 +383,14 @@ declare_keys! {
     Application ALLOW_UNINVITED_BUNYIP_SIGNUP = "ALLOW_UNINVITED_BUNYIP_SIGNUP", since "v0.16.0", optional;
 
     // SPEC-6.86
-    /// PMS-1193 / BUNYIP-641: the Bunyip machine-credential client_id this
+    /// the Bunyip machine-credential client_id this
     /// deployment accepts on the admin provider-status routes. Set together
     /// with `BUNYIP_STATUS_CLIENT_SECRET`; when either is unset the machine-
     /// credential path is disabled and the routes gate on `RequireAdmin`
-    /// alone (the pre-PMS-1193 behaviour). Presented by Bunyip as HTTP
+    /// alone (the earlier behaviour). Presented by Bunyip as HTTP
     /// Basic per `bunyip/docs/provider-status-contract.md`.
     Application BUNYIP_STATUS_CLIENT_ID = "BUNYIP_STATUS_CLIENT_ID", since "v0.14.0", optional;
-    /// PMS-1193 / BUNYIP-641: the plaintext client_secret paired with
+    /// the plaintext client_secret paired with
     /// `BUNYIP_STATUS_CLIENT_ID`. Compared in constant time against the
     /// Basic auth Bunyip presents. Unset disables the machine-credential
     /// path; a set value stays in the operator's SOPS-encrypted
@@ -398,26 +398,26 @@ declare_keys! {
     Application BUNYIP_STATUS_CLIENT_SECRET = "BUNYIP_STATUS_CLIENT_SECRET", since "v0.14.0", optional;
 
     // SPEC-6.85
-    /// PMS-1208: base URL of the Bunyip API this deployment federates with in
+    /// base URL of the Bunyip API this deployment federates with in
     /// SaaS mode. Used by [`crate::modules::auth::bunyip_directory`] to call
     /// `GET /v1/users/lookup?email=` before creating a pending grant
     /// invitation. Unset in standalone mode; the directory client is only
     /// constructed when this + the machine-credential pair below are all set.
     Application BUNYIP_API_BASE_URL = "BUNYIP_API_BASE_URL", since "v0.16.0", optional;
-    /// PMS-1208: machine-credential client_id this deployment presents to
+    /// machine-credential client_id this deployment presents to
     /// Bunyip's `/v1/users/lookup` endpoint. Same shape as
     /// `BUNYIP_STATUS_CLIENT_ID` above, but for the outbound direction:
     /// Bunyip is the server, mokosh-server is the calling app. Register
     /// via `bunyip-api machine-client register` on the Bunyip side.
     Application BUNYIP_DIRECTORY_CLIENT_ID = "BUNYIP_DIRECTORY_CLIENT_ID", since "v0.16.0", optional;
-    /// PMS-1208: plaintext client_secret paired with
+    /// plaintext client_secret paired with
     /// `BUNYIP_DIRECTORY_CLIENT_ID`. Presented to Bunyip as HTTP Basic.
     /// Stored in the operator's SOPS-encrypted compose secrets on staging
     /// and prod; unset in standalone mode.
     Application BUNYIP_DIRECTORY_CLIENT_SECRET = "BUNYIP_DIRECTORY_CLIENT_SECRET", since "v0.16.0", optional;
 
 
-    // -- Feature flags (PMS-983) ---------------------------------------------
+    // -- Feature flags ---------------------------------------------
     // Reached through `crate::config::flags`, so the parse rule and the
     // default live with the flag rather than at every read site. No feature
     // annotation: an unset key is the flag's default and the boot log stays
@@ -435,7 +435,7 @@ declare_keys! {
     Application OUTBOUND_PRIVATE_ALLOWLIST = "OUTBOUND_PRIVATE_ALLOWLIST", since "v0.14.0", optional;
     // SPEC-6.75
     /// The in-network Infisical base the readiness probe reports on. Blank
-    /// means unconfigured (PMS-707), never a failing probe. The Infisical
+    /// means unconfigured, never a failing probe. The Infisical
     /// SECRET provider reads its own copy at its entry point, because a
     /// provider cannot be built out of values served by itself.
     Application INFISICAL_ADDRESS = "INFISICAL_ADDRESS", since "v0.12.0", optional;
@@ -448,7 +448,7 @@ declare_keys! {
     Application PAYPAL_API_BASE = "PAYPAL_API_BASE", since "v0.14.0", optional;
 
     // -- Uploads -------------------------------------------------------------
-    // The storage ROOT is not declared here. It is `STORAGE_ROOT` (PMS-1317),
+    // The storage ROOT is not declared here. It is `STORAGE_ROOT`,
     // read by `crate::storage::env` at the provider of record's entry point
     // along with the rest of the `STORAGE_*` settings and its deprecated
     // `ATTACHMENT_DIR` alias, the same way `STORAGE_PROVIDER` and the
@@ -526,7 +526,7 @@ mod tests {
         (parts[0], parts[1], parts[2])
     }
 
-    /// PMS-1442: the "Added in" column is rendered from `since`, so a malformed
+    /// the "Added in" column is rendered from `since`, so a malformed
     /// one would print a release that never existed.
     #[test]
     fn every_key_names_the_release_that_added_it() {
@@ -542,8 +542,8 @@ mod tests {
         }
     }
 
-    /// PMS-1442: `required` means boot refuses the key outside dev/test
-    /// (`resolve_secret`, PMS-1160's essential list, the database URL).
+    /// `required` means boot refuses the key outside dev/test
+    /// (`resolve_secret`, an earlier change's essential list, the database URL).
     #[test]
     fn the_required_keys_are_the_ones_boot_refuses_without() {
         let required: Vec<&str> = REGISTRY

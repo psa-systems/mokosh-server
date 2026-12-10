@@ -1,4 +1,4 @@
-//! Integration test: business-hours-aware SLA clock (PMS-106).
+//! Integration test: business-hours-aware SLA clock.
 //!
 //! Two layers of coverage:
 //!
@@ -134,7 +134,7 @@ async fn evaluate_for_ticket_uses_business_hours(pool: PgPool) {
     let holiday_cal_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO holiday_calendars (id, tenant_id, name, holidays)
-           VALUES ($1, $2, 'PMS-106 Test Holidays',
+           VALUES ($1, $2, 'An earlier change Test Holidays',
                    '[{"date": "2026-06-08", "name": "Test Holiday"}]'::jsonb)"#,
     )
     .bind(holiday_cal_id)
@@ -148,7 +148,7 @@ async fn evaluate_for_ticket_uses_business_hours(pool: PgPool) {
     let bh_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO business_hours (id, tenant_id, name, timezone, schedule, holidays, is_default)
-           VALUES ($1, $2, 'PMS-106 Test Hours', 'America/New_York',
+           VALUES ($1, $2, 'An earlier change Test Hours', 'America/New_York',
                    '{
                        "0": null,
                        "1": {"start": "09:00", "end": "17:00"},
@@ -173,7 +173,7 @@ async fn evaluate_for_ticket_uses_business_hours(pool: PgPool) {
     let policy_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO sla_policies (id, tenant_id, name, business_hours_id, is_default)
-           VALUES ($1, $2, 'PMS-106 Test SLA', $3, FALSE)"#,
+           VALUES ($1, $2, 'An earlier change Test SLA', $3, FALSE)"#,
     )
     .bind(policy_id)
     .bind(tenant_id)
@@ -201,7 +201,7 @@ async fn evaluate_for_ticket_uses_business_hours(pool: PgPool) {
         r#"INSERT INTO tickets
            (id, tenant_id, ticket_number, title, status_id, priority_id, queue_id,
             company_id, sla_id, created_by_id, created_at)
-           VALUES ($1, $2, 'PMS-106-1', 'Friday late ticket', $3, $4, $5, $6, $7, $8,
+           VALUES ($1, $2, 'An earlier change-1', 'Friday late ticket', $3, $4, $5, $6, $7, $8,
                    '2026-06-05T20:00:00Z')"#,
     )
     .bind(ticket_id)
@@ -249,7 +249,7 @@ async fn evaluate_for_ticket_uses_business_hours(pool: PgPool) {
     );
 }
 
-/// PMS-1564: `TicketService::create_ticket` and `::update_ticket` must call
+/// `TicketService::create_ticket` and `::update_ticket` must call
 /// `SlaService::evaluate_for_ticket` (via `TicketService::with_sla`,
 /// `create_api_router`'s wiring) rather than leave due dates on wall-clock
 /// time. Two assertions:
@@ -294,19 +294,21 @@ async fn ticket_create_and_status_change_evaluate_sla(pool: PgPool) {
     .expect("seeded In Progress status");
 
     let company_id = Uuid::new_v4();
-    sqlx::query("INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, 'PMS-1564 Co')")
-        .bind(company_id)
-        .bind(tenant_id)
-        .execute(&pool)
-        .await
-        .expect("seed company");
+    sqlx::query(
+        "INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, 'An earlier change Co')",
+    )
+    .bind(company_id)
+    .bind(tenant_id)
+    .execute(&pool)
+    .await
+    .expect("seed company");
 
     // Business hours Mon-Fri 09:00-17:00 America/New_York, no holidays,
     // NOT default (the seed owns default).
     let bh_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO business_hours (id, tenant_id, name, timezone, schedule, is_default)
-           VALUES ($1, $2, 'PMS-1564 Test Hours', 'America/New_York',
+           VALUES ($1, $2, 'An earlier change Test Hours', 'America/New_York',
                    '{
                        "0": null,
                        "1": {"start": "09:00", "end": "17:00"},
@@ -326,7 +328,7 @@ async fn ticket_create_and_status_change_evaluate_sla(pool: PgPool) {
     let policy_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO sla_policies (id, tenant_id, name, business_hours_id, is_default)
-           VALUES ($1, $2, 'PMS-1564 Test SLA', $3, FALSE)"#,
+           VALUES ($1, $2, 'An earlier change Test SLA', $3, FALSE)"#,
     )
     .bind(policy_id)
     .bind(tenant_id)
@@ -353,7 +355,7 @@ async fn ticket_create_and_status_change_evaluate_sla(pool: PgPool) {
     // 1. Create: due dates must already match a direct evaluate_for_ticket
     // call (the manual route's own code path) for the same ticket.
     let request = CreateTicketRequest {
-        title: "PMS-1564 create probe".to_string(),
+        title: "create probe".to_string(),
         description: None,
         priority_id: None,
         type_id: None,
@@ -504,7 +506,7 @@ async fn ticket_create_and_status_change_evaluate_sla(pool: PgPool) {
     );
 }
 
-/// PMS-1564: `TicketService::reopen_portal_ticket` flips a closed ticket's
+/// `TicketService::reopen_portal_ticket` flips a closed ticket's
 /// `status_id` back to the tenant's default status, which is a real status
 /// change and must re-evaluate SLA exactly like `update_ticket`'s own
 /// status-change path does. Seeds the same non-default business-hours
@@ -542,7 +544,7 @@ async fn reopen_portal_ticket_evaluates_sla(pool: PgPool) {
 
     let company_id = Uuid::new_v4();
     sqlx::query(
-        "INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, 'PMS-1564 Reopen Co')",
+        "INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, 'An earlier change Reopen Co')",
     )
     .bind(company_id)
     .bind(tenant_id)
@@ -553,7 +555,7 @@ async fn reopen_portal_ticket_evaluates_sla(pool: PgPool) {
     let bh_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO business_hours (id, tenant_id, name, timezone, schedule, is_default)
-           VALUES ($1, $2, 'PMS-1564 Reopen Hours', 'America/New_York',
+           VALUES ($1, $2, 'An earlier change Reopen Hours', 'America/New_York',
                    '{
                        "0": null,
                        "1": {"start": "09:00", "end": "17:00"},
@@ -573,7 +575,7 @@ async fn reopen_portal_ticket_evaluates_sla(pool: PgPool) {
     let policy_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO sla_policies (id, tenant_id, name, business_hours_id, is_default)
-           VALUES ($1, $2, 'PMS-1564 Reopen SLA', $3, FALSE)"#,
+           VALUES ($1, $2, 'An earlier change Reopen SLA', $3, FALSE)"#,
     )
     .bind(policy_id)
     .bind(tenant_id)
@@ -598,7 +600,7 @@ async fn reopen_portal_ticket_evaluates_sla(pool: PgPool) {
     let ticket_service = TicketService::new(db.clone()).with_sla(Arc::new(sla_service));
 
     let request = CreateTicketRequest {
-        title: "PMS-1564 reopen probe".to_string(),
+        title: "reopen probe".to_string(),
         description: None,
         priority_id: None,
         type_id: None,
@@ -653,7 +655,7 @@ async fn reopen_portal_ticket_evaluates_sla(pool: PgPool) {
         .await
         .expect("reopen ticket");
 
-    // PMS-1667: when reopen is driven by a staff caller (contact_id None),
+    // when reopen is driven by a staff caller (contact_id None),
     // the appended public note must say "staff", not the pre-fix
     // "Ticket reopened by customer." that was hard-coded for every path.
     let note_content: String = sqlx::query_scalar(
@@ -727,12 +729,14 @@ async fn evaluate_persists_resolved_default_sla_id(pool: PgPool) {
     let (admin_id, _email, _password) = common::seed_admin(&pool).await;
 
     let company_id = Uuid::new_v4();
-    sqlx::query("INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, 'PMS-1644 Co')")
-        .bind(company_id)
-        .bind(tenant_id)
-        .execute(&pool)
-        .await
-        .expect("seed company");
+    sqlx::query(
+        "INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, 'An earlier change Co')",
+    )
+    .bind(company_id)
+    .bind(tenant_id)
+    .execute(&pool)
+    .await
+    .expect("seed company");
 
     let queue_id: Uuid =
         sqlx::query_scalar("SELECT id FROM ticket_queues WHERE tenant_id = $1 LIMIT 1")
@@ -754,7 +758,7 @@ async fn evaluate_persists_resolved_default_sla_id(pool: PgPool) {
     let ticket_service = TicketService::new(db.clone()).with_sla(Arc::new(sla_service.clone()));
 
     let request = CreateTicketRequest {
-        title: "PMS-1644 default sla probe".to_string(),
+        title: "default sla probe".to_string(),
         description: None,
         priority_id: None,
         type_id: None,

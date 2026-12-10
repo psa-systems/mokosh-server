@@ -1,4 +1,4 @@
-//! PMS-1290 (PSA-70, vCard addendum): an uploaded `.vcf` file imports through
+//! (vCard addendum): an uploaded `.vcf` file imports through
 //! the same preview, review queue and run as Google Contacts.
 //!
 //! Everything here is the real code: the multipart route, the reader, local

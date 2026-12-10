@@ -1,4 +1,4 @@
--- PMS-452 phase 1: KB article as ticket origin.
+-- KB article as ticket origin.
 --
 -- A `tickets.source_kb_article_id` FK lets a ticket record which KB
 -- article inspired it. The SPA's KB-article surface gets an "Open

@@ -1,4 +1,4 @@
-//! Integration tests: audit log (PMS-117).
+//! Integration tests: audit log.
 //!
 //! Covers the AC1 in-transaction write path (a mutation records a row with
 //! actor + before/after) and the AC2/AC5 read path (admin-only, tenant-scoped;
@@ -48,7 +48,7 @@ async fn update_writes_audit_entry_with_before_and_after(pool: PgPool) {
     );
 
     // The in-transaction writer records entity_type='companies' with the
-    // company id and before/after snapshots (PMS-117). Since PMS-275 removed
+    // company id and before/after snapshots. Since an earlier change removed
     // the coarse per-request middleware, this is the only audit row for the
     // update.
     let (action, old_values, new_values, user_id): (

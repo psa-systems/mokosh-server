@@ -1,4 +1,4 @@
--- PMS-729 phase 2 §7 slice D / I15 follow-up: bundle payload column.
+-- bundle payload column.
 --
 -- Slice D shipped the queue table + the API contract but deferred the
 -- worker that actually builds the JSON bundle. That worker lands in
@@ -21,4 +21,4 @@ ALTER TABLE portal_exports
     ADD COLUMN bundle_json JSONB;
 
 COMMENT ON COLUMN portal_exports.bundle_json IS
-    'PMS-729 phase 2 §7 slice D / I15: the finished JSON bundle. Populated by the export worker when the row transitions to `ready`; blanked when it expires past `expires_at`.';
+    'the finished JSON bundle. Populated by the export worker when the row transitions to `ready`; blanked when it expires past `expires_at`.';

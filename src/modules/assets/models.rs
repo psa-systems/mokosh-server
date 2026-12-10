@@ -13,7 +13,7 @@ pub struct AssetTypeResponse {
     pub icon: Option<String>,
     pub parent_type_id: Option<Uuid>,
     pub is_active: bool,
-    /// PMS-456: ITIL CI class tag (hardware / software / service /
+    /// ITIL CI class tag (hardware / software / service /
     /// network / document / location, or a tenant-coined value).
     /// Opt-in; types created before this column shipped surface as
     /// `None` and the SPA renders them as "Unclassified".
@@ -29,7 +29,7 @@ pub struct UpsertAssetTypeRequest {
     pub parent_type_id: Option<Uuid>,
     #[serde(default = "default_true")]
     pub is_active: bool,
-    // PMS-456: optional ITIL CI classification. Free-text VARCHAR(50)
+    // optional ITIL CI classification. Free-text VARCHAR(50)
     // so a tenant can coin a new category without a schema migration;
     // the SPA offers the standard ITIL classes as suggestions.
     #[validate(length(max = 50))]
@@ -48,12 +48,12 @@ pub struct AssetResponse {
     pub asset_tag: Option<String>,
     pub name: String,
     pub asset_type_id: Uuid,
-    /// PMS-1481: asset type display name, resolved via LEFT JOIN on
+    /// asset type display name, resolved via LEFT JOIN on
     /// asset_types. `None` only if the row is missing; the SPA renders
     /// `None` as "Unknown" and skips a per-row `/asset-types/{id}` fetch.
     pub asset_type_name: Option<String>,
     pub company_id: Uuid,
-    /// PMS-336: owning company display name, resolved via LEFT JOIN on
+    /// owning company display name, resolved via LEFT JOIN on
     /// companies (mirrors how TicketResponse surfaces company_name). The
     /// Assets list Company column and asset detail render this. Option
     /// because the JOIN is left; in practice an asset always has a
@@ -61,7 +61,7 @@ pub struct AssetResponse {
     pub company_name: Option<String>,
     pub site_id: Option<Uuid>,
     pub contact_id: Option<Uuid>,
-    /// MAPPS-1071: resolved full name for `contact_id`, from a tenant-scoped
+    /// resolved full name for `contact_id`, from a tenant-scoped
     /// LEFT JOIN on `contacts`. `None` when the asset is not issued to a
     /// contact (the client-hardware case), or when the contact row is gone.
     /// The SPA renders "Issued to <contact>" without a secondary fetch.
@@ -74,7 +74,7 @@ pub struct AssetResponse {
     pub purchase_price: Option<Decimal>,
     pub warranty_expiry: Option<NaiveDate>,
     pub end_of_life: Option<NaiveDate>,
-    // PMS-454: CMDB expansion fields.
+    // CMDB expansion fields.
     pub assigned_user_id: Option<Uuid>,
     /// Resolved display name for `assigned_user_id` (first_name + last_name),
     /// surfaced so the SPA renders "Issued to Alice Smith" without an extra
@@ -90,21 +90,21 @@ pub struct AssetResponse {
     pub installed_date: Option<NaiveDate>,
     pub department: Option<String>,
     pub in_transit_ticket_id: Option<Uuid>,
-    /// PMS-456: per-CI lifecycle position (planned / in_service /
+    /// per-CI lifecycle position (planned / in_service /
     /// retired, or a tenant-coined value). `None` for assets created
     /// before the column shipped; the SPA renders `None` as "Unknown".
     pub itil_lifecycle_stage: Option<String>,
-    // PMS-454: licence section (QA-expanded scope). `None` for assets
+    // licence section (QA-expanded scope). `None` for assets
     // that carry no licence (the common case for hardware).
     pub license_vendor: Option<String>,
     pub license_seat_count: Option<i32>,
     pub license_expiry: Option<NaiveDate>,
-    /// PMS-1487: free-text tags surfaced here so the inline-edit drawer
+    /// free-text tags surfaced here so the inline-edit drawer
     /// round-trips the chip editor. `#[serde(default)]` keeps the wire
     /// shape backward-compatible for clients pinned to an older response.
     #[serde(default)]
     pub tags: Vec<String>,
-    /// PMS-1487: free-text note surfaced for the inline markdown editor.
+    /// free-text note surfaced for the inline markdown editor.
     #[serde(default)]
     pub notes: Option<String>,
     pub created_at: DateTime<Utc>,
@@ -112,13 +112,13 @@ pub struct AssetResponse {
 }
 
 // SPEC-15.1026, SPEC-15.1080
-/// PMS-1061: what a contact receives for an asset, on the dual-plane
+/// what a contact receives for an asset, on the dual-plane
 /// reads. The purchase price, the network identity (`ip_address`,
 /// `hostname`, `mac_address`), the assignee, the licence terms, the RMM
 /// lifecycle and the transit ticket are the MSP's operating data; what
 /// the customer verifies is the device (tag, name, type, make, model,
 /// serial) and its dates. The shape the retired portal router served
-/// (`PortalAsset`), which PMS-1025's sweep replaced with the staff type.
+/// (`PortalAsset`), which an earlier change's sweep replaced with the staff type.
 /// Every key is always present (`null` when unset) so the shape is stable.
 #[derive(Debug, Clone, Serialize)]
 pub struct ContactAssetResponse {
@@ -183,14 +183,14 @@ pub struct AssetFilter {
     /// cutoff) directly; the client's `FilterPill` sentinel `"NOW"` is
     /// not accepted here, callers resolve to a concrete date.
     pub end_of_life_before: Option<chrono::NaiveDate>,
-    /// PMS-344 follow-up: free-text search on the asset name, used by
+    /// free-text search on the asset name, used by
     /// the AssetPicker on the ticket form / inline editor. ILIKE-matched
     /// in the service, mirroring CompanyFilter.q.
     #[validate(length(max = 200))]
     pub q: Option<String>,
 }
 
-// -- PMS-1486 (asset search v2) ---------------------------------------------
+// -- (asset search v2) ---------------------------------------------
 //
 // The structured-filter body `POST /api/v1/assets/search` accepts. The
 // `AssetField` + `FacetOp` enums are the ONLY vocab the server honours; a
@@ -346,7 +346,7 @@ pub struct CreateAssetRequest {
     pub purchase_price: Option<Decimal>,
     pub warranty_expiry: Option<NaiveDate>,
     pub end_of_life: Option<NaiveDate>,
-    // PMS-454: CMDB expansion fields. Each is optional so the create
+    // CMDB expansion fields. Each is optional so the create
     // path does not break for existing callers; the server applies its
     // column defaults when omitted.
     pub assigned_user_id: Option<Uuid>,
@@ -362,13 +362,13 @@ pub struct CreateAssetRequest {
     #[validate(length(max = 100))]
     pub department: Option<String>,
     pub in_transit_ticket_id: Option<Uuid>,
-    // PMS-456: optional ITIL CI lifecycle stage. Free-text VARCHAR(50)
+    // optional ITIL CI lifecycle stage. Free-text VARCHAR(50)
     // so a tenant can coin a stage without a migration. The SPA
     // suggests planned / in_service / retired.
     #[validate(length(max = 50))]
     #[serde(default)]
     pub itil_lifecycle_stage: Option<String>,
-    // PMS-454: licence section (QA-expanded scope). Each optional so the
+    // licence section (QA-expanded scope). Each optional so the
     // create path stays unchanged for callers that omit it.
     #[validate(length(max = 150))]
     pub license_vendor: Option<String>,
@@ -398,7 +398,7 @@ pub struct UpdateAssetRequest {
     pub purchase_price: Option<Decimal>,
     pub warranty_expiry: Option<NaiveDate>,
     pub end_of_life: Option<NaiveDate>,
-    // PMS-454: CMDB expansion fields. Each optional so a partial PUT
+    // CMDB expansion fields. Each optional so a partial PUT
     // only touches the fields the SPA actually sends.
     pub assigned_user_id: Option<Uuid>,
     #[validate(length(max = 45))]
@@ -413,13 +413,13 @@ pub struct UpdateAssetRequest {
     #[validate(length(max = 100))]
     pub department: Option<String>,
     pub in_transit_ticket_id: Option<Uuid>,
-    // PMS-456: optional ITIL CI lifecycle stage. None leaves the
+    // optional ITIL CI lifecycle stage. None leaves the
     // column untouched (matches the rest of the partial-update
     // pattern on this DTO).
     #[validate(length(max = 50))]
     #[serde(default)]
     pub itil_lifecycle_stage: Option<String>,
-    // PMS-454: licence section (QA-expanded scope). None leaves each
+    // licence section (QA-expanded scope). None leaves each
     // column untouched on a partial PUT.
     #[validate(length(max = 150))]
     pub license_vendor: Option<String>,
@@ -429,7 +429,7 @@ pub struct UpdateAssetRequest {
 }
 
 // SPEC-15.1038, SPEC-15.1039
-/// PMS-1487: partial-update body for `PATCH /api/v1/assets/{id}`.
+/// partial-update body for `PATCH /api/v1/assets/{id}`.
 ///
 /// Three states per nullable field, which is what the SPA drawer needs:
 /// 1. Key absent         → `None`                   → leave column untouched.
@@ -514,7 +514,7 @@ pub struct PatchAssetRequest {
     pub notes: Option<Option<String>>,
 }
 
-// -- PMS-1492 (asset catalog, phase 3, MR1) --------------------------------
+// -- (asset catalog, phase 3, MR1) --------------------------------
 //
 // The fan-out body for `POST /api/v1/assets/bulk-create`. Resolves a
 // catalog model (and optionally an asset_templates row on top) into one
@@ -607,7 +607,7 @@ pub struct CreateAssetRelationshipRequest {
     pub relationship_type: String,
 }
 
-/// PMS-475: one node in the CI impact-graph response. The route
+/// one node in the CI impact-graph response. The route
 /// flattens upstream + downstream edges into the same shape so the
 /// SPA renders them with a uniform card without branching on
 /// direction. `parent_asset_id` is the "upstream side" of the edge
@@ -717,7 +717,7 @@ pub struct CreateCredentialRequest {
     pub credential_type: String,
     pub username: String,
     pub password: String,
-    // PMS-351: a stored credential's login URL is free-text the user types,
+    // a stored credential's login URL is free-text the user types,
     // so validate it like the RMM `api_url` field. `url` (any scheme) rather
     // than the company-website http(s)-only rule, because a saved credential
     // may legitimately target rdp://, ssh://, etc. Empty/None stays accepted.
@@ -735,7 +735,7 @@ pub struct AssetAuditLogResponse {
     pub changes: Option<serde_json::Value>,
     pub performed_by_id: Option<Uuid>,
     /// Resolved actor display name, joined server-side so the client never
-    /// has to look `performed_by_id` up against its own roster (PMS-1478).
+    /// has to look `performed_by_id` up against its own roster.
     /// `"<first> <last>"`, falling back to the user's email when the
     /// profile name is still empty (a JIT-provisioned user), and `None`
     /// only when `performed_by_id` is `NULL` or the user row is gone.
@@ -743,7 +743,7 @@ pub struct AssetAuditLogResponse {
     pub performed_at: DateTime<Utc>,
 }
 
-// -- PMS-1490 (bulk-create pre-flight) --------------------------------------
+// -- (bulk-create pre-flight) --------------------------------------
 
 // SPEC-15.1063
 /// `POST /api/v1/assets/exists` body. Given a company and a serial list,
@@ -784,7 +784,7 @@ mod tests {
         .expect("request deserializes")
     }
 
-    // PMS-351: a stored credential's login URL must reject the same junk the
+    // a stored credential's login URL must reject the same junk the
     // company website field does, while still accepting any real scheme.
     #[test]
     fn credential_url_validated() {

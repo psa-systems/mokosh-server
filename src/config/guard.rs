@@ -1,4 +1,4 @@
-//! The single-read-path guard (PMS-982).
+//! The single-read-path guard.
 //!
 //! A configuration read anywhere in `src/` outside [`crate::config`] and the
 //! entry points named below fails `cargo test --lib`. This is the half that
@@ -28,7 +28,7 @@ pub struct EntryPoint {
 /// cannot be built out of a value served by the thing it is being built for.
 ///
 /// This is NOT a list of reads waiting to be migrated. There is no such list:
-/// PMS-982 landed the seam and every read together, and the guard's own
+/// An earlier change landed the seam and every read together, and the guard's own
 /// `MIGRATED_READS` is empty with a test saying so.
 // the complete, named allowlist of files permitted to read the
 // environment directly instead of through crate::config::get.
@@ -37,7 +37,7 @@ pub struct EntryPoint {
 pub const ENTRY_POINTS: &[EntryPoint] = &[
     EntryPoint {
         path: "src/main.rs",
-        reason: "the server entrypoint reads `RUST_LOG` directly (PMS-1655 F4) to initialise \
+        reason: "the server entrypoint reads `RUST_LOG` directly to initialise \
                  the tracing subscriber BEFORE the configuration provider is wired, since the \
                  subscriber must exist for the provider's own warn / error lines to emit. \
                  `RUST_LOG` is a tracing build-time filter rather than a configuration key.",
@@ -49,14 +49,14 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
     },
     EntryPoint {
         path: "src/cli/mod.rs",
-        reason: "the same operator subcommands folded into the server binary (PMS-494), \
+        reason: "the same operator subcommands folded into the server binary, \
                  dispatched before a port is bound or a provider is chosen",
     },
     EntryPoint {
         path: "src/cli/providers.rs",
         reason:
             "the provider-status / provider-set / provider-migrate / provider-purge subcommands \
-                 (PMS-1012, PMS-1441) \
+                 \
                  read SECRET_BACKEND and INFISICAL_ADDRESS directly, the same way \
                  src/app_secrets/mod.rs and src/config/mod.rs do: they build providers ahead of \
                  any read path, so the machinery a provider is chosen and constructed FROM \
@@ -64,7 +64,8 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
     },
     EntryPoint {
         path: "src/cli/verify.rs",
-        reason: "the verify-providers subcommand (PMS-1013 follow-up) reproduces main's boot \
+        reason:
+            "the verify-providers subcommand (an earlier change follow-up) reproduces main's boot \
                  wiring for every capability, so it reads DATABASE_URL, MOKOSH_APP_DATABASE_URL \
                  and ENCRYPTION_KEY at construction the same way src/cli/providers.rs does: it \
                  is BUILDING the shared state a provider is chosen from",
@@ -72,7 +73,7 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
     EntryPoint {
         path: "src/db/provision.rs",
         reason: "self-provisions the split database roles from MOKOSH_ADMIN_DATABASE_URL before \
-                 the pools exist (PMS-489), so it runs ahead of anything a provider needs",
+                 the pools exist, so it runs ahead of anything a provider needs",
     },
     EntryPoint {
         path: "src/secrets/mod.rs",
@@ -82,14 +83,14 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
     },
     EntryPoint {
         path: "src/app_secrets/mod.rs",
-        reason: "the one reader of SECRET_BACKEND for the application tier (PMS-988), separate \
+        reason: "the one reader of SECRET_BACKEND for the application tier, separate \
                  from the tenant tier's reader because the two tiers accept different provider \
                  sets and each is the entry point for its own tier's selection",
     },
     EntryPoint {
         path: "src/app_secrets/env.rs",
         reason: "the {NAME}_FILE compose-secret variables the app-tier environment provider \
-                 reads are computed from GovernedSecret::name() (PMS-988), so they are not \
+                 reads are computed from GovernedSecret::name(), so they are not \
                  declared configuration keys; the environment provider is what a config-served \
                  declaration would have been built out of, so it reads env directly for the \
                  same reason SECRET_BACKEND does",
@@ -97,7 +98,7 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
     EntryPoint {
         path: "src/app_secrets/bunyip.rs",
         reason: "the bunyip URL and machine credential the app-tier bunyip provider is BUILT \
-                 from (PMS-1537): a provider cannot be constructed out of a value served by \
+                 from: a provider cannot be constructed out of a value served by \
                  the thing being constructed, and the credential honours the {NAME}_FILE \
                  convention the environment provider insists on",
     },
@@ -108,40 +109,40 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
     },
     EntryPoint {
         path: "src/storage/mod.rs",
-        reason: "the provider of record for storage (PMS-910): the root and the provider \
+        reason: "the provider of record for storage: the root and the provider \
                  selection a storage provider is built from, for the same reason as \
                  SECRET_BACKEND. Branding asks this module for the root rather than reading \
-                 the variable a second time (PMS-1317)",
+                 the variable a second time",
     },
     EntryPoint {
         path: "src/storage/env.rs",
-        reason: "the storage variables themselves (PMS-1317): the one place that reads a \
+        reason: "the storage variables themselves: the one place that reads a \
                  STORAGE_ setting, for the same reason the provider of record reads its own \
-                 selection variable. PMS-1443 removed the deprecated-alias branch; \
+                 selection variable. An earlier change removed the deprecated-alias branch; \
                  `check_boot_env` here is the boot-time refusal that catches a compose file \
                  still forwarding an old name",
     },
     EntryPoint {
         path: "src/storage/s3.rs",
-        reason: "the endpoint, bucket and credential an S3 provider is built from (PMS-958), \
+        reason: "the endpoint, bucket and credential an S3 provider is built from, \
                  read at construction like Infisical's",
     },
     EntryPoint {
         path: "src/utils/deployment.rs",
         reason: "MOKOSH_DEPLOYMENT_MODE supplies the DEFAULT PROVIDER per capability \
-                 (PMS-1011), configuration itself included, so it is configuration that locates \
+                 , configuration itself included, so it is configuration that locates \
                  configuration and cannot be served by what it locates. Whether provider \
-                 selection should itself come from a provider is PMS-987's question",
+                 selection should itself come from a provider is an earlier change's question",
     },
     EntryPoint {
         path: "src/config/file.rs",
-        reason: "the file configuration provider (PMS-987) reads CONFIG_FILE_DIR at \
+        reason: "the file configuration provider reads CONFIG_FILE_DIR at \
                  construction; a provider cannot be built from a value served by itself, \
                  which is why CONFIG_FILE_DIR is a bootstrap key",
     },
     EntryPoint {
         path: "src/config/bunyip.rs",
-        reason: "the Bunyip configuration provider (PMS-987) reads BUNYIP_CONFIG_URL, \
+        reason: "the Bunyip configuration provider reads BUNYIP_CONFIG_URL, \
                  BUNYIP_CONFIG_CLIENT_ID and BUNYIP_CONFIG_CLIENT_SECRET at construction; \
                  the machine credential a provider authenticates with cannot be served by \
                  what it authenticates for",
@@ -155,7 +156,7 @@ mod tests {
 
     /// Reads that were migrated onto the provider and are exempt anyway.
     ///
-    /// EMPTY, and it stays empty. PMS-982 deliberately landed the seam and
+    /// EMPTY, and it stays empty. An earlier change deliberately landed the seam and
     /// every read in one change rather than shipping an allowlist that empties
     /// later, because an allowlist that empties later is one that does not.
     /// Adding an entry here means writing down why a feature reads
@@ -226,7 +227,7 @@ mod tests {
             }
             // ENTRY_POINTS is checked BEFORE the `src/config/` blanket skip
             // so a sub-module inside the provider can be a documented entry
-            // point rather than being lost in the prefix (PMS-987 sub-provider
+            // point rather than being lost in the prefix (an earlier change sub-provider
             // files). The blanket skip below then covers `mod.rs`, `env.rs`
             // and any other read that legitimately lives beside the seam
             // itself.
@@ -294,7 +295,6 @@ mod tests {
             "{}",
             entry.reason
         );
-        assert!(entry.reason.contains("PMS-1011"), "{}", entry.reason);
     }
 
     /// And the migrated-read allowlist stays empty until somebody argues

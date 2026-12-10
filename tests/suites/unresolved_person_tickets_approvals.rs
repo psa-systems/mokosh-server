@@ -1,5 +1,5 @@
-//! PMS-1491: extends the PMS-1477 unresolved-person-name sweep (see
-//! `tests/pms1477_unresolved_person.rs`) to the tickets and approvals
+//! extends the earlier change unresolved-person-name sweep (see
+//! `tests/unresolved_person.rs`) to the tickets and approvals
 //! surfaces. Same contract: a response logs once, at INFO, naming the
 //! surface and the ids whose name it could not resolve; a `NULL` id
 //! (nobody assigned / nobody decided yet) is not a failure and logs
@@ -65,7 +65,7 @@ where
 }
 
 /// Inserts a user row, then deletes it bypassing the FK check, the same way
-/// `tests/pms1477_unresolved_person.rs` does: `created_by_id`/`approver_user_id`
+/// `tests/unresolved_person.rs` does: `created_by_id`/`approver_user_id`
 /// etc. reference `users(id)` with no `ON DELETE` action, so a deleted row
 /// has to exist long enough to be referenced first.
 async fn seed_user(pool: &PgPool, tenant_id: Uuid, first_name: &str, last_name: &str) -> Uuid {
@@ -76,7 +76,7 @@ async fn seed_user(pool: &PgPool, tenant_id: Uuid, first_name: &str, last_name: 
     )
     .bind(id)
     .bind(tenant_id)
-    .bind(format!("pms1491-{id}@example.com"))
+    .bind(format!("tkt1491-{id}@example.com"))
     .bind(first_name)
     .bind(last_name)
     .execute(pool)
@@ -132,7 +132,7 @@ async fn seed_minimal_ticket(
         r#"INSERT INTO tickets
            (id, tenant_id, ticket_number, title, status_id, priority_id,
             queue_id, company_id, created_by_id, assigned_to_id)
-           VALUES ($1, $2, $3, 'PMS-1491 fixture', $4, $5, $6, $7, $8, $9)"#,
+           VALUES ($1, $2, $3, 'fixture', $4, $5, $6, $7, $8, $9)"#,
     )
     .bind(ticket_id)
     .bind(tenant_id)

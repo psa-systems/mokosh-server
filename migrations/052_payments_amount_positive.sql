@@ -1,4 +1,4 @@
--- PMS-373: a payment amount must be strictly positive. The create/update path
+-- a payment amount must be strictly positive. The create/update path
 -- now rejects amount <= 0 with a 422, but a DB CHECK constraint backstops the
 -- rule for any other writer (bulk imports, future endpoints, manual SQL).
 --
@@ -20,7 +20,7 @@ DECLARE
 BEGIN
     SELECT count(*) INTO bad_count FROM payments WHERE amount <= 0;
     IF bad_count > 0 THEN
-        RAISE WARNING 'PMS-373: % existing payment row(s) have amount <= 0 and require manual cleanup; see SELECT ... FROM payments WHERE amount <= 0', bad_count;
+        RAISE WARNING '% existing payment row(s) have amount <= 0 and require manual cleanup; see SELECT ... FROM payments WHERE amount <= 0', bad_count;
     END IF;
 END $$;
 

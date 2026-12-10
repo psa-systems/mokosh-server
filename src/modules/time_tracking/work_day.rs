@@ -748,7 +748,7 @@ impl TimeTrackingService {
 }
 
 #[cfg(test)]
-mod pms1146_tests {
+mod segment_tests {
     use super::*;
 
     fn segment(kind: &str, date: (i32, u32, u32), started: &str) -> SegmentRow {

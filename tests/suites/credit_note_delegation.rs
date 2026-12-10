@@ -1,4 +1,4 @@
-//! PMS-1546: crediting an invoice the provider issued, end to end.
+//! crediting an invoice the provider issued, end to end.
 //!
 //! A credit note corrects a document the customer holds, and for a
 //! delegated invoice the document they hold is Xero's or QuickBooks's.
@@ -80,7 +80,7 @@ struct Calls {
     /// Whether the Xero credit note still carries an allocation when the
     /// void reads it.
     xero_credit_allocated: bool,
-    /// PMS-1559: how long `xero_credit_note` sleeps before answering, so a
+    /// how long `xero_credit_note` sleeps before answering, so a
     /// test can simulate a slow provider and show the invoice lock is not
     /// held across that wait.
     credit_delay_ms: u64,
@@ -661,7 +661,7 @@ async fn crediting_a_xero_invoice_raises_the_credit_note_and_applies_it(pool: Pg
     assert_eq!(
         amount_credited(&pool, invoice_id).await,
         Decimal::from(40),
-        "the local balance is credited by the one writer (PMS-953)"
+        "the local balance is credited by the one writer"
     );
 }
 
@@ -855,7 +855,7 @@ async fn voiding_a_delegated_credit_note_unallocates_then_voids_in_xero(pool: Pg
     assert_eq!(
         amount_credited(&pool, invoice_id).await,
         Decimal::ZERO,
-        "and the local balance walks back, because only issued notes count (PMS-953)"
+        "and the local balance walks back, because only issued notes count"
     );
 }
 
@@ -1025,7 +1025,7 @@ async fn a_quickbooks_credit_line_without_a_product_is_refused(pool: PgPool) {
     );
 }
 
-/// PMS-1559 regression: `create_credit_note` must not hold the invoice's
+/// `create_credit_note` must not hold the invoice's
 /// `FOR UPDATE` lock across the provider call. Two concurrent credit notes
 /// against the SAME invoice, each hitting a provider stub that sleeps,
 /// finish in roughly one sleep's worth of wall time rather than two: if the

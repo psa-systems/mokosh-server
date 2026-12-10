@@ -3,7 +3,7 @@ import { MAX_PER_PAGE, routes } from '../lib/api';
 import { createCompany, enableModule, today } from '../lib/factories';
 import { runSuffix } from '../lib/run';
 
-// Contracts CRUD (PMS-155): contract -> contract item, plus a standalone rate
+// Contracts CRUD: contract -> contract item, plus a standalone rate
 // card, and an hour-balance read smoke. The module is tenant-gated
 // (RequireContracts, default disabled) and writes need a finance-capable role
 // (admin satisfies it). Enabled first via the admin settings route.

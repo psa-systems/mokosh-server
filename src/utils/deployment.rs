@@ -439,7 +439,7 @@ pub const SELF_HOSTED_PROVIDER_DEFAULTS: [ProviderDefaults; 5] = [
 ///   behind it until the deprecation lands, which is what `create_api_router`
 ///   already mounts.
 /// - email: `smtp`, because the SaaS deployment sets `SMTP_HOST` explicitly
-///   (nc-01: `mail.psa.systems`), so `MailerConfig::from_env` selects
+///   (in production: `mail.example.net`), so `MailerConfig::from_env` selects
 ///   `SmtpMailer` in every real boot. The `log` default was correct only in
 ///   the sense that it was safe when the deployed value was unknown; with
 ///   the value confirmed, the profile now names the provider the deployment

@@ -1,4 +1,4 @@
--- PMS-400: reject duplicate company names within a tenant.
+-- reject duplicate company names within a tenant.
 --
 -- ContactService::create_company / update_company
 -- (src/modules/contacts/service.rs) check name existence at the

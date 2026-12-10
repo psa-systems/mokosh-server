@@ -1,4 +1,4 @@
--- PMS-683: restore the fail-closed RLS backstop on the tenant-scoped tables that
+-- restore the fail-closed RLS backstop on the tenant-scoped tables that
 -- were added after the 024/038/039 catch-up loops ran and so never had Row-Level
 -- Security enabled. This migration covers the GUC-safe subset; see the scope note.
 --
@@ -16,7 +16,7 @@
 -- safe on a table when EVERY query path to it either sets that GUC via
 -- `begin_with_tenant` or runs on the privileged BYPASSRLS `migrator_pool`.
 --
--- An audit of the 13 tables' query paths (PMS-683) found only `quotes` and
+-- An audit of the 13 tables' query paths found only `quotes` and
 -- `quote_sequences` are GUC-safe today: all access is in
 -- src/modules/quotes/service.rs through `begin_with_tenant` (the portal delegates
 -- to the same QuotesService; data_transfer uses `begin_with_tenant`). This
@@ -32,7 +32,7 @@
 --   * ticket_templates                        -> src/modules/ticket_templates/service.rs
 -- Enabling RLS on any of these before its service moves to `begin_with_tenant`
 -- would fail-close its reads and writes in production. That work is the
--- `begin_with_tenant` read-path migration (PMS-256 / PMS-285 lineage): each
+-- `begin_with_tenant` read-path migration (an earlier change lineage): each
 -- service should move onto `begin_with_tenant` (and, for `tenant_intake_tokens`,
 -- route the cross-tenant secret-hash `resolve_token` lookup through the BYPASSRLS
 -- `migrator_pool` or a SECURITY DEFINER resolver) and enable RLS in the SAME

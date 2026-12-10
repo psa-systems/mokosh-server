@@ -327,7 +327,7 @@ impl<T> PaginatedResponse<T> {
 }
 
 #[cfg(test)]
-mod pms894_tests {
+mod sort_mapping_tests {
     use super::*;
 
     fn params(sort: Option<&str>, dir: &str) -> PaginationParams {

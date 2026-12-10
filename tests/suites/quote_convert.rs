@@ -1,4 +1,4 @@
-//! PMS-674: integration tests for converting an accepted quote into a
+//! integration tests for converting an accepted quote into a
 //! Project.
 //!
 //! Pins the guarantees the ticket calls out:
@@ -32,7 +32,7 @@ async fn seed_company_named(pool: &PgPool, name: &str) -> Uuid {
 }
 
 /// The client's sign-off comes from a contact on the contact plane
-/// (PMS-1025, ported in PMS-1031) holding the Billing Contact role, which
+/// (ported in an earlier change) holding the Billing Contact role, which
 /// carries `quotes:accept`.
 async fn seed_portal_contact(
     pool: &PgPool,

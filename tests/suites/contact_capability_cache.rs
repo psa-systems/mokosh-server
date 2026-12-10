@@ -1,4 +1,4 @@
-//! PMS-1247: a request resolves the contact's capabilities once, however
+//! a request resolves the contact's capabilities once, however
 //! many capability checks it makes.
 //!
 //! Kept in its own file (its own test binary) because it reads the

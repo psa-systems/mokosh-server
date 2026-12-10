@@ -1,4 +1,4 @@
--- PMS-936 (portal capability catalog expansion, foundation pass):
+-- (portal capability catalog expansion, foundation pass):
 -- extend the built-in portal role capability arrays that migration 142
 -- seeded so the roles the SPA renders out of the box gain the five new
 -- granular caps this ticket introduces.

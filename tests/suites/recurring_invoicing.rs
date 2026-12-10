@@ -1,4 +1,4 @@
-//! Integration tests for PMS-64 AC5: recurring billing invoices from
+//! Integration tests for an earlier change AC5: recurring billing invoices from
 //! contracts' recurring line items, idempotent per billing period.
 //!
 //! Drives `BillingService::generate_due_recurring_invoices` directly
@@ -70,7 +70,7 @@ async fn seed_recurring_item(
     sort_order: i32,
 ) {
     sqlx::query(
-        // PMS-956: `billing_rule` is stated, not left to the column default.
+        // `billing_rule` is stated, not left to the column default.
         // The default is `manual`, deliberately: a row written by a path that
         // forgot must not start charging a client, and a missing charge is
         // recoverable where a wrong one is a conversation. That makes stating
@@ -399,7 +399,7 @@ async fn next_period_generates_a_new_invoice(pool: PgPool) {
     );
 }
 
-// ---- PMS-956: a product or one-time item is billed by something -------------
+// ---- a product or one-time item is billed by something -------------
 
 /// Seed a contract item of any type with an explicit billing rule.
 async fn seed_item(
@@ -628,7 +628,7 @@ async fn an_item_that_never_billed_does_not_start(pool: PgPool) {
     let start = NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
     let contract = seed_contract(&pool, company, "monthly", start, None).await;
 
-    // Written the way a pre-PMS-956 row was: no billing_rule at all.
+    // Written the way a earlier row was: no billing_rule at all.
     for (name, item_type) in [
         ("A switch", "product"),
         ("Onboarding", "one_time"),
@@ -665,10 +665,10 @@ async fn an_item_that_never_billed_does_not_start(pool: PgPool) {
     );
 }
 
-/// PMS-1572: the run rolls the previous period's unused prepaid hours into
+/// the run rolls the previous period's unused prepaid hours into
 /// the period it is opening.
 ///
-/// Rollover existed and worked since PMS-64 and had no caller, so
+/// Rollover existed and worked since an earlier change and had no caller, so
 /// `rollover_enabled` on a contract item did nothing at run time. The period
 /// close is where it belongs, and this run is the only thing that knows when
 /// one happens.

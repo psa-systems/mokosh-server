@@ -1,4 +1,4 @@
-//! PMS-1561 F3: pins the planner behaviour `list_bills`/`list_expenses` rely
+//! pins the planner behaviour `list_bills`/`list_expenses` rely
 //! on for a non-empty `q`, not just that the trigram indexes exist on disk.
 //!
 //! Two prior review passes on this issue caught a real gap and then a false

@@ -1,4 +1,4 @@
-# Where builds land, and what they cost in memory (PMS-973)
+# Where builds land, and what they cost in memory
 
 The shared development machines ran out of memory often enough that the team
 coordinated who was allowed to build. Two causes were named at the 2026-08-21
@@ -12,10 +12,10 @@ artifacts go.
 
 | How it is run | Target directory | Filesystem |
 | --- | --- | --- |
-| `just check`, `just pre-commit`, `just pre-push`, `just test-integration`, anything in the dev container | `/app/target`, the `dev-mokosh-server-target-${USER}` volume | Docker's storage directory, which on desktop-02 is `/srv/d4/docker-daemon` on one of the drives added in August 2026 |
-| `cargo` run directly in a checkout on the host | `<repo>/target` | Whatever the checkout sits on, which on desktop-02 is `/home` |
+| `just check`, `just pre-commit`, `just pre-push`, `just test-integration`, anything in the dev container | `/app/target`, the `dev-mokosh-server-target-${USER}` volume | Docker's storage directory, which on the dev host is `/srv/d4/docker-daemon` on one of the drives added in August 2026 |
+| `cargo` run directly in a checkout on the host | `<repo>/target` | Whatever the checkout sits on, which on the dev host is `/home` |
 
-Both are disk-backed on desktop-02 as of 2026-09-27, and `CARGO_TARGET_DIR` is
+Both are disk-backed on the dev host as of 2026-09-27, and `CARGO_TARGET_DIR` is
 set nowhere: not in a shell profile, not in the compose file, not in
 `.cargo/config.toml`. So on that host nothing has been building into memory.
 What makes it possible is that `/tmp` is a 46 GiB tmpfs, so a target directory
@@ -28,7 +28,7 @@ those places travel with the checkout.
 
 ## What the location is worth, measured
 
-Two from-scratch `cargo check --all-targets` runs on desktop-02 (2026-09-27,
+Two from-scratch `cargo check --all-targets` runs on the dev host (2026-09-27,
 32 cores, 91 GiB RAM, swap already fully consumed), identical except for where
 the target directory sat. `/proc/meminfo` sampled every two seconds; deltas are
 against the first sample of each run.
@@ -122,7 +122,7 @@ the issue that prompted them.
 
 ## The open item, which needs root
 
-Disk is no longer scarce in general on desktop-02, but it is on `/home`: 87 %
+Disk is no longer scarce in general on the dev host, but it is on `/home`: 87 %
 full, 116 GiB left, and 363 GiB of that is two target directories (190 GiB for
 mokosh-server, 173 GiB for mokosh-apps). The drive added for this host,
 `/srv/d4`, has 1.1 TiB free and is owned by root with no per-user directory, so a
@@ -131,5 +131,5 @@ already on it, which is why container builds are fine and host builds are the
 ones crowding `/home`.
 
 Closing that needs one directory per user on the drive, on each shared host, and
-therefore root. It is PMS-1406, and it is deliberately not in this repository's
+therefore root. It is an earlier change, and it is deliberately not in this repository's
 scope: the fix belongs to the host profile, not to a checkout.

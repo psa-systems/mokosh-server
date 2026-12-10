@@ -1,6 +1,6 @@
 -- Backfill the missing `team_id` column on `appointments`.
 --
--- Commit f8d4a0a3 ("feat(calendar): PMS-791 phase 3 - appointments carry
+-- Commit f8d4a0a3 ("feat(calendar): An earlier change - appointments carry
 -- team_id + cross-tenant guard") added Rust code that INSERTs and SELECTs
 -- `appointments.team_id`, and its message claimed the column existed since
 -- migration 008. That is not true: `008_calendar.sql` defines

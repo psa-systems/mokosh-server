@@ -1,9 +1,9 @@
--- PMS-601: promote the company "Industry" suggestion list from a hardcoded
+-- promote the company "Industry" suggestion list from a hardcoded
 -- frontend constant (mokosh-apps COMPANY_INDUSTRIES) to a tenant-scoped,
 -- admin-editable lookup, so the Settings hub can curate the option set per
 -- tenant without a code change. Follows the 048_project_types_lookup pattern.
 --
--- Industry stays a free-text column on `companies` (PMS-582): this lookup only
+-- Industry stays a free-text column on `companies`: this lookup only
 -- feeds the combobox's suggestions, it does NOT convert companies.industry to a
 -- foreign key. So there is no backfill of an FK column here.
 

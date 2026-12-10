@@ -73,7 +73,7 @@ Each role maps to what the user can do:
 
 ## 5. Point an SPA at it
 
-Mokosh Server is the API. The customer-facing and staff-facing SPAs live in `mokosh-apps`; the staging demo at `msp.a8n.systems` serves that image against a shared Mokosh backend. A production deployment runs the same SPA image with its `API_BASE_URL` set to your Mokosh host, behind the same reverse proxy.
+Mokosh Server is the API. The customer-facing and staff-facing SPAs live in `mokosh-apps`; the staging demo at `app.example.com` serves that image against a shared Mokosh backend. A production deployment runs the same SPA image with its `API_BASE_URL` set to your Mokosh host, behind the same reverse proxy.
 
 ## Next steps
 

@@ -1,4 +1,4 @@
-//! PMS-1208: client for Bunyip's user-directory lookup.
+//! client for Bunyip's user-directory lookup.
 //!
 //! In the SaaS deployment mokosh-server needs to check whether an
 //! email resolves to a Bunyip identity BEFORE it creates a pending
@@ -55,7 +55,7 @@ struct LookupData {
     user_id: String,
     #[allow(dead_code)]
     email: String,
-    /// PMS-1208 finding 7: whether the bunyip identity has verified
+    /// whether the bunyip identity has verified
     /// its email address. Absent on a bunyip that predates the field;
     /// `#[serde(default)]` reads that as `false` so the mokosh side
     /// refuses the invitation instead of quietly assuming yes and
@@ -64,7 +64,7 @@ struct LookupData {
     email_verified: bool,
 }
 
-/// PMS-1208 finding 7: what `lookup` returns to its caller. The
+/// what `lookup` returns to its caller. The
 /// existing `bunyip_directory` callers want two properties (does the
 /// identity exist? if so, is it verified?), and the mokosh
 /// invitation gate turns each into a distinct 422: unregistered is
@@ -132,7 +132,7 @@ impl BunyipUserDirectory {
     }
 
     // SPEC-5.205
-    /// PMS-1208 finding 5: register a grant on Bunyip so its
+    /// register a grant on Bunyip so its
     /// `mokosh_account_grants` table has a row the SPA's later
     /// `POST /v1/grants/{id}/access-token` mint call can find. Called
     /// from `GrantInvitationsService::accept` after the local mirror
@@ -178,7 +178,7 @@ impl BunyipUserDirectory {
 
         let status = resp.status();
         if !status.is_success() {
-            // PMS-1658: an unreadable body used to render as empty with
+            // an unreadable body used to render as empty with
             // no indication that the read itself failed. Log the read
             // error separately so an operator sees "we got a non-2xx
             // AND could not read the body" versus "we got a non-2xx
@@ -203,7 +203,7 @@ impl BunyipUserDirectory {
     }
 
     // SPEC-5.206
-    /// PMS-1486: undo a `register_grant` call that the local accept
+    /// undo a `register_grant` call that the local accept
     /// or cancel lost the race on, so a canceled invitation (or an
     /// accept that lost the race to a cancel) leaves no active,
     /// mintable grant on Bunyip's side. Mirrors `register_grant`'s
@@ -244,7 +244,7 @@ impl BunyipUserDirectory {
             return Ok(());
         }
         if !status.is_success() {
-            // PMS-1658: same body-read error split as the register
+            // same body-read error split as the register
             // path above.
             let body = match resp.text().await {
                 Ok(b) => b,
@@ -286,7 +286,7 @@ impl BunyipUserDirectory {
     /// - `Ok(Some(DirectoryHit { user_id, email_verified }))` on a
     ///   Bunyip match. Both fields matter: an unverified identity
     ///   is registered but the mokosh middleware still refuses to
-    ///   JIT-provision it into someone else's tenant (PMS-1208
+    ///   JIT-provision it into someone else's tenant (an earlier change
     ///   finding 7), so the caller has to distinguish "unknown" from
     ///   "known but unverified" to answer the owner accurately.
     /// - `Ok(None)` on 404 (unknown to Bunyip or soft-deleted).
@@ -311,7 +311,7 @@ impl BunyipUserDirectory {
             return Ok(None);
         }
         if !status.is_success() {
-            // PMS-1658: same body-read error split as the register /
+            // same body-read error split as the register /
             // revoke paths above.
             let body = match resp.text().await {
                 Ok(b) => b,

@@ -1,4 +1,4 @@
-//! PMS-1381 (F4): `BillingService::send_due_reminders` looks up each claimed
+//! (F4): `BillingService::send_due_reminders` looks up each claimed
 //! invoice's company portal id in ONE batched query for the whole sweep,
 //! rather than opening a fresh `company_portal_id` transaction per claim.
 //!
@@ -170,7 +170,7 @@ async fn seed_stripe_gateway(pool: &PgPool) {
     .execute(pool)
     .await
     .expect("seed stripe gateway");
-    // PMS-1312: the connected fact is `integrations.status` now, so a seeded
+    // the connected fact is `integrations.status` now, so a seeded
     // gateway needs the row that makes it connected, the way migration 256 gave
     // one to every gateway a deployment already had.
     common::connect_seeded_gateway(pool, common::DEFAULT_TENANT_ID, "stripe", true).await;

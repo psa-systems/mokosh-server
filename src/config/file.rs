@@ -312,7 +312,7 @@ mod tests {
 
     fn tempdir(name: &str) -> PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("mokosh-pms-987-file-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("mokosh-tkt-987-file-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("create tempdir");
         dir
@@ -349,7 +349,7 @@ mod tests {
 
     #[test]
     fn an_absent_directory_is_silent_and_holds_nothing() {
-        let dir = PathBuf::from("/nonexistent/mokosh-pms-987-absent");
+        let dir = PathBuf::from("/nonexistent/mokosh-tkt-987-absent");
         let provider = FileProvider::load(dir);
         assert_eq!(provider.get("SMTP_HOST"), None);
         // Enumeration is empty rather than unsupported: the provider CAN

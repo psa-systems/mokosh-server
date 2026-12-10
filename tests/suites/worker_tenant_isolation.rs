@@ -1,4 +1,4 @@
-//! PMS-261 regression: a cross-tenant background worker's per-tenant unit of
+//! a cross-tenant background worker's per-tenant unit of
 //! work is confined to the tenant it is processing.
 //!
 //! The notifications dispatcher ([`NotificationsService::dispatch`]) is the
@@ -70,7 +70,7 @@ async fn worker_dispatch_is_tenant_confined(pool: PgPool) {
     // second, fully distinct tenant.
     let tenant_a = common::DEFAULT_TENANT_ID;
     let (tenant_b, _b_uid, _b_email, _b_pw) =
-        common::seed_tenant_with_admin(&pool, "pms261-tenant-b").await;
+        common::seed_tenant_with_admin(&pool, "tkt261-tenant-b").await;
     let event_type = "worker.iso_probe";
 
     let template_a = seed_rule_and_template(

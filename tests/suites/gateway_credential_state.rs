@@ -1,4 +1,4 @@
-//! PMS-1181: a configured gateway says what it holds, and can be checked.
+//! a configured gateway says what it holds, and can be checked.
 //!
 //! The failure this closes is quiet by construction. Credentials are
 //! write-only, so the settings page can show a badge and nothing else; the
@@ -17,7 +17,7 @@ use sqlx::PgPool;
 /// The zero encryption key `common::boot_*` wires into the router.
 const TEST_KEY: [u8; 32] = [0u8; 32];
 
-/// Seed a gateway row holding `config` in the pre-PMS-968 encrypted column,
+/// Seed a gateway row holding `config` in the earlier encrypted column,
 /// which is the state a deployment the credential mover has not finished is
 /// in, and the one a test can produce without a secret provider.
 async fn seed_gateway(pool: &PgPool, provider: &str, is_active: bool, config: Value) {
@@ -34,7 +34,7 @@ async fn seed_gateway(pool: &PgPool, provider: &str, is_active: bool, config: Va
     .execute(pool)
     .await
     .expect("seed gateway");
-    // PMS-1312: the connected fact is `integrations.status` now, so a seeded
+    // the connected fact is `integrations.status` now, so a seeded
     // gateway needs the row that makes it connected, the way migration 256 gave
     // one to every gateway a deployment already had.
     common::connect_seeded_gateway(pool, common::DEFAULT_TENANT_ID, provider, is_active).await;
@@ -214,7 +214,7 @@ async fn checking_a_gateway_that_is_not_configured_is_a_404(pool: PgPool) {
     assert_eq!(resp.status(), reqwest::StatusCode::NOT_FOUND);
 }
 
-/// The lie PMS-1181 closes: an active row whose credential cannot produce a
+/// The lie an earlier change closes: an active row whose credential cannot produce a
 /// provider reported the invoice as ready to pay, so the customer met the
 /// failure instead of the admin.
 #[mokosh_test]
@@ -222,7 +222,7 @@ async fn an_unusable_credential_is_not_reported_as_ready(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
-    // The pre-MAPPS-759 blob: a shape no provider reads, which deserialised
+    // The earlier blob: a shape no provider reads, which deserialised
     // into empty strings and counted as ready.
     seed_gateway(
         &pool,

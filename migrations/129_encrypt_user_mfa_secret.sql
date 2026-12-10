@@ -1,4 +1,4 @@
--- PMS-871: widen `users.mfa_secret` so it can hold ciphertext instead of the
+-- widen `users.mfa_secret` so it can hold ciphertext instead of the
 -- raw base32 TOTP shared secret.
 --
 -- 003_auth.sql declared the column `VARCHAR(100)`, which fit the 32-character

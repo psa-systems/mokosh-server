@@ -8,9 +8,9 @@ import { runSuffix } from '../lib/run';
 // one first (CreateTicketRequest.company_id is required).
 //
 // The ticket and its parent company are deleted inline at the end. The
-// DELETE /tickets/{id} route landed in PMS-149, but this suite runs against
+// DELETE /tickets/{id} route landed in an earlier change, but this suite runs against
 // staging, whose redeploy is itself gated on the suite (see global.setup.ts).
-// Until staging redeploys past the PMS-149 merge the route returns 405, so a
+// Until staging redeploys past the merge the route returns 405, so a
 // hard assertion would deadlock the deploy; the delete is therefore tolerant
 // of 405 ("route not live yet") and only verifies the full delete path once
 // the route is deployed. Global teardown sweeps the residue either way. See
@@ -47,7 +47,7 @@ test.describe('tickets CRUD', () => {
     expect(list.data.map((t) => t.id)).toContain(ticket.id);
 
     // Delete ticket, then company. Tolerate 405 while staging predates the
-    // PMS-149 route deploy (asserting 200 there would deadlock the E2E-gated
+    // route deploy (asserting 200 there would deadlock the E2E-gated
     // redeploy); teardown still sweeps the residue.
     const delTicket = await request.delete(routes.ticket(ticket.id));
     expect(

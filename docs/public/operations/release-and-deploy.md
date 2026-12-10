@@ -1,6 +1,6 @@
 # Release and deploy runbook: the three-repo chain
 
-This is the Mokosh-specific release and deploy procedure. Before PMS-1404 it lived only in David's head, transferred verbally at the 2026-09-18 standup; this page is that transfer in writing, so cutting a release does not depend on asking him. The generic infra-side restart and rollback mechanics (not specific to these three repos) stay in the `docker` repo's `docs/runbooks/deploy.md` (DEV-613); this page owns the parts that are specific to Mokosh server, Mokosh apps and Bunyip, and the order they have to happen in.
+This is the Mokosh-specific release and deploy procedure. Before an earlier change it lived only in David's head, transferred verbally at the 2026-09-18 standup; this page is that transfer in writing, so cutting a release does not depend on asking him. The generic infra-side restart and rollback mechanics (not specific to these three repos) stay in the `docker` repo's `docs/runbooks/deploy.md`; this page owns the parts that are specific to Mokosh server, Mokosh apps and Bunyip, and the order they have to happen in.
 
 ## The three repos release together
 
@@ -33,7 +33,7 @@ just create-release minor
 
 ### Configuration changes in the release
 
-Before opening the release PR, the release's configuration facts have to be complete, because the deploy step below works from them (PMS-1442). Every Breaking change carries a `[[change]]` record in `src/config/variables.toml` with its level, the operator action and the issue that introduced it: `wont-start` when the restart fails until the operator acts (a new required variable, a variable that became required, a removal or rename boot refuses without), `feature-off` when the server runs but a named feature stops working or changes (the record must also name the `feature`). `just check-config-docs` (part of `just check` and the required `Check` job) refuses a Breaking entry missing any of these. Until the tag exists, `docs/configuration.md`'s Recently added section lists those changes under `Unreleased (vX.Y.Z)`, where `vX.Y.Z` is the `since` the change declared; the first `just config-docs` after the tag drops the "Unreleased" label.
+Before opening the release PR, the release's configuration facts have to be complete, because the deploy step below works from them. Every Breaking change carries a `[[change]]` record in `src/config/variables.toml` with its level, the operator action and the issue that introduced it: `wont-start` when the restart fails until the operator acts (a new required variable, a variable that became required, a removal or rename boot refuses without), `feature-off` when the server runs but a named feature stops working or changes (the record must also name the `feature`). `just check-config-docs` (part of `just check` and the required `Check` job) refuses a Breaking entry missing any of these. Until the tag exists, `docs/configuration.md`'s Recently added section lists those changes under `Unreleased (vX.Y.Z)`, where `vX.Y.Z` is the `since` the change declared; the first `just config-docs` after the tag drops the "Unreleased" label.
 
 Once the Forgejo release exists, edit its notes and add the block `just config-release-notes vX.Y.Z` prints: a link to the release's entry in `docs/configuration.md` at that tag, and each Breaking change with its level (won't start or feature off), variables, action and issue. The release-notes generator in `psa-systems/common` does not emit it yet, so this is a manual step.
 
@@ -52,7 +52,7 @@ Each repository publishes to the Forgejo Container Registry under the **psa-syst
 
 ## Staleness and the update-branch-by-merge / merge-on-green remedy
 
-`main`'s branch protection on every one of these repos requires "Block merge if pull request is outdated" (`block_on_outdated_branch`, PMS-1056) alongside the required `Check` / `E2E` / `Integration` checks. A release PR left open while other PRs merge into `main` goes stale and Forgejo refuses the merge button until it is caught up. The remedy is the platform's own "Update branch" action (a merge of `main` into the release branch, not a rebase - rebasing would rewrite the already-pushed `release/vX.Y.Z` branch's history), followed by waiting for the required checks to go green again on the updated head before merging ("merge on green"). Do not try to merge around a red or pending check on a release PR: the whole point of the required-check set is that a release that has not gone green has not been verified against the commit it will actually tag.
+`main`'s branch protection on every one of these repos requires "Block merge if pull request is outdated" (`block_on_outdated_branch`) alongside the required `Check` / `E2E` / `Integration` checks. A release PR left open while other PRs merge into `main` goes stale and Forgejo refuses the merge button until it is caught up. The remedy is the platform's own "Update branch" action (a merge of `main` into the release branch, not a rebase - rebasing would rewrite the already-pushed `release/vX.Y.Z` branch's history), followed by waiting for the required checks to go green again on the updated head before merging ("merge on green"). Do not try to merge around a red or pending check on a release PR: the whole point of the required-check set is that a release that has not gone green has not been verified against the commit it will actually tag.
 
 ## Staging-then-production deploy procedure
 
@@ -76,11 +76,11 @@ Every PR should be tested before merge, and every release (or every couple of re
 
 ## Known failure modes (first seen cutting v0.14.0, 2026-09-18)
 
-These three blocked the v0.14.0 release chain (tracked together under PMS-1362) and are worth checking for by name if a release stalls the same way again:
+These three blocked the v0.14.0 release chain (tracked together under an earlier change) and are worth checking for by name if a release stalls the same way again:
 
-- **OCI image build fails with a rootfs mount error** ("OCI runtime create error: ... error mounting ... unable to create a directory"), reproduced for both Mokosh server and Mokosh apps, deterministic rather than a flake. Tracked and fixed in PMS-1360 (resolved; a check now covers the same class of mount failure).
-- **A Mokosh server integration test panics** instead of failing with a readable assertion, blocking the release PR from going green; a rerun panics again. Tracked and fixed in PMS-1361.
-- **Bunyip's E2E deployment check in staging returns HTTP 429** during the release window, caused by unrelated audit traffic exhausting Bunyip's rate-limit budget before the E2E suite gets its turn, not by a test defect. Tracked in BUNYIP-804.
+- **OCI image build fails with a rootfs mount error** ("OCI runtime create error: ... error mounting ... unable to create a directory"), reproduced for both Mokosh server and Mokosh apps, deterministic rather than a flake. Tracked and fixed in an earlier change (resolved; a check now covers the same class of mount failure).
+- **A Mokosh server integration test panics** instead of failing with a readable assertion, blocking the release PR from going green; a rerun panics again. Tracked and fixed in an earlier change.
+- **Bunyip's E2E deployment check in staging returns HTTP 429** during the release window, caused by unrelated audit traffic exhausting Bunyip's rate-limit budget before the E2E suite gets its turn, not by a test defect. Tracked in an earlier change.
 
 If a release stalls on one of these again after they are reopened or regress, check that issue first before re-diagnosing from scratch.
 
@@ -88,4 +88,4 @@ If a release stalls on one of these again after they are reopened or regress, ch
 
 - [`docs/architecture.md`](../../architecture.md#releases) - this repo's own release mechanics in more depth (the `common`-shared recipe and workflow, changelog format).
 - [`docs/invariants/ci-release.md`](../../invariants/ci-release.md) - branch, runner-label, cache, publish-tag, single-build and migration-version conventions that a release PR is held to.
-- `docker` repo's `docs/runbooks/deploy.md` (DEV-613) - the generic, non-Mokosh-specific restart/rollback runbook this page does not duplicate.
+- `docker` repo's `docs/runbooks/deploy.md` - the generic, non-Mokosh-specific restart/rollback runbook this page does not duplicate.

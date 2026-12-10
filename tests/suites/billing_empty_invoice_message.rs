@@ -1,9 +1,9 @@
-//! PMS-933, carried forward through PMS-944: "No billable time found" must not
+//! An earlier change, carried forward through an earlier change: "No billable time found" must not
 //! be said when there is some.
 //!
-//! PMS-933 wrote these against the PMS-144 rule, where weekly timesheet
+//! wrote these against the rule, where weekly timesheet
 //! approval was what made billable time invoiceable, so the sentence they
-//! demanded named a timesheet. PMS-944 removed that gate: an entry is armed at
+//! demanded named a timesheet. An earlier change removed that gate: an entry is armed at
 //! creation and reaches an invoice because it was logged. The requirement is
 //! untouched by that and is the reason this file still exists. What a company's
 //! time is doing when no invoice comes out of it changed completely; that the
@@ -67,7 +67,7 @@ async fn log_time(
 }
 
 /// A billable, uninvoiced entry written straight to the table at the
-/// `not_billed` default, which is the shape every row had before PMS-944 and
+/// `not_billed` default, which is the shape every row had before an earlier change and
 /// which nothing in the app produces now.
 async fn seed_unarmed_entry(
     pool: &PgPool,
@@ -134,8 +134,8 @@ async fn a_company_with_no_time_at_all_is_told_exactly_that(pool: PgPool) {
     );
 }
 
-/// The headline of PMS-944. Log an hour, invoice it. No submit, no approve, and
-/// nothing in between - which is also the case PMS-933's message existed to
+/// The headline of an earlier change. Log an hour, invoice it. No submit, no approve, and
+/// nothing in between - which is also the case an earlier change's message existed to
 /// explain away, and now simply does not arise.
 #[mokosh_test]
 async fn logged_billable_time_invoices_with_no_approval_step(pool: PgPool) {
@@ -219,9 +219,9 @@ async fn already_invoiced_time_does_not_ask_for_more_hours(pool: PgPool) {
 }
 
 /// The regression this file was written for, in the shape it takes after
-/// PMS-944. A billable, uninvoiced row that is not armed cannot be produced by
-/// the app any more, but it is exactly what every pre-PMS-944 row looked like,
-/// and answering "you have none" about it is the failure MAPPS-598 reported.
+/// An earlier change. A billable, uninvoiced row that is not armed cannot be produced by
+/// the app any more, but it is exactly what every earlier row looked like,
+/// and answering "you have none" about it is the failure an earlier change reported.
 #[mokosh_test]
 async fn an_unarmed_entry_is_reported_rather_than_denied(pool: PgPool) {
     let (admin_id, email, password) = common::seed_admin(&pool).await;
@@ -244,7 +244,7 @@ async fn an_unarmed_entry_is_reported_rather_than_denied(pool: PgPool) {
 
 /// No message on any of these paths may name approval or a timesheet. It is not
 /// the gate any more, so pointing the reader at the approvals queue sends them
-/// to a screen that cannot help - the same failure MAPPS-598 reported, aimed
+/// to a screen that cannot help - the same failure an earlier change reported, aimed
 /// the other way.
 #[mokosh_test]
 async fn no_message_sends_the_user_to_a_timesheet(pool: PgPool) {

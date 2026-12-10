@@ -1,4 +1,4 @@
--- PMS-729 phase 2 §5 H1+H2: portal refresh tokens (docs/mokosh-client-login/phase-2-plan.md §5.4).
+-- portal refresh tokens (docs/mokosh-client-login/phase-2-plan.md §5.4).
 --
 -- Portal auth today mints a single long-lived access JWT (~8h). This is too
 -- long for a stolen token and there is no way to invalidate one server-side
@@ -61,7 +61,7 @@ CREATE INDEX idx_portal_refresh_tokens_rotated_from
     ON portal_refresh_tokens (rotated_from_id)
     WHERE rotated_from_id IS NOT NULL;
 
--- Tenant-scoping index for the PMS-285 RLS pool. Portal auth reads run on
+-- Tenant-scoping index for the earlier change RLS pool. Portal auth reads run on
 -- the migrator pool today, but future tenant-scoped reads (e.g. an admin
 -- report on portal sessions per tenant) should not scan the whole table.
 CREATE INDEX idx_portal_refresh_tokens_tenant
@@ -75,4 +75,4 @@ CREATE POLICY tenant_isolation ON portal_refresh_tokens
     USING (tenant_id::text = current_setting('app.current_tenant', TRUE));
 
 COMMENT ON TABLE portal_refresh_tokens IS
-    'PMS-729 phase 2 H1+H2: server-side refresh tokens for the client portal. See docs/mokosh-client-login/phase-2-plan.md §5.4.';
+    'server-side refresh tokens for the client portal. See docs/mokosh-client-login/phase-2-plan.md §5.4.';

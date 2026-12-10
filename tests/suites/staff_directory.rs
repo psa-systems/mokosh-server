@@ -1,8 +1,8 @@
-//! PMS-921: `GET /api/v1/auth/directory` is the minimum needed to name a
+//! `GET /api/v1/auth/directory` is the minimum needed to name a
 //! colleague, readable by any authenticated user of the tenant.
 //!
 //! The two things worth pinning are what it lets through and what it does not.
-//! It exists because MAPPS-578 resolved `@handle` against the manager-gated
+//! It exists because an earlier change resolved `@handle` against the manager-gated
 //! `GET /auth/users`, so a Technician saw every mention as plain text. The fix
 //! must not be a wider `/users`: that response carries role, status, MFA state,
 //! login history and phone numbers, and relaxing it would hand a technician a
@@ -209,7 +209,7 @@ async fn user_management_is_still_manager_gated(pool: PgPool) {
     assert_eq!(
         resp.status().as_u16(),
         403,
-        "PMS-921 adds a directory; it does not widen user management"
+        "An earlier change adds a directory; it does not widen user management"
     );
 }
 

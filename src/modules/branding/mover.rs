@@ -1,7 +1,7 @@
-//! PMS-1397 one-shot: walk the five legacy branding directories and
+//! one-shot: walk the five legacy branding directories and
 //! move every file under its tenant.
 //!
-//! The pre-PMS-1397 layout stored five (scope, kind) pairs in
+//! The earlier layout stored five (scope, kind) pairs in
 //! directories shared across tenants:
 //!
 //! - `tenant-favicons/{tenant_id}.{ext}`
@@ -22,7 +22,7 @@
 //! longer exists is left in place and logged: deleting it would hide
 //! an orphan that may still need investigation.
 //!
-//! File-first-then-ledger (PMS-1320): write the new location, then
+//! File-first-then-ledger: write the new location, then
 //! remove the old; a crash between leaves two readable copies, which
 //! `BrandingAssetStore` tolerates via its legacy fallback.
 
@@ -79,7 +79,7 @@ pub async fn move_all(root: PathBuf, db: Database) -> AppResult<()> {
             }
         }
     }
-    tracing::info!(moved, skipped, "PMS-1397 branding mover complete");
+    tracing::info!(moved, skipped, "branding mover complete");
     Ok(())
 }
 
@@ -132,7 +132,7 @@ async fn move_one(
     };
     let Ok(id) = Uuid::parse_str(stem) else {
         // Not a UUID-named file. Leave it in place.
-        tracing::warn!(path = %legacy_path.display(), "PMS-1397 mover: non-UUID filename, skipping");
+        tracing::warn!(path = %legacy_path.display(), "mover: non-UUID filename, skipping");
         return Ok(Some(MoveOutcome::Skipped));
     };
 
@@ -148,7 +148,7 @@ async fn move_one(
             let subdir = variant
                 .company_subdir()
                 .expect("company variant has subdir");
-            // SAFETY (PMS-285): identity-plane lookup to resolve a stored
+            // SAFETY: identity-plane lookup to resolve a stored
             // asset's owning tenant. One row, keyed by the company id in
             // the filename; no RLS on companies for this read because the
             // mover runs out-of-band at boot with no caller tenant GUC set.
@@ -160,7 +160,7 @@ async fn move_one(
                 tracing::warn!(
                     company_id = %id,
                     path = %legacy_path.display(),
-                    "PMS-1397 mover: orphan asset (company not found), leaving in place"
+                    "mover: orphan asset (company not found), leaving in place"
                 );
                 return Ok(Some(MoveOutcome::Skipped));
             };
@@ -186,7 +186,7 @@ async fn move_one(
             // the legacy source so the next read does not fall back onto
             // it.
             if let Err(e) = tokio::fs::remove_file(legacy_path).await {
-                tracing::warn!(path = %legacy_path.display(), error = %e, "PMS-1397 mover: legacy delete failed");
+                tracing::warn!(path = %legacy_path.display(), error = %e, "mover: legacy delete failed");
             }
             return Ok(Some(MoveOutcome::Skipped));
         }
@@ -208,17 +208,18 @@ async fn move_one(
         .await
         .map_err(|e| AppError::Internal(format!("copy {legacy_path:?} -> {new_path:?}: {e}")))?;
     if let Err(e) = tokio::fs::remove_file(legacy_path).await {
-        tracing::warn!(path = %legacy_path.display(), error = %e, "PMS-1397 mover: legacy delete after copy failed");
+        tracing::warn!(path = %legacy_path.display(), error = %e, "mover: legacy delete after copy failed");
     }
-    tracing::debug!(from = %legacy_path.display(), to = %new_path.display(), "PMS-1397 mover: moved");
+    tracing::debug!(from = %legacy_path.display(), to = %new_path.display(), "mover: moved");
     Ok(Some(MoveOutcome::Moved))
 }
 
-/// Register the one-shot pass at boot. Mirrors every other PMS-1320
-/// one-shot (e.g. `TenantLogoMover` for the pre-PMS-1234 logo).
+/// Register the one-shot pass at boot. Mirrors every other an earlier change
+/// one-shot (e.g. `TenantLogoMover` for the earlier logo).
 // SPEC-15.2100
 pub fn arm(root: PathBuf, db: Database) {
-    crate::scheduler::one_shot::spawn_once("branding_mover_pms_1397", async move {
-        move_all(root, db).await
-    });
+    crate::scheduler::one_shot::spawn_once(
+        "branding_mover",
+        async move { move_all(root, db).await },
+    );
 }

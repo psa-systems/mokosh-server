@@ -1,4 +1,4 @@
-//! PMS-1486 regression test: an `accept` that loses the race to a
+//! test: an `accept` that loses the race to a
 //! concurrent `cancel` must revoke the Bunyip grant it just
 //! registered, not just answer the caller with a refusal.
 //!

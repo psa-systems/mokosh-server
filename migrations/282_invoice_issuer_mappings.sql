@@ -1,4 +1,4 @@
--- MAPPS-1099 Phase 2b-rest: mapping tables between Mokosh identifiers and
+-- An earlier change Phase 2b-rest: mapping tables between Mokosh identifiers and
 -- the external invoice-issuer's own identifiers.
 --
 -- A delegated invoice carries three ids the local row never cared about:
@@ -25,7 +25,7 @@ ALTER TABLE integrations
     ADD COLUMN IF NOT EXISTS external_organisation_id text;
 
 COMMENT ON COLUMN integrations.external_organisation_id IS
-    'MAPPS-1099: Xero tenant_id (the organisation the OAuth consent selected) or QuickBooks realmId (the company file id). NULL for a provider that is not a delegated invoice issuer, and for a Xero/QuickBooks row connected before Phase 2b-rest landed; the Phase 2c reconnect flow backfills it on the next OAuth exchange.';
+    'Xero tenant_id (the organisation the OAuth consent selected) or QuickBooks realmId (the company file id). NULL for a provider that is not a delegated invoice issuer, and for a Xero/QuickBooks row connected before Phase 2b-rest landed; the Phase 2c reconnect flow backfills it on the next OAuth exchange.';
 
 -- One Mokosh company maps to one external customer per provider. A tenant
 -- that delegates to BOTH providers has two rows for the same company_id,

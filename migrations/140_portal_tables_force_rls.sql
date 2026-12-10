@@ -1,4 +1,4 @@
--- PMS-729 phase 2 §5 follow-up: force RLS on portal_refresh_tokens and
+-- force RLS on portal_refresh_tokens and
 -- portal_password_reset_tokens.
 --
 -- Migrations 102 (H1+H2) and 103 (H3) enabled RLS + a
@@ -10,7 +10,7 @@
 -- ENABLE and FORCE, matching the fail-closed backstop
 -- `038_rls_fail_closed.sql` established.
 --
--- The `tests/rls_coverage.rs` guard (PMS-683) queries pg_class for
+-- The `tests/rls_coverage.rs` guard queries pg_class for
 -- both `relrowsecurity` AND `relforcerowsecurity`, so a table missing
 -- FORCE fails the check even with the policy in place. This migration
 -- restores the invariant for the two portal tables that shipped

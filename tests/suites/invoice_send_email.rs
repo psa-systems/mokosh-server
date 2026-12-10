@@ -1,10 +1,10 @@
-//! PMS-991 and PMS-992: what "sent" means.
+//! what "sent" means.
 //!
 //! The 2026-09-01 standup sent a fresh invoice and nothing arrived, and the
 //! invoice said `sent` anyway. Two things were wrong. The pay-now mail was
 //! gated on a connected payment gateway, so a fresh install mailed nobody
-//! (PMS-991); and the status moved whether or not anyone could be emailed, so
-//! the record claimed a delivery that never happened (PMS-992).
+//!; and the status moved whether or not anyone could be emailed, so
+//! the record claimed a delivery that never happened.
 //!
 //! Now the recipient is resolved before the transition, the mail goes inside
 //! the transaction that freezes the invoice, and `sent` means one of two
@@ -106,7 +106,7 @@ async fn set_company_billing_contact(pool: &PgPool, company_id: Uuid, contact_id
 }
 
 async fn seed_active_gateway(pool: &PgPool) {
-    // PMS-1181: the row has to carry a credential that BUILDS, because "is
+    // the row has to carry a credential that BUILDS, because "is
     // there a gateway" now means "can one take a payment" rather than "is
     // there a row". A NULL column here used to be enough; it means the
     // credential is in the secret provider, which holds nothing in this suite.
@@ -126,7 +126,7 @@ async fn seed_active_gateway(pool: &PgPool) {
     .execute(pool)
     .await
     .expect("seed gateway");
-    // PMS-1312: the connected fact is `integrations.status` now, so a seeded
+    // the connected fact is `integrations.status` now, so a seeded
     // gateway needs the row that makes it connected, the way migration 256 gave
     // one to every gateway a deployment already had.
     common::connect_seeded_gateway(pool, common::DEFAULT_TENANT_ID, "stripe", true).await;
@@ -269,7 +269,7 @@ async fn a_send_with_a_gateway_adds_the_pay_link(pool: PgPool) {
         "{}",
         mails[0].subject
     );
-    // PMS-1168: this used to assert `/portal/invoices/{id}`, and passed for
+    // this used to assert `/portal/invoices/{id}`, and passed for
     // months while every customer who clicked the link got mokosh-apps' 404
     // page: the route was retired with the rest of the customer-portal family
     // and this assertion only ever proved the server emitted what the server
@@ -373,7 +373,7 @@ async fn a_send_to_a_contact_without_an_address_is_refused(pool: PgPool) {
     assert!(mailer.sent.lock().unwrap().is_empty());
 }
 
-/// PMS-1462: `other` is the explicit path for an invoice delivered by
+/// `other` is the explicit path for an invoice delivered by
 /// hand: it freezes and records that nobody was emailed, and the record
 /// says how it was delivered.
 #[mokosh_test]
@@ -474,13 +474,13 @@ async fn a_refused_send_leaves_the_invoice_a_draft(pool: PgPool) {
     );
 }
 
-/// PMS-978: the delivery is in the history as an event, not as two columns
+/// the delivery is in the history as an event, not as two columns
 /// that happen to differ between two row snapshots.
 ///
 /// The question an operator asks after a dispute is "was this invoice sent,
-/// to whom, when, and by whom". The whole-row `update` audit row PMS-117
+/// to whom, when, and by whom". The whole-row `update` audit row an earlier change
 /// writes carries `emailed_to` and `emailed_at`, but only as part of a diff
-/// of every column on the invoice; this asserts the named row PMS-977 gave
+/// of every column on the invoice; this asserts the named row an earlier change gave
 /// the company move.
 #[mokosh_test]
 async fn a_send_is_a_named_event_in_the_audit_log(pool: PgPool) {
@@ -525,7 +525,7 @@ async fn a_send_is_a_named_event_in_the_audit_log(pool: PgPool) {
     );
 }
 
-/// PMS-1462: a non-email send says HOW the operator delivered it, because
+/// a non-email send says HOW the operator delivered it, because
 /// otherwise it is indistinguishable afterwards from a send whose mail was
 /// lost; both would leave a `sent` invoice with no `emailed_to`.
 #[mokosh_test]
@@ -558,7 +558,7 @@ async fn a_non_email_send_records_the_method_and_note(pool: PgPool) {
     assert!(events[0].2["emailed_to"].is_null());
 }
 
-/// PMS-1462: a client still carrying the removed `skip_email` key is
+/// a client still carrying the removed `skip_email` key is
 /// refused with a 422, named replacement in the message.
 #[mokosh_test]
 async fn a_request_with_the_removed_skip_email_is_422(pool: PgPool) {
@@ -581,7 +581,7 @@ async fn a_request_with_the_removed_skip_email_is_422(pool: PgPool) {
     assert!(mailer.sent.lock().unwrap().is_empty());
 }
 
-/// PMS-1462: a refused email leaves an `invoice.send_failed` audit row
+/// a refused email leaves an `invoice.send_failed` audit row
 /// written in a transaction that survives the rollback of the send.
 #[mokosh_test]
 async fn a_refused_send_leaves_a_send_failed_audit_row(pool: PgPool) {
@@ -658,7 +658,7 @@ async fn a_refused_send_records_no_delivery(pool: PgPool) {
 }
 
 /// The `invoice.sent` rows for one invoice, newest last, as
-/// (actor, when, payload). PMS-1462: `invoice.marked_sent` is gone, so
+/// (actor, when, payload). `invoice.marked_sent` is gone, so
 /// every delivery (email, postal, other) rides on `invoice.sent` carrying
 /// a `method` field.
 async fn sent_events(
@@ -678,7 +678,7 @@ async fn sent_events(
     .expect("audit rows")
 }
 
-/// PMS-1173: an invoice says who it is billed to by name, on the list and on
+/// an invoice says who it is billed to by name, on the list and on
 /// the detail.
 ///
 /// A portal customer sees every invoice belonging to their company, which is

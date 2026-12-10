@@ -1,4 +1,4 @@
-//! PMS-257 regression: the `tenant_isolation` RLS policy is fail-closed and
+//! the `tenant_isolation` RLS policy is fail-closed and
 //! enforces `WITH CHECK` on writes.
 //!
 //! Migration `038_rls_fail_closed.sql` rewrites the policy so that an unset
@@ -43,7 +43,7 @@ async fn rls_fail_closed_and_with_check(pool: PgPool) {
         .expect("seed company under tenant A");
 
     // How many companies tenant A legitimately owns. Beyond the probe above,
-    // seed migrations may create a per-tenant internal "own company" (PMS-413
+    // seed migrations may create a per-tenant internal "own company" (an earlier change
     // migration 062), so capture the owner-visible count here rather than
     // hard-coding 1 - all of these rows belong to tenant A and must be visible
     // under the matching GUC.
@@ -94,7 +94,7 @@ async fn rls_fail_closed_and_with_check(pool: PgPool) {
     // 2) With the matching GUC the row becomes visible (the policy is not a
     //    blanket deny). RLS filters purely by tenant_id, not company_type, so
     //    the matching GUC exposes every tenant-A row - including the internal
-    //    own-company (PMS-413 migration 062). Count without a company_type
+    //    own-company (an earlier change migration 062). Count without a company_type
     //    filter so this read mirrors the owner-visible count captured above; an
     //    asymmetric `<> 'internal'` predicate here would undercount and fail
     //    even though RLS is behaving correctly.
@@ -165,7 +165,7 @@ async fn rls_fail_closed_and_with_check(pool: PgPool) {
         .expect("drop app role");
 }
 
-/// PMS-1040: `tenant_memberships` gained the fail-closed policy in migration
+/// `tenant_memberships` gained the fail-closed policy in migration
 /// 191, and the only writer that reaches it is
 /// `sync_user_to_identity_and_membership`, the AFTER INSERT OR UPDATE trigger
 /// on `users` (migration 157, last replaced by 164). The migration header

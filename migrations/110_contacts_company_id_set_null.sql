@@ -1,15 +1,15 @@
--- PMS-812: deleting a company unlinks its contacts instead of deleting them.
+-- deleting a company unlinks its contacts instead of deleting them.
 --
 -- `contacts.company_id` was created `ON DELETE CASCADE` (004_contacts.sql), and
--- PMS-402 dropped its NOT NULL without touching the action, so deleting a
--- company still destroyed every contact whose mirror pointed at it. PMS-806
+-- An earlier change dropped its NOT NULL without touching the action, so deleting a
+-- company still destroyed every contact whose mirror pointed at it. An earlier change
 -- made `company_id` a mirror of the PRIMARY entry in `contact_companies`, so a
 -- contractor linked to clients A (primary) and B lost their whole `contacts`
 -- row - and the B link with it - when A was deleted. Nothing about B justified
 -- that.
 --
 -- SET NULL, not RESTRICT: a company-less contact has been a valid state since
--- PMS-402, and RESTRICT would make deleting a company impossible until every
+-- An earlier change, and RESTRICT would make deleting a company impossible until every
 -- contact was hand-moved.
 --
 -- This is the backstop, not the primary path. `ContactService::delete_company`
@@ -44,7 +44,7 @@ BEGIN
     EXECUTE format('ALTER TABLE contacts DROP CONSTRAINT %I', fk_name);
 END $$;
 
--- DEFERRABLE INITIALLY IMMEDIATE preserves the PMS-648 property that the
+-- DEFERRABLE INITIALLY IMMEDIATE preserves the property that the
 -- tenant-data import can `SET CONSTRAINTS ALL DEFERRED`; a constraint added by
 -- a migration after 088 defaults to NOT DEFERRABLE and would break that import.
 ALTER TABLE contacts

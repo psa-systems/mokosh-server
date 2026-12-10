@@ -1,6 +1,6 @@
-//! PMS-1539: narrowing the bills and claims lists server-side.
+//! narrowing the bills and claims lists server-side.
 //!
-//! MAPPS-1167 wants a status picker and a search box on both list pages,
+//! An earlier change wants a status picker and a search box on both list pages,
 //! and its own acceptance criterion rules out doing it client-side: a
 //! filter over one fetched page narrows the rendered rows and lies about
 //! the count. So the filter is SQL, and the count uses the same predicate
@@ -267,7 +267,7 @@ async fn a_filtered_total_is_the_one_paging_uses(pool: PgPool) {
 }
 
 /// A bill the payment path moved to `paid` is selectable by that status
-/// (PMS-1536 + PMS-1539).
+///.
 ///
 /// The two features landed in the same week in the same file, and this is
 /// the seam between them: `recompute_bill_payment_state` writes the
@@ -371,7 +371,7 @@ async fn a_claim_is_found_by_its_line_description(pool: PgPool) {
 }
 
 /// The submitter scope applies first: a filter narrows what that caller
-/// could already see and never widens it (PMS-1535).
+/// could already see and never widens it.
 #[mokosh_test]
 async fn a_filter_cannot_widen_the_submitter_scope(pool: PgPool) {
     let (admin, _email, _pw) = common::seed_admin(&pool).await;

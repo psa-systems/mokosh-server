@@ -1,4 +1,4 @@
--- PMS-188: guard against orphaning asset secrets written under the all-zeros
+-- guard against orphaning asset secrets written under the all-zeros
 -- key.
 --
 -- Until this fix, AssetsService was constructed with `encryption_key =
@@ -38,7 +38,7 @@ BEGIN
 
     IF cred_rows > 0 OR config_rows > 0 THEN
         msg := format(
-            'PMS-188 guard failed: asset secrets predate the configured '
+            'guard failed: asset secrets predate the configured '
             || 'encryption key (credential_vault: %s row(s), '
             || 'configuration_items: %s row(s)). These were encrypted under '
             || 'the all-zeros key and cannot be decrypted by the configured '

@@ -1,4 +1,4 @@
--- MAPPS-513: backfill `platform_admins` from every existing
+-- backfill `platform_admins` from every existing
 -- super-admin `users` row. Preserves `password_hash` so operators can
 -- log in via `/platform/login` immediately with their current
 -- super-admin credentials; from there they can `PUT /platform/me/password`

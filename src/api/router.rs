@@ -208,7 +208,7 @@ pub fn create_api_router(
             Err(e) => {
                 tracing::warn!(
                     error = %e,
-                    "PMS-1208 Bunyip directory client disabled: partial configuration. Grant \
+                    "An earlier change Bunyip directory client disabled: partial configuration. Grant \
                      invitations will be created without the SaaS-mode existence check."
                 );
                 None
@@ -314,7 +314,7 @@ pub fn create_api_router(
         spa_base_url.clone(),
         secrets.clone(),
     );
-    // PSA-70: Google Contacts, one-way into the CRM. Takes the
+    // Google Contacts, one-way into the CRM. Takes the
     // secret provider for the tenant's refresh token, the PUBLIC api base
     // because that is the origin GOOGLE returns the browser to, and the SPA
     // origin because that is where the admin is sent afterwards.
@@ -633,7 +633,7 @@ pub fn create_api_router(
         // plane, not part of the auth-of-record surface.
         .nest(
             "/my-grants",
-            // SAFETY (PMS-285): the my-grants router owns the connection
+            // SAFETY: the my-grants router owns the connection
             // pool because its one write (grantee-leave) touches the
             // cross-tenant `mokosh_bunyip_grants` table (RLS-exempt, see
             // `mokosh_bunyip_grants.rs`) and the identity-plane `users`
@@ -889,7 +889,7 @@ pub fn create_api_router(
         .merge(crate::modules::opportunities::opportunities_routes(
             crate::modules::opportunities::OpportunitiesService::new(db.clone()),
         ))
-        // PSA-70: connect, status and disconnect for the Google
+        // connect, status and disconnect for the Google
         // Contacts import. Admin-gated inside, the RMM shape.
         // SPEC-12.10: its vCard upload route raises DefaultBodyLimit.
         .merge(crate::modules::contact_sync::routes::contact_sync_routes(
@@ -1088,7 +1088,7 @@ pub fn create_api_router(
     // `users.id = <bunyip sub>` (mokosh's users.id IS the bunyip sub, so
     // no `bunyip_sub` column is needed).
     let bunyip_webhook_state = Arc::new(BunyipWebhookState {
-        // SAFETY (PMS-285): the account-deleted webhook is pre-auth
+        // SAFETY: the account-deleted webhook is pre-auth
         // (HMAC-signed, no session) and inherently cross-tenant - `soft_delete`
         // resolves the tenant FROM the `users` row it reads by bunyip sub, so
         // there is no `app.current_tenant` GUC to set beforehand. It runs on the
@@ -1298,7 +1298,7 @@ pub fn create_api_router(
                 issuer_connect.clone(),
             ),
         )
-        // PSA-70: the OAuth redirect Google sends an admin's
+        // the OAuth redirect Google sends an admin's
         // browser to. Unauthenticated by construction - a redirect carries no
         // session - and its credential is the single-use `state` parameter,
         // which names the tenant that started the flow. It exposes nothing:
@@ -1968,7 +1968,7 @@ mod tests {
             collisions.is_empty(),
             "overlapping route registrations that will panic axum at Router \
              construction:\n  {}\n\nGive each handler its own path (see PMS-\
-             936 vs PMS-941 in the tickets/attachments surface for the fix \
+             936 vs an earlier change in the tickets/attachments surface for the fix \
              pattern) rather than overloading one URL.",
             collisions.join("\n  ")
         );

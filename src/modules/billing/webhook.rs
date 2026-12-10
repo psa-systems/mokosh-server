@@ -1,4 +1,4 @@
-//! PMS-711 / PMS-969: inbound payment-provider webhook receiver.
+//! inbound payment-provider webhook receiver.
 //!
 //! One handler serves every provider, mounted once per provider at
 //! `POST /api/v1/{provider}/webhooks/{tenant_id}`, OUTSIDE the JWT auth chain
@@ -51,7 +51,7 @@ use crate::utils::error::{AppError, AppResult};
 /// can load the tenant's credential and reconcile payments in one place, plus
 /// the provider discriminator this mount serves.
 ///
-/// MAPPS-674 added the [`PaymentMethodsService`] so a
+/// An earlier change added the [`PaymentMethodsService`] so a
 /// `checkout.session.completed` in `mode: 'setup'` can insert the resulting
 /// `contact_payment_methods` row. The two services are held here rather than
 /// looked up per-request because both were already constructed at startup and
@@ -66,7 +66,7 @@ pub struct ProviderWebhookState {
 
 /// Handler for `POST /api/v1/{provider}/webhooks/{tenant_id}`.
 ///
-/// PMS-1182: whatever happens below, the delivery is recorded before the
+/// whatever happens below, the delivery is recorded before the
 /// answer goes back. That wrapper is the point: every path through `dispatch`
 /// ends in a `?`, so a refused delivery used to leave this process with no
 /// trace of having received anything, and "they never called", "we refused it"
@@ -84,7 +84,7 @@ pub async fn provider_webhook_handler(
     //    whether the tenant otherwise exists. The wrong provider for this route
     //    is the same 401, for the reason in the module doc.
     //
-    //    PMS-1182: and no row. This endpoint is unauthenticated by
+    //    and no row. This endpoint is unauthenticated by
     //    construction, so recording before a gateway is known to exist would
     //    let anyone who learns the URL write history into any tenant id they
     //    can name. A gateway that exists and cannot be BUILT is a different
@@ -102,7 +102,7 @@ pub async fn provider_webhook_handler(
             return Err(e);
         }
     };
-    // PMS-1179: the lookup above is BY this route's provider, so a mismatch
+    // the lookup above is BY this route's provider, so a mismatch
     // cannot reach here. Kept as a belt: it costs one comparison and it is the
     // invariant the verification below depends on.
     if provider.id() != state.provider_id {
@@ -132,7 +132,7 @@ pub async fn provider_webhook_handler(
     result.map(|handled| handled.response)
 }
 
-/// PMS-1182: write the row, with the event's own identity when there is one.
+/// write the row, with the event's own identity when there is one.
 ///
 /// `handled` is `None` for every failure path, and that is not an omission:
 /// `event_type` and `event_id` would have to come out of a body whose
@@ -169,7 +169,7 @@ struct Handled {
     invoice_id: Option<Uuid>,
 }
 
-/// PMS-1182: the provider's own event type and id, read off a body that has
+/// the provider's own event type and id, read off a body that has
 /// already verified.
 ///
 /// Read here rather than carried on `PaymentEvent`, because that enum models
@@ -201,13 +201,13 @@ async fn dispatch(
     //    signature before it touches the JSON.
     let event = provider.verify_and_parse_webhook(body, headers).await?;
 
-    // 3. Dispatch. SAFETY (PMS-285 / PMS-711): the path `tenant_id` is trusted
+    // 3. Dispatch. SAFETY: the path `tenant_id` is trusted
     //    only now - verification ran against THIS tenant's credential, so the
     //    caller has proven possession of it.
     //    `from_trusted` bridges it to the tenant-scoped service calls, which set
     //    the `app.current_tenant` GUC via `begin_with_tenant`.
     let scoped = TenantId::from_trusted(tenant_id);
-    // PMS-1182: the body verified, so its own identifiers can be read and
+    // the body verified, so its own identifiers can be read and
     // shown to an admin as the provider's words.
     let (event_type, event_id) = identify(body);
     let mut invoice = None;
@@ -288,7 +288,7 @@ async fn dispatch(
             exp_year,
             raw: _raw,
         } => {
-            // MAPPS-674: same defence-in-depth as the payment path - the
+            // same defence-in-depth as the payment path - the
             // session metadata's tenant must match the URL tenant whose
             // secret verified the delivery, or a Stripe account misuse
             // could plant a card row against a foreign tenant.
@@ -335,7 +335,7 @@ async fn dispatch(
     })
 }
 
-/// PMS-1182: the provider's own naming of a delivery.
+/// the provider's own naming of a delivery.
 #[cfg(test)]
 mod tests {
     use super::identify;

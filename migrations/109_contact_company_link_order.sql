@@ -1,6 +1,6 @@
--- PMS-815: give `contact_companies` a deterministic per-contact link order.
+-- give `contact_companies` a deterministic per-contact link order.
 --
--- PMS-806 ordered a contact's links by `(created_at, id)` and built the
+-- An earlier change ordered a contact's links by `(created_at, id)` and built the
 -- "removing the primary promotes the OLDEST remaining link" rule on top of it.
 -- `created_at` defaults to NOW(), which is the transaction timestamp, so every
 -- link written by one create or update shares a single value and the ordering

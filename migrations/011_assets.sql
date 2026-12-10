@@ -1,4 +1,4 @@
--- PMS-128 split: assets + asset relationships + configuration items + credential vault + asset audit log.
+-- assets + asset relationships + configuration items + credential vault + asset audit log.
 
 -- ============================================================================
 -- ASSET MANAGEMENT (CMDB)

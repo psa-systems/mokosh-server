@@ -1,6 +1,6 @@
--- PMS-729 phase 2 §7 slice B / I8: form_definitions.portal_visible.
+-- form_definitions.portal_visible.
 --
--- Phase 1's forms (PMS-730) were client-facing but delivered as one-off
+-- Phase 1's forms were client-facing but delivered as one-off
 -- magic links from an MSP: the customer never opened the form list on
 -- their own. Slice B adds an authenticated portal-side form list + submit
 -- flow, and the tenant needs a way to say "yes, this form is publishable
@@ -25,4 +25,4 @@ CREATE INDEX idx_form_definitions_tenant_portal_visible
     WHERE is_active = TRUE AND portal_visible = TRUE;
 
 COMMENT ON COLUMN form_definitions.portal_visible IS
-    'PMS-729 phase 2 §7 slice B: when TRUE, the definition appears in the authenticated portal form picker (/portal/forms). Deliberately opt-in.';
+    'when TRUE, the definition appears in the authenticated portal form picker (/portal/forms). Deliberately opt-in.';

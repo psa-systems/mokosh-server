@@ -1,4 +1,4 @@
--- PMS-451 phase 1: per-ticket approval requests.
+-- per-ticket approval requests.
 --
 -- A `ticket_approvals` row tracks a request for sign-off on a ticket
 -- (e.g. before closing high-cost work, before applying a change). The

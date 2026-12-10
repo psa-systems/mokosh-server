@@ -1,6 +1,6 @@
-//! MAPPS-1136: the Xero and QuickBooks webhook receivers, end to end.
+//! the Xero and QuickBooks webhook receivers, end to end.
 //!
-//! MAPPS-1099 Phase 3 shipped the two signature verifiers with nothing
+//! An earlier change Phase 3 shipped the two signature verifiers with nothing
 //! mounting them, and no caller could have existed: nothing stored a
 //! signing key. The key lives on the credential blob now, beside the
 //! `client_id` and `client_secret` that are already per tenant, and these
@@ -58,7 +58,7 @@ type HmacSha256 = Hmac<Sha256>;
 const SIGNING_KEY: &str = "fixture-webhook-key";
 const XERO_INVOICE_ID: &str = "9f1d1c62-0f3a-4a1e-9c6f-7b2c9d4e5a60";
 const QBO_INVOICE_ID: &str = "1042";
-/// PMS-1543: a BILL on each provider. Xero puts bills on the same endpoint
+/// a BILL on each provider. Xero puts bills on the same endpoint
 /// and the same webhook category as invoices, so the stub serves both from
 /// one handler and the id is what tells them apart, exactly as production
 /// does.
@@ -71,7 +71,7 @@ struct Script {
     xero_status: Arc<Mutex<String>>,
     qbo_balance: Arc<Mutex<f64>>,
     fetches: Arc<Mutex<usize>>,
-    /// PMS-1543: what the provider says it has paid against the bill, and
+    /// what the provider says it has paid against the bill, and
     /// what the bill is for. The receiver reconciles against these rather
     /// than against the delivery, so a test moves them and re-delivers.
     bill_paid: Arc<Mutex<f64>>,
@@ -84,7 +84,7 @@ async fn xero_invoice(
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> impl IntoResponse {
     *script.fetches.lock().unwrap() += 1;
-    // PMS-1543: one endpoint, two document types, which is Xero's own
+    // one endpoint, two document types, which is Xero's own
     // shape. `Type` is what the receiver reads to tell them apart.
     if id == XERO_BILL_ID {
         let paid = *script.bill_paid.lock().unwrap();
@@ -290,7 +290,7 @@ async fn seed_blob(secrets: &Arc<dyn SecretProvider>, provider: InvoiceProviderK
 
 /// The deployment's applications, as a fixture supplies them.
 ///
-/// MAPPS-1139: the client id and secret are the HOST's, read from governed
+/// the client id and secret are the HOST's, read from governed
 /// application-tier secrets at boot, so a test supplies them here rather
 /// than writing them into a tenant's blob.
 fn fixture_apps(webhook_key: Option<&str>) -> IssuerApps {
@@ -307,11 +307,11 @@ fn fixture_apps(webhook_key: Option<&str>) -> IssuerApps {
     }
 }
 
-/// A delegated invoice, in the state MAPPS-1135 creates it: `sent`, with
+/// A delegated invoice, in the state an earlier change creates it: `sent`, with
 /// the provider's identifiers on it.
 /// Record which external organisation this tenant's connection is, which is
 /// what the delivery names and what `tenant_for_external_organisation`
-/// resolves (MAPPS-1141). Written by the OAuth exchange in production.
+/// resolves. Written by the OAuth exchange in production.
 async fn seed_organisation(pool: &PgPool, tenant_id: Uuid, provider: &str, organisation_id: &str) {
     sqlx::query(
         "INSERT INTO integrations (tenant_id, provider, status, enabled_capabilities, \
@@ -353,7 +353,7 @@ async fn seed_delegated_invoice(pool: &PgPool, provider: &str, external_id: &str
     id
 }
 
-/// A delegated bill for 70.00, approved and unpaid here (PMS-1543).
+/// A delegated bill for 70.00, approved and unpaid here.
 ///
 /// Written with SQL rather than through `ExpensesService`: what is under
 /// test is the receiver, and a bill with no lines is enough for
@@ -432,7 +432,7 @@ fn qbo_delivery(id: &str) -> Value {
 }
 
 /// A QuickBooks delivery naming a BILL rather than an invoice
-/// (PMS-1543). Xero needs no second builder: a bill is an invoice there
+///. Xero needs no second builder: a bill is an invoice there
 /// and arrives under the same category, which is the whole reason those
 /// events were already reaching the receiver and being dropped.
 fn qbo_bill_delivery(id: &str) -> Value {
@@ -664,7 +664,7 @@ async fn an_unverified_delivery_changes_nothing(pool: PgPool) {
     );
     assert!(
         deliveries(&pool).await.is_empty(),
-        "MAPPS-1141: with one URL the signature is checked before the body is read, so \
+        "with one URL the signature is checked before the body is read, so \
          there is no tenant yet to attribute a refusal to. That is what having one \
          subscription per provider costs, and the log line is what remains"
     );
@@ -673,7 +673,7 @@ async fn an_unverified_delivery_changes_nothing(pool: PgPool) {
 /// A deployment that never subscribed to webhooks refuses every delivery
 /// and records nothing.
 ///
-/// MAPPS-1139 moved the key from the tenant's blob to the deployment's
+/// An earlier change moved the key from the tenant's blob to the deployment's
 /// application, because the webhook subscription belongs to the
 /// application. So this is a host with no key rather than a tenant with
 /// none, and the answer is the same: a deployment that cannot verify what
@@ -861,7 +861,7 @@ async fn the_intent_to_receive_call_is_answered(pool: PgPool) {
     assert!(
         deliveries(&pool).await.is_empty(),
         "a delivery with no events names no organisation, so there is no tenant to \
-         write a row against (MAPPS-1141)"
+         write a row against"
     );
 }
 
@@ -891,7 +891,7 @@ async fn an_open_invoice_is_left_as_it_is(pool: PgPool) {
     assert_eq!(payment_count(&pool, invoice_id).await, 0);
 }
 
-// ── Bills (PMS-1543) ─────────────────────────────────────────────────────
+// ── Bills ─────────────────────────────────────────────────────
 
 /// A bill the accountant paid in Xero is recorded here, and a redelivery
 /// does not record it twice.

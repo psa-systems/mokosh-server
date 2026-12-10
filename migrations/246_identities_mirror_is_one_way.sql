@@ -1,4 +1,4 @@
--- PMS-1120: the users <-> identities mirror becomes one-way.
+-- the users <-> identities mirror becomes one-way.
 --
 -- Two triggers, two lock orders. `sync_user_to_identity_and_membership` locks
 -- the `users` row, then `tenant_memberships`, then `identities`;
@@ -24,7 +24,7 @@
 --     rewriting all thirteen mirrored columns on every `users` row at that
 --     email, to the values they already held, and taking the `users` lock to
 --     do it. That is the bookkeeping write that made the cycle easy to hit.
---   * `write_mfa_enabled` already writes both planes itself (PMS-1223),
+--   * `write_mfa_enabled` already writes both planes itself,
 --     precisely because this trigger carries no `SECURITY DEFINER` and its
 --     `UPDATE users` was filtered by RLS to the caller's tenant, leaving a
 --     second tenant's seat with a stale flag.

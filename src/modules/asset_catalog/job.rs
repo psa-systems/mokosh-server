@@ -41,7 +41,7 @@ impl Job for AssetSignatureDetectorRefresh {
         // unique index on the view (migration 272) and the MAINTAIN
         // privilege granted to `mokosh_app`.
         //
-        // SAFETY (PMS-285): REFRESH MATERIALIZED VIEW is a DDL-adjacent
+        // SAFETY: REFRESH MATERIALIZED VIEW is a DDL-adjacent
         // operation on a tenant-agnostic view (one row per tenant,
         // read-filtered at the handler), not a SELECT against a
         // tenant-scoped table. The `set_tenant` wrapper the normal

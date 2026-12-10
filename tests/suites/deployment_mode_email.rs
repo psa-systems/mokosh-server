@@ -1,4 +1,4 @@
-//! PMS-904: mail that exists only to service a LOCAL platform credential does
+//! mail that exists only to service a LOCAL platform credential does
 //! not send when platform identity is federated to Bunyip SSO.
 //!
 //! `MOKOSH_DEPLOYMENT_MODE=saas` says a `users` row's password is not the
@@ -23,7 +23,7 @@
 //!   in either mode. Its gate is covered by the unit tests on
 //!   `AuthService::sends_local_account_email` and `DeploymentMode`.
 //! - The login-approval code is deliberately NOT gated; see the comment at
-//!   `issue_login_approval` and PMS-905. `tests/login_approval.rs` continues to
+//!   `issue_login_approval` and an earlier change. `tests/login_approval.rs` continues to
 //!   pin that it sends.
 
 use crate::common;
@@ -47,7 +47,7 @@ use mokosh_types::auth::CreateUserRequest;
 /// fixture without a dispatcher would take the `None` branch and queue nothing
 /// in either mode - a test that passes for the wrong reason.
 fn service(pool: &PgPool, mode: DeploymentMode) -> AuthService {
-    // PMS-905: `sso_mounted` tracks the mode, because that is the configuration
+    // `sso_mounted` tracks the mode, because that is the configuration
     // each mode is meant to run in - a `saas` deployment has the bunyip verifier
     // mounted. The mismatched state (`saas` with no verifier) is the break-glass
     // one and has its own tests in `tests/saas_local_auth.rs`; it must not be
@@ -70,7 +70,7 @@ fn with_sso(pool: &PgPool, mode: DeploymentMode, sso_mounted: bool) -> AuthServi
 }
 
 /// How many email rows are queued for `recipient`, whether by address or by the
-/// user it belongs to (PMS-1237: a user recipient is resolved at send time).
+/// user it belongs to (a user recipient is resolved at send time).
 async fn queued_for(pool: &PgPool, recipient: &str) -> i64 {
     sqlx::query_scalar(
         "SELECT COUNT(*) FROM notifications WHERE channel_type = 'email'
@@ -144,7 +144,7 @@ async fn password_reset_queues_in_self_hosted_and_is_suppressed_in_saas(pool: Pg
         "a self-hosted deployment owns the credential, so it must still send the reset link"
     );
 
-    // PMS-905 changed this from a silent `Ok(())` to an explicit refusal: a
+    // An earlier change changed this from a silent `Ok(())` to an explicit refusal: a
     // reset request that reports success and does nothing is the dead end that
     // issue exists to remove.
     let refused = service(&pool, DeploymentMode::Saas)
@@ -164,7 +164,7 @@ async fn password_reset_queues_in_self_hosted_and_is_suppressed_in_saas(pool: Pg
 
 /// The refusal must not become an enumeration oracle.
 ///
-/// PMS-905 replaced a silent `Ok(())` with a 403, which is only safe because
+/// An earlier change replaced a silent `Ok(())` with a 403, which is only safe because
 /// the 403 is a statement about the DEPLOYMENT, not about the address: a known
 /// and an unknown address must get byte-identical answers. An implementation
 /// that refused only for real accounts, and kept the old silent success for

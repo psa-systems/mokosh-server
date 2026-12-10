@@ -32,7 +32,7 @@ pub fn rmm_routes(service: RmmService) -> Router {
         service: Arc::new(service),
     };
     Router::new()
-        // PMS-102 connections (+ PMS-105 second provider variant)
+        // connections (+ an earlier change second provider variant)
         .route(
             "/rmm/connections",
             get(list_connections).post(create_connection),
@@ -44,7 +44,7 @@ pub fn rmm_routes(service: RmmService) -> Router {
                 .delete(delete_connection),
         )
         .route("/rmm/connections/{id}/test", post(test_connection))
-        // PMS-103 device mappings
+        // device mappings
         .route(
             "/rmm/device-mappings",
             get(list_device_mappings).post(create_device_mapping),
@@ -53,7 +53,7 @@ pub fn rmm_routes(service: RmmService) -> Router {
             "/rmm/device-mappings/{id}",
             put(update_device_mapping).delete(delete_device_mapping),
         )
-        // PMS-104 alert rules + ingest
+        // alert rules + ingest
         .route(
             "/rmm/alert-rules",
             get(list_alert_rules).post(create_alert_rule),
@@ -291,7 +291,7 @@ async fn ingest_alert(
         .and_then(|h| h.to_str().ok())
         .ok_or(AppError::Unauthorized)?;
 
-    // SAFETY (PMS-139): this is an unauthenticated machine webhook, so there is
+    // SAFETY: this is an unauthenticated machine webhook, so there is
     // no CurrentUser to scope from. The tenant comes from the signed
     // `X-Tenant-Id` header and is authenticated below by HMAC against that
     // tenant's per-connection secret (`connection_api_secret`): a wrong tenant
@@ -308,7 +308,7 @@ async fn ingest_alert(
         .connection_api_secret(tenant_id, req.rmm_connection_id)
         .await?
         .ok_or(AppError::Unauthorized)?;
-    // Verify the HMAC over the ORIGINAL raw bytes (PMS-195). Re-serialising
+    // Verify the HMAC over the ORIGINAL raw bytes. Re-serialising
     // the parsed JSON reorders fields, drops unknown keys, and normalises
     // whitespace, so a valid agent signature computed over the wire bytes
     // would be rejected. Compare against exactly what the agent signed.

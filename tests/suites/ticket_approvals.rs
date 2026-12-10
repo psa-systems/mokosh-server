@@ -1,4 +1,4 @@
-//! PMS-451 phase 1: integration test for ticket approvals.
+//! integration test for ticket approvals.
 //!
 //! Drives the HTTP surface as a seeded super_admin: seed a ticket,
 //! request approval assigned to a role the same admin holds, confirm

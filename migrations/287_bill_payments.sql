@@ -1,11 +1,11 @@
--- PMS-1536: what the MSP has actually paid a vendor.
+-- what the MSP has actually paid a vendor.
 --
 -- `bills.status` has allowed 'paid' since migration 279 and nothing could set
 -- it; `bills.paid_minor` was read by five queries and written by none. A bill
 -- the MSP had paid stayed 'approved' forever, so the payables ledger could not
 -- answer "what do we still owe".
 --
--- Rows rather than a running total alone, for the reason PMS-953 keeps
+-- Rows rather than a running total alone, for the reason an earlier change keeps
 -- `payments` on the receivables side: an MSP reconciling a vendor statement
 -- needs what was paid and when, and a single column cannot say that. The
 -- running total stays on `bills.paid_minor`, written only by
@@ -18,7 +18,7 @@
 -- for the same question would make "how did we pay this" un-answerable across
 -- the two directions.
 --
--- PMS-1318: tenant first. PMS-1265: granted to `mokosh_app`, the role that
+-- tenant first. granted to `mokosh_app`, the role that
 -- serves.
 
 CREATE TABLE IF NOT EXISTS bill_payments (

@@ -224,7 +224,7 @@ async fn malformed_token_is_rejected(pool: PgPool) {
 
 /// Weak-password rejection must come back with an `error.message`
 /// that literally mentions "password" so the SPA (learned from
-/// MAPPS-560) can render a policy hint instead of a generic error
+/// An earlier change) can render a policy hint instead of a generic error
 /// toast. `PasswordPolicyError::UserMessage` maps to
 /// `AppError::BadRequest(m)`; the response envelope wraps that as
 /// `{"error":{"code":"BAD_REQUEST","message":"Password is too easy to guess. ..."}}`.
@@ -261,6 +261,6 @@ async fn weak_password_rejected_with_password_message(pool: PgPool) {
     assert!(
         message.contains("password"),
         "prompt 009: weak-password message must literally mention 'password' so the \
-         SPA can render a policy hint (MAPPS-560), got: {message}",
+         SPA can render a policy hint, got: {message}",
     );
 }

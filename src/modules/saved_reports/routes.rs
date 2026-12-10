@@ -1,4 +1,4 @@
-//! PMS-457: HTTP routes for saved reports.
+//! HTTP routes for saved reports.
 
 use std::sync::Arc;
 
@@ -36,13 +36,13 @@ pub fn saved_reports_routes(service: SavedReportsService) -> Router {
             "/reports/saved/{id}",
             get(get_one).patch(update).delete(delete_one),
         )
-        // PMS-477: execute a saved report. POST (not GET) because
+        // execute a saved report. POST (not GET) because
         // execution is not cacheable and the SPA will eventually
         // POST overrides on the URL-shape blob; ?page=&per_page=
         // overrides stay on the query string for sharable pagination
         // links.
         .route("/reports/saved/{id}/execute", axum::routing::post(execute))
-        // PMS-478: schedule machinery. List + create live under the
+        // schedule machinery. List + create live under the
         // parent report; per-schedule mutation hangs off a flat path
         // so a SPA "pause this schedule" PATCH does not need the
         // parent id in the URL.
@@ -154,7 +154,7 @@ async fn delete_one(
 }
 
 // SPEC-15.1613, SPEC-15.1609
-/// PMS-477: execute the saved report and return the materialised
+/// execute the saved report and return the materialised
 /// rows. The service's `get` step enforces the per-user visibility
 /// rule (author OR shared), so a caller cannot execute a private
 /// report they did not author. Compiler errors (unsupported entity,
@@ -173,7 +173,7 @@ async fn execute(
     Ok(Json(resp))
 }
 
-// PMS-478: schedule handlers ------------------------------------------------
+// schedule handlers ------------------------------------------------
 
 // SPEC-15.1626
 async fn list_schedules(

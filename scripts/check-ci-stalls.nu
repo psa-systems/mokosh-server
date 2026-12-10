@@ -1,8 +1,8 @@
 #!/usr/bin/env nu
 
-# PMS-906: find CI runs that outlived their own job bound.
+# find CI runs that outlived their own job bound.
 #
-# PMS-829 gave every job a `timeout-minutes`. That bounds a job against its own
+# An earlier change gave every job a `timeout-minutes`. That bounds a job against its own
 # runaway; it does nothing about the runner not running it. On 2026-08-22, 26
 # runs were created across every workflow between 20:26 and 22:49 and all of
 # them finished inside a 1.1-minute window 27 hours later, every one reporting
@@ -48,7 +48,7 @@ const MAX_PAGES = 8
 #
 # SPEC-10.194: reads timeout-minutes from the workflow files, never a value hardcoded here.
 # Read from the workflow files rather than listed here, so the thresholds stay
-# the ones PMS-829 justified in their own comments. A second copy in this script
+# the ones an earlier change justified in their own comments. A second copy in this script
 # would be one more thing to keep in step, and the drift would be silent.
 def job-bounds []: nothing -> record {
     let files = (glob $'($WORKFLOW_DIR)/*.yml')
@@ -152,7 +152,7 @@ def report [rows: list, days: int] {
 
     if not ($unbounded | is-empty) {
         # Not a failure: a workflow with no bound cannot be judged, and saying
-        # so is better than counting it as clean (PMS-829 bounded every job in
+        # so is better than counting it as clean (an earlier change bounded every job in
         # this repo, so this fires only if one is added without one).
         print --stderr $"NOTE: no `timeout-minutes` for ($unbounded | str join ', '); those runs were not checked."
     }
@@ -162,7 +162,7 @@ def report [rows: list, days: int] {
         return
     }
 
-    print --stderr $"ERROR: ($stalled | length) of ($rows | length) run\(s) in the last ($days) day\(s) outlived their job's timeout-minutes \(PMS-906\)."
+    print --stderr $"ERROR: ($stalled | length) of ($rows | length) run\(s) in the last ($days) day\(s) outlived their job's timeout-minutes \(an earlier change\)."
     print --stderr 'A run that exceeds its bound and still reports success was never bounded:'
     print --stderr 'nothing was executing it. Suspect the runner or the forge, not the job.'
     print --stderr ''

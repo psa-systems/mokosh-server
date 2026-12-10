@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use validator::Validate;
 
-/// Tolerant deserialization for the optional `Decimal` budget fields (PMS-324).
+/// Tolerant deserialization for the optional `Decimal` budget fields.
 ///
 /// The mokosh-apps client posts budgets as JSON *numbers* (`8.5`), while the
 /// integration suite and other callers post numeric *strings* (`"8.5"`).
@@ -45,7 +45,7 @@ mod decimal_opt {
         }
     }
 
-    /// PMS-1679: the same parsing for an update field, kept apart from
+    /// the same parsing for an update field, kept apart from
     /// absence: absent is `None` (via `#[serde(default)]`), `null` or a blank
     /// string is `Some(None)` (clear), a value is `Some(Some(v))`.
     pub fn deserialize_double<'de, D>(deserializer: D) -> Result<Option<Option<Decimal>>, D::Error>
@@ -56,7 +56,7 @@ mod decimal_opt {
     }
 }
 
-/// PMS-894: the tenant-wide project totals, so a client can render them
+/// the tenant-wide project totals, so a client can render them
 /// without fetching every project.
 ///
 /// The SPA's project list computed its Active / On hold / Completed cards and
@@ -85,12 +85,12 @@ pub struct ProjectResponse {
     pub project_number: Option<String>,
     pub company_id: Option<Uuid>,
     /// Name of the owning company, resolved via a tenant-scoped LEFT join on
-    /// `companies` (PMS-335). `None` when the project has no `company_id` (or
+    /// `companies`. `None` when the project has no `company_id` (or
     /// the company row is gone), so the DTO carries the client name without an
     /// N+1 lookup per project.
     pub company_name: Option<String>,
     pub contract_id: Option<Uuid>,
-    /// Legacy free-string classification, kept for one release (PMS-322).
+    /// Legacy free-string classification, kept for one release.
     /// Prefer `project_type_id`, which references the `project_types` lookup.
     pub project_type: String,
     /// FK into the tenant-scoped `project_types` lookup. `None` only for rows
@@ -98,7 +98,7 @@ pub struct ProjectResponse {
     pub project_type_id: Option<Uuid>,
     pub status: String,
     pub project_manager_id: Option<Uuid>,
-    /// PMS-1481: project manager display name, resolved via a tenant-scoped
+    /// project manager display name, resolved via a tenant-scoped
     /// LEFT join on `users`. `None` when the row is unassigned or the user
     /// is gone; the SPA uses it to render the owner without a per-row fetch.
     pub project_manager_name: Option<String>,
@@ -108,7 +108,7 @@ pub struct ProjectResponse {
     pub budget_hours: Option<Decimal>,
     pub budget_amount: Option<Decimal>,
     /// Actual hours rolled up from approved time entries on this project
-    /// (PMS-51 AC1). Derived on read; pair with `budget_hours` for
+    ///. Derived on read; pair with `budget_hours` for
     /// budget-vs-actual. Zero when no approved time is logged.
     pub actual_hours: Decimal,
     /// Actual billed/billable amount from approved time entries on this
@@ -117,7 +117,7 @@ pub struct ProjectResponse {
     pub billing_method: String,
     pub hourly_rate: Option<Decimal>,
     pub is_billable: bool,
-    /// PMS-345: per-project override of the tenant-wide standard due date
+    /// per-project override of the tenant-wide standard due date
     /// offset in business days. `None` inherits the tenant
     /// `scheduling/default_due_business_days` setting; `Some(0)` disables the
     /// default for tasks created in this project.
@@ -126,11 +126,11 @@ pub struct ProjectResponse {
     pub updated_at: DateTime<Utc>,
 }
 
-/// PMS-1061: what a contact receives for a project, on the dual-plane
+/// what a contact receives for a project, on the dual-plane
 /// reads. The rate, the money budget, the actuals, the billing method and
 /// the manager are the MSP's margin and staffing; the customer sees the
 /// project, its dates and the hours it was scoped for. The shape the
-/// retired portal router served (`PortalProject`), which PMS-1025's sweep
+/// retired portal router served (`PortalProject`), which an earlier change's sweep
 /// replaced with the staff type. Every key is always present (`null`
 /// when unset) so the shape is stable.
 // SPEC-7.1058: the contact projection omits rate, money, actuals, billing and manager
@@ -185,7 +185,7 @@ pub struct CreateProjectRequest {
     pub project_manager_id: Option<Uuid>,
     pub start_date: Option<NaiveDate>,
     pub target_end_date: Option<NaiveDate>,
-    /// Settable on create for parity with edit (PMS-361). Normally left unset
+    /// Settable on create for parity with edit. Normally left unset
     /// on a new project; an MSP backfilling a project that already finished
     /// can record the real end date in one submission instead of create-then-edit.
     pub actual_end_date: Option<NaiveDate>,
@@ -205,7 +205,7 @@ pub struct CreateProjectRequest {
     pub hourly_rate: Option<Decimal>,
     #[serde(default = "default_true")] // SPEC-7.430: is_billable defaults to true when omitted
     pub is_billable: bool,
-    /// PMS-345: per-project override of the standard due date offset in
+    /// per-project override of the standard due date offset in
     /// business days (0..=365, 0 disables). `None` inherits the tenant
     /// `scheduling/default_due_business_days` setting.
     #[validate(range(min = 0, max = 365))]
@@ -235,7 +235,7 @@ pub struct UpdateProjectRequest {
     pub description: Option<String>,
     pub status: Option<String>,
     pub project_manager_id: Option<Uuid>,
-    /// PMS-1679: the four fields the edit modal can blank are double options:
+    /// the four fields the edit modal can blank are double options:
     /// absent leaves the column alone, `null` clears it, a value sets it. A
     /// single `Option` read `null` as "unchanged", so a blanked date or
     /// budget was accepted and kept.
@@ -254,7 +254,7 @@ pub struct UpdateProjectRequest {
     #[validate(custom(function = mokosh_types::validation::validate_rate))]
     pub hourly_rate: Option<Decimal>,
     pub is_billable: Option<bool>,
-    /// PMS-345: per-project override of the standard due date offset in
+    /// per-project override of the standard due date offset in
     /// business days (0..=365, 0 disables). Omit to leave unchanged.
     #[validate(range(min = 0, max = 365))]
     pub default_due_business_days: Option<i16>,
@@ -266,7 +266,7 @@ pub struct ProjectFilter {
     #[validate(length(max = 100))]
     pub status: Option<String>,
     pub project_manager_id: Option<Uuid>,
-    /// PMS-895: free-text search on the project name, ILIKE-matched, mirroring
+    /// free-text search on the project name, ILIKE-matched, mirroring
     /// `CompanyFilter::q` and `AssetFilter::q`. Without it the SPA's project
     /// list cannot page server-side: its search box would filter whichever
     /// page happened to be loaded and present that as the whole answer.
@@ -327,7 +327,7 @@ pub struct UpsertTaskStatusRequest {
     pub sort_order: i32,
 }
 
-/// Wire shape for a `project_types` lookup row (PMS-322). `is_system` is
+/// Wire shape for a `project_types` lookup row. `is_system` is
 /// read-only; the API sets it only on the seeded client/internal rows and
 /// refuses to delete a row that carries it.
 #[derive(Debug, Clone, Serialize)]
@@ -364,25 +364,25 @@ pub struct TaskResponse {
     pub title: String,
     pub description: Option<String>,
     pub status_id: Uuid,
-    /// PMS-1481: display name for `status_id`, resolved via a tenant-scoped
+    /// display name for `status_id`, resolved via a tenant-scoped
     /// LEFT JOIN on `task_statuses`. `None` only if the join misses.
     pub status_name: Option<String>,
-    /// PMS-1481: whether the resolved status is a terminal / completed one.
+    /// whether the resolved status is a terminal / completed one.
     /// Lets the SPA strike-through completed rows without a second
     /// `/task-statuses` lookup. `None` if the join misses.
     pub status_is_completed: Option<bool>,
     pub priority: String,
     pub assigned_to_id: Option<Uuid>,
-    /// PMS-1481: display name for `assigned_to_id`, resolved via a tenant-
+    /// display name for `assigned_to_id`, resolved via a tenant-
     /// scoped correlated subquery on `users`. `None` when unassigned or the
     /// user row is gone / has no name.
     pub assigned_to_name: Option<String>,
     pub estimated_hours: Option<Decimal>,
     /// Actual hours rolled up from approved time entries linked to this
-    /// task (PMS-51 AC5). Derived on read, not settable directly.
+    /// task. Derived on read, not settable directly.
     pub actual_hours: Option<Decimal>,
     /// Logged hours rolled up from every non-rejected time entry linked to
-    /// this task (draft + pending + approved), in hours (PMS-329). Always
+    /// this task (draft + pending + approved), in hours. Always
     /// `>= actual_hours`. Derived on read, not settable directly.
     pub logged_hours: Option<Decimal>,
     pub start_date: Option<NaiveDate>,
@@ -391,13 +391,13 @@ pub struct TaskResponse {
     pub sort_order: i32,
 }
 
-/// A task's `due_date` must be on or after its `start_date` (PMS-398):
+/// A task's `due_date` must be on or after its `start_date`:
 /// inverted (negative-duration) ranges are rejected. Equality is allowed (a
 /// single-day task is valid). A `None` on either side means "unbounded on that
 /// end" and is always accepted. Shared by the create and update request
 /// validators (and the update service path) so every entry point enforces the
-/// same rule. Mirrors `appointment_range_ok` (PMS-343) and the contract date
-/// range check (PMS-306).
+/// same rule. Mirrors `appointment_range_ok` and the contract date
+/// range check.
 pub(crate) fn task_dates_ok(start: Option<NaiveDate>, due: Option<NaiveDate>) -> bool {
     match (start, due) {
         (Some(start), Some(due)) => start <= due,
@@ -408,7 +408,7 @@ pub(crate) fn task_dates_ok(start: Option<NaiveDate>, due: Option<NaiveDate>) ->
 /// Cross-field check for `CreateTaskRequest`: an inverted start/due range is
 /// rejected with a 422 at the request layer. The error is re-keyed onto
 /// `due_date` so the SPA renders it inline against that field rather than as a
-/// generic banner (PMS-364).
+/// generic banner.
 // SPEC-7.481: rejects an inverted start_date/due_date range with a 422 keyed onto due_date (equal dates and either side None are accepted)
 fn validate_create_task_dates(req: &CreateTaskRequest) -> Result<(), validator::ValidationError> {
     if !task_dates_ok(req.start_date, req.due_date) {
@@ -474,7 +474,7 @@ pub struct UpdateTaskRequest {
     pub assigned_to_id: Option<Uuid>,
     #[validate(custom(function = mokosh_types::validation::validate_hours))]
     pub estimated_hours: Option<Decimal>,
-    /// PMS-1679: absent leaves the date alone, `null` clears it, a value sets
+    /// absent leaves the date alone, `null` clears it, a value sets
     /// it (see `UpdateProjectRequest`).
     #[serde(default, deserialize_with = "mokosh_types::deserialize_double_option")]
     pub start_date: Option<Option<NaiveDate>>,

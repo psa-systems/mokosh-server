@@ -1,4 +1,4 @@
-//! PMS-1382: a contact-caller request resolves `today()`'s timezone once,
+//! a contact-caller request resolves `today()`'s timezone once,
 //! however many times `today()` is called.
 //!
 //! Kept in its own file (its own test binary) because it reads the

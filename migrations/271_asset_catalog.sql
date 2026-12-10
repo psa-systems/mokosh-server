@@ -1,4 +1,4 @@
--- PMS-1492 (asset catalog + bulk order, phase 3, MR1): the catalog tables
+-- (asset catalog + bulk order, phase 3, MR1): the catalog tables
 -- the SPA's `AssetBulkCreateModal` + `/settings/asset-catalog` write
 -- against, plus the weak back-link from an asset to the catalog row the
 -- create flow matched.
@@ -63,10 +63,10 @@ CREATE TABLE asset_models (
     specs                  JSONB        NOT NULL DEFAULT '{}',
     image_url              TEXT,
     -- `source` marks who authored the row:
-    --   'seeded'          - PMS-1492 MR4 seed catalog (DEFAULT tenant,
+    --   'seeded'          - An earlier change MR4 seed catalog (DEFAULT tenant,
     --                       copied on new-tenant creation).
     --   'tenant_authored' - manually created via POST /asset-models.
-    --   'auto_derived'    - PMS-1492 MR3 signature detector (not yet;
+    --   'auto_derived'    - An earlier change MR3 signature detector (not yet;
     --                       value reserved so MR3 does not need to
     --                       widen the CHECK).
     source                 VARCHAR(20)  NOT NULL CHECK (source IN ('seeded', 'tenant_authored', 'auto_derived')),
@@ -104,12 +104,12 @@ CREATE POLICY tenant_isolation ON asset_models
     USING (tenant_id::text = current_setting('app.current_tenant', TRUE))
     WITH CHECK (tenant_id::text = current_setting('app.current_tenant', TRUE));
 
--- PMS-1265: the app role is the writer; the migrator role is a superset
+-- the app role is the writer; the migrator role is a superset
 -- in the hosted deployments, so the grant lands where the service runs.
 GRANT SELECT, INSERT, UPDATE, DELETE ON asset_models TO mokosh_app;
 
 COMMENT ON TABLE asset_models IS
-    'PMS-1492 phase 3 MR1: catalog of known device models the Create / Bulk Create flow matches against.';
+    'catalog of known device models the Create / Bulk Create flow matches against.';
 
 -- ============================================================================
 -- asset_templates
@@ -164,7 +164,7 @@ CREATE POLICY tenant_isolation ON asset_templates
 GRANT SELECT, INSERT, UPDATE, DELETE ON asset_templates TO mokosh_app;
 
 COMMENT ON TABLE asset_templates IS
-    'PMS-1492 phase 3 MR1: saved (model + per-order context) shape the Bulk Create modal starts from.';
+    'saved (model + per-order context) shape the Bulk Create modal starts from.';
 
 -- ============================================================================
 -- assets.asset_model_id

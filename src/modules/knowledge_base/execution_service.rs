@@ -362,7 +362,7 @@ mod rows {
     impl ExecutionRow {
         // SPEC-15.1112
         pub(super) fn into_response(self, steps: Vec<StepRow>) -> KbExecutionResponse {
-            // PMS-1664 finding: a corrupt stored `variable_values` used
+            // a corrupt stored `variable_values` used
             // to read as an empty map silently, so the step rendering
             // saw a different variable set than the one that was
             // actually run. Keep the empty fallback (`into_response` is
@@ -380,7 +380,7 @@ mod rows {
                     }
                 };
             let started_by_name = self.started_by_name.unwrap_or_else(|| {
-                // PMS-1664 finding: the "Unknown" default used to swap
+                // the "Unknown" default used to swap
                 // in with no trace of the unresolved user id, unlike
                 // sibling KB paths that log it.
                 tracing::warn!(
@@ -447,7 +447,7 @@ mod rows {
     impl SummaryRow {
         pub(super) fn into_summary(self) -> KbExecutionSummary {
             let started_by_name = self.started_by_name.unwrap_or_else(|| {
-                // PMS-1664 finding: same "Unknown" default on the
+                // same "Unknown" default on the
                 // summary path, same WARN with the unresolved user id.
                 tracing::warn!(
                     execution_id = %self.id,

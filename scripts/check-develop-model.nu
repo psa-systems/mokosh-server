@@ -67,7 +67,7 @@ def run-check-yml [body: string]: nothing -> list<string> {
         $failures = ($failures | append "check.yml: PR-only job `dependency-scan:` is missing \(SPEC-10.49.6\)")
     }
 
-    # PMS-1730 final shape: check-full runs on a pull_request that targets main;
+    # final shape: check-full runs on a pull_request that targets main;
     # dependency-scan runs on every pull_request event. The exact byte sequences
     # are the contract; a rewording fails here and the author must update the
     # guard.
@@ -90,12 +90,12 @@ def run-check-yml [body: string]: nothing -> list<string> {
 def run-image-build-yml [body: string]: nothing -> list<string> {
     mut failures = []
 
-    # PMS-1730 (inverted): main must be in push.branches; develop must NOT be.
+    # (inverted): main must be in push.branches; develop must NOT be.
     if not (line-is-branch-entry $body "main") {
         $failures = ($failures | append $"build-oci-image.yml: push.branches must include main \(SPEC-10.49.7\)")
     }
     if (line-is-branch-entry $body "develop") {
-        $failures = ($failures | append $"build-oci-image.yml: push.branches must NOT include develop; develop is not a publishing ref \(SPEC-10.49.7, PMS-1730\)")
+        $failures = ($failures | append $"build-oci-image.yml: push.branches must NOT include develop; develop is not a publishing ref \(SPEC-10.49.7, an earlier change\)")
     }
     for marker in [
         '$ref_name == "main"'
@@ -164,7 +164,7 @@ def extract-trigger-branches [body: string]: nothing -> record {
     { push_branches: $push_branches, pr_branches: $pr_branches }
 }
 
-# develop-only push, develop + main pr (e2e.yml under PMS-1730).
+# develop-only push, develop + main pr (e2e.yml under an earlier change).
 def run-develop-push-both-pr-yml [name: string, body: string, spec_id: string]: nothing -> list<string> {
     mut failures = []
     let t = (extract-trigger-branches $body)
@@ -172,7 +172,7 @@ def run-develop-push-both-pr-yml [name: string, body: string, spec_id: string]: 
         $failures = ($failures | append $"($name): push.branches must include develop \(($spec_id)\)")
     }
     if "main" in $t.push_branches {
-        $failures = ($failures | append $"($name): push.branches must NOT include main under the trimmed model \(($spec_id), PMS-1730\)")
+        $failures = ($failures | append $"($name): push.branches must NOT include main under the trimmed model \(($spec_id), an earlier change\)")
     }
     for branch in [develop main] {
         if $branch not-in $t.pr_branches {
@@ -219,7 +219,7 @@ def run-both-push-yml [name: string, body: string, spec_id: string]: nothing -> 
     $failures
 }
 
-# main-only push (post-merge-guards.yml under PMS-1730).
+# main-only push (post-merge-guards.yml under an earlier change).
 def run-main-only-push-yml [name: string, body: string, spec_id: string]: nothing -> list<string> {
     mut failures = []
     let t = (extract-trigger-branches $body)
@@ -227,13 +227,13 @@ def run-main-only-push-yml [name: string, body: string, spec_id: string]: nothin
         $failures = ($failures | append $"($name): push.branches must include main \(($spec_id)\)")
     }
     if "develop" in $t.push_branches {
-        $failures = ($failures | append $"($name): push.branches must NOT include develop; post-merge guards run on main only \(($spec_id), PMS-1730\)")
+        $failures = ($failures | append $"($name): push.branches must NOT include develop; post-merge guards run on main only \(($spec_id), an earlier change\)")
     }
     $failures
 }
 
 # Check oci-build/get-tags.nu recognises develop by name in the mode resolver
-# (PMS-1730 trimmed main off the publishing surface; BRANCH_ALLOW_LIST governs
+# (an earlier change trimmed main off the publishing surface; BRANCH_ALLOW_LIST governs
 # secondary staging branches only).
 def run-get-tags [body: string]: nothing -> list<string> {
     mut failures = []

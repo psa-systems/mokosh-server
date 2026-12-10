@@ -3,7 +3,7 @@
 //! Public routes (login, refresh, logout, set-password, the magic-link
 //! pair, host hint) sit outside the auth check; the middleware still runs
 //! (it decodes the token when present) but downstream extractors don't.
-//! `/auth/me` is behind `RequireContactAuth`. PMS-1343 took the
+//! `/auth/me` is behind `RequireContactAuth`. An earlier change took the
 //! self-service `forgot-password` / `reset-password` pair out of this list:
 //! a portal password reset goes through the MSP.
 
@@ -31,19 +31,19 @@ const REFRESH_COOKIE_NAME: &str = "mokosh:contact_token";
 #[derive(Clone)]
 pub struct ContactRouterState {
     pub service: Arc<ContactAuthService>,
-    /// PMS-1086 (the PMS-881 shape): failure-counted budget for the
+    /// (the shape): failure-counted budget for the
     /// password re-auth on `PUT /auth/me/password` and
     /// `POST /auth/me/mfa/disable`, one instance for both so grinding
     /// the password through one does not reset the other. Only a
     /// rejected re-auth spends it.
     pub reauth_limiter: Arc<crate::modules::auth::rate_limit::ReauthRateLimiter>,
-    /// MAPPS-674: card add / list / remove / set-default for the caller's
+    /// card add / list / remove / set-default for the caller's
     /// own saved payment methods. Built at startup so the four routes
     /// below all reach the same service instance.
     pub payment_methods: Arc<super::payment_methods::PaymentMethodsService>,
-    /// PMS-1297: the budget for redeeming a `portal_setup_tokens` row, keyed
+    /// the budget for redeeming a `portal_setup_tokens` row, keyed
     /// on the contact id in the token. It covered `set-password` AND
-    /// `reset-password` until PMS-1343 left one redemption endpoint; the
+    /// `reset-password` until an earlier change left one redemption endpoint; the
     /// per-(IP, slug+email) budget that fronted `forgot-password` went with
     /// that endpoint.
     pub set_password_limiter: Arc<crate::modules::auth::rate_limit::AuthRateLimiter>,
@@ -75,7 +75,7 @@ fn login_ip_throttle(
 /// into a `ContactAuthState` extension (default when absent); downstream
 /// extractors then 401 as needed.
 ///
-/// PMS-1656 finding 1: `.layer(...)` only covers routes present on the
+/// `.layer(...)` only covers routes present on the
 /// router at the time of the call, so a caller that merges more
 /// contact routes AFTER `contact_routes` applied the layer leaves the
 /// newly-merged routes without the extension (every signed-in call then
@@ -115,40 +115,40 @@ pub fn contact_routes(
         // SPEC-5.457
         .route("/auth/set-password", post(set_password))
         // SPEC-5.462
-        // PMS-1343: `/auth/reset-password` and `/auth/forgot-password` are
+        // `/auth/reset-password` and `/auth/forgot-password` are
         // gone. The MSP owns the client relationship and therefore owns the
         // reset: a portal user asks their provider, who reissues the link from
         // the contact record (`POST /contacts/{id}/resend-portal-invite`),
         // which lands on `/auth/set-password` above. Keeping a second,
         // customer-initiated path would undercut that ownership, and it also
-        // invalidated every outstanding token on the way past (PMS-1297), so a
+        // invalidated every outstanding token on the way past, so a
         // customer clicking "forgot password" silently killed the link their
         // MSP had just sent them.
         // SPEC-5.463
         .route("/auth/login-link", post(request_login_link))
         // SPEC-5.467
         .route("/auth/login-link/redeem", post(redeem_login_link))
-        // MAPPS-637: `/auth/login-link/select` retired. The
+        // `/auth/login-link/select` retired. The
         // multi-candidate picker + its "one selection token → any of
         // N contacts" primitive was the "aggregate by email" hazard
-        // MAPPS-636 removed the picker for. A caller who hits this
+        // An earlier change removed the picker for. A caller who hits this
         // URL now 404s.
         .route("/auth/me", get(me).put(update_me))
-        // PMS-1086: change the password while signed in, behind the
+        // change the password while signed in, behind the
         // session AND the current password; revokes every other
         // session family.
         .route("/auth/me/password", put(change_password))
-        // PMS-1063: MFA enrolment and removal, behind the session AND
+        // MFA enrolment and removal, behind the session AND
         // the current password (setup, enable, disable all re-verify
         // it), the shape the retired portal had at /portal/auth/me/mfa/*.
         .route("/auth/me/mfa/setup", post(mfa_setup))
         .route("/auth/me/mfa/enable", post(mfa_enable))
         .route("/auth/me/mfa/disable", post(mfa_disable))
-        // PMS-1085: the caller's live sessions (one per rotation
+        // the caller's live sessions (one per rotation
         // family) and "sign out that other browser".
         .route("/auth/me/sessions", get(list_sessions))
         .route("/auth/me/sessions/{session_id}", delete(revoke_session))
-        // MAPPS-618 (mokosh-branding prompt 002): contact-plane brand
+        // (mokosh-branding prompt 002): contact-plane brand
         // editor. Gated on `settings:manage_company_branding`; server
         // derives the target Company from the caller's session, so a
         // holder can only ever paint their own Company's brand.
@@ -157,27 +157,27 @@ pub fn contact_routes(
         // the resolved effective set so the SPA renders the
         // "Inherits from MSP default" hints on each field. PATCH
         // JSONB-merges the request into the row (subset the caller
-        // owns, explicit null clears; same PMS-758 pattern the tenant
+        // owns, explicit null clears; same an earlier change pattern the tenant
         // side uses).
         .route(
             "/companies/self/branding",
             get(get_own_company_branding).patch(update_own_company_branding),
         )
-        // PMS-1187: ask the MSP for access to an area of the portal. The
+        // ask the MSP for access to an area of the portal. The
         // contact is the caller, so nothing about whose request it is comes
         // off the body.
         .route("/access-requests", post(request_access))
-        // PMS-935: contact-only dashboard aggregate. Staff have their
+        // contact-only dashboard aggregate. Staff have their
         // own workspace dashboards; this endpoint is deliberately
         // scoped to `RequireContactAuth`.
         .route("/dashboard/summary", get(dashboard_summary))
-        // mokosh-contact-login prompt 011 (PMS-928): one host route
+        // mokosh-contact-login prompt 011: one host route
         // that dispatches on the path segment's shape. All-digits
         // parses as a numeric Portal ID; anything else is treated as
         // a legacy Crockford slug. Same URL pattern the spec calls
         // for, no axum route-conflict.
         .route("/portal/{handle}/host", get(portal_host))
-        // mokosh-contact-login prompt 011 (PMS-928): client-side
+        // mokosh-contact-login prompt 011: client-side
         // compat redirect. The SPA GETs this on mount for the legacy
         // `/portal/{slug}/login` URL, swaps to `/portal/{portal_id}/login`
         // on success, or falls back to the slug-based form on 404.
@@ -185,7 +185,7 @@ pub fn contact_routes(
             "/portal/{slug}/resolve-to-portal-id",
             get(resolve_slug_to_portal_id),
         )
-        // MAPPS-674: saved cards. Every route below is gated on
+        // saved cards. Every route below is gated on
         // `payment_methods:manage_own` inside the handler; without that cap
         // the contact sees no Payment Methods page in the SPA either.
         .route(
@@ -204,7 +204,7 @@ pub fn contact_routes(
 // HANDLERS
 // ============================================================================
 
-/// PMS-1187: `POST /api/v1/contact/access-requests`.
+/// `POST /api/v1/contact/access-requests`.
 ///
 /// A contact who meets an empty screen can say so, and the MSP is told. The
 /// area is validated against the closed set and refused if the caller can
@@ -239,7 +239,7 @@ async fn login(
         .get("User-Agent")
         .and_then(|v| v.to_str().ok())
         .map(|s| s.to_string());
-    // mokosh-contact-login prompt 011 (PMS-928): body must carry at
+    // mokosh-contact-login prompt 011: body must carry at
     // least one of portal_id / slug. Missing both folds to the same
     // generic 401 the service returns on any unresolved handle so
     // the endpoint stays enumeration-resistant (no distinguishable
@@ -310,7 +310,7 @@ async fn logout(
     Ok(resp)
 }
 
-/// PMS-1297: spend the shared token-redemption budget for `token`. The
+/// spend the shared token-redemption budget for `token`. The
 /// account key is the contact id the token names; an unparseable token
 /// spends only the IP bucket.
 // SPEC-5.457
@@ -358,7 +358,7 @@ async fn set_password(
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
-/// mokosh-contact-login prompt 010 (PMS-918): POST /auth/login-link.
+/// mokosh-contact-login prompt 010: POST /auth/login-link.
 /// Always returns 204 whether the (slug, email) matches a portal
 /// contact or not. Enumeration-resistant by construction.
 // SPEC-5.463
@@ -418,7 +418,7 @@ async fn redeem_login_link(
     Ok(Json(outcome).into_response())
 }
 
-// MAPPS-637: `select_login_candidate` handler retired alongside the
+// `select_login_candidate` handler retired alongside the
 // route (see the routes builder above). The service method +
 // selection-token machinery are gone; a caller who probes the URL
 // gets 404 from axum's route matcher.
@@ -432,7 +432,7 @@ async fn me(
     Ok(Json(me))
 }
 
-/// PMS-1063: start MFA enrolment. Mints a fresh TOTP secret onto the
+/// start MFA enrolment. Mints a fresh TOTP secret onto the
 /// contact row without flipping `portal_mfa_enabled`; the response
 /// carries the base32 secret and the `otpauth://` URI for a QR code.
 // SPEC-5.476, SPEC-5.478
@@ -444,8 +444,8 @@ async fn mfa_setup(
     Json(request): Json<ContactMfaSetupRequest>,
 ) -> AppResult<Json<ContactMfaSetupResponse>> {
     request.validate()?;
-    // PMS-1236: shares the reauth failure budget with mfa_disable /
-    // change_password (PMS-881), so a stolen access token cannot grind the
+    // shares the reauth failure budget with mfa_disable /
+    // change_password, so a stolen access token cannot grind the
     // current password at full rate through this endpoint either.
     let ip = reauth_client_ip(addr, &headers);
     check_reauth_budget(&state, ip, session.id)?;
@@ -457,7 +457,7 @@ async fn mfa_setup(
     Ok(Json(result?))
 }
 
-/// PMS-1063: finish MFA enrolment. Verifies one live code against the
+/// finish MFA enrolment. Verifies one live code against the
 /// staged secret, flips `portal_mfa_enabled`, and returns the recovery
 /// codes once.
 // SPEC-5.476, SPEC-5.479
@@ -469,7 +469,7 @@ async fn mfa_enable(
     Json(request): Json<ContactMfaEnableRequest>,
 ) -> AppResult<Json<ContactMfaEnableResponse>> {
     request.validate()?;
-    // PMS-1236: same reauth budget as mfa_setup above.
+    // same reauth budget as mfa_setup above.
     let ip = reauth_client_ip(addr, &headers);
     check_reauth_budget(&state, ip, session.id)?;
     let result = state
@@ -485,7 +485,7 @@ async fn mfa_enable(
     Ok(Json(result?))
 }
 
-/// PMS-1063: remove MFA. Needs the current password and a live code
+/// remove MFA. Needs the current password and a live code
 /// or a recovery code; clears the secret and the recovery codes.
 // SPEC-5.476, SPEC-5.480
 async fn mfa_disable(
@@ -512,8 +512,8 @@ async fn mfa_disable(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// PMS-1086: change the password while signed in. The current-password
-/// re-auth shares the failure budget with `mfa_disable` (PMS-881), so a
+/// change the password while signed in. The current-password
+/// re-auth shares the failure budget with `mfa_disable`, so a
 /// stolen access token cannot grind the password at full rate through
 /// either route; a correct password never spends any.
 // SPEC-5.475, SPEC-5.476
@@ -543,7 +543,7 @@ async fn change_password(
 }
 
 /// Source IP for the re-auth buckets: the forwarded chain behind
-/// Traefik, else the peer (PMS-587), the way the staff route keys it.
+/// Traefik, else the peer, the way the staff route keys it.
 fn reauth_client_ip(addr: SocketAddr, headers: &HeaderMap) -> std::net::IpAddr {
     crate::utils::client_ip::extract_client_ip(
         addr.ip(),
@@ -580,7 +580,7 @@ fn spend_reauth_budget_on_refusal<T>(
     }
 }
 
-/// PMS-1085: the caller's live sessions, one per rotation family,
+/// the caller's live sessions, one per rotation family,
 /// with `current` on the one this access token belongs to.
 // SPEC-5.481
 async fn list_sessions(
@@ -594,7 +594,7 @@ async fn list_sessions(
     Ok(Json(sessions))
 }
 
-/// PMS-1085: end one of the caller's other sessions. The caller's own
+/// end one of the caller's other sessions. The caller's own
 /// is a 400 pointing at `/auth/logout`; an id that is not the caller's
 /// is a silent 204.
 // SPEC-5.482
@@ -623,7 +623,7 @@ async fn revoke_session(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// PMS-935: contact profile self-edit. Gated on
+/// contact profile self-edit. Gated on
 /// `settings:manage_own` (DB-loaded per request; JWT `caps` is
 /// UI-only so a role revoke lands within one tick, not after the
 /// 15-min access-token TTL). Email is NOT accepted here - the staff
@@ -637,7 +637,7 @@ async fn update_me(
     Json(request): Json<ContactSelfUpdateRequest>,
 ) -> AppResult<Json<ContactMe>> {
     request.validate()?;
-    // PMS-1199: `RequireContactAuth` does not go through `CallerContext`,
+    // `RequireContactAuth` does not go through `CallerContext`,
     // so wrap the session in one to reach the one shared
     // `require_capability` check (mirrors what the dual-plane routes do)
     // instead of hand-rolling a second load-and-check shape here.
@@ -652,7 +652,7 @@ async fn update_me(
     Ok(Json(me))
 }
 
-/// MAPPS-618 (mokosh-branding prompt 002): read the caller's own
+/// (mokosh-branding prompt 002): read the caller's own
 /// Company branding for the contact-plane editor. Returns the raw
 /// tenant + Company blocks plus the resolved effective set. Gated on
 /// `settings:manage_company_branding` (a contact who cannot edit
@@ -673,10 +673,10 @@ async fn get_own_company_branding(
     Ok(Json(out))
 }
 
-/// MAPPS-618 (mokosh-branding prompt 002): PATCH the caller's own
+/// (mokosh-branding prompt 002): PATCH the caller's own
 /// Company branding. Same wire shape (JSONB subset + explicit nulls
 /// to clear) as `PUT /tenants/{id}` uses for the tenant side
-/// (PMS-758). Server derives the target Company from the session
+///. Server derives the target Company from the session
 /// (`companies/self`) so the caller can only ever paint their own
 /// Company. Gated on `settings:manage_company_branding`.
 // SPEC-5.484
@@ -701,7 +701,7 @@ async fn update_own_company_branding(
     Ok(Json(out))
 }
 
-/// PMS-935: aggregate dashboard tile grid. Scoped to the signed-in
+/// aggregate dashboard tile grid. Scoped to the signed-in
 /// contact's Company; no capability check because the visibility
 /// signal here is aggregate counts, not row data - if a Contact
 /// can see the underlying tickets / invoices / quotes / contracts
@@ -713,8 +713,8 @@ async fn dashboard_summary(
     RequireContactAuth(session): RequireContactAuth,
 ) -> AppResult<Json<ContactDashboardSummary>> {
     let tenant = TenantId::from_trusted(session.tenant_id);
-    // MAPPS-705: the aggregator skips the tiles + activity rows the
-    // caller cannot open. PMS-985: it loads that capability set itself,
+    // the aggregator skips the tiles + activity rows the
+    // caller cannot open. it loads that capability set itself,
     // from `portal_roles`, for this request - it used to be handed the
     // JWT's snapshot, so a tile a role had just granted stayed empty
     // until the token was re-minted.
@@ -730,7 +730,7 @@ async fn portal_host(
     State(state): State<ContactRouterState>,
     Path(handle): Path<String>,
 ) -> AppResult<Json<ContactPortalHostHint>> {
-    // mokosh-contact-login prompt 011 (PMS-928): dispatch on the
+    // mokosh-contact-login prompt 011: dispatch on the
     // shape of the path segment. All-ASCII-digits parses as a
     // numeric Portal ID; anything else (a legacy Crockford slug, a
     // typo) falls through to the slug lookup. `parse::<i64>` is
@@ -749,7 +749,7 @@ async fn portal_host(
     Ok(Json(hint))
 }
 
-/// mokosh-contact-login prompt 011 (PMS-928): the client-side compat
+/// mokosh-contact-login prompt 011: the client-side compat
 /// redirect endpoint. Returns `{ portal_id }` for a known legacy
 /// slug whose Company has been assigned a Portal ID, else 404.
 ///
@@ -804,7 +804,7 @@ fn build_clear_cookie_with_domain(domain: Option<&str>) -> String {
 }
 
 fn add_cookie(headers: &mut HeaderMap, cookie: &str) {
-    // PMS-1659 finding: a cookie that failed `HeaderValue::from_str`
+    // a cookie that failed `HeaderValue::from_str`
     // used to be silently not set, so a login would succeed with no
     // refresh cookie and no trace for the operator. Log at error so
     // a cookie string that carries an invalid byte is findable (the
@@ -821,7 +821,7 @@ fn add_cookie(headers: &mut HeaderMap, cookie: &str) {
 }
 
 // ============================================================================
-// MAPPS-674: saved payment methods (Stripe SetupIntent + friends)
+// saved payment methods (Stripe SetupIntent + friends)
 // ============================================================================
 
 /// Body for `POST /api/v1/contact/payment-methods`.
@@ -834,7 +834,7 @@ struct StartAddPaymentMethodBody {
     /// Where the provider returns the contact if they cancel out of the
     /// setup page. Same rationale as `success_url`.
     cancel_url: String,
-    /// PMS-1235: which gateway to save the card on, when the tenant has more
+    /// which gateway to save the card on, when the tenant has more
     /// than one connected. `active_provider` refuses to guess between two
     /// active providers the same way `pay_invoice` does, so a dual-provider
     /// tenant needs this to add a card at all.
@@ -850,9 +850,9 @@ struct StartAddPaymentMethodResponse {
     checkout_url: String,
 }
 
-/// MAPPS-674 gate: the shared capability check. Contact plane only; a staff
+/// gate: the shared capability check. Contact plane only; a staff
 /// caller reaching a `/api/v1/contact/*` route is a plane misuse elsewhere
-/// and is already 401 at the middleware. PMS-1199: this is a thin wrapper
+/// and is already 401 at the middleware. this is a thin wrapper
 /// over `CallerContext::require_capability` (the one place the 403 message
 /// is built) rather than its own hand-rolled load-and-check.
 // SPEC-5.492
@@ -887,7 +887,7 @@ async fn start_add_payment_method(
     // provider anyway, but we refuse here so the SPA sees the 400 without
     // an extra round trip.
     //
-    // PMS-1659 F10: also pin the scheme to http/https. A
+    // also pin the scheme to http/https. A
     // `javascript:` / `data:` / `vbscript:` URL parses cleanly and
     // would otherwise be forwarded to Stripe + echoed into the SPA's
     // browsing context on completion. The provider's contract is HTTP
@@ -956,11 +956,11 @@ mod tests {
     /// different cookie and the stored one lingers until its Max-Age expires.
     #[test]
     fn clear_cookie_matches_the_legacy_cookie_shape() {
-        let cleared = build_clear_cookie_with_domain(Some(".a8n.run"));
+        let cleared = build_clear_cookie_with_domain(Some(".example.com"));
         assert!(cleared.contains("mokosh:contact_token=;"));
         assert!(cleared.contains("Path=/api/v1/contact/auth"));
         assert!(cleared.contains("Max-Age=0"));
-        assert!(cleared.contains("Domain=.a8n.run"));
+        assert!(cleared.contains("Domain=.example.com"));
     }
 
     /// An empty Domain string reads the same as unset: a bare `Domain=` would

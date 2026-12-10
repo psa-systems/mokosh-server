@@ -1,4 +1,4 @@
--- PMS-240: map a Bunyip org to a mokosh tenant.
+-- map a Bunyip org to a mokosh tenant.
 --
 -- Bunyip-issued access tokens will carry an opaque org identifier. This server
 -- resolves it to a mokosh tenant via this column, auto-provisioning a tenant on

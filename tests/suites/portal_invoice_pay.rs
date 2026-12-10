@@ -1,4 +1,4 @@
-//! PMS-914 close-out: cap-gate + Company-scope matrix for the
+//! close-out: cap-gate + Company-scope matrix for the
 //! `POST /api/v1/invoices/{id}/pay` route. Mirrors the four-shape rows
 //! `tests/portal_expanded_caps.rs` runs against the sibling PDF route:
 //!
@@ -8,7 +8,7 @@
 //!      no Stripe gateway). That 400 is the correct downstream behaviour
 //!      and proves the handler reached the service after clearing every
 //!      auth gate; the Stripe-integrated success case is exercised by
-//!      `tests/pms711_stripe_pay_now.rs`.
+//!      `tests/stripe_pay_now.rs`.
 //!   2. contact WITHOUT the cap -> 403.
 //!   3. contact WITH the cap, foreign Company -> 404 (leak-free scope
 //!      check fires before the service is called).
@@ -174,7 +174,7 @@ async fn contact_with_invoices_pay_reaches_service_400_no_gateway(pool: PgPool) 
     assert_eq!(
         resp.status(),
         StatusCode::BAD_REQUEST,
-        "PMS-914: cap + scope gates pass; service refuses without a Stripe gateway"
+        "cap + scope gates pass; service refuses without a Stripe gateway"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     let msg = body["error"]["message"]
@@ -183,7 +183,7 @@ async fn contact_with_invoices_pay_reaches_service_400_no_gateway(pool: PgPool) 
         .unwrap_or("");
     assert!(
         msg.to_ascii_lowercase().contains(NO_GATEWAY),
-        "PMS-914: no-gateway message expected, got {body}"
+        "no-gateway message expected, got {body}"
     );
 }
 
@@ -206,7 +206,7 @@ async fn contact_without_invoices_pay_403(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::FORBIDDEN,
-        "PMS-914: contact without invoices:pay must 403"
+        "contact without invoices:pay must 403"
     );
 }
 
@@ -230,7 +230,7 @@ async fn contact_with_invoices_pay_foreign_company_404(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::NOT_FOUND,
-        "PMS-914: cross-Company pay must 404, not 400 or 403"
+        "cross-Company pay must 404, not 400 or 403"
     );
 }
 
@@ -253,7 +253,7 @@ async fn staff_bypasses_invoices_pay_cap_400_no_gateway(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::BAD_REQUEST,
-        "PMS-914: staff caller clears the RequireBilling+RequireFinance gate; hits the no-gateway 400"
+        "staff caller clears the RequireBilling+RequireFinance gate; hits the no-gateway 400"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     let msg = body["error"]["message"]
@@ -262,7 +262,7 @@ async fn staff_bypasses_invoices_pay_cap_400_no_gateway(pool: PgPool) {
         .unwrap_or("");
     assert!(
         msg.to_ascii_lowercase().contains(NO_GATEWAY),
-        "PMS-914: no-gateway message expected, got {body}"
+        "no-gateway message expected, got {body}"
     );
 }
 
@@ -287,11 +287,11 @@ async fn pay_body_rejects_non_url_success_url(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::UNPROCESSABLE_ENTITY,
-        "PMS-914: DTO validation refuses non-URL success_url with 422 (AppError::Validation)"
+        "DTO validation refuses non-URL success_url with 422 (AppError::Validation)"
     );
 }
 
-/// MAPPS-667 (mokosh-invoices P1b): a Draft invoice cannot be paid. The
+/// (mokosh-invoices P1b): a Draft invoice cannot be paid. The
 /// pre-P1b guard refused only `void` + `written_off`; a Draft is by
 /// definition an invoice not yet shown to the customer, so paying one
 /// from the contact plane is either a leak (list surfaced a row it
@@ -334,7 +334,7 @@ async fn contact_with_invoices_pay_refuses_draft_400(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::CONFLICT,
-        "MAPPS-667: pay on a Draft invoice must refuse before the gateway check"
+        "pay on a Draft invoice must refuse before the gateway check"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     let msg = body["error"]["message"]
@@ -343,13 +343,13 @@ async fn contact_with_invoices_pay_refuses_draft_400(pool: PgPool) {
         .unwrap_or("");
     assert!(
         msg.contains("'draft'"),
-        "MAPPS-667: refusal message must name the status, got {body}"
+        "refusal message must name the status, got {body}"
     );
 }
 
-/// PMS-1431: a Pending invoice (never sent to the customer) must refuse a
+/// a Pending invoice (never sent to the customer) must refuse a
 /// checkout session the same way Draft does. `record_gateway_payment` and
-/// `create_payment` already refuse Draft|Pending (PMS-999); before this fix
+/// `create_payment` already refuse Draft|Pending; before this fix
 /// `create_invoice_checkout_session` only refused Draft|Void|WrittenOff, so a
 /// contact could start (and complete) a real checkout against a Pending
 /// invoice while the webhook that should record the payment hit the
@@ -384,7 +384,7 @@ async fn contact_with_invoices_pay_refuses_pending_409(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::CONFLICT,
-        "PMS-1431: pay on a Pending invoice must refuse before the gateway check, \
+        "pay on a Pending invoice must refuse before the gateway check, \
          the same as Draft"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
@@ -394,11 +394,11 @@ async fn contact_with_invoices_pay_refuses_pending_409(pool: PgPool) {
         .unwrap_or("");
     assert!(
         msg.contains("'pending'"),
-        "PMS-1431: refusal message must name the status, got {body}"
+        "refusal message must name the status, got {body}"
     );
 }
 
-/// MAPPS-677: the pay-mint rate limiter is wired on the route with the
+/// the pay-mint rate limiter is wired on the route with the
 /// production 20/min-per-caller + 10/min-per-invoice quotas. This
 /// integration test proves the WIRING: an 11th mint on one invoice, from
 /// one contact, trips the invoice bucket and answers 429 with a
@@ -432,7 +432,7 @@ async fn eleventh_pay_attempt_on_one_invoice_is_429_with_retry_after(pool: PgPoo
         assert_ne!(
             resp.status(),
             StatusCode::TOO_MANY_REQUESTS,
-            "MAPPS-677: request #{} of 10 must clear the invoice bucket",
+            "request #{} of 10 must clear the invoice bucket",
             i + 1
         );
     }
@@ -450,26 +450,26 @@ async fn eleventh_pay_attempt_on_one_invoice_is_429_with_retry_after(pool: PgPoo
     assert_eq!(
         resp.status(),
         StatusCode::TOO_MANY_REQUESTS,
-        "MAPPS-677: the 11th mint on one invoice must be refused with 429"
+        "the 11th mint on one invoice must be refused with 429"
     );
     let retry_after = resp
         .headers()
         .get(reqwest::header::RETRY_AFTER)
         .and_then(|v| v.to_str().ok())
         .and_then(|s| s.parse::<u64>().ok())
-        .expect("MAPPS-677: 429 must carry a numeric Retry-After header");
+        .expect("429 must carry a numeric Retry-After header");
     assert!(
         retry_after >= 1,
-        "MAPPS-677: Retry-After is at least one second, got {retry_after}"
+        "Retry-After is at least one second, got {retry_after}"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     assert_eq!(
         body["error"], "rate_limited",
-        "MAPPS-677: the 429 body uses the rate_limited envelope shape shared with the auth limiters"
+        "the 429 body uses the rate_limited envelope shape shared with the auth limiters"
     );
 }
 
-// -- MAPPS-673 partial-payment tests ----------------------------------------
+// -- partial-payment tests ----------------------------------------
 //
 // The partial-payment gate stacks a second capability (`invoices:pay_partial`)
 // on top of the existing `invoices:pay` cap, adds range validation in the
@@ -486,7 +486,7 @@ fn pay_body_with_amount(amount: &str) -> serde_json::Value {
     })
 }
 
-/// MAPPS-673: a Billing Contact (which the migration grants
+/// a Billing Contact (which the migration grants
 /// `invoices:pay_partial` on top of `invoices:pay`) can send an amount
 /// below the balance. The service clears both gates and hits the same
 /// no-gateway 400 the full-pay test does; that reaching the service is
@@ -510,7 +510,7 @@ async fn contact_with_pay_partial_and_amount_reaches_service_400_no_gateway(pool
     assert_eq!(
         resp.status(),
         StatusCode::BAD_REQUEST,
-        "MAPPS-673: cap + scope + range gates pass; service refuses without a gateway"
+        "cap + scope + range gates pass; service refuses without a gateway"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     let msg = body["error"]["message"]
@@ -519,11 +519,11 @@ async fn contact_with_pay_partial_and_amount_reaches_service_400_no_gateway(pool
         .unwrap_or("");
     assert!(
         msg.to_ascii_lowercase().contains(NO_GATEWAY),
-        "MAPPS-673: no-gateway message expected on partial pay, got {body}"
+        "no-gateway message expected on partial pay, got {body}"
     );
 }
 
-/// MAPPS-673: an amount above `balance_due` is refused before the mint
+/// an amount above `balance_due` is refused before the mint
 /// with a 400 that names the ceiling. The seed invoice has `balance_due
 /// = 100`; asking for 150 must refuse.
 #[mokosh_test]
@@ -544,7 +544,7 @@ async fn pay_amount_above_balance_is_400(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::BAD_REQUEST,
-        "MAPPS-673: amount > balance_due must 400 before the mint"
+        "amount > balance_due must 400 before the mint"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     let msg = body["error"]["message"]
@@ -553,11 +553,11 @@ async fn pay_amount_above_balance_is_400(pool: PgPool) {
         .unwrap_or("");
     assert!(
         msg.contains("above the invoice balance"),
-        "MAPPS-673: refusal must name the balance ceiling, got {body}"
+        "refusal must name the balance ceiling, got {body}"
     );
 }
 
-/// MAPPS-673: an amount below `DEFAULT_MIN_PARTIAL_AMOUNT` ($1.00) is
+/// an amount below `DEFAULT_MIN_PARTIAL_AMOUNT` ($1.00) is
 /// refused. The seed tenant has no `payment_gateway_configs` row, so the
 /// floor falls back to the code default via `min_partial_amount_across_active`.
 /// This proves the fee-abuse guard fires even when the tenant has not set
@@ -584,7 +584,7 @@ async fn pay_amount_below_min_partial_is_400(pool: PgPool) {
     .execute(&pool)
     .await
     .expect("seed active gateway config");
-    // PMS-1312: the floor read asks `integrations.status`, so the seeded gateway
+    // the floor read asks `integrations.status`, so the seeded gateway
     // needs the row that makes it connected.
     common::connect_seeded_gateway(&pool, common::DEFAULT_TENANT_ID, "stripe", true).await;
 
@@ -599,7 +599,7 @@ async fn pay_amount_below_min_partial_is_400(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::BAD_REQUEST,
-        "MAPPS-673: amount below the min-partial floor must 400"
+        "amount below the min-partial floor must 400"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     let msg = body["error"]["message"]
@@ -608,11 +608,11 @@ async fn pay_amount_below_min_partial_is_400(pool: PgPool) {
         .unwrap_or("");
     assert!(
         msg.contains("below the minimum partial payment"),
-        "MAPPS-673: refusal must name the floor, got {body}"
+        "refusal must name the floor, got {body}"
     );
 }
 
-/// MAPPS-673: a contact holding `invoices:pay` but NOT
+/// a contact holding `invoices:pay` but NOT
 /// `invoices:pay_partial` cannot mint a partial-amount checkout. The
 /// route refuses with 403 rather than silently ignoring the `amount` and
 /// charging the full balance - a caller whose attempt did not do what
@@ -648,11 +648,11 @@ async fn contact_without_pay_partial_with_amount_is_403(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::FORBIDDEN,
-        "MAPPS-673: `amount` without `invoices:pay_partial` must 403"
+        "`amount` without `invoices:pay_partial` must 403"
     );
 }
 
-/// MAPPS-673: a staff caller with billing + finance bypasses the
+/// a staff caller with billing + finance bypasses the
 /// partial-payment cap the same way they bypass `invoices:pay`. Hits the
 /// same no-gateway 400 as row 1 of the full-pay matrix.
 #[mokosh_test]
@@ -675,7 +675,7 @@ async fn staff_bypasses_pay_partial_cap_400_no_gateway(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::BAD_REQUEST,
-        "MAPPS-673: staff caller clears the pay + pay_partial gate; hits the no-gateway 400"
+        "staff caller clears the pay + pay_partial gate; hits the no-gateway 400"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     let msg = body["error"]["message"]
@@ -684,6 +684,6 @@ async fn staff_bypasses_pay_partial_cap_400_no_gateway(pool: PgPool) {
         .unwrap_or("");
     assert!(
         msg.to_ascii_lowercase().contains(NO_GATEWAY),
-        "MAPPS-673: staff partial pay expects no-gateway message, got {body}"
+        "staff partial pay expects no-gateway message, got {body}"
     );
 }

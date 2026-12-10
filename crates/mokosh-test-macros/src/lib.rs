@@ -1,4 +1,4 @@
-//! PMS-1254: `#[mokosh_test]`, the database-backed test attribute.
+//! `#[mokosh_test]`, the database-backed test attribute.
 //!
 //! `#[sqlx::test]` gives every test its own database and applies every
 //! migration into it, one file at a time. With 243 migrations and ~2,500
