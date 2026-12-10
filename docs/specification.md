@@ -11308,8 +11308,7 @@ were adopted before that work was done; a later change to this section removes i
 - common PSTD-1.1.8: no workflow runs `check-specification`.
 - common PSTD-1.1.9: a pull request from `specification` runs the same jobs as any other pull request.
 - common PSTD-1.1.14: no workflow triggers on the `edited`, `labeled` or `unlabeled` pull request activity types.
-- common PSTD-1.3.3, common PSTD-1.3.4 and common PSTD-1.3.5: there is no spell check job and no spell check
-  configuration.
+- common PSTD-1.3.3 and common PSTD-1.3.5: there is no spell check job.
 - common PSTD-1.3.6, common PSTD-1.3.7 and common PSTD-1.3.8: there is no `dprint.json` and no `check-dprint` job.
 - common PSTD-1.3.10: a pull request into `develop` runs `cargo clippy`.
 - common PSTD-1.3.13: two workflows that run for a pull request are named `Integration` and `E2E`.
