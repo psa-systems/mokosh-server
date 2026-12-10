@@ -1,4 +1,4 @@
-//! PMS-1541: reimbursing a claim into the provider's ledger, end to end.
+//! reimbursing a claim into the provider's ledger, end to end.
 //!
 //! The bill harness (`bill_delegation`) in the other direction: both
 //! clients point at an axum stub on `127.0.0.1:0`, every dependency of
@@ -689,7 +689,7 @@ async fn a_provider_without_the_capability_is_not_asked(pool: PgPool) {
     assert_eq!(external_columns(&pool, claim).await, (None, None));
 }
 
-/// PMS-1547 regression: a second `reimburse_expense` attempt that reaches
+/// a second `reimburse_expense` attempt that reaches
 /// its own pre-check while a winning attempt's `transition_expense` holds
 /// the row lock must block on that lock rather than racing it with a
 /// plain unlocked read, and once unblocked must see the completed

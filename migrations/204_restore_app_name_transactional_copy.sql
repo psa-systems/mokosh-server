@@ -1,13 +1,13 @@
--- PMS-1124 follow-up: undo migration 203. The copy migration 116 left is the
+-- undo migration 203. The copy migration 116 left is the
 -- live contract for these two templates, and 203 replaced it with older text.
 --
 -- 203 was written on the premise that migration 139's branding "never landed
 -- and should be restored". The premise was wrong, and the migration numbers
 -- hide why. Ordered by when each was AUTHORED, not by its number:
 --
---   139  PMS-729 phase 2 slice 5   2026-08-10   MSP branding, 'Hello {{display_name}},'
---   106  PMS-774                   2026-08-17   one shared '{{salutation}},' opener
---   116  PMS-789                   2026-08-26   product name -> '{{app_name}}'
+--   139  an earlier change slice 5   2026-08-10   MSP branding, 'Hello {{display_name}},'
+--   106  an earlier change                   2026-08-17   one shared '{{salutation}},' opener
+--   116  an earlier change                   2026-08-26   product name -> '{{app_name}}'
 --
 -- 139 is the OLDEST of the three. It sat on the long-lived contact-login
 -- branch and reached main on 2026-09-03 with a number that sorts after 106 and
@@ -15,8 +15,8 @@
 -- templates consistent with the two decisions taken after it, and 203 undid
 -- both of them: the welcome mail went back to 'Hello {{display_name}},', which
 -- renders 'Hello ,' for a recipient whose name is unknown (the exact defect
--- PMS-774 fixed), and the password-reset mail stopped naming the deployment
--- the operator configured (PMS-789).
+-- An earlier change fixed), and the password-reset mail stopped naming the deployment
+-- the operator configured.
 --
 -- Four tests said so and are red on main: app_name_setting's
 -- no_seeded_template_still_names_the_product_literally,
@@ -29,7 +29,7 @@
 -- either template since keeps its copy, and re-running is a no-op.
 --
 -- This leaves notifications_branding::dispatch_injects_tenant_branding_into_render_context
--- red again, which is PMS-1124's original symptom. Whether a password-reset
+-- red again, which is an earlier change's original symptom. Whether a password-reset
 -- mail names the product or the MSP is a product decision and is tracked there;
 -- it is deliberately not decided by a migration.
 

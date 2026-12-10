@@ -1,4 +1,4 @@
--- PMS-1533: `integrations` was unique only on `(tenant_id, provider)`, so
+-- `integrations` was unique only on `(tenant_id, provider)`, so
 -- nothing stopped two tenants from both holding the same provider's
 -- `external_organisation_id` (added nullable, unenforced, by 282). A
 -- webhook keyed on `(provider, external_organisation_id)` then has no way
@@ -20,7 +20,7 @@
 --
 -- Written as 290 rather than 287: this change was first authored against a
 -- tree where 287 was free, and `bill_payments` took it in the meantime
--- (PMS-1536). Two migrations cannot share a version (PMS-965).
+--. Two migrations cannot share a version.
 CREATE UNIQUE INDEX idx_integrations_provider_external_org
     ON integrations (provider, external_organisation_id)
     WHERE external_organisation_id IS NOT NULL;

@@ -1,4 +1,4 @@
--- PMS-648: make every foreign key DEFERRABLE INITIALLY IMMEDIATE so the
+-- make every foreign key DEFERRABLE INITIALLY IMMEDIATE so the
 -- tenant-data import (`src/modules/data_transfer`) can `SET CONSTRAINTS ALL
 -- DEFERRED` inside its transaction and wipe + reload a tenant's tables in ANY
 -- order. The schema has FK cycles (companies.primary_contact_id <->

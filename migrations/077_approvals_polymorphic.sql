@@ -1,6 +1,6 @@
--- PMS-470 / PMS-451 phase 2: polymorphic approvals.
+-- polymorphic approvals.
 --
--- PMS-451 phase 1 shipped per-ticket approval requests; the surface
+-- phase 1 shipped per-ticket approval requests; the surface
 -- proved out and the second consumer (time entries above a billable
 -- threshold) is now real. This migration widens the table so the same
 -- request / decide / cancel surface drives sign-off across every

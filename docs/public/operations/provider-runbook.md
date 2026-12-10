@@ -2,7 +2,7 @@
 
 This is the six-step provider-migration workflow from `docs/providers.md`,
 walked once end to end for the SMTP relay password. Every command runs
-inside the `mokosh-server` binary; PMS-1012 folded the operator surface
+inside the `mokosh-server` binary; an earlier change folded the operator surface
 into the server binary on purpose, so a migration tool cannot re-implement
 the providers.
 
@@ -19,7 +19,7 @@ provider. The shape is identical for any pair the two tiers accept
 - `APP_SECRET_BACKEND` is unset or `database` right now, and `SMTP_PASSWORD`
   already lives in `app_secrets`. **On a fresh deployment it does not**: nothing
   imports a plain `SMTP_PASSWORD` environment value, since the environment
-  provider reads `SMTP_PASSWORD_FILE` only (BUNYIP-38's `docker inspect`
+  provider reads `SMTP_PASSWORD_FILE` only (an earlier change's `docker inspect`
   protection). Seed it first, below.
 - The new provider's construction inputs are already present in the
   environment (for the file provider that is `APP_SECRETS_DIR` pointing at
@@ -32,7 +32,7 @@ fresh deployment it is held nowhere, and the reason is deliberate: the
 environment provider reads `SMTP_PASSWORD_FILE` and never a plain
 `SMTP_PASSWORD`, so a value in `compose-secrets.yml` is invisible to this tier.
 
-One command, from the deployment's directory (PMS-1441):
+One command, from the deployment's directory:
 
 ```
 MOKOSH_SECRET_INPUT=<the relay password> \
@@ -48,11 +48,11 @@ The older route, for a deployment that already has the value in a file, is
 it. That needs the file provider built, which is what step 1 below does, and it
 never clears the source, so remove the file afterwards.
 
-## The Google OAuth client on a hosted deployment (PMS-1537)
+## The Google OAuth client on a hosted deployment
 
 One secret on `saas` does not follow the rest of this runbook, and knowing which saves an hour: the Google OAuth
 client pair (`GOOGLE_CONTACTS_CLIENT_ID` and `GOOGLE_CONTACTS_CLIENT_SECRET`) is declared to BUNYIP, not to the
-provider `APP_SECRET_BACKEND` names. bunyip holds it for the whole suite (BUNYIP-983), so it is set once there
+provider `APP_SECRET_BACKEND` names. bunyip holds it for the whole suite, so it is set once there
 rather than once per product.
 
 `provider-status --text` says so per secret, and `provider-set` refuses the pair with the same sentence, because
@@ -103,7 +103,7 @@ provider is built at boot beside the database one. Boot logs report both.
 Note which variable this is. `APP_SECRET_BACKEND` selects the APPLICATION tier
 and accepts all five providers; `SECRET_BACKEND` selects the TENANT tier and
 accepts only `database` and `infisical`, because a tenant secret is a per-tenant
-write that a read-only provider cannot hold. Until PMS-1424 this runbook told
+write that a read-only provider cannot hold. Until an earlier change this runbook told
 you to set `SECRET_BACKEND=file`, which would have stopped the boot.
 
 ## Step 2: check what each provider holds

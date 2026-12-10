@@ -69,7 +69,7 @@ impl ClientSecretCleanup {
     /// the cleanup of every other.
     // SPEC-15.675
     pub async fn run_tick(&self) -> AppResult<CleanupOutcome> {
-        // SAFETY (PMS-285): a cross-tenant sweep with no `app.current_tenant` to
+        // SAFETY: a cross-tenant sweep with no `app.current_tenant` to
         // set, the shape every mover and worker here uses. It reads ids only.
         let tenants: Vec<(Uuid,)> = sqlx::query_as("SELECT id FROM tenants")
             .fetch_all(self.db.migrator_pool())

@@ -1,4 +1,4 @@
--- PMS-1295: the timestamp of the newest Bunyip event applied to a grant row.
+-- the timestamp of the newest Bunyip event applied to a grant row.
 -- The webhook upsert only accepts an event strictly newer than this, so a
 -- late or replayed event never overwrites newer state.
 ALTER TABLE mokosh_bunyip_grants ADD COLUMN event_at TIMESTAMPTZ;

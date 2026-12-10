@@ -1,9 +1,9 @@
--- PMS-1035: prepaid block hours are not invoiced again, and overage bills
+-- prepaid block hours are not invoiced again, and overage bills
 -- at the overage rate.
 --
--- PMS-951 made a prepaid block draw down when time is logged
+-- An earlier change made a prepaid block draw down when time is logged
 -- (`time_entries.hours_consumed`, `hours_balance_id`) and left the billing
--- half undone: PMS-944 arms every billable client entry `ready_to_bill` at
+-- half undone: An earlier change arms every billable client entry `ready_to_bill` at
 -- creation and `create_invoice_from_time_entries` bills every such entry at
 -- `hourly_rate * hours`, so an entry drawn from a block the customer already
 -- paid for was invoiced a second time, and its overage was priced at the

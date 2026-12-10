@@ -1,4 +1,4 @@
-//! MAPPS-674: portal-contact saved payment methods.
+//! portal-contact saved payment methods.
 //!
 //! A portal contact can save one or more cards through their payment
 //! provider's own hosted page (Stripe SetupIntent today, PayPal Reference
@@ -6,7 +6,7 @@
 //! itself never touches mokosh - the provider returns a stable
 //! `PaymentMethod` id and mokosh stores that plus a small display digest
 //! (`brand` + `last4` + `exp_month` + `exp_year`) so the list view needs no
-//! per-render API call and the future auto-charge worker (MAPPS-674 A/C
+//! per-render API call and the future auto-charge worker (an earlier change A/C
 //! follow-up) can name a specific card without touching the provider on
 //! every send.
 //!
@@ -70,7 +70,7 @@ impl PaymentMethodsService {
     ///
     /// `requested_provider` names which gateway to save the card on.
     /// `active_provider` refuses to pick between two active providers on its
-    /// own (PMS-1235, the same refusal `pay_invoice` gets with no provider
+    /// own (the same refusal `pay_invoice` gets with no provider
     /// named), so a tenant with both Stripe and PayPal connected could not
     /// add a card at all until a caller could say which one.
     // SPEC-5.493
@@ -182,9 +182,9 @@ impl PaymentMethodsService {
         .bind(contact_id)
         .execute(&mut *tx)
         .await?;
-        // PMS-1235: removing the default left the contact with no default at
+        // removing the default left the contact with no default at
         // all, even with other cards still on file, and the future
-        // auto-charge worker this table exists for (MAPPS-674) names a
+        // auto-charge worker this table exists for names a
         // specific card by looking here. Newest first, the same order
         // `record_from_webhook` gives the contact's very first card.
         if was_default {
@@ -207,7 +207,7 @@ impl PaymentMethodsService {
         Ok(())
     }
 
-    /// PMS-1369: detach every saved card a contact holds, on the provider
+    /// detach every saved card a contact holds, on the provider
     /// side only, before the caller deletes the `contacts` row that
     /// `contact_payment_methods.contact_id ON DELETE CASCADE` would
     /// otherwise remove silently. Mirrors [`Self::remove`]'s contract
@@ -223,7 +223,7 @@ impl PaymentMethodsService {
     /// without touching anything; the caller's transaction is left for it to
     /// roll back, leaving the contact and its payment method rows in place.
     ///
-    /// PMS-1381 (F3): the lock is held only across this read; the gateway
+    /// (F3): the lock is held only across this read; the gateway
     /// calls that follow run concurrently rather than one row at a time, so
     /// held-lock time is bounded by the slowest single outbound call instead
     /// of their sum. `try_join_all` still returns the first error, leaving
@@ -311,7 +311,7 @@ impl PaymentMethodsService {
     /// touching the row.
     ///
     /// The FIRST card the contact ever saves is set as their default, per
-    /// the operator decision on MAPPS-674: nobody wants an extra click on a
+    /// the operator decision on an earlier change: nobody wants an extra click on a
     /// page holding one card. Every subsequent card lands as
     /// `is_default = FALSE`.
     // SPEC-5.497

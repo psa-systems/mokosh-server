@@ -28,7 +28,7 @@
 //!   row and each failure listed with its reason, so partial is visible as
 //!   partial rather than as a failed import that imported nothing.
 //! * Rate limited: back to `queued` with `not_before` pushed out. Being asked
-//!   to wait is not a failure (PSA-70 I), and the connection reads
+//!   to wait is not a failure, and the connection reads
 //!   `throttled`.
 //! * Anything else: `failed`, with the reason.
 //!
@@ -308,7 +308,7 @@ impl ContactSyncRunner {
                AND COALESCE(heartbeat_at, started_at, created_at) < NOW() - ($1 * INTERVAL '1 minute')",
         )
         .bind(STALE_AFTER_MINUTES as i32)
-        // SAFETY (PMS-285): the recovery sweep spans every tenant (the worker
+        // SAFETY: the recovery sweep spans every tenant (the worker
         // owns the queue), so it runs on the migrator pool. It only flips a
         // run's status; each run's work later sets that run's tenant GUC.
         .execute(self.db.migrator_pool())
@@ -342,7 +342,7 @@ impl ContactSyncRunner {
                                WHERE r.connection_id = c.id AND r.status IN ('queued', 'running')) \
              ON CONFLICT (connection_id) WHERE status IN ('queued', 'running') DO NOTHING",
         )
-        // SAFETY (PMS-285): scheduling reads every tenant's connections, the
+        // SAFETY: scheduling reads every tenant's connections, the
         // `rmm_sync` shape, so it runs on the migrator pool; each inserted run
         // copies the tenant_id of the connection it was made for.
         .execute(self.db.migrator_pool())
@@ -360,7 +360,7 @@ impl ContactSyncRunner {
                          ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1) \
              RETURNING id, tenant_id, connection_id, attempts",
         )
-        // SAFETY (PMS-285): the claim picks the oldest queued run across every
+        // SAFETY: the claim picks the oldest queued run across every
         // tenant. The run it returns carries its tenant_id, and everything
         // `execute` does with it is tenant-scoped.
         .fetch_optional(self.db.migrator_pool())

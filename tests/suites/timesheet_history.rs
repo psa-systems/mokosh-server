@@ -1,4 +1,4 @@
-//! PMS-506: integration tests for the multi-status, multi-week
+//! integration tests for the multi-status, multi-week
 //! timesheet list filter. Pins:
 //!   - The default (`status=all`, no range) keeps returning pending +
 //!     approved + rejected rows so the history surface is exercised.

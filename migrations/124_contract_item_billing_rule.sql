@@ -1,4 +1,4 @@
--- PMS-956: say whether a contract item bills, instead of inferring it.
+-- say whether a contract item bills, instead of inferring it.
 --
 -- The recurring generator billed `item_type IN ('recurring_service', 'retainer')`
 -- and nothing else read a contract item at all, so a `product` or `one_time`

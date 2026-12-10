@@ -1,4 +1,4 @@
--- PMS-394: make ticket association optional with a named general-work category.
+-- make ticket association optional with a named general-work category.
 --
 -- Ticket/project association on time_entries is already nullable at the schema
 -- level, but a ticketless entry was previously just "unattributed" with no way

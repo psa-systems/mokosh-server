@@ -1,4 +1,4 @@
--- MAPPS-1100 scaffold: the BillsAndExpenses subsystem's schema.
+-- scaffold: the BillsAndExpenses subsystem's schema.
 --
 -- An MSP's own bills (vendor subscriptions, hardware, hosting, contractor
 -- invoices received) and expenses (travel, equipment, reimbursables) are a
@@ -12,18 +12,18 @@
 -- settled before the first service.rs method writes to it. The Rust
 -- models that mirror this schema land beside it in
 -- `src/modules/expenses/models.rs`; the routes + service + worker are
--- deferred to later phases of MAPPS-1100 (see the module doc comment).
+-- deferred to later phases of an earlier change (see the module doc comment).
 --
 -- Six tables. All tenant-scoped with the fail-closed `tenant_isolation`
 -- RLS policy mirroring 038_rls_fail_closed.sql / 094 / 095 (an unset or
 -- empty `app.current_tenant` GUC collapses to NULL, so USING matches no
 -- rows and WITH CHECK rejects writes; FORCE binds the owner too), and
--- all granted to `mokosh_app` (PMS-1265) so the serving role can touch
+-- all granted to `mokosh_app` so the serving role can touch
 -- them once Phase A's service lands.
 --
 -- Serving code path: there is NO service code in Phase 0, so no serving
 -- query reaches these tables yet. Phase A's `expenses::service` must run
--- every query through `Database::begin_with_tenant` (PMS-285 posture),
+-- every query through `Database::begin_with_tenant` (an earlier change posture),
 -- same as every other RLS-protected table.
 
 -- Vendors the MSP buys from. Separate from `companies` (the MSP's own
@@ -85,8 +85,8 @@ CREATE TABLE IF NOT EXISTS bills (
     status text NOT NULL DEFAULT 'draft'
         CHECK (status IN ('draft', 'approved', 'paid', 'void')),
     notes text,
-    -- MAPPS-1099 posture mirrored here for the delegation phase of
-    -- MAPPS-1100: when a tenant delegates BillsAndExpenses to Xero or
+    -- posture mirrored here for the delegation phase of
+    -- when a tenant delegates BillsAndExpenses to Xero or
     -- QuickBooks, the external provider is the system of record for the
     -- bill. NULLs mean a Mokosh-held bill.
     external_provider text,

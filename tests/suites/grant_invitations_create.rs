@@ -1,4 +1,4 @@
-//! PMS-1487: `POST /api/v1/grants/invitations` must require
+//! `POST /api/v1/grants/invitations` must require
 //! `invitee_email` on every call. Before this, an id-only body was
 //! accepted and the handler stringified the Bunyip id into the
 //! `invitee_email` column, so the mailer tried to deliver to a UUID.

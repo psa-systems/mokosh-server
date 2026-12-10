@@ -1,4 +1,4 @@
--- PMS-918 (mokosh-contact-login prompt 010): auth.portal_grant template.
+-- (mokosh-contact-login prompt 010): auth.portal_grant template.
 --
 -- The pre-pivot grant email (`auth.welcome`, migration 021 seed + branding
 -- rewrites in migrations 097/110/123) offered exactly one CTA: the

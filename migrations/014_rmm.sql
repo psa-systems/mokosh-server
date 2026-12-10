@@ -1,4 +1,4 @@
--- PMS-128 split: RMM connections + device mappings + alert rules.
+-- RMM connections + device mappings + alert rules.
 
 -- ============================================================================
 -- RMM INTEGRATION

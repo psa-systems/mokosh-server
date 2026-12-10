@@ -1,4 +1,4 @@
-//! MAPPS-298: cross-entity tenant-scoped search.
+//! cross-entity tenant-scoped search.
 //!
 //! A single `GET /search?q=<text>` endpoint that fans out across the
 //! principal entity tables (tickets, contacts, companies, assets,

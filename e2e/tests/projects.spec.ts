@@ -3,7 +3,7 @@ import { MAX_PER_PAGE, routes } from '../lib/api';
 import { enableModule } from '../lib/factories';
 import { runSuffix } from '../lib/run';
 
-// Projects CRUD (PMS-155): project -> phase -> task, plus the task-status
+// Projects CRUD: project -> phase -> task, plus the task-status
 // lookup a task needs. No company is created - company_id is optional on a
 // project, so the spec stays self-contained.
 //

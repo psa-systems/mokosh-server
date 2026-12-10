@@ -1549,7 +1549,7 @@ impl ContractsService {
     /// periods with its own `current_billing_period`, and the roll it now
     /// performs lands on the window this function names. The two walking the
     /// same windows is load-bearing, so
-    /// `billing::service::pms1572_period_agreement_tests` asserts it rather
+    /// `billing::service::period_agreement_tests` asserts it rather
     /// than leaving two private functions to drift.
     pub(crate) fn period_for(
         anchor: NaiveDate,
@@ -1663,7 +1663,7 @@ impl ContractsService {
             .checked_add_days(Days::new(1))
             .unwrap_or_else(|| now.date_naive());
 
-        // SAFETY (PMS-285): the contract-lifecycle sweep runs across EVERY
+        // SAFETY: the contract-lifecycle sweep runs across EVERY
         // tenant's `contracts` (the worker owns the cadence), so it cannot set a
         // single tenant GUC and runs on the migrator (BYPASSRLS) pool. The
         // per-tenant drain below preserves the bounded-transactions invariant while

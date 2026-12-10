@@ -1,19 +1,19 @@
--- PMS-737: one client request covering several people.
+-- one client request covering several people.
 --
 -- A request for five starters is five units of work: the SLA clock, the time
 -- entries, the billing and the technician's checklist are all per ticket, and
--- five people on one ticket makes the PMS-732 measured duration meaningless.
+-- five people on one ticket makes the earlier change measured duration meaningless.
 -- So the PSA-native shape is a PARENT ticket with a child per person, through
 -- the `tickets.parent_ticket_id` this schema has carried since migration 005.
 --
 -- What the parent carries is the decision this records: NOTHING but the
 -- request. No SLA, no assignee, no time. Every child gets its own, so the
 -- per-person average stays an average over people. A parent with no time
--- drops out of the PMS-732 report by itself, because that report counts only
+-- drops out of the report by itself, because that report counts only
 -- tickets with time entries.
 --
 -- The link, not the form definition, is what becomes multi-person: the form
--- model stays flat (PMS-731 rejected repeat groups), and the MSP says how many
+-- model stays flat (an earlier change rejected repeat groups), and the MSP says how many
 -- people a link is for when issuing it.
 
 ALTER TABLE form_request_tokens

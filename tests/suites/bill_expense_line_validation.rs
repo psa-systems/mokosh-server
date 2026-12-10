@@ -1,4 +1,4 @@
-//! PMS-1550: a negative line amount is rejected at the API boundary, before
+//! a negative line amount is rejected at the API boundary, before
 //! any row is written.
 //!
 //! `BillTotals::from_lines` and the `bills_payments_amount_positive` /

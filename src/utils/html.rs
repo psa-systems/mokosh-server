@@ -6,7 +6,7 @@
 //! That means a handful of call sites build markup from values that did not
 //! come from this crate, and they all need the same two escapes.
 //!
-//! Relocated here from `modules::forms::request_links` in PMS-761, where they
+//! Relocated here from `modules::forms::request_links` in an earlier change, where they
 //! were private and therefore about to be copied.
 
 /// Minimal escaping for the few characters that would break out of an
@@ -22,22 +22,22 @@ pub fn html_escape(s: &str) -> String {
 }
 
 /// The `<meta viewport>` tag both server-rendered HTML pages (`not_a_frontend`,
-/// the provider-status page) declare, closing PMS-703's F19 for both in one
-/// place (PMS-1201).
+/// the provider-status page) declare, closing an earlier change's F19 for both in one
+/// place.
 pub const PAGE_SHELL_VIEWPORT: &str =
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">";
 
 /// The page-shell CSS shared by every server-rendered HTML page: font stack,
-/// margin, padding, base color and `color-scheme` (closing PMS-703's F20).
+/// margin, padding, base color and `color-scheme` (closing an earlier change's F20).
 /// Only `max_width` is a content decision, since the status page's tables are
-/// legitimately wider than the 404 page's two paragraphs (PMS-1201). A caller
+/// legitimately wider than the 404 page's two paragraphs. A caller
 /// embeds this inside its own `<style>` tag and may append page-specific rules
 /// after it.
 ///
 /// `color-scheme: light dark` tells the browser this page supports both
 /// schemes, which makes it paint its default canvas background near-black
 /// under a dark OS/browser; `color` and `background-color` are paired with
-/// `light-dark()` (PMS-1629) so the body text stays legible against that
+/// `light-dark()` so the body text stays legible against that
 /// background in both resolutions, instead of the fixed light-only
 /// `#1a1a1a` text this helper used to set alone.
 pub fn page_shell_css(max_width: &str) -> String {
@@ -101,7 +101,7 @@ mod tests {
         assert!(narrow.contains("color-scheme:light dark"));
     }
 
-    /// PMS-1629: `color-scheme: light dark` makes the browser paint a
+    /// `color-scheme: light dark` makes the browser paint a
     /// near-black canvas under a dark OS/browser wherever no author
     /// `background-color` overrides it, so every `color` this helper sets
     /// must carry a paired `background-color`, not just a light-mode text

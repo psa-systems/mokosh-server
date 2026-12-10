@@ -1,7 +1,7 @@
-//! PMS-1085: a contact's live sessions and "sign out that other
+//! a contact's live sessions and "sign out that other
 //! browser", on the contact plane. Setup, rotation and logout are
 //! pinned by `portal_refresh_logout`; this file is the SPA-visible
-//! list (one row per rotation family, PMS-1062) and the per-session
+//! list (one row per rotation family) and the per-session
 //! delete.
 
 use crate::common;
@@ -188,10 +188,10 @@ async fn revoking_the_current_session_is_refused(pool: PgPool) {
 // Another contact's session id is a silent 204 and that session
 // survives; so is an id that names nothing.
 //
-// PMS-1224: the middleware now refuses an access token whose sid names
+// the middleware now refuses an access token whose sid names
 // a revoked `contact_sessions` row, so the access token minted before
 // `refresh(refresh_bob)` is legitimately dead after that rotate step
-// (rotation revokes the current row and mints its successor, PMS-1062).
+// (rotation revokes the current row and mints its successor).
 // The check the assertion cares about ("Bob's session family survives
 // Alice's attempt") reads the freshly rotated access token, not the
 // one whose sid the refresh just retired.
@@ -224,7 +224,7 @@ async fn another_contacts_session_cannot_be_revoked(pool: PgPool) {
     );
 }
 
-// PMS-1259: rotation supersedes a session, it does not revoke it.
+// rotation supersedes a session, it does not revoke it.
 // `refresh` stamps `revoked_at` on the row it was handed before
 // minting the successor, so a middleware that reads that one row
 // killed the still-unexpired access token the SPA had already sent
@@ -249,8 +249,8 @@ async fn rotation_keeps_the_previous_access_token_alive(pool: PgPool) {
         "the pre-refresh access token still serves its own TTL out"
     );
 
-    // Signing out revokes the whole family (PMS-1062), which is the
-    // revocation PMS-1224 exists to enforce: both tokens go.
+    // Signing out revokes the whole family, which is the
+    // revocation an earlier change exists to enforce: both tokens go.
     let out = app
         .client
         .post(app.url("/api/v1/contact/auth/logout"))

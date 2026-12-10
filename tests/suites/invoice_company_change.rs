@@ -1,4 +1,4 @@
-//! PMS-977: a draft invoice raised against the wrong company can be moved to
+//! a draft invoice raised against the wrong company can be moved to
 //! the right one, the move is audited, and a sent invoice cannot be moved.
 //!
 //! There is no invoice delete, so before this a draft on the wrong company had
@@ -180,7 +180,7 @@ async fn a_sent_invoice_cannot_move(pool: PgPool) {
     assert_eq!(company, f.acme);
 }
 
-/// PMS-1367: the same check on the paths that CREATE, where the hole was
+/// the same check on the paths that CREATE, where the hole was
 /// found. An FK check bypasses RLS, so another tenant's company id satisfies
 /// it; an invoice, a generated invoice and an unapplied payment would each
 /// have named a company the caller cannot see.
@@ -261,9 +261,9 @@ async fn a_foreign_company_cannot_be_created_against(pool: PgPool) {
 }
 
 /// The applied-payment path keeps its own refusal: the company has to match
-/// the invoice's, which already pins it to this tenant (PMS-1235).
+/// the invoice's, which already pins it to this tenant.
 ///
-/// PMS-999: the invoice is sent first, because a payment against a draft is
+/// the invoice is sent first, because a payment against a draft is
 /// now refused before the company is ever compared. Sending it is what keeps
 /// this test about the company check rather than about the status one.
 #[mokosh_test]

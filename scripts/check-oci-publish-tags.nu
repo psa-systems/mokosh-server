@@ -2,7 +2,7 @@
 
 # Publish-tag guard for the OCI image build.
 #
-# Invariant under the inverted develop branch model (SPEC-10.49, PMS-1730):
+# Invariant under the inverted develop branch model (SPEC-10.49):
 # `main` is the only long-lived publishing branch (resolves `:latest`).
 # `develop` runs the heavy test gate (check-full, integration, e2e) but is
 # NOT a publishing ref for this workflow: the develop -> main merge is what
@@ -69,7 +69,7 @@ def check-workflow [] {
 # Every commit that can publish an image has had the check suite run against
 # it. Containment, not equality: check.yml running on an extra branch costs
 # a CI minute; a publishing branch missing from it ships unchecked.
-# PMS-1730: the publishing branch is `main`; the check gate's push trigger
+# the publishing branch is `main`; the check gate's push trigger
 # must include `main` so a main push does not publish an image that skipped
 # the lightweight gate. PRs still target develop or main.
 def check-gate [] {
@@ -148,13 +148,13 @@ def check-resolver [] {
         null
     })
     if $develop_stray != null {
-        $errors = ($errors | append $"get-tags: a dry-run off develop resolved tag `($develop_stray)` instead of failing; develop is not a publishing ref under PMS-1730")
+        $errors = ($errors | append $"get-tags: a dry-run off develop resolved tag `($develop_stray)` instead of failing; develop is not a publishing ref")
     }
 
     # `/` is illegal in an OCI tag, so a namespaced branch flattens to `-`.
-    let flattened = (get-tags branch-tag "feat/PMS-733-example")
-    if $flattened != "feat-PMS-733-example" {
-        $errors = ($errors | append $"get-tags branch-tag: expected `feat-PMS-733-example`, got `($flattened)`")
+    let flattened = (get-tags branch-tag "feat/slash-example")
+    if $flattened != "feat-slash-example" {
+        $errors = ($errors | append $"get-tags branch-tag: expected `feat-slash-example`, got `($flattened)`")
     }
 
     $errors

@@ -1,16 +1,16 @@
-//! PMS-249: end-to-end placement tests for the Bunyip SSO login path.
+//! end-to-end placement tests for the Bunyip SSO login path.
 //!
 //! Drives `place_bunyip_user` directly with stubbed userinfo (`email` /
 //! `email_verified`) so the invite / rejection / isolation / role logic is
 //! exercised without a live OIDC verifier. Placement is asserted against the
 //! `users` row (the source of truth) rather than `AuthState` internals.
 //!
-//! MAPPS-458 (PMS-728 slice 2) is the policy the whole file states: bunyip is
+//! (an earlier change slice 2) is the policy the whole file states: bunyip is
 //! not an onboarding surface, so a `sub` with no `users` row and no pending
 //! invitation for its VERIFIED address is refused, and the platform admin
 //! (`bunyip_role = "admin"`) is the only carve-out. Every test here that needs a
 //! placed user therefore seeds an invitation or a row; a first-sight identity
-//! that just signs itself up is the shape PMS-1042 removed, not a shape to
+//! that just signs itself up is the shape an earlier change removed, not a shape to
 //! restore.
 
 use crate::common;
@@ -59,10 +59,10 @@ fn claims(sub: Uuid, bunyip_role: Option<&str>) -> AtClaims {
         mokosh_grant_id: None,
         mokosh_grant_role: None,
         mokosh_grant_account_id: None,
-        // PMS-998: no OP session named, so the back-channel logout check
+        // no OP session named, so the back-channel logout check
         // cannot apply to these fixtures.
         sid: None,
-        // PMS-1458: these fixtures do not request `profile` scope, so
+        // these fixtures do not request `profile` scope, so
         // bunyip's at+jwt would omit the two name claims; the drift
         // check in `place_bunyip_caller` sees `None` and no-ops.
         given_name: None,
@@ -78,7 +78,7 @@ fn invite(email: &str, role: &str) -> CreateInvitationRequest {
     }
 }
 
-/// PMS-512: the cached `(first_name, last_name)` bunyip owns.
+/// the cached `(first_name, last_name)` bunyip owns.
 async fn names(pool: &PgPool, sub: Uuid) -> (String, String) {
     sqlx::query_as("SELECT first_name, last_name FROM users WHERE id = $1")
         .bind(sub)
@@ -97,9 +97,9 @@ async fn user_tenant_role(pool: &PgPool, sub: Uuid) -> (Uuid, String) {
 
 #[mokosh_test]
 async fn invited_user_lands_in_inviting_tenant_as_admin(pool: PgPool) {
-    // MAPPS-330: every Mokosh user is an admin of their own instance, even
+    // every Mokosh user is an admin of their own instance, even
     // when joining a shared org tenant via an invite. The invite still
-    // decides the TENANT placement, but the role floors at `admin` (PMS-458's
+    // decides the TENANT placement, but the role floors at `admin` (an earlier change's
     // invite-respect carveout is removed).
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
     let (auth, tenants, invitations) = services(&pool);
@@ -137,7 +137,7 @@ async fn invited_user_lands_in_inviting_tenant_as_admin(pool: PgPool) {
     assert_eq!(tenant, org, "invited user lands in the inviting tenant");
     assert_eq!(
         role, "admin",
-        "MAPPS-330: invite role floors at admin under the subscriber translation"
+        "invite role floors at admin under the subscriber translation"
     );
 
     let still_pending: i64 = sqlx::query_scalar(
@@ -150,10 +150,10 @@ async fn invited_user_lands_in_inviting_tenant_as_admin(pool: PgPool) {
     assert_eq!(still_pending, 0, "invite accepted on placement");
 }
 
-/// MAPPS-458 (PMS-728 slice 2): a Bunyip-authenticated identity with no
+/// (an earlier change slice 2): a Bunyip-authenticated identity with no
 /// existing `users` row and no pending invitation is REJECTED. Bunyip is
 /// no longer an onboarding surface: fresh users arrive via the explicit
-/// invitations flow. Supersedes the pre-MAPPS-458
+/// invitations flow. Supersedes the earlier
 /// `uninvited_user_gets_their_own_personal_tenant` behavior.
 #[mokosh_test]
 async fn uninvited_bunyip_user_without_invite_is_rejected(pool: PgPool) {
@@ -280,8 +280,8 @@ async fn unverified_signup_is_rejected_even_when_the_flag_is_on(pool: PgPool) {
     mokosh_server::config::refresh();
 }
 
-/// MAPPS-458: two uninvited (non-platform-admin) Bunyip users both get
-/// rejected. Neither gets a personal tenant. Supersedes the pre-MAPPS-458
+/// two uninvited (non-platform-admin) Bunyip users both get
+/// rejected. Neither gets a personal tenant. Supersedes the earlier
 /// `two_uninvited_users_are_isolated_in_distinct_tenants` behavior.
 #[mokosh_test]
 async fn two_uninvited_bunyip_users_are_both_rejected(pool: PgPool) {
@@ -307,9 +307,9 @@ async fn two_uninvited_bunyip_users_are_both_rejected(pool: PgPool) {
 
 #[mokosh_test]
 async fn non_admin_stuck_in_default_tenant_is_backfilled_out(pool: PgPool) {
-    // PMS-262 AC: a non-admin Bunyip user must never RESOLVE to the default
+    // a non-admin Bunyip user must never RESOLVE to the default
     // tenant. A user historically parked in the shared default tenant (id 1)
-    // is moved into their own personal tenant on next login (PMS-245 backfill),
+    // is moved into their own personal tenant on next login (an earlier change backfill),
     // proving the default tenant holds no normal users.
     let (auth, tenants, invitations) = services(&pool);
 
@@ -359,7 +359,7 @@ async fn non_admin_stuck_in_default_tenant_is_backfilled_out(pool: PgPool) {
 
 #[mokosh_test]
 async fn super_admin_in_default_tenant_stays(pool: PgPool) {
-    // PMS-262 disposition pin: the default tenant is infra-only. A platform
+    // disposition pin: the default tenant is infra-only. A platform
     // super_admin legitimately lives there and is NOT backfilled out, so the
     // default tenant remains a valid (super_admin-only) residence.
     let (auth, tenants, invitations) = services(&pool);
@@ -399,7 +399,7 @@ async fn super_admin_in_default_tenant_stays(pool: PgPool) {
 
 #[mokosh_test]
 async fn unverified_email_does_not_consume_an_invite(pool: PgPool) {
-    // PMS-248 gate, end to end: an invite is honored only for a VERIFIED email.
+    // gate, end to end: an invite is honored only for a VERIFIED email.
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
     let (auth, tenants, invitations) = services(&pool);
 
@@ -417,9 +417,9 @@ async fn unverified_email_does_not_consume_an_invite(pool: PgPool) {
         .await
         .expect("invite");
 
-    // Same email, but unverified -> the invite is ignored. Pre-MAPPS-458
+    // Same email, but unverified -> the invite is ignored. Older
     // the user then self-signed up into their own personal tenant; post
-    // MAPPS-458 the invite is ignored AND JIT provisioning is off, so
+    // the invite is ignored AND JIT provisioning is off, so
     // placement returns None. The invite must remain pending either way.
     let sub = Uuid::new_v4();
     let state = place_bunyip_user(
@@ -436,7 +436,7 @@ async fn unverified_email_does_not_consume_an_invite(pool: PgPool) {
     .await;
     assert!(
         state.is_none(),
-        "unverified email cannot consume the invite AND cannot self-signup (MAPPS-458)"
+        "unverified email cannot consume the invite AND cannot self-signup"
     );
 
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE id = $1")
@@ -458,7 +458,7 @@ async fn unverified_email_does_not_consume_an_invite(pool: PgPool) {
 
 #[mokosh_test]
 async fn placement_seeds_off_psa_target_tenant_so_tickets_create(pool: PgPool) {
-    // PMS-288: a user placed in a tenant provisioned off the PSA path (here a
+    // a user placed in a tenant provisioned off the PSA path (here a
     // manually-created org tenant with no copy_default_config) gets it seeded on
     // placement, so ticket creation - which needs a default ticket status AND a
     // ticket_sequences row - succeeds instead of 500ing. Pre-fix, create_ticket
@@ -469,7 +469,7 @@ async fn placement_seeds_off_psa_target_tenant_so_tickets_create(pool: PgPool) {
     let tenant = Uuid::new_v4();
     sqlx::query(
         "INSERT INTO tenants (id, name, slug, status, kind)
-         VALUES ($1, 'Off-PSA Org', 'off-psa-288-place', 'active', 'org')",
+         VALUES ($1, 'Off-PSA Org', 'off-tkt-288-place', 'active', 'org')",
     )
     .bind(tenant)
     .execute(&pool)
@@ -512,7 +512,7 @@ async fn placement_seeds_off_psa_target_tenant_so_tickets_create(pool: PgPool) {
     // ticket_sequences row.
     let tickets = TicketService::new(Database::from_pool(pool.clone()));
     let req: CreateTicketRequest = serde_json::from_value(json!({
-        "title": "PMS-288 first ticket",
+        "title": "An earlier change first ticket",
         "company_id": company,
     }))
     .expect("build ticket request");
@@ -531,7 +531,7 @@ async fn placement_seeds_off_psa_target_tenant_so_tickets_create(pool: PgPool) {
     );
 }
 
-/// PMS-676 (revised for MAPPS-519): the first/bootstrap admin must still be
+/// (revised for an earlier change): the first/bootstrap admin must still be
 /// able to log in and operate with FULL admin rights on a fresh instance
 /// even when email is unconfigured and the address can therefore never be
 /// verified. Production authenticates the bootstrap admin through
@@ -539,14 +539,14 @@ async fn placement_seeds_off_psa_target_tenant_so_tickets_create(pool: PgPool) {
 /// Here `email_verified = false` stands in for the "SMTP unconfigured,
 /// email can never be verified" state.
 ///
-/// MAPPS-519 (MAPPS-518 stage B follow-up): the bunyip `admin` claim used
+/// (an earlier change stage B follow-up): the bunyip `admin` claim used
 /// to promote the placement to `UserRole::SuperAdmin` on the tenant plane.
 /// That mint path was the last remaining source of `users.role='super_admin'`
 /// in production, and it silently reopened the shared-identity data surface
 /// migration 133 closed. It now flattens to tenant `Admin`. The bootstrap
 /// admin still authenticates + still owns their own tenant; the mokosh
 /// platform super-admin persona (cross-tenant privilege) moved to
-/// `platform_admins` + `/platform/login` in MAPPS-513 / MAPPS-518 and is
+/// `platform_admins` + `/platform/login` in an earlier change and is
 /// bootstrapped from `ADMIN_EMAIL` / `ADMIN_PASSWORD` (see
 /// `auth::bootstrap`), not from a bunyip claim.
 #[mokosh_test]
@@ -564,7 +564,7 @@ async fn bootstrap_admin_unverified_email_still_authenticates(pool: PgPool) {
         false,
         None,
         None,
-        // Platform-admin claim (bunyip-side). Post-MAPPS-519 this no longer
+        // Platform-admin claim (bunyip-side). later this no longer
         // promotes on the mokosh tenant plane; the bootstrap admin still
         // authenticates and owns their own tenant.
         &claims(sub, Some("admin")),
@@ -578,7 +578,7 @@ async fn bootstrap_admin_unverified_email_still_authenticates(pool: PgPool) {
     assert_eq!(
         user.role,
         UserRole::Admin,
-        "MAPPS-519: the bunyip admin claim mints tenant Admin, not \
+        "the bunyip admin claim mints tenant Admin, not \
          SuperAdmin - platform super-admin lives in platform_admins now"
     );
     assert!(
@@ -591,19 +591,19 @@ async fn bootstrap_admin_unverified_email_still_authenticates(pool: PgPool) {
     assert_eq!(
         role, "admin",
         "the persisted row is admin, so tenant-admin access survives the \
-         next request; MAPPS-519 blocks the users.role='super_admin' mint \
+         next request; an earlier change blocks the users.role='super_admin' mint \
          path so this row cannot regress on a re-login"
     );
 }
 
-/// PMS-676 companion (revised for MAPPS-519): once email IS configured
+/// companion (revised for an earlier change): once email IS configured
 /// (address verified), the same bootstrap-admin login still lands as
 /// tenant `Admin`. `email_verified = true` stands in for the "SMTP
 /// configured, email verified" state. Turning email on must not regress
 /// or downgrade the bootstrap admin's tenant-admin role.
 ///
 /// Pairs with `bootstrap_admin_unverified_email_still_authenticates`
-/// above; both were pinned at `SuperAdmin` pre-MAPPS-519 and flipped
+/// above; both were pinned at `SuperAdmin` earlier and flipped
 /// together when the bunyip `admin` promotion was retired.
 #[mokosh_test]
 async fn bootstrap_admin_verified_email_still_authenticates(pool: PgPool) {
@@ -631,7 +631,7 @@ async fn bootstrap_admin_verified_email_still_authenticates(pool: PgPool) {
     assert_eq!(
         user.role,
         UserRole::Admin,
-        "MAPPS-519: enabling email must not change what role the bunyip \
+        "enabling email must not change what role the bunyip \
          admin claim mints (tenant Admin, not SuperAdmin)"
     );
 
@@ -639,7 +639,7 @@ async fn bootstrap_admin_verified_email_still_authenticates(pool: PgPool) {
     assert_eq!(role, "admin");
 }
 
-/// MAPPS-329: Bunyip-onboarded users (BUNYIP-206 guarantees first + last name
+/// Bunyip-onboarded users (an earlier change guarantees first + last name
 /// are present on every fresh signup) should not have to re-type the same name
 /// on mokosh's `/onboarding/profile`. The placement now stamps
 /// `profile_completed_at` when both name claims arrive non-empty, so the
@@ -647,7 +647,7 @@ async fn bootstrap_admin_verified_email_still_authenticates(pool: PgPool) {
 /// the user land directly on the dashboard.
 #[mokosh_test]
 async fn name_claims_stamp_profile_completed_at(pool: PgPool) {
-    // MAPPS-458: brand-new bunyip user needs an invitation to be placed
+    // brand-new bunyip user needs an invitation to be placed
     // (JIT personal-tenant provisioning was retired). Seed one so the
     // placement path exercises the intended profile-completion logic.
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
@@ -697,13 +697,13 @@ async fn name_claims_stamp_profile_completed_at(pool: PgPool) {
     let _ = tenant;
 }
 
-/// MAPPS-329: the inverse - a placement with NO name claims (legacy bunyip
-/// user, magic-link signup pre-BUNYIP-206, etc.) leaves `profile_completed_at`
+/// the inverse - a placement with NO name claims (legacy bunyip
+/// user, magic-link signup earlier, etc.) leaves `profile_completed_at`
 /// NULL so the existing mokosh `/onboarding/profile` page kicks in as the
 /// fallback for that user.
 #[mokosh_test]
 async fn missing_name_claims_leave_profile_incomplete(pool: PgPool) {
-    // MAPPS-458: seed an invitation so placement succeeds; the point of
+    // seed an invitation so placement succeeds; the point of
     // this test is the name-claims -> profile-completed-at bookkeeping,
     // not the pre-458 self-signup path.
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
@@ -750,14 +750,14 @@ async fn missing_name_claims_leave_profile_incomplete(pool: PgPool) {
     );
 }
 
-/// PMS-752: a user whose bunyip claims carried no names lands on the SPA's
+/// a user whose bunyip claims carried no names lands on the SPA's
 /// onboarding screen, and until now could not leave it. The screen's
-/// `PUT /auth/me` cannot set names (PMS-512 gave those to bunyip), so nothing
+/// `PUT /auth/me` cannot set names (an earlier change gave those to bunyip), so nothing
 /// stamped `profile_completed_at` and the AuthGuard sent the user straight
 /// back. `POST /auth/me/complete-onboarding` is what lets the screen finish.
 #[mokosh_test]
 async fn complete_onboarding_stamps_the_profile_once(pool: PgPool) {
-    // MAPPS-458: seed an invitation so placement succeeds; this test's
+    // seed an invitation so placement succeeds; this test's
     // point is `mark_profile_completed`, not the pre-458 self-signup.
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
     let (auth, tenants, invitations) = services(&pool);
@@ -825,7 +825,7 @@ async fn complete_onboarding_stamps_the_profile_once(pool: PgPool) {
 /// Regression: the onboarding screen collects a first + last name for a
 /// user whose bunyip claims did not carry them. Pre-fix the screen
 /// PUT /auth/me those two fields and the server dropped them silently
-/// (PMS-512 removed name fields from UpdateUserRequest so bunyip stays
+/// (an earlier change removed name fields from UpdateUserRequest so bunyip stays
 /// authoritative on the OIDC path). The correct plumbing is a
 /// name-carrying body on `POST /auth/me/complete-onboarding` that
 /// writes ONLY on first completion (guarded by
@@ -903,12 +903,12 @@ async fn complete_onboarding_persists_names_on_first_call_and_locks_thereafter(p
     );
 }
 
-/// PMS-512: bunyip owns the profile names, so the local columns are a
+/// bunyip owns the profile names, so the local columns are a
 /// read-only cache refreshed on EVERY login, not just the JIT one. A rename in
 /// bunyip lands in `users.first_name` / `last_name` on the next placement.
 #[mokosh_test]
 async fn name_claims_refresh_on_every_login(pool: PgPool) {
-    // MAPPS-458: seed an invitation so the first placement succeeds;
+    // seed an invitation so the first placement succeeds;
     // the subsequent calls see the user as already-placed and exercise
     // the refresh branch.
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
@@ -961,7 +961,7 @@ async fn name_claims_refresh_on_every_login(pool: PgPool) {
     );
 }
 
-/// PMS-512: the same overwrite-not-seed contract on `upsert_user_from_oidc`
+/// the same overwrite-not-seed contract on `upsert_user_from_oidc`
 /// itself, so the `ON CONFLICT DO UPDATE` branch is pinned independently of
 /// which caller reaches it. A re-run with fresh hints overwrites; a re-run
 /// with no hints keeps the stored values (the synthetic `EXCLUDED` fallback
@@ -1020,12 +1020,12 @@ async fn upsert_on_conflict_overwrites_names_only_from_non_empty_hints(pool: PgP
     );
 }
 
-/// PMS-512: `users.first_name` / `last_name` are `NOT NULL`, so a login whose
+/// `users.first_name` / `last_name` are `NOT NULL`, so a login whose
 /// claims are absent (scope not granted) or empty (whitespace-only) must leave
 /// the cached values intact rather than blanking the columns.
 #[mokosh_test]
 async fn absent_or_empty_name_claims_leave_cached_names_intact(pool: PgPool) {
-    // MAPPS-458: seed an invitation so the first placement succeeds.
+    // seed an invitation so the first placement succeeds.
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
     let (auth, tenants, invitations) = services(&pool);
 
@@ -1091,7 +1091,7 @@ async fn absent_or_empty_name_claims_leave_cached_names_intact(pool: PgPool) {
     );
 }
 
-// PMS-713: the Bunyip RS path fetched `/oauth2/userinfo` (a network hop) on
+// the Bunyip RS path fetched `/oauth2/userinfo` (a network hop) on
 // EVERY authenticated request, so a page that fires several API calls (the
 // dashboard) stalled for seconds waiting on Bunyip. `bunyip_userinfo_needed`
 // gates that hop: it is fetched only to provision / re-place a user, and skipped
@@ -1114,7 +1114,7 @@ async fn userinfo_is_skipped_for_an_existing_placed_user(pool: PgPool) {
     // The perf fix: an already-provisioned user in their own tenant with no
     // pending invite is resolved locally, so the per-request userinfo hop is
     // skipped.
-    // MAPPS-458: seed an invitation so the first placement succeeds
+    // seed an invitation so the first placement succeeds
     // (JIT self-signup was retired).
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
     let (auth, tenants, invitations) = services(&pool);
@@ -1154,9 +1154,9 @@ async fn userinfo_is_skipped_for_an_existing_placed_user(pool: PgPool) {
     );
 }
 
-// PMS-1372: `find_bunyip_principal` failing to read (a transient DB error) is
+// `find_bunyip_principal` failing to read (a transient DB error) is
 // not the same thing as reading no row. Collapsing the two into `Needed`
-// forced the `/oauth2/userinfo` round trip PMS-713 exists to skip, for every
+// forced the `/oauth2/userinfo` round trip an earlier change exists to skip, for every
 // request, for as long as the error recurred - reintroducing the multi-second
 // stall for an already-placed user during a DB blip.
 #[mokosh_test]
@@ -1207,7 +1207,7 @@ async fn a_transient_read_failure_does_not_force_the_userinfo_round_trip(pool: P
 async fn userinfo_is_fetched_when_a_pending_invite_matches(pool: PgPool) {
     // Invites still work: an existing user with a pending invite for their
     // verified email goes through the full (userinfo) path so it is honored.
-    // MAPPS-458: seed a first invitation so the initial placement lands the
+    // seed a first invitation so the initial placement lands the
     // user in an org, then add a NEW pending invite to a different tenant to
     // exercise the userinfo-needed guard.
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
@@ -1267,7 +1267,7 @@ async fn existing_user_resolves_with_no_userinfo(pool: PgPool) {
     // The fast path end to end: once provisioned, a user is resolved by
     // place_bunyip_user with NO email/name (the values the middleware passes when
     // it skips userinfo), staying in their tenant and keeping their cached name.
-    // MAPPS-458: seed an invitation so the first placement succeeds.
+    // seed an invitation so the first placement succeeds.
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
     let (auth, tenants, invitations) = services(&pool);
 
@@ -1329,7 +1329,7 @@ async fn existing_user_resolves_with_no_userinfo(pool: PgPool) {
     );
 }
 
-/// PMS-698 AC1: a user whose `users.status` is not `active` is not placed, so
+/// a user whose `users.status` is not `active` is not placed, so
 /// the bunyip branch of `auth_middleware` never authenticates them.
 #[mokosh_test]
 async fn inactive_user_is_not_placed(pool: PgPool) {
@@ -1374,10 +1374,10 @@ async fn inactive_user_is_not_placed(pool: PgPool) {
     );
 }
 
-/// PMS-698 AC2: a placement whose resolved tenant is not `active` is rejected,
+/// a placement whose resolved tenant is not `active` is rejected,
 /// so a tenant suspension stops data access on the bunyip path too.
 ///
-/// MAPPS-519 note: pre-MAPPS-519 this test used `common::seed_admin`,
+/// note: earlier this test used `common::seed_admin`,
 /// which parks a `users.role='super_admin'` row in `DEFAULT_TENANT_ID`;
 /// the old `is_stuck_in_default` exemption for `super_admin` meant the
 /// placement stayed pinned to DEFAULT and suspending DEFAULT rejected
@@ -1407,7 +1407,7 @@ async fn suspended_tenant_is_not_placed(pool: PgPool) {
     .await;
     assert!(placed.is_some(), "active tenant places normally");
 
-    // MAPPS-519: read the personal tenant the JIT placement provisioned
+    // read the personal tenant the JIT placement provisioned
     // and suspend that so the AC2 rejection has something real to gate
     // on (not the shared default tenant, which the re-home would leave
     // for a personal one on the second call).
@@ -1415,7 +1415,7 @@ async fn suspended_tenant_is_not_placed(pool: PgPool) {
     assert_ne!(
         landed_tenant,
         common::DEFAULT_TENANT_ID,
-        "MAPPS-519 sanity: a bunyip admin with no seeded row must JIT \
+        "sanity: a bunyip admin with no seeded row must JIT \
          into a personal tenant, not the shared default"
     );
     sqlx::query("UPDATE tenants SET status = 'suspended' WHERE id = $1")
@@ -1442,7 +1442,7 @@ async fn suspended_tenant_is_not_placed(pool: PgPool) {
     );
 }
 
-// PMS-635: a user JIT-mirrored before bunyip verified their email lands under
+// a user JIT-mirrored before bunyip verified their email lands under
 // the `{sub}@unresolved.invalid` placeholder. `upsert_user_from_oidc` runs on
 // first sight ONLY, so that placeholder used to be permanent: every mokosh-side
 // email to the user was addressed to a reserved non-routable domain (guaranteed
@@ -1450,14 +1450,14 @@ async fn suspended_tenant_is_not_placed(pool: PgPool) {
 // NULL so no invite could ever match. The row now repairs itself on the first
 // request after bunyip reports the address verified.
 //
-// MAPPS-458 (PMS-728 slice 2) removed the way such a row comes to exist: an
+// (an earlier change slice 2) removed the way such a row comes to exist: an
 // unverified first sight matches no invitation (the gate is
 // `(Some(invs), Some(em)) if email_verified`), so it is now rejected outright
 // and NO NEW row can hold the placeholder. The repair is still needed and still
 // correct for the rows already sitting on deployed databases, so the tests below
 // place the user legitimately - invited, verified - and then set the row to the
 // legacy placeholder shape with SQL. Do not restore the old first-sight setup:
-// it asserts the self-signup MAPPS-458 abolished.
+// it asserts the self-signup an earlier change abolished.
 
 /// The row's stored `(email, email_verified_at IS NOT NULL)`.
 async fn email_state(pool: &PgPool, sub: Uuid) -> (String, bool) {
@@ -1468,7 +1468,7 @@ async fn email_state(pool: &PgPool, sub: Uuid) -> (String, bool) {
         .expect("user row")
 }
 
-/// MAPPS-458: a pending invitation is the only way a `users` row comes into
+/// a pending invitation is the only way a `users` row comes into
 /// existence on the bunyip path, so every test below that needs a placed user
 /// seeds one first. Returns the tenant the invited address will land in.
 async fn invite_into_new_org(
@@ -1495,7 +1495,7 @@ async fn invite_into_new_org(
 
 /// Put a legitimately-placed row back into the legacy placeholder shape:
 /// `{sub}@unresolved.invalid` with no `email_verified_at`. That is exactly what
-/// a pre-MAPPS-458 unverified first sight left behind, and the only way such a
+/// a earlier unverified first sight left behind, and the only way such a
 /// row can still be met - on a database that was migrated from that era.
 async fn degrade_to_placeholder(pool: &PgPool, sub: Uuid) {
     let affected = sqlx::query(
@@ -1513,7 +1513,7 @@ async fn degrade_to_placeholder(pool: &PgPool, sub: Uuid) {
     );
 }
 
-/// MAPPS-458: the inverse of the pre-MAPPS-458
+/// the inverse of the earlier
 /// `unverified_first_sight_user_is_mirrored_under_the_placeholder`, which this
 /// test replaces. Mirroring an unverified first sight under the placeholder is
 /// how those rows came to exist; that path is now a rejection, so the address is
@@ -1542,7 +1542,7 @@ async fn unverified_uninvited_first_sight_is_refused_placement(pool: PgPool) {
 
     assert!(
         state.is_none(),
-        "an unverified, uninvited first sight is rejected, not mirrored (MAPPS-458)"
+        "an unverified, uninvited first sight is rejected, not mirrored"
     );
 
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE id = $1")
@@ -1558,11 +1558,11 @@ async fn unverified_uninvited_first_sight_is_refused_placement(pool: PgPool) {
 
 #[mokosh_test]
 async fn userinfo_is_fetched_while_the_row_holds_a_placeholder_email(pool: PgPool) {
-    // The PMS-713 hop is skipped for placed users, which is what made the
+    // The hop is skipped for placed users, which is what made the
     // placeholder permanent. A placeholder row must keep fetching userinfo:
     // nothing else can tell mokosh the address was verified since.
     //
-    // MAPPS-458: the row is placed by invitation and then degraded, because an
+    // the row is placed by invitation and then degraded, because an
     // unverified first sight no longer produces one.
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
     let (auth, tenants, invitations) = services(&pool);
@@ -1591,8 +1591,8 @@ async fn userinfo_is_fetched_while_the_row_holds_a_placeholder_email(pool: PgPoo
 
 #[mokosh_test]
 async fn placeholder_email_is_repaired_once_bunyip_verifies_it(pool: PgPool) {
-    // MAPPS-458: the row is placed by invitation and then degraded to the legacy
-    // placeholder shape. Before MAPPS-458 an unverified first sight wrote that
+    // the row is placed by invitation and then degraded to the legacy
+    // placeholder shape. Before an earlier change an unverified first sight wrote that
     // row directly; today it is rejected instead.
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
     let (auth, tenants, invitations) = services(&pool);
@@ -1648,7 +1648,7 @@ async fn a_real_address_is_never_overwritten_by_the_repair(pool: PgPool) {
     // address changes are out of scope here) and an unverified userinfo response
     // cannot clobber a verified row.
     //
-    // MAPPS-458: the invitation is what lets the first placement happen at all;
+    // the invitation is what lets the first placement happen at all;
     // the assertions below are unchanged. The address is verified here, so
     // seeding the invite is the whole adaptation.
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
@@ -1695,7 +1695,7 @@ async fn a_repaired_user_can_then_consume_a_pending_invite(pool: PgPool) {
     // plus a placeholder address means the invite gate can never open. After the
     // repair the invite for the real address is honored.
     //
-    // MAPPS-458: the placeholder row is reached by placing the user through a
+    // the placeholder row is reached by placing the user through a
     // FIRST invitation and degrading the row, not by an unverified first sight.
     // A second org then invites the same address, which is the invite the repair
     // has to make consumable.

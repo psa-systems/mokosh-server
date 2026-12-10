@@ -1,4 +1,4 @@
--- PMS-729 phase 2 §7 slice D:
+--
 --   I15: portal contact data-export job queue
 --   I18: portal contact-to-contact access delegation
 --
@@ -65,7 +65,7 @@ CREATE POLICY tenant_isolation ON portal_exports
     USING (tenant_id::text = current_setting('app.current_tenant', TRUE));
 
 COMMENT ON TABLE portal_exports IS
-    'PMS-729 phase 2 §7 slice D / I15: GDPR-style data export jobs kicked off by portal contacts.';
+    'GDPR-style data export jobs kicked off by portal contacts.';
 
 -- ============================================================================
 -- portal_delegations
@@ -113,4 +113,4 @@ CREATE POLICY tenant_isolation ON portal_delegations
     USING (tenant_id::text = current_setting('app.current_tenant', TRUE));
 
 COMMENT ON TABLE portal_delegations IS
-    'PMS-729 phase 2 §7 slice D / I18: portal contact-to-contact access delegation. Scope JSONB grows without a schema change.';
+    'portal contact-to-contact access delegation. Scope JSONB grows without a schema change.';

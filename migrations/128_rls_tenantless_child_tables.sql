@@ -1,15 +1,15 @@
--- PMS-874: bring the tenantless child tables added after 041 under the same
+-- bring the tenantless child tables added after 041 under the same
 -- fail-closed row level security every other tenant-reachable table carries.
 --
 -- The 024/038 policy loops select tables `WHERE column_name = 'tenant_id'`, and
--- 041 (PMS-258) hand-listed the five tables that carry no such column. Anything
+-- 041 hand-listed the five tables that carry no such column. Anything
 -- created afterwards in the parent-FK shape was therefore covered by nothing:
 -- 094's scope was explicitly the 13 tables that DO have a `tenant_id`, and
 -- `tests/rls_coverage.rs` swept only that same half of the universe, so the gap
 -- was silent. Two tables are in it:
 --
---   * `quote_lines`      (092_quotes_entity.sql, PMS-671)
---   * `credit_note_lines` (122_credit_notes.sql, PMS-953)
+--   * `quote_lines`      (092_quotes_entity.sql)
+--   * `credit_note_lines` (122_credit_notes.sql)
 --
 -- Both are isolated today only by the application always resolving the parent
 -- inside the tenant first: `DELETE FROM quote_lines WHERE id = $1 AND

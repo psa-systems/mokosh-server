@@ -59,7 +59,7 @@ impl EmailIntakeService {
     /// can see at a glance which tokens are live.
     pub async fn resolve_token(&self, bearer: &str) -> AppResult<ResolvedTenantToken> {
         let hash = sha256_hex(bearer.as_bytes());
-        // SAFETY (PMS-683): resolve-by-hash is cross-tenant BY DESIGN - the
+        // SAFETY: resolve-by-hash is cross-tenant BY DESIGN - the
         // presented bearer is the only identity, so there is no tenant context
         // to set as the RLS GUC. This lookup, and the paired `last_used_at`
         // bump, run on the BYPASSRLS migrator pool. `tenant_intake_tokens` has

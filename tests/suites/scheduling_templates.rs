@@ -1,4 +1,4 @@
-//! Integration tests for the scheduling-template CRUD story (PMS-403).
+//! Integration tests for the scheduling-template CRUD story.
 //!
 //! Covers the full lifecycle of a `scheduling_templates` row through the
 //! HTTP API: create -> list (filtered by `kind`) -> get -> update -> delete,

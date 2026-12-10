@@ -1,4 +1,4 @@
--- MAPPS-671 (mokosh-invoices P2a): let the MSP admin override the label a
+-- (mokosh-invoices P2a): let the MSP admin override the label a
 -- portal contact sees on the Pay Now button. NULL keeps the provider-
 -- default from `get_invoice_payment_readiness` ("Pay with card" for
 -- Stripe, "Pay with PayPal" for PayPal); a non-NULL value replaces it.

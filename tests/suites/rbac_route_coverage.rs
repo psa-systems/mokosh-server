@@ -1,4 +1,4 @@
-//! Role x route coverage matrix (PMS-350).
+//! Role x route coverage matrix.
 //!
 //! External review found a technician role could reach Team, Audit Log,
 //! Financial reports, Contracts, and Rate Cards. The Invoices page already
@@ -98,18 +98,18 @@ async fn role_route_coverage_matrix(pool: PgPool) {
     assert_matrix(&app, &tokens, "/api/v1/invoices", FINANCE_ROLES).await;
 
     // Contracts + Rate Cards: read must be blocked for non-finance roles
-    // (writes were already gated; PMS-350 closes the read side).
+    // (writes were already gated; an earlier change closes the read side).
     assert_matrix(&app, &tokens, "/api/v1/contracts", FINANCE_ROLES).await;
     assert_matrix(&app, &tokens, "/api/v1/rate-cards", FINANCE_ROLES).await;
 
-    // Quotes (PMS-672): a priced commercial document, so it joins the
+    // Quotes: a priced commercial document, so it joins the
     // financial surfaces rather than getting a policy of its own.
     assert_matrix(&app, &tokens, "/api/v1/quotes", FINANCE_ROLES).await;
 
     // Financial reports: the direct route and the CSV export side-door both
     // enforce the Invoices gate. Covers both the Revenue & A/R report
     // (/reports/billing) and Client Profitability (/reports/clients), which
-    // sums invoiced/paid/outstanding from the invoices table (PMS-350).
+    // sums invoiced/paid/outstanding from the invoices table.
     assert_matrix(&app, &tokens, "/api/v1/reports/billing", FINANCE_ROLES).await;
     assert_matrix(
         &app,
@@ -127,11 +127,11 @@ async fn role_route_coverage_matrix(pool: PgPool) {
     )
     .await;
 
-    // PMS-962: the six read routes that carried only the module gate, so a
+    // the six read routes that carried only the module gate, so a
     // technician refused `/api/v1/invoices` two lines up was served
     // `/api/v1/statements`, which holds the same invoice totals plus the whole
     // payment history. Three separate changes each added a route without the
-    // role gate (PMS-953 credit notes, PMS-954 statements, PMS-955 products),
+    // role gate (an earlier change credit notes, an earlier change statements, an earlier change products),
     // which is why `billing::routes::finance_gate` now enforces the rule in
     // source rather than leaving it to review. These rows are the behavioural
     // half of that: the guard proves the extractor is present, this proves the
@@ -158,7 +158,7 @@ async fn role_route_coverage_matrix(pool: PgPool) {
     )
     .await;
 
-    // PMS-876: and the PDF format of both, because a new output format is
+    // and the PDF format of both, because a new output format is
     // exactly the shape a side-door around a permission takes. The gate sits
     // above the format switch in `export_report` so it cannot be added to one
     // branch and forgotten in the other, and these two rows are what would
@@ -182,7 +182,7 @@ async fn role_route_coverage_matrix(pool: PgPool) {
     assert_matrix(&app, &tokens, "/api/v1/invitations", ADMIN_ROLES).await;
     assert_matrix(&app, &tokens, "/api/v1/audit-log", ADMIN_ROLES).await;
 
-    // PMS-1310: deciding that Xero issues this MSP's invoices is not a
+    // deciding that Xero issues this MSP's invoices is not a
     // technician's call, and the connect route on the same prefix takes a
     // credential.
     assert_matrix(&app, &tokens, "/api/v1/integrations", ADMIN_ROLES).await;

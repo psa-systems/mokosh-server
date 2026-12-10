@@ -1,4 +1,4 @@
--- PMS-1187: the MSP is told when a customer asks for access.
+-- the MSP is told when a customer asks for access.
 --
 -- Its own event type and its own template, never a conditional inside an
 -- existing one. `notifications::render_template` is a flat `{{key}}` replacer
@@ -12,7 +12,7 @@
 -- Seeded for the default tenant (the pattern of migration 021), backfilled
 -- into every existing tenant, and added to the copy list in
 -- `TenantService::seed_default_config` so a new tenant gets it. A template
--- with no rule is a message that is never sent (PMS-761), so it gets both.
+-- with no rule is a message that is never sent, so it gets both.
 --
 -- Context supplied by `ContactAuthService::request_access`:
 --   {{contact_name}}   who asked

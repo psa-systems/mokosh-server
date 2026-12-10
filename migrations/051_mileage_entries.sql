@@ -1,4 +1,4 @@
--- PMS-315: mileage entries (Log Time "Mileage" mode) + rate-card per-mile rate
+-- mileage entries (Log Time "Mileage" mode) + rate-card per-mile rate
 -- + invoice line type 'mileage'.
 --
 -- Field-service techs log billable transportation as a first-class entry that
@@ -77,7 +77,7 @@ CREATE TRIGGER update_mileage_entries_updated_at
 -- Row-level security. The fail-closed `tenant_isolation` policy is attached by
 -- a DO-block loop over `information_schema` in 024/038, but those loops already
 -- ran, so a table created now does NOT inherit the policy. Attach the same
--- fail-closed, FORCE'd policy explicitly (PMS-257 posture) so mileage_entries
+-- fail-closed, FORCE'd policy explicitly (an earlier change posture) so mileage_entries
 -- is tenant-isolated the moment the application drops its BYPASSRLS role. The
 -- GUC is set transaction-locally by `Database::begin_with_tenant`.
 ALTER TABLE mileage_entries ENABLE ROW LEVEL SECURITY;

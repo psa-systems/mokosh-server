@@ -1,4 +1,4 @@
-//! Integration tests for the contracts core (PMS-64).
+//! Integration tests for the contracts core.
 //!
 //! Drives `ContractsService` directly against a per-test database (no
 //! HTTP layer needed for service-level math), mirroring the `tests/rmm.rs`
@@ -18,7 +18,7 @@
 //!   * `expire_due_contracts` renews an auto_renew contract past its
 //!     end_date (advancing the dates) and expires a non-auto_renew one,
 //!     and records the pre-update row as the audit `old_values` and the
-//!     post-update row as `new_values` (PMS-779, now both taken from the
+//!     post-update row as `new_values` (now both taken from the
 //!     batch read and the `UPDATE ... RETURNING` rather than extra reads).
 
 use crate::common;
@@ -54,7 +54,7 @@ async fn seed_block_contract(pool: &PgPool, company_id: Uuid, start: NaiveDate) 
 }
 
 /// Insert a `block_hours` contract starting `start` with an explicit
-/// `billing_cycle` (PMS-404: exercises sub-month cycles end to end,
+/// `billing_cycle` (exercises sub-month cycles end to end,
 /// including the DB CHECK constraint that must accept the value).
 async fn seed_block_contract_with_cycle(
     pool: &PgPool,
@@ -155,7 +155,7 @@ async fn consume_within_allotment_debits_balance(pool: PgPool) {
     assert_eq!(remaining, common::dec("6"));
 }
 
-/// PMS-404: a `weekly` contract is accepted by the DB CHECK constraint and
+/// a `weekly` contract is accepted by the DB CHECK constraint and
 /// `consume_hours` buckets into a contiguous 7-day window anchored on
 /// `start_date`. Two consumes 9 days apart land in different weekly
 /// balance rows: [Jan 1, Jan 7] and [Jan 8, Jan 14].
@@ -219,7 +219,7 @@ async fn consume_weekly_buckets_into_seven_day_windows(pool: PgPool) {
     assert_eq!(p2_end, NaiveDate::from_ymd_opt(2026, 1, 14).unwrap());
 }
 
-/// PMS-404: a `bi_weekly` contract is accepted by the DB CHECK constraint
+/// a `bi_weekly` contract is accepted by the DB CHECK constraint
 /// and `consume_hours` buckets into a 14-day window anchored on
 /// `start_date`: Jan 10 falls in the first window [Jan 1, Jan 14].
 #[mokosh_test]
@@ -374,13 +374,13 @@ async fn rollover_carries_capped_unused_hours(pool: PgPool) {
     assert_eq!(out.overage_hours, common::dec("0"));
 }
 
-/// PMS-1572: rolling the same close twice rolls once.
+/// rolling the same close twice rolls once.
 ///
 /// The doc on `roll_to_next_period` used to claim idempotency and meant only
 /// that the next-period row is UPSERTed. Nothing zeroes the closing period's
 /// `hours_remaining`, so a second call read the same unused hours and the
 /// `DO UPDATE` added them again. It had no caller, so nothing was ever
-/// double-credited; PMS-1572 gave it one, which is what makes this a case
+/// double-credited; an earlier change gave it one, which is what makes this a case
 /// rather than a note.
 #[mokosh_test]
 async fn rolling_the_same_close_twice_rolls_once(pool: PgPool) {
@@ -459,7 +459,7 @@ async fn seed_work_type(pool: &PgPool) -> Uuid {
 }
 
 /// Seed a pending time entry. `duration_minutes` and the contract / billable
-/// flags drive PMS-405 consumption at approval.
+/// flags drive an earlier change consumption at approval.
 #[allow(clippy::too_many_arguments)]
 async fn seed_time_entry(
     pool: &PgPool,
@@ -491,16 +491,16 @@ async fn seed_time_entry(
     .expect("seed time entry");
 }
 
-/// PMS-951: approving a timesheet does NOT draw on a contract's hours.
+/// approving a timesheet does NOT draw on a contract's hours.
 ///
-/// PMS-405 made approval the consumption point and these two tests pinned it
-/// there. It is not any more: PMS-944 made an entry invoiceable because it was
-/// logged, and PMS-943 gated approval behind the timesheets module, so a tenant
+/// An earlier change made approval the consumption point and these two tests pinned it
+/// there. It is not any more: An earlier change made an entry invoiceable because it was
+/// logged, and an earlier change gated approval behind the timesheets module, so a tenant
 /// with timesheets off would never have drawn an hour. Consumption moved to the
 /// moment the work is recorded.
 ///
 /// What replaces the pair is this inversion, kept here because this is the file
-/// a reader of PMS-405 opens. The positive cases - a draw, an overage split, an
+/// a reader of an earlier change opens. The positive cases - a draw, an overage split, an
 /// edit, a delete - live in `tests/block_hours_consumption.rs`, driven through
 /// the real write paths rather than through direct SQL, which is what let the
 /// original pair pass while the write path could not reach `contract_id` at all.
@@ -616,7 +616,7 @@ async fn resolve_rate_honours_tier_precedence(pool: PgPool) {
     );
 }
 
-/// PMS-1481: list + upsert resolve `work_type_name` so the SPA stops
+/// list + upsert resolve `work_type_name` so the SPA stops
 /// pairing ids against a separate `/work-types` fetch.
 #[mokosh_test]
 async fn rate_card_item_response_carries_work_type_name(pool: PgPool) {
@@ -741,7 +741,7 @@ async fn expire_due_renews_auto_renew_and_expires_others(pool: PgPool) {
         .expect("expire row");
     assert_eq!(status, "expired");
 
-    // PMS-779: both audit snapshots survive the fold into the batch read and
+    // both audit snapshots survive the fold into the batch read and
     // the `UPDATE ... RETURNING`. `old_values` is the whole pre-update row,
     // `new_values` the whole post-update row.
     for (id, before_status, after_status) in [
@@ -875,7 +875,7 @@ async fn get_rate_card_other_tenant_is_not_found(pool: PgPool) {
     assert!(matches!(err, AppError::NotFound(_)));
 }
 
-// ---- PMS-956: an item states whether it bills ------------------------------
+// ---- an item states whether it bills ------------------------------
 
 /// Omitting `billing_rule` must reproduce exactly what each type does today,
 /// because every existing API client omits it. Stating it is how a product on a
@@ -1007,7 +1007,7 @@ async fn editing_a_spent_one_time_item_keeps_it_spent(pool: PgPool) {
     );
 }
 
-/// PMS-1661 F7: on UPDATE, an omitted `billing_rule` used to re-derive
+/// on UPDATE, an omitted `billing_rule` used to re-derive
 /// from `item_type` and overwrite the stored explicit rule. A product
 /// that had been set to `every_period` (a monthly licence) would snap
 /// back to `manual` on the next edit that did not restate the field.
@@ -1089,7 +1089,7 @@ async fn update_contract_item_preserves_stored_billing_rule_when_omitted(pool: P
     assert_eq!(changed.billing_rule, BillingRule::Manual);
 }
 
-/// PMS-1661 F14: `CreateContractRequest` runs a cross-field
+/// `CreateContractRequest` runs a cross-field
 /// `end_date >= start_date` check, but `UpdateContractRequest` carries
 /// no `start_date`, so `PUT /contracts/{id}` could set `end_date`
 /// before the stored `start_date` and the inverted range persisted.

@@ -1,4 +1,4 @@
-//! PMS-1320: work that has to happen once, not on an interval.
+//! work that has to happen once, not on an interval.
 //!
 //! A layout change leaves the objects already on a customer's volume where the
 //! old code put them, and something has to walk them over. That something is
@@ -27,7 +27,7 @@
 //! migration runs inside Postgres, and what these passes move is BYTES in
 //! `crate::storage`, on a local volume or in an S3 bucket that Postgres cannot
 //! reach. Only the `files` ledger row is SQL, and rewriting a ledger row
-//! without moving the file it names is the one ordering that can lie (PMS-957).
+//! without moving the file it names is the one ordering that can lie.
 //!
 //! # Why not an operator command
 //!
@@ -117,7 +117,7 @@ mod tests {
     }
 
     // SPEC-2.129
-    /// PMS-1320: a mover is not a job, and nothing quietly makes it one again.
+    /// a mover is not a job, and nothing quietly makes it one again.
     ///
     /// The three passes were on the scheduler at an hour precisely because
     /// registering them there was the easiest way to get them run at boot, so
@@ -128,7 +128,7 @@ mod tests {
     /// Keyed on the variable suffix rather than on the type names, so a pass
     /// added later is covered by the convention instead of needing an edit here.
     ///
-    /// PMS-1430 widened the suffix set from `_mover` alone: not every one-time
+    /// An earlier change widened the suffix set from `_mover` alone: not every one-time
     /// correction moves something. That one DELETES the per-tenant Google client
     /// secrets, and calling its variable a mover to satisfy a grep would have
     /// been the wrong half of the convention to bend.
@@ -155,7 +155,7 @@ mod tests {
             .collect();
         assert!(
             registered.is_empty(),
-            "a one-time correction is not a recurring job (PMS-1320); these put              one back on the scheduler: {registered:#?}"
+            "a one-time correction is not a recurring job; these put              one back on the scheduler: {registered:#?}"
         );
 
         // And the complement: a mover that is constructed and then spawned by

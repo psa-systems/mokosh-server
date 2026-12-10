@@ -529,7 +529,7 @@ impl AuthService {
                     .set_last_login_country(user.tenant_id, user.id, country)
                     .await
                 {
-                    tracing::warn!(user_id = %user.id, error = %e, "PMS-658: failed to record login country");
+                    tracing::warn!(user_id = %user.id, error = %e, "failed to record login country");
                 }
             }
         }
@@ -538,7 +538,7 @@ impl AuthService {
                 .record_known_device(user.tenant_id, user.id, device_hash, None)
                 .await
             {
-                tracing::warn!(user_id = %user.id, error = %e, "PMS-658: failed to record login device");
+                tracing::warn!(user_id = %user.id, error = %e, "failed to record login device");
             }
         }
     }
@@ -621,7 +621,7 @@ impl AuthService {
                 )
                 .await
             {
-                tracing::warn!(user_id = %user_id, error = %e, "PMS-658: failed to send login-approval email");
+                tracing::warn!(user_id = %user_id, error = %e, "failed to send login-approval email");
             }
         });
         Ok(())
@@ -780,7 +780,7 @@ impl AuthService {
             tracing::warn!(
                 user_id = %user.id,
                 deployment_mode = %self.deployment_mode,
-                "local password login refused: platform identity is federated to Bunyip SSO (PMS-905)",
+                "local password login refused: platform identity is federated to Bunyip SSO",
             );
             return Err(Self::sso_only_rejection());
         }
@@ -1235,7 +1235,7 @@ impl AuthService {
             tracing::warn!(sub = %claims.sub, error = %e, "grant claim carries a non-UUID sub");
             AppError::Unauthorized
         })?;
-        // SAFETY (PMS-285): `mokosh_bunyip_grants` has no tenant_id and no RLS
+        // SAFETY: `mokosh_bunyip_grants` has no tenant_id and no RLS
         // (TENANTLESS_WITHOUT_RLS); this lookup decides which tenant the caller may act in.
         let active = super::mokosh_bunyip_grants::MokoshBunyipGrantService::is_grant_active(
             self.db.pool(),
@@ -1284,7 +1284,7 @@ impl AuthService {
                  WHERE t.id = $1",
         )
         .bind(tenant_id)
-        // SAFETY (PMS-285): `tenants` and `tenant_membership_entitlements`
+        // SAFETY: `tenants` and `tenant_membership_entitlements`
         // are both RLS-exempt (see the block above and `ALLOWED_WITHOUT_RLS`); this
         // .pool() serving read is deliberate. Inlined here so `check-pool-safety.nu`
         // sees the note inside its 8-line lookback.
@@ -1429,7 +1429,7 @@ impl AuthService {
             tracing::info!(
                 deployment_mode = %self.deployment_mode,
                 "password-reset refused: platform identity is federated to Bunyip SSO, so a \
-                 mokosh-side password is not a credential on this instance (PMS-905)",
+                 mokosh-side password is not a credential on this instance",
             );
             return Err(Self::sso_only_rejection());
         }
@@ -1600,7 +1600,7 @@ impl AuthService {
         if self.local_password_auth_disabled() {
             tracing::info!(
                 deployment_mode = %self.deployment_mode,
-                "password-reset redemption refused: platform identity is federated to Bunyip SSO (PMS-905)",
+                "password-reset redemption refused: platform identity is federated to Bunyip SSO",
             );
             return Err(Self::sso_only_rejection());
         }
@@ -1910,7 +1910,7 @@ impl AuthService {
                 user_id = %user_id,
                 deployment_mode = %self.deployment_mode,
                 "welcome email suppressed: the account was created, but its sign-in credential \
-                 lives in Bunyip SSO, so there is no password for this mail to set (PMS-904)",
+                 lives in Bunyip SSO, so there is no password for this mail to set",
             );
         } else if request.send_welcome_email {
             // Reuse the password_reset_tokens machinery so the recipient
@@ -3127,7 +3127,7 @@ impl AuthService {
                    (SELECT own_company_id FROM tenants WHERE id = users.tenant_id) AS own_company_id,
                    (SELECT kind FROM tenants WHERE id = users.tenant_id) AS tenant_kind
             FROM users
-            -- PMS-591: a tombstoned user (deleted via the Bunyip
+            -- a tombstoned user (deleted via the Bunyip
             -- account_deleted webhook) reads as NotFound so every
             -- extractor that resolves the current user through this
             -- path fails closed with 401. The tombstoned row itself
@@ -3239,14 +3239,14 @@ impl AuthService {
             )
             VALUES ($1, $2, $3, $4, 'active', $8, 'UTC', $5, $6, $7)
             ON CONFLICT (id) DO UPDATE SET
-                -- PMS-1236: a failed userinfo read (or one that comes back
+                -- a failed userinfo read (or one that comes back
                 -- unverified) has already been forced to the
                 -- `{sub}@unresolved.invalid` placeholder above, and that
                 -- placeholder must never overwrite a real address already on
                 -- the row. Only a verified email from the IdP is trusted to
                 -- replace what is there.
                 email = CASE WHEN $11 THEN EXCLUDED.email ELSE users.email END,
-                -- PMS-512: bunyip owns the names; refresh them on every run.
+                -- bunyip owns the names; refresh them on every run.
                 -- $9 / $10 are the raw hints (NULL when absent or empty), so
                 -- COALESCE keeps the existing NOT NULL value rather than
                 -- overwriting it with the synthetic EXCLUDED placeholder.
@@ -4273,9 +4273,8 @@ impl AuthService {
                 // again. `any_verified_user` is `Some` whenever
                 // `matched_memberships` is non-empty (both are
                 // populated in the same loop).
-                let user = any_verified_user.expect(
-                    "MAPPS-551: any_verified_user set when matched_memberships is non-empty",
-                );
+                let user = any_verified_user
+                    .expect("any_verified_user set when matched_memberships is non-empty");
                 self.ensure_principal_usable(&user).await?;
                 if let Some(response) = self
                     .check_login_approval(
@@ -4949,7 +4948,7 @@ mod tests {
                 false,
                 false,
                 "no verifier means SSO can authenticate nobody, so closing the local path \
-                 would leave no way in at all (PMS-289)",
+                 would leave no way in at all",
             ),
             (
                 DeploymentMode::Saas,
@@ -5103,7 +5102,7 @@ mod tests {
         assert!(is_unresolved_placeholder_email(&format!(
             "{sub}@UNRESOLVED.INVALID"
         )));
-        assert!(!is_unresolved_placeholder_email("david@niceguyit.biz"));
+        assert!(!is_unresolved_placeholder_email("user@example.com"));
         assert!(
             !is_unresolved_placeholder_email("david@unresolved.invalid.example.com"),
             "a real domain that merely contains the placeholder is not a placeholder"
@@ -5299,7 +5298,7 @@ mod mirror_direction {
 
         assert!(
             offenders.is_empty(),
-            "PMS-1120: the mirror runs one way, users to identities.\n{}",
+            "the mirror runs one way, users to identities.\n{}",
             offenders.join("\n")
         );
         // Tripwire: if the statement is ever renamed or reformatted past this

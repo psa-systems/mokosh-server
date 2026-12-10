@@ -1,4 +1,4 @@
--- PMS-658: pending "approve this sign-in" challenges for suspicious logins.
+-- pending "approve this sign-in" challenges for suspicious logins.
 --
 -- A login flagged as suspicious (new country and/or new device, decided by
 -- AuthService) does NOT mint a session. Instead one row is inserted here and a
@@ -9,7 +9,7 @@
 --
 -- RLS: the 024/038 fail-closed policy loops already ran, so a table created now
 -- does NOT inherit the tenant_isolation policy. Attach the same FORCE'd policy
--- explicitly (PMS-257 posture). The GUC is set transaction-locally by
+-- explicitly (an earlier change posture). The GUC is set transaction-locally by
 -- `Database::begin_with_tenant` (src/db/pool.rs).
 
 CREATE TABLE login_approvals (

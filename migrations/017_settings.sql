@@ -1,4 +1,4 @@
--- PMS-128 split: tenant settings + module configuration.
+-- tenant settings + module configuration.
 
 -- ============================================================================
 -- SETTINGS & CONFIGURATION

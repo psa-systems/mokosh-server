@@ -1,4 +1,4 @@
-//! PMS-1561 (F5): a delegated `create_invoice` call runs the pre-pass's
+//! (F5): a delegated `create_invoice` call runs the pre-pass's
 //! guards - company, payment term, and per-line product sellability - once,
 //! not twice.
 //!
@@ -143,7 +143,7 @@ async fn a_delegated_create_invoice_asserts_its_guards_once(pool: PgPool) {
     .expect("seed a product");
     let payment_term_id: Uuid = sqlx::query_scalar(
         "INSERT INTO payment_terms (tenant_id, name, is_default, is_active, net_days) \
-         VALUES ($1, 'PMS-1561 budget term', FALSE, TRUE, 15) RETURNING id",
+         VALUES ($1, 'budget term', FALSE, TRUE, 15) RETURNING id",
     )
     .bind(common::DEFAULT_TENANT_ID)
     .fetch_one(&pool)
@@ -214,7 +214,7 @@ async fn a_delegated_create_invoice_asserts_its_guards_once(pool: PgPool) {
     );
 
     let statements = recorder.take();
-    // `load_invoice` (PMS-959's one response assembly) re-reads `company_name`
+    // `load_invoice` (an earlier change's one response assembly) re-reads `company_name`
     // with this exact SQL text to build the response, which is a legitimate
     // read distinct from `assert_company_in_tenant`'s check and happens on
     // every `create_invoice` call regardless of this dedup, so the company

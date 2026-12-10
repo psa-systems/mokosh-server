@@ -1,4 +1,4 @@
-//! PMS-672: integration tests for the quotes module.
+//! integration tests for the quotes module.
 //!
 //! Pins the guarantees the ticket calls out:
 //!   - Full CRUD round-trips, with a per-tenant quote number allocated
@@ -52,7 +52,7 @@ fn line(description: &str, qty: &str, price: &str) -> Value {
 
 /// Log in as a user outside the default tenant.
 ///
-/// PMS-138 binds the login lookup to `(tenant_id, email)` and falls back
+/// binds the login lookup to `(tenant_id, email)` and falls back
 /// to the default tenant when the caller supplies no hint, so
 /// `common::login` can only ever reach the default tenant's users. The
 /// cross-tenant test needs the second tenant's admin, so it passes the
@@ -87,7 +87,7 @@ async fn login_in_tenant(
 }
 
 /// Force a status the staff API deliberately refuses to set, so the
-/// frozen-state tests can reach `sent` without the PMS-673 send route.
+/// frozen-state tests can reach `sent` without the send route.
 async fn force_status(pool: &PgPool, quote_id: Uuid, status: &str) {
     sqlx::query("UPDATE quotes SET status = $2 WHERE id = $1")
         .bind(quote_id)
@@ -446,7 +446,7 @@ async fn sent_quote_rejects_every_edit(pool: PgPool) {
     assert_eq!(cancel.status(), StatusCode::CONFLICT);
 }
 
-/// PMS-1573 cites this case: it drives draft to submitted to approved to
+/// cites this case: it drives draft to submitted to approved to
 /// rejected over HTTP, which is the whole of the internal approval workflow
 /// and the evidence that `approved` is reachable. The ticket read `src/` for
 /// a statement writing the literal string, and `update_quote` writes
@@ -547,8 +547,8 @@ async fn staff_cannot_forge_the_client_decision(pool: PgPool) {
     .await;
     let quote_id = quote["id"].as_str().unwrap();
 
-    // Acceptance belongs to the client (PMS-673 portal), `sent` to the
-    // send route, `converted` to the PMS-674 conversion. None of them may
+    // Acceptance belongs to the client (an earlier change portal), `sent` to the
+    // send route, `converted` to the conversion. None of them may
     // be reached with a plain header update.
     for forged in ["accepted", "declined", "sent", "converted", "expired"] {
         let resp = app
@@ -576,7 +576,7 @@ async fn quotes_are_invisible_across_tenants(pool: PgPool) {
     // module has to be enabled for it too, or the gate 404s before the
     // tenant check is even reached and the test would pass vacuously.
     let (other_tenant, _other_user, other_email, other_password) =
-        common::seed_tenant_with_admin(&pool, "pms672-other").await;
+        common::seed_tenant_with_admin(&pool, "tkt672-other").await;
     sqlx::query(
         "INSERT INTO module_config (tenant_id, module_name, is_enabled, config) VALUES ($1, 'billing', TRUE, '{}')",
     )
@@ -748,7 +748,7 @@ async fn validation_rejects_malformed_quotes(pool: PgPool) {
     assert_eq!(unknown.status(), StatusCode::BAD_REQUEST);
 }
 
-/// PMS-1661 finding 15: `list_quotes` used to interpolate the `q` filter
+/// `list_quotes` used to interpolate the `q` filter
 /// into an `ILIKE` pattern without escaping `%` / `_` / `\\`, so a search
 /// for `50_%` matched every quote whose title had any character between
 /// `50` and `%` and would have caught wildcard-free titles too.
@@ -816,7 +816,7 @@ async fn list_quotes_q_treats_percent_and_underscore_as_literals(pool: PgPool) {
     );
 }
 
-/// PMS-1661 finding 1: `update_line` accepted `is_taxable` in its request
+/// `update_line` accepted `is_taxable` in its request
 /// body but never wrote it to `quote_lines`, so `PUT /quotes/{id}/lines/{line_id}`
 /// could not change a line's taxability while `add_line` and the bulk
 /// update can. SPEC-13.1375 says the stored value drives tax derivation,
@@ -908,7 +908,7 @@ async fn update_line_writes_is_taxable(pool: PgPool) {
 
 #[mokosh_test]
 async fn approvals_surface_still_works_on_an_api_created_quote(pool: PgPool) {
-    // PMS-484 wired `/quotes/{id}/approvals` against the stub table. It
+    // An earlier change wired `/quotes/{id}/approvals` against the stub table. It
     // must keep working now that quotes are created through their own
     // module rather than by a raw INSERT.
     let (_admin_id, email, password) = common::seed_admin(&pool).await;

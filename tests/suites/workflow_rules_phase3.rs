@@ -1,4 +1,4 @@
-//! PMS-467 / PMS-448 phase 3: integration test for mutating actions
+//! integration test for mutating actions
 //! on transition triggers + the cycle cap.
 //!
 //! Pins three guarantees:

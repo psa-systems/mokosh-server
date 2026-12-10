@@ -585,7 +585,7 @@ impl ConfigSelection {
                 // SPEC-2.190
                 "CONFIG_BACKEND {:?} names a provider the single-provider slot cannot yet \
                  construct (only 'environment' is reachable that way); enable it through \
-                 CONFIG_PROVIDERS instead once the chain wiring lands (PMS-987)",
+                 CONFIG_PROVIDERS instead once the chain wiring lands",
                 provider.as_str()
             )));
         }
@@ -614,7 +614,7 @@ fn build(kind: ConfigProviderKind) -> Arc<dyn ConfigProvider> {
         // wiring bug this panic surfaces at boot.
         other => panic!(
             "the single-provider slot cannot construct {:?}; use \
-             ConfigProviderChain::build_from_env for the chain wiring (PMS-987)",
+             ConfigProviderChain::build_from_env for the chain wiring",
             other.as_str()
         ),
     }
@@ -1551,7 +1551,7 @@ pub async fn build_chain_from_env(
                         // SPEC-2.197
                         "CONFIG_PROVIDERS enables the database provider, but the chain \
                          builder was called without a database handle; wire the pool in \
-                         before enabling the database configuration provider (PMS-987)"
+                         before enabling the database configuration provider"
                             .to_string(),
                     ));
                 };
@@ -1717,9 +1717,9 @@ mod tests {
     #[test]
     fn a_feature_bearing_unresolved_key_is_reported_with_its_sentence() {
         static PILOT: ConfigKey = ConfigKey::for_test_with_feature(
-            "PMS_1075_PILOT",
+            "TKT_1075_PILOT",
             Tier::Application,
-            "the PMS-1075 boot warning mechanism is not wired up",
+            "the boot warning mechanism is not wired up",
         );
         // Simulate a generation where PILOT is unresolved and one real key is
         // held, so the iterator has to filter both dimensions (unresolved AND
@@ -1743,20 +1743,14 @@ mod tests {
         // The mechanism: filter by feature over an unresolved-key list.
         let unresolved = [
             (&registry::SMTP_HOST, None),
-            (
-                &PILOT,
-                Some("the PMS-1075 boot warning mechanism is not wired up"),
-            ),
+            (&PILOT, Some("the boot warning mechanism is not wired up")),
         ];
         let reported: Vec<&str> = unresolved
             .iter()
             .filter_map(|(k, _)| k.feature().map(|f| (k.name(), f)))
             .map(|(_, f)| f)
             .collect();
-        assert_eq!(
-            reported,
-            vec!["the PMS-1075 boot warning mechanism is not wired up"]
-        );
+        assert_eq!(reported, vec!["the boot warning mechanism is not wired up"]);
     }
 
     /// "I cannot see" and "there is nothing there" are different facts, and a
@@ -2282,7 +2276,7 @@ mod tests {
         // Something that DEFINITELY swaps: an operator-actor best-effort
         // refresh. The actor is unique to this call, so we can pin that the
         // installed generation is the one this call produced.
-        let outcome = try_refresh(RefreshRequest::operator("pms-986-snapshot"));
+        let outcome = try_refresh(RefreshRequest::operator("tkt-986-snapshot"));
         let RefreshOutcome::Applied { generation, .. } = outcome else {
             panic!("a system-shaped best-effort refresh must apply");
         };
@@ -2557,7 +2551,7 @@ mod tests {
         for forbidden in ["value:", "resolved_value:"] {
             assert!(
                 !body.contains(forbidden),
-                "StalenessRow must not carry a `{forbidden}` field: PMS-984 \
+                "StalenessRow must not carry a `{forbidden}` field: An earlier change \
                  report is provenance only; a value belongs in the caller's \
                  log at the point of read, never here"
             );

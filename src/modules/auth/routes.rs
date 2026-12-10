@@ -1005,7 +1005,7 @@ mod tests {
     #[tokio::test]
     // SPEC-5.1: pins the deliberate absence of /google and /google/callback mounts.
     async fn google_oauth_routes_stay_unmounted() {
-        let pool = PgPool::connect_lazy("postgres://unused:unused@127.0.0.1:1/unused") // kingfisher:ignore
+        let pool = PgPool::connect_lazy("postgres://<unused>:<unused>@127.0.0.1:1/unused")
             .expect("lazy pool builds without connecting");
         let router = auth_routes(AuthService::new(
             Database::from_pool(pool),

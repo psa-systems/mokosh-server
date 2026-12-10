@@ -1,4 +1,4 @@
--- PMS-128 split: ticket configuration + tickets + automation + email integration + SLA.
+-- ticket configuration + tickets + automation + email integration + SLA.
 -- SLA targets reference ticket_priorities, so the SLA tables live in the same file as tickets.
 
 -- ============================================================================

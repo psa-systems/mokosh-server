@@ -1,9 +1,9 @@
-//! The Bunyip configuration provider (PMS-987, corrected by PMS-1553): read
+//! The Bunyip configuration provider (corrected by an earlier change): read
 //! the suite facts bunyip holds from its host-config route.
 //!
 //! ## What was wrong with it
 //!
-//! PMS-987 shipped this provider against two endpoints bunyip does not serve.
+//! An earlier change shipped this provider against two endpoints bunyip does not serve.
 //! It exchanged the machine credential at `POST /v1/oauth2/token` for a bearer
 //! and then read `GET /v1/config/{KEY}`: bunyip's token endpoint is root-level
 //! and implements `authorization_code` and `refresh_token` only, so it mints
@@ -12,7 +12,7 @@
 //! noticed because no boot path can select it (`CONFIG_BACKEND` takes
 //! `environment` alone, and `CONFIG_PROVIDERS` is read by the provider CLI).
 //!
-//! BUNYIP-1011 shipped the route it needed, so this now reads
+//! An earlier change shipped the route it needed, so this now reads
 //! `GET /v1/host/config/{KEY}` with the machine credential as HTTP Basic,
 //! which is how every machine endpoint over there authenticates.
 //!
@@ -34,7 +34,7 @@
 //! leaves that key unheld and logs it, because the provider itself is working
 //! and the next key may be fine. That is the same distinction the app-secret
 //! tier draws between a provider that could not be built and one that holds
-//! nothing (PMS-1537).
+//! nothing.
 //!
 //! `BUNYIP_CONFIG_URL` unset builds an empty provider silently, the way an
 //! absent `CONFIG_FILE_DIR` builds the file provider empty: this is
@@ -49,7 +49,7 @@ use async_trait::async_trait;
 use super::{ConfigProvider, Enumeration};
 use crate::utils::error::{AppError, AppResult};
 
-/// bunyip's host-config route (BUNYIP-1011). Not `/v1/config/`, which does
+/// bunyip's host-config route. Not `/v1/config/`, which does
 /// not exist there, and not under `/v1/oauth2/` either: there is no token to
 /// exchange, because bunyip mints no bearer for a machine caller.
 const HOST_CONFIG_PREFIX: &str = "/v1/host/config/";
@@ -114,7 +114,7 @@ impl BunyipConfig {
 // SPEC-6.24: the {NAME}_FILE form wins over the plain variable.
 /// A credential half, read file-first: `{NAME}_FILE` is the compose-secret
 /// form, because a plain value in a compose `environment:` block is visible to
-/// `docker inspect` and to every child process (PMS-1537 reads the host-secret
+/// `docker inspect` and to every child process (an earlier change reads the host-secret
 /// credential the same way).
 fn required(name: &'static str) -> AppResult<String> {
     let from_file = std::env::var(format!("{name}_FILE"))
@@ -326,7 +326,7 @@ async fn fetch_value(
                 "bunyip serves {key} but this registration may not read it (403). Add it to the \
                  registration's allow-list: `bunyip-api machine-client register --name \
                  mokosh-host-config --config-key {key}`. A host-SECRETS credential does not \
-                 carry configuration keys (BUNYIP-855 D9), so check which registration \
+                 carry configuration keys, so check which registration \
                  BUNYIP_CONFIG_CLIENT_ID names."
             ),
         ));

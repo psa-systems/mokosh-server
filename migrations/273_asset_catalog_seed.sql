@@ -1,4 +1,4 @@
--- PMS-1492 (asset catalog + bulk order, phase 3, MR4): seed catalog
+-- (asset catalog + bulk order, phase 3, MR4): seed catalog
 -- rows for the DEFAULT tenant.
 --
 -- The copy_default_config path in TenantService re-emits these rows
@@ -6,7 +6,7 @@
 -- by name). The rows here are intentionally a short, mainstream set
 -- rather than exhaustive: a tenant can add its own via POST
 -- /api/v1/asset-models when they encounter an unknown model. Over time
--- the signature detector (PMS-1492 MR3) will also surface patterns and
+-- the signature detector (an earlier change MR3) will also surface patterns and
 -- the operator can convert them to tenant-authored rows.
 --
 -- Design doc: docs/mokosh-assets/04-templates-and-bulk-order.md

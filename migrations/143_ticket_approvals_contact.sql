@@ -1,7 +1,7 @@
--- PMS-729 phase 2 §7 slice D / I7: portal contact approvers.
+-- portal contact approvers.
 --
 -- Approvals arrive on the `ticket_approvals` table (misnamed since
--- PMS-470 widened it to change_request / quote / time_entry via the
+-- An earlier change widened it to change_request / quote / time_entry via the
 -- polymorphic `target` column; keeping the name so existing consumers
 -- do not have to rename). Phase 1 assigned an approver by user id or
 -- by role; a portal customer is neither. This migration adds a third
@@ -44,4 +44,4 @@ CREATE INDEX idx_ticket_approvals_contact_pending
     WHERE status = 'pending' AND approver_contact_id IS NOT NULL;
 
 COMMENT ON COLUMN ticket_approvals.approver_contact_id IS
-    'PMS-729 phase 2 §7 slice D / I7: portal contact assigned as the decision-maker on this approval. Mutually exclusive with approver_user_id and approver_role.';
+    'portal contact assigned as the decision-maker on this approval. Mutually exclusive with approver_user_id and approver_role.';

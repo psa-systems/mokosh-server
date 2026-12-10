@@ -1,4 +1,4 @@
-//! PMS-952: the note on a company and on a contact can be read back.
+//! the note on a company and on a contact can be read back.
 //!
 //! The field has been on the write path since `migrations/004_contacts.sql`
 //! created the two columns, and on no response until now, so a caller could
@@ -33,7 +33,7 @@ async fn create_company(app: &common::TestApp, token: &str, body: serde_json::Va
 
 /// Create a contact through the API and return its id.
 async fn create_contact(app: &common::TestApp, token: &str, mut body: serde_json::Value) -> String {
-    // PMS-1329 makes email required on create; these tests exercise notes,
+    // An earlier change makes email required on create; these tests exercise notes,
     // so mint a unique fixture email when the caller does not name one.
     if body.get("email").is_none() {
         body["email"] = serde_json::json!(format!("{}@example.com", uuid::Uuid::new_v4()));

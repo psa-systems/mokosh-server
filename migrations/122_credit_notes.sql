@@ -1,7 +1,7 @@
--- PMS-953: credit notes, the correction path an issued invoice never had.
+-- credit notes, the correction path an issued invoice never had.
 --
--- PMS-38 froze an invoice at `sent` and said "correction goes through a credit
--- note, which is out of scope for this commit". PMS-39 said the same about a
+-- froze an invoice at `sent` and said "correction goes through a credit
+-- note, which is out of scope for this commit". An earlier change said the same about a
 -- posted payment. The freezing half shipped and the correcting half did not, so
 -- what exists today is not immutability with a correction path, it is a dead
 -- end: `update_invoice` refuses every edit once the invoice is frozen, and
@@ -12,9 +12,9 @@
 -- A credit note leaves the original standing and states the correction as its
 -- own document, because the customer holds the original: an MSP that rewrites
 -- an issued invoice makes its own records disagree with the copy in the client's
--- inbox, which is the disagreement an MSP loses. Same reasoning PMS-931 applied
--- to an emailed ticket note, and it is what will make a stored PDF (PMS-910) and
--- snapshotted branding (PMS-911) coherent: the document that was sent stays the
+-- inbox, which is the disagreement an MSP loses. Same reasoning an earlier change applied
+-- to an emailed ticket note, and it is what will make a stored PDF and
+-- snapshotted branding coherent: the document that was sent stays the
 -- document that was sent.
 
 CREATE TABLE credit_notes (
@@ -64,7 +64,7 @@ CREATE INDEX idx_credit_notes_company ON credit_notes (tenant_id, company_id);
 -- Its own series, not a continuation of the invoice numbers: a credit note is a
 -- different document and an accountant reading "INV-0042" expects an invoice.
 -- Same shape as `invoice_sequences` so `next_credit_note_number` can be the same
--- gapless seed-or-bump inside the caller's transaction (PMS-194).
+-- gapless seed-or-bump inside the caller's transaction.
 CREATE TABLE credit_note_sequences (
     tenant_id UUID PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
     last_number INTEGER NOT NULL DEFAULT 0,

@@ -1,4 +1,4 @@
--- PMS-729 phase 2 §5 H4: TOTP + recovery codes for portal contacts.
+-- TOTP + recovery codes for portal contacts.
 --
 -- Mirrors the agent-side MFA schema:
 --   - `users.mfa_enabled`, `users.mfa_secret` (migration 003)
@@ -40,8 +40,8 @@ ALTER TABLE contacts
     ADD COLUMN portal_mfa_recovery_codes_hashes TEXT[] NOT NULL DEFAULT '{}';
 
 COMMENT ON COLUMN contacts.portal_mfa_enabled IS
-    'PMS-729 phase 2 H4: portal-side TOTP MFA flag. Flipped to TRUE by /auth/me/mfa/enable after the contact proves a valid code.';
+    'portal-side TOTP MFA flag. Flipped to TRUE by /auth/me/mfa/enable after the contact proves a valid code.';
 COMMENT ON COLUMN contacts.portal_mfa_secret IS
-    'PMS-729 phase 2 H4: base32 TOTP secret. NULL until first setup; cleared on disable.';
+    'base32 TOTP secret. NULL until first setup; cleared on disable.';
 COMMENT ON COLUMN contacts.portal_mfa_recovery_codes_hashes IS
-    'PMS-729 phase 2 H4: Argon2id hashes of single-use recovery codes. Plaintext returned by /enable exactly once.';
+    'Argon2id hashes of single-use recovery codes. Plaintext returned by /enable exactly once.';

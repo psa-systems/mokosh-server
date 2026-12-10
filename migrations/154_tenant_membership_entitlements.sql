@@ -1,4 +1,4 @@
--- MAPPS-459 (PMS-728 slice 3): per-tenant Bunyip-derived membership entitlement.
+-- (an earlier change slice 3): per-tenant Bunyip-derived membership entitlement.
 --
 -- One row per tenant records the last known "is this instance paid up / current
 -- on membership" signal from the Bunyip integration. `ensure_tenant_active`

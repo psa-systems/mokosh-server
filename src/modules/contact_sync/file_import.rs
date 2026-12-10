@@ -295,7 +295,7 @@ pub async fn discard_expired(db: &Database) -> AppResult<u64> {
                            WHERE r.import_file_id = f.id AND r.status IN ('queued', 'running')) \
          ORDER BY f.expires_at LIMIT 100",
     )
-    // SAFETY (PMS-285): the sweep spans every tenant, the way the runner's own
+    // SAFETY: the sweep spans every tenant, the way the runner's own
     // recovery does. Each discard then runs on its row's tenant.
     .fetch_all(db.migrator_pool())
     .await?;
@@ -615,7 +615,7 @@ impl ContactSyncService {
         chosen.sort();
         chosen.dedup();
         // An empty choice is "not chosen yet", never "the whole file"
-        // (PSA-70 E), the rule the Google selection keeps.
+        //, the rule the Google selection keeps.
         if chosen.is_empty() || chosen.iter().any(|g| !offered.contains(g)) {
             return Err(AppError::validation_field(
                 "group_ids",

@@ -1,4 +1,4 @@
-//! PMS-1027 / PMS-1028: a day that defaults to "today" is today where the
+//! a day that defaults to "today" is today where the
 //! person is, and an invoice that names no currency is issued in the
 //! tenant's.
 //!
@@ -107,7 +107,7 @@ async fn two_admins(pool: &PgPool, app_pool: PgPool) -> (common::TestApp, [(Uuid
 }
 
 /// An invoice built from time entries with no `invoice_date` is dated today
-/// where the finance user is, and the PMS-990 due date counts from there.
+/// where the finance user is, and the due date counts from there.
 #[mokosh_test]
 async fn an_invoice_from_time_entries_is_dated_on_the_users_day(pool: PgPool) {
     let (app, users) = two_admins(&pool, pool.clone()).await;

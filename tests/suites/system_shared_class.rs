@@ -1,4 +1,4 @@
-//! PMS-875 regression: opting a table into the system-shared class produces
+//! opting a table into the system-shared class produces
 //! globally READABLE rows, whatever migration created the table.
 //!
 //! `039_system_shared_class.sql` reserved the class in two halves: a one-shot
@@ -135,7 +135,7 @@ async fn opting_in_a_post_039_table_makes_global_rows_readable(pool: PgPool) {
         .expect("disarm system writes");
 
     // Unprivileged role, under an UNRELATED tenant's GUC.
-    let role = format!("mokosh_pms875_test_{}", Uuid::new_v4().simple());
+    let role = format!("mokosh_tkt875_test_{}", Uuid::new_v4().simple());
     sqlx::query(&format!(
         "CREATE ROLE {role} NOLOGIN NOSUPERUSER NOBYPASSRLS"
     ))

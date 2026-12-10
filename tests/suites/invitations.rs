@@ -1,4 +1,4 @@
-//! Integration tests for the `invitations` module (PMS-244).
+//! Integration tests for the `invitations` module.
 
 use crate::common;
 
@@ -15,7 +15,7 @@ fn svc(pool: &PgPool) -> InvitationsService {
     InvitationsService::new(Database::from_pool(pool.clone()))
 }
 
-// PMS-318 sweep: create now writes a Create audit row, so it takes an AuditCtx.
+// sweep: create now writes a Create audit row, so it takes an AuditCtx.
 fn actx() -> AuditCtx {
     AuditCtx {
         tenant_id: Some(common::DEFAULT_TENANT_ID),
@@ -135,7 +135,7 @@ async fn rejects_non_invitable_role(pool: PgPool) {
 
 #[mokosh_test]
 async fn create_with_app_url_enqueues_invite_email(pool: PgPool) {
-    // PMS-246 + PMS-1378: with a SPA URL AND the dispatcher wired, creating
+    // with a SPA URL AND the dispatcher wired, creating
     // an invite dispatches the `invitations.created` event. The dispatcher
     // renders the seeded template (migration 265) and INSERTs a
     // `notifications` row for the worker to deliver; the test reads that
@@ -207,7 +207,7 @@ async fn create_with_app_url_enqueues_invite_email(pool: PgPool) {
 
 #[mokosh_test]
 async fn newest_pending_lookup_then_accept(pool: PgPool) {
-    // The login path's building blocks (PMS-244 phase 2): resolve the newest
+    // The login path's building blocks: resolve the newest
     // live invite for an email, then mark it accepted so it stops resolving.
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
     let tenant = TenantId::from_trusted(common::DEFAULT_TENANT_ID);
@@ -278,7 +278,7 @@ async fn first_invite_promotes_personal_tenant_to_org(pool: PgPool) {
     assert_eq!(kind, "org", "inviting promotes a personal tenant to org");
 }
 
-/// PMS-1659: a failed invite mail dispatch was only a WARN log; the create
+/// a failed invite mail dispatch was only a WARN log; the create
 /// response was a plain success with no field saying the mail did not go.
 /// The response now carries `mail_sent` on the create path: `None` when no
 /// dispatcher is configured (nothing to try), `Some(true)` on a clean send,
@@ -293,7 +293,7 @@ async fn create_without_a_notifier_omits_mail_sent(pool: PgPool) {
     let (admin_id, _email, _password) = common::seed_admin(&pool).await;
     let svc = svc(&pool);
     let req = CreateInvitationRequest {
-        email: "pms1659-no-notifier@example.com".to_string(),
+        email: "tkt1659-no-notifier@example.com".to_string(),
         role: "technician".to_string(),
         team_id: None,
     };

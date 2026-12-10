@@ -1,6 +1,6 @@
 # Google Contacts seed data
 
-Two vCard files that put PMS-1216's awkward account into a Google account, so the verification pass in
+Two vCard files that put an earlier change's awkward account into a Google account, so the verification pass in
 [`../google-contacts-verification.md`](../google-contacts-verification.md) starts from typing nothing.
 
 | File | Contacts | What to do with it |

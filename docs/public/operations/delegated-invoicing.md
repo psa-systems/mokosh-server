@@ -2,7 +2,7 @@
 
 Delegating Invoicing means the provider issues the invoice your customer receives: it numbers it, it
 delivers it, and it records the payment. Mokosh keeps a copy for history and reconciliation and stops
-being the system of record for the document (MAPPS-1099).
+being the system of record for the document.
 
 **Four things have to be true before one invoice is issued externally.** Three are the operator's and
 one is the tenant admin's, and the card on `Settings > Integrations > Xero` tells you which one you are
@@ -21,7 +21,7 @@ hold.
 ## 1. Register the application, once per deployment
 
 The application is the DEPLOYMENT's, not a tenant's, for the reasons
-[PMS-1430](../../invariants/config-providers.md#google-client-pms-1340) gives for the Google client: a
+[details](../../invariants/config-providers.md#google-client) gives for the Google client: a
 tenant-owned app costs every MSP a developer-console walkthrough, and an unverified one is capped and
 warned about.
 
@@ -35,7 +35,7 @@ from `PUBLIC_API_BASE_URL`:
 - **Webhook URL**, if you want Mokosh to hear about payments:
   `https://<PUBLIC_API_BASE_URL>/api/v1/webhooks/xero` (and `.../quickbooks`). One URL per provider for
   the whole deployment, not one per tenant: the subscription belongs to the application, and the
-  delivery names the organisation it is about (MAPPS-1141).
+  delivery names the organisation it is about.
 
 ## 2. Set the secrets
 
@@ -78,7 +78,7 @@ Deployment-operator only. It takes effect immediately in the process that served
 sixty seconds in its siblings.
 
 With the toggle off, a tenant can still connect and map clients, and every invoice is still issued by
-Mokosh. The settings card says so rather than claiming otherwise (MAPPS-1154).
+Mokosh. The settings card says so rather than claiming otherwise.
 
 ## 4. What the tenant admin does
 
@@ -96,7 +96,7 @@ provider's own number beside Mokosh's.
 ## Delegating bills, which is a different switch
 
 Delegating Invoicing pushes what your customers owe you. Delegating Bills and expenses pushes what you
-owe your vendors, and it is deliberately a separate decision (MAPPS-1155): an MSP can keep invoicing in
+owe your vendors, and it is deliberately a separate decision: an MSP can keep invoicing in
 Mokosh and still want its payables in the accountant's ledger, or the reverse.
 
 Two gates, mirroring 2 and 3 above:
@@ -125,7 +125,7 @@ Xero-only tenant maps vendors and nothing more.
 
 Two things delegated bills does NOT do. A delegated bill is still created `draft` in Mokosh, because
 approving a bill is the MSP's own step and the provider holding a copy does not change who signs it off.
-And payment of a bill is not mirrored back: the invoice webhooks (MAPPS-1136) report what a customer
+And payment of a bill is not mirrored back: the invoice webhooks report what a customer
 paid you, and no receiver reads a vendor payment yet, so a bill paid in the provider stays open in
 Mokosh until somebody records it here.
 

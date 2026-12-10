@@ -539,7 +539,7 @@ async fn contact_tenant_suspend_kicks_session(pool: PgPool) {
     );
 }
 
-/// PMS-1224: revoking a contact's `contact_sessions` row mid-TTL kicks
+/// revoking a contact's `contact_sessions` row mid-TTL kicks
 /// its access token on the very next request, the same way a tenant
 /// suspend does above. Before this fix `portal_contact_middleware`
 /// decoded the JWT, called only `ensure_tenant_active`, and built the
@@ -567,7 +567,7 @@ async fn contact_session_revoke_kicks_the_access_token_mid_ttl(pool: PgPool) {
         .send()
         .await
         .expect("pre-revoke list");
-    assert_eq!(resp.status(), StatusCode::OK, "PMS-1224: pre-revoke 200");
+    assert_eq!(resp.status(), StatusCode::OK, "pre-revoke 200");
 
     // Mirrors what every revoke path (revoke-portal-access,
     // ContactAuthService::revoke_session, the change_password revoke)
@@ -595,7 +595,7 @@ async fn contact_session_revoke_kicks_the_access_token_mid_ttl(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::UNAUTHORIZED,
-        "PMS-1224: revoked session must 401 mid-TTL (no stale window)",
+        "revoked session must 401 mid-TTL (no stale window)",
     );
 }
 

@@ -1,6 +1,6 @@
-//! PMS-1212 (PSA-70 phase 2): the Google OAuth client this integration needs.
+//! the Google OAuth client this integration needs.
 //!
-//! Deliberately not a general OAuth framework. PMS-837 removed the last one
+//! Deliberately not a general OAuth framework. An earlier change removed the last one
 //! (`crates/google-oauth-flow`) because it served a login path nothing called;
 //! this is the authorization-code-with-PKCE flow for one provider, one scope
 //! set, and one grant type, and it is the smallest thing that works.
@@ -15,8 +15,8 @@
 //!
 //! # What is a secret and where it lives
 //!
-//! The CLIENT secret is the TENANT's since PMS-1340: its own registration
-//! first, then the deprecated deployment-wide client PMS-1264 stored on the
+//! The CLIENT secret is the TENANT's since an earlier change: its own registration
+//! first, then the deprecated deployment-wide client an earlier change stored on the
 //! system tenant, then `GOOGLE_CONTACTS_CLIENT_SECRET` as a last resort, which
 //! is what this module's doc used to describe as the only home. A tenant's
 //! refresh token is the tenant's too and goes to the secret provider under
@@ -36,7 +36,7 @@ use crate::utils::error::{AppError, AppResult};
 ///
 /// Fixed, and from operator configuration rather than tenant input, so it is
 /// deliberately not screened by `utils::net::guard_outbound_url` - the same
-/// exemption the Stripe API base has (PMS-805).
+/// exemption the Stripe API base has.
 const AUTH_ENDPOINT: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_ENDPOINT: &str = "https://oauth2.googleapis.com/token";
 const USERINFO_ENDPOINT: &str = "https://openidconnect.googleapis.com/v1/userinfo";
@@ -45,7 +45,7 @@ const USERINFO_ENDPOINT: &str = "https://openidconnect.googleapis.com/v1/userinf
 ///
 /// `contacts.readonly` reads contacts. `openid` and `email` name the connected
 /// account, which the Settings card shows so an admin can tell WHOSE address
-/// book is feeding the CRM before they disconnect it (PSA-70 J and K).
+/// book is feeding the CRM before they disconnect it (an earlier change J and K).
 /// Verified against Google's `people.get` reference: `contacts.readonly` alone
 /// cannot read the authenticated account's own `emailAddresses`.
 pub const SCOPES: &[&str] = &[CONTACTS_READONLY, "openid", "email"];
@@ -58,7 +58,7 @@ pub const SCOPES: &[&str] = &[CONTACTS_READONLY, "openid", "email"];
 /// scope.
 pub const CONTACTS_READONLY: &str = "https://www.googleapis.com/auth/contacts.readonly";
 
-/// Whether a granted scope string covers reading contacts (PMS-1356).
+/// Whether a granted scope string covers reading contacts.
 ///
 /// The token response's `scope` is space-delimited and unordered, so it is
 /// split rather than compared. The read-WRITE `.../auth/contacts` counts as
@@ -83,14 +83,14 @@ pub struct OauthClient {
 
 impl OauthClient {
     /// The HOST's client, read through the application-tier secret seam
-    /// (PMS-1430).
+    ///.
     ///
     /// Which Google application this Mokosh installation authenticates as is a
     /// property of the deployment, not of a tenant, so it is one pair of
     /// governed secrets served by whichever `AppSecretProvider` the host
     /// declared. The seam is provider-agnostic: the hosted deployment declares
     /// the DATABASE provider (`SECRET_BACKEND` unset, so the `saas` hosting
-    /// profile's default stands, PMS-1440), and a deployment may equally hold
+    /// profile's default stands), and a deployment may equally hold
     /// the pair in Infisical, a file or `{NAME}_FILE`.
     ///
     /// Three outcomes, and the third is the reason this returns a `Result`.
@@ -124,17 +124,17 @@ impl OauthClient {
 }
 
 /// The client the running process is using, swappable while it runs
-/// (PMS-1444).
+///.
 ///
 /// `OauthClient::from_app_secrets` resolves once, in `main`, and the resolved
 /// value is handed to the API service and to the worker service. That was fine
 /// while the only way to set the pair was a shell on the box, because writing it
-/// and restarting were the same action. PMS-1444 lets a deployment operator set
+/// and restarting were the same action. An earlier change lets a deployment operator set
 /// it from the product, and a setting whose effect waits for a deploy is a
 /// setting that looks broken.
 ///
 /// So the two services hold this instead of the value, and the write path swaps
-/// it. This is `utils::email::SharedMailer` (PMS-638), deliberately: that is how
+/// it. This is `utils::email::SharedMailer`, deliberately: that is how
 /// the deployment-wide SMTP settings already take effect without a restart, and
 /// a second mechanism for the same problem would be a second thing to reason
 /// about.
@@ -144,7 +144,7 @@ impl OauthClient {
 // SPEC-15.658
 pub struct SharedGoogleClient {
     inner: std::sync::RwLock<Option<OauthClient>>,
-    /// PMS-1473: held for the full id-then-secret write in
+    /// held for the full id-then-secret write in
     /// `settings::google_client::put_google_client`, so two concurrent `PUT`s
     /// cannot interleave their two underlying key writes into a mismatched
     /// pair. This struct is already the one long-lived, per-process handle
@@ -312,7 +312,7 @@ pub struct TokenResponse {
 /// Why a token call failed, in terms the caller acts on.
 ///
 /// `GrantRevoked` is its own shape because it is the one an admin can fix, and
-/// it drives the `reconnect_required` connection state (PSA-70 J): Google
+/// it drives the `reconnect_required` connection state: Google
 /// answers `invalid_grant` when the user removed the app's access, when the
 /// refresh token was revoked, and when it simply expired, and all three mean
 /// the same thing to a human - connect it again.
@@ -473,7 +473,7 @@ pub async fn account_email(http: &reqwest::Client, access_token: &str) -> AppRes
 mod tests {
     use super::*;
 
-    /// PMS-1356: what came back is checked, not assumed.
+    /// what came back is checked, not assumed.
     ///
     /// Google's consent screen lets a person untick an individual permission and
     /// still finish the flow, so the exchange succeeds, a refresh token is
@@ -628,7 +628,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod pms1430_host_client {
+mod host_client_tests {
     use super::*;
     use crate::app_secrets::{AppSecretProvider, AppSecretProviderKind};
     use async_trait::async_trait;

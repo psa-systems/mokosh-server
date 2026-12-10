@@ -1,4 +1,4 @@
-//! MAPPS-493 (MAPPS-474 phase 4): self-serve tenant creation.
+//! self-serve tenant creation.
 //!
 //! The phase-3 `needs_setup` login branch hands the SPA a short-lived
 //! identity_token when the identity holds zero memberships. This test
@@ -194,7 +194,7 @@ async fn self_serve_accepts_explicit_slug_and_uses_it(pool: PgPool) {
         serde_json::json!({
             "identity_token": identity_token,
             "tenant_name": "Founder Co",
-            "tenant_slug": "custom-slug-mapps493",
+            "tenant_slug": "custom-slug-tests493",
         }),
     )
     .await;
@@ -210,7 +210,7 @@ async fn self_serve_accepts_explicit_slug_and_uses_it(pool: PgPool) {
         .fetch_one(&app.pool)
         .await
         .expect("read slug");
-    assert_eq!(slug, "custom-slug-mapps493");
+    assert_eq!(slug, "custom-slug-tests493");
 }
 
 #[mokosh_test]

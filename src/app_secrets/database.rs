@@ -13,7 +13,7 @@
 //! classification, `enforce` and every subsequent read hit the cache.
 //!
 //! Load-once means a save through this provider requires a live reload for
-//! this process to see it; that is a future admin-endpoint concern (PMS-1012)
+//! this process to see it; that is a future admin-endpoint concern
 //! and reuses the same `crate::app_secrets::init_from_env` machinery.
 //!
 //! `crate::utils::crypto::encrypt` and `decrypt` emit base64 strings, not raw
@@ -36,7 +36,7 @@ use crate::utils::error::{AppError, AppResult};
 /// The database-backed application-tier secret provider.
 ///
 /// The cache is populated once by [`DatabaseProvider::load`] and kept in step
-/// with the row store through the PMS-1012 write path: [`Self::set`] encrypts,
+/// with the row store through the write path: [`Self::set`] encrypts,
 /// upserts, and updates the cache in one call, so a read immediately after a
 /// write returns the value just written. Cross-process writes reach this
 /// process on the next boot or the next admin live-reload.
@@ -65,7 +65,7 @@ impl DatabaseProvider {
     /// decrypt (the key set does not cover it), is treated as unheld: the
     /// classification then reports "database does not hold this" honestly
     /// rather than pretending to hold a value it cannot use, which is the
-    /// same rule Bunyip's `decrypt_column` follows (BUNYIP-621).
+    /// same rule Bunyip's `decrypt_column` follows.
     // SPEC-3.9: loads every GovernedSecret row once; a row that fails to
     // decrypt, or decrypts to an empty string, is treated as unheld, not a
     // load failure; a row named outside GovernedSecret::ALL is warned and
@@ -79,7 +79,7 @@ impl DatabaseProvider {
         // request-serving pool, which is fine here because the table has no
         // RLS policy that would refuse it and using it avoids opening a
         // second connection kind for a single-row-per-secret read.
-        // SAFETY (PMS-285): app-tier is not tenant scoped and the table
+        // SAFETY: app-tier is not tenant scoped and the table
         // carries no RLS; there is no GUC to set.
         // SPEC-3.11: the table carries no RLS; load and writes go through
         // the request pool, and the pool's tenant GUC state does not apply.
@@ -168,7 +168,7 @@ impl AppSecretProvider for DatabaseProvider {
             .contains_key(secret.name())
     }
 
-    /// PMS-1012: encrypt `value`, upsert the `app_secrets` row, and store the
+    /// encrypt `value`, upsert the `app_secrets` row, and store the
     /// plaintext in the in-memory cache so a read that follows the write sees
     /// it. The row and the cache are updated in the same call and the cache
     /// is only touched on a successful write, so a failing DB write leaves
@@ -187,7 +187,7 @@ impl AppSecretProvider for DatabaseProvider {
         };
         let ciphertext = crypto::encrypt(value, key)?;
         let ciphertext_bytes = ciphertext.as_bytes().to_vec();
-        // SAFETY (PMS-285): app_secrets is application-scope and carries no
+        // SAFETY: app_secrets is application-scope and carries no
         // RLS; there is no tenant GUC to set. The migrator pool owns the
         // table (see migration 207) and is safe to use for the upsert.
         sqlx::query(
@@ -209,7 +209,7 @@ impl AppSecretProvider for DatabaseProvider {
         Ok(())
     }
 
-    /// PMS-1012: delete the `app_secrets` row and drop the plaintext from the
+    /// delete the `app_secrets` row and drop the plaintext from the
     /// cache. A row that is already gone is not an error: the caller
     /// (`provider-purge`) has already checked the interlock and either the
     /// row was never there or another writer got to it first.

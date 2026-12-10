@@ -1,4 +1,4 @@
-//! Smoke test for the shared scheduler (PMS-135).
+//! Smoke test for the shared scheduler.
 //!
 //! Pins the per-job spawn + interval semantics that follow-up
 //! migration PRs (notifications dispatcher, RMM sync worker, future

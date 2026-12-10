@@ -1,4 +1,4 @@
-//! Integration test: PMS-731 form definitions with per-field validation.
+//! Integration test: An earlier change form definitions with per-field validation.
 //!
 //! Exercises the three acceptance criteria over HTTP: a definition can be
 //! created with an ordered field set carrying type, label, required flag and
@@ -9,8 +9,8 @@
 //! persisted result, and the surfaces the unit tests cannot reach (auth
 //! gating, retirement).
 //!
-//! PMS-840 retired the authenticated `POST /forms/{id}/submissions` as
-//! unconsumed, so every submission here goes through the PMS-730 magic link,
+//! An earlier change retired the authenticated `POST /forms/{id}/submissions` as
+//! unconsumed, so every submission here goes through the magic link,
 //! which is now the only writer of `form_submissions`. That makes these tests
 //! a little longer (a submission needs a company and an issued link) and
 //! makes them exercise the path a real client actually takes.
@@ -26,7 +26,7 @@ use serde_json::json;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-/// The MACD departure form from the PMS-731 field-list review, trimmed to the
+/// The MACD departure form from the field-list review, trimmed to the
 /// fields that carry a distinct rule. `forward_to` is the conditional case:
 /// required only when `mailbox_handling` is `forward`.
 fn departure_form() -> serde_json::Value {
@@ -374,7 +374,7 @@ async fn a_valid_submission_is_stored_normalised(pool: PgPool) {
         "valid submission should 2xx, got {status} body={body}"
     );
 
-    // Read back through `GET /forms/{id}/submissions`, the surface PMS-840
+    // Read back through `GET /forms/{id}/submissions`, the surface an earlier change
     // kept: what a client answered has to be legible after the fact, not only
     // in the ticket description it was rendered into once.
     let listed = list_submissions(&app, &token, &form_id).await;
@@ -394,7 +394,7 @@ async fn a_valid_submission_is_stored_normalised(pool: PgPool) {
     );
     assert!(
         !stored["ticket_id"].is_null(),
-        "the magic-link path links the stored submission to the ticket it created (PMS-730)"
+        "the magic-link path links the stored submission to the ticket it created"
     );
 }
 
@@ -435,7 +435,7 @@ async fn a_definition_is_rejected_when_its_field_set_cannot_work(pool: PgPool) {
     );
 }
 
-/// PMS-842: a `required_if` whose condition is a checkbox must fire on the
+/// a `required_if` whose condition is a checkbox must fire on the
 /// server, not only in the SPA. `equals` is authored as text whatever the
 /// condition field's type, so `"true"` has to match a JSON `true` answer, and
 /// an `equals` outside `true`/`false` has to be refused at authoring time
@@ -519,7 +519,7 @@ async fn a_boolean_conditioned_rule_fires_and_is_bounded_at_authoring_time(pool:
     );
 }
 
-/// PMS-840 removed `DELETE /forms/{id}`, so `is_active` is the whole
+/// An earlier change removed `DELETE /forms/{id}`, so `is_active` is the whole
 /// retirement story and this pins both halves of it: a link already in a
 /// client's inbox stops working, and no new link can be sent.
 #[mokosh_test]
@@ -557,7 +557,7 @@ async fn a_retired_form_refuses_submissions_and_refuses_new_links(pool: PgPool) 
     assert!(patched.status().is_success());
 
     let (status, _) = submit(&app, &in_flight, valid).await;
-    // PMS-838: the public submit now returns 410 (Gone) rather than 409
+    // the public submit now returns 410 (Gone) rather than 409
     // (Conflict) so the client's terminal handler reads a retired form the
     // same way it reads an already-submitted one; the issue-link endpoint
     // below is still 409 because that is about disallowing a new link, not
@@ -746,7 +746,7 @@ async fn replacing_the_field_set_cannot_strand_an_existing_rule(pool: PgPool) {
     );
 }
 
-/// PMS-841: the 200-character cap on `contact_info` is the server's, so it has
+/// the 200-character cap on `contact_info` is the server's, so it has
 /// to answer the same way on both of the server's own write paths. Before this,
 /// create refused an over-length line and update stored it, which made the cap
 /// a suggestion for anyone who edited an existing form.
@@ -855,7 +855,7 @@ async fn an_over_length_contact_line_is_refused_on_create_and_on_update(pool: Pg
     );
 }
 
-/// PMS-898: a rule kind the server cannot name is refused on a write.
+/// a rule kind the server cannot name is refused on a write.
 ///
 /// The shared `FormRule` gained a catch-all so the READ path stays tolerant: a
 /// client older than a rule kind renders the form and lets the server enforce
@@ -922,7 +922,7 @@ async fn a_rule_kind_the_server_cannot_name_is_refused(pool: PgPool) {
     let created = create_form(&app, &token, ok_body).await;
     assert_eq!(created["rules"].as_array().map(|r| r.len()), Some(1));
 
-    // Update refuses what create refuses. PMS-841 is the precedent for testing
+    // Update refuses what create refuses. An earlier change is the precedent for testing
     // both: the `contact_info` cap was enforced on create and ignored on
     // update, so the rule held only for whoever authored the form first. The
     // refusal names the rule by its own index, not the first one.
@@ -973,7 +973,7 @@ async fn a_rule_kind_the_server_cannot_name_is_refused(pool: PgPool) {
     assert_eq!(after["rules"].as_array().map(|r| r.len()), Some(1));
 }
 
-/// PMS-898: the same tolerant-read / strict-write split for `field_type`, and
+/// the same tolerant-read / strict-write split for `field_type`, and
 /// the reason it is sharper than the rule case. The public request form is
 /// rendered for someone with no account, off an emailed link, so a client that
 /// predates a field type has to render it as a text input rather than fail to

@@ -1,4 +1,4 @@
--- PMS-404: add `weekly` and `bi_weekly` to the contracts.billing_cycle
+-- add `weekly` and `bi_weekly` to the contracts.billing_cycle
 -- closed set. Drop and re-add the CHECK constraint defined in
 -- 009_contracts.sql:23 (auto-named `contracts_billing_cycle_check` by
 -- Postgres for the inline column CHECK) so weekly and bi-weekly contracts

@@ -1,4 +1,4 @@
--- PMS-928 (mokosh-contact-login prompt 011): fold the new Portal ID
+-- (mokosh-contact-login prompt 011): fold the new Portal ID
 -- into the `auth.portal_grant` email seeded by migration 144.
 --
 -- Migration 144's body only rendered the magic-link URL + set-password

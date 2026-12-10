@@ -1,4 +1,4 @@
--- PMS-1310: installed integrations per tenant, and what each one is allowed
+-- installed integrations per tenant, and what each one is allowed
 -- to do.
 --
 -- Before this there was no integrations concept at all: a payment connection,
@@ -21,7 +21,7 @@
 --
 -- No credential is in this table, and none may be added to it. Credentials go
 -- through `crate::secrets::SecretProvider` under
--- `SecretKind::Integration { provider }` (PMS-967, PMS-1311), so an operator
+-- `SecretKind::Integration { provider }`, so an operator
 -- can decide whether they live in Postgres or in Infisical. `config` is for
 -- non-secret settings only. That separation is the whole reason integrations
 -- waited for the secrets provider to land first.
@@ -31,7 +31,7 @@
 -- are connected for a tenant, so this table must not also answer that while
 -- they do. The registry records, per provider, which subsystem owns its
 -- connection today, and `connect` / `disconnect` here refuse a provider whose
--- home is still elsewhere, naming it. PMS-1312 (Stripe) and PMS-1315
+-- home is still elsewhere, naming it. An earlier change (Stripe) and an earlier change
 -- (contacts) each move one provider over, backfilling its rows in the same
 -- change; until then no row exists for those providers at all, so the two
 -- tables cannot disagree. `rmm_connections` is not in the provider list: RMM
@@ -87,17 +87,17 @@ CREATE INDEX idx_integrations_tenant ON integrations (tenant_id);
 
 -- Row-level security, fail closed. FORCE so the app pool (NOBYPASSRLS) cannot
 -- escape it; the 024 / 038 sweeps ran long before this table existed, so the
--- same shape is attached explicitly (PMS-285).
+-- same shape is attached explicitly.
 ALTER TABLE integrations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE integrations FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON integrations
     USING (tenant_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid)
     WITH CHECK (tenant_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid);
 
--- PMS-1265: a table the app pool cannot see is a 500 on every read of it on a
+-- a table the app pool cannot see is a 500 on every read of it on a
 -- deployment whose migrations run as an owner other than `mokosh_migrator`,
 -- which staging's do.
 GRANT SELECT, INSERT, UPDATE, DELETE ON integrations TO mokosh_app;
 
 COMMENT ON TABLE integrations IS
-    'Installed integrations per tenant (PMS-1310). One row per (tenant, provider); `enabled_capabilities` is the subset of the provider''s supported capabilities this tenant has delegated to it. Credentials are NOT here: they go through the secrets provider under SecretKind::Integration. The supported set and which subsystem owns each provider''s connection live in src/modules/integrations/registry.rs.';
+    'Installed integrations per tenant. One row per (tenant, provider); `enabled_capabilities` is the subset of the provider''s supported capabilities this tenant has delegated to it. Credentials are NOT here: they go through the secrets provider under SecretKind::Integration. The supported set and which subsystem owns each provider''s connection live in src/modules/integrations/registry.rs.';

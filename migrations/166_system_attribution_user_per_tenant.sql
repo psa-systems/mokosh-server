@@ -1,4 +1,4 @@
--- MAPPS-562: system attribution user per tenant
+-- system attribution user per tenant
 --
 -- TicketService::create_portal_ticket (src/modules/tickets/service.rs
 -- around line 2028), TicketService::accept_portal_note (line 2260),
@@ -11,7 +11,7 @@
 --     AND role IN ('super_admin', 'admin', 'manager')
 --   ORDER BY created_at LIMIT 1
 --
--- Post-MAPPS-554 the tenant provisioning path stopped inserting any users
+-- later the tenant provisioning path stopped inserting any users
 -- row (mokosh-apps now live entirely on the contacts plane), so fresh
 -- tenants had zero admin/manager users. Portal ticket creation therefore
 -- 500'd with CONFIGURATION_ERROR ("tenant has no admin/manager user to
@@ -34,7 +34,7 @@
 --   first_name = 'System', last_name = 'Attribution'  distinctive labels
 --                                          for the audit trail.
 --
--- The MAPPS-498 users -> identities mirror trigger will fire on each
+-- The users -> identities mirror trigger will fire on each
 -- INSERT here and create matching identity + tenant_membership rows;
 -- since password_hash is NULL, no authentication path works against
 -- them.

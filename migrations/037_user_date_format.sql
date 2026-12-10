@@ -1,4 +1,4 @@
--- PMS-253: per-user date/time format preference.
+-- per-user date/time format preference.
 --
 -- NULL means "use the browser locale" (matches the legacy rendering
 -- behaviour, so existing users see no change). Non-NULL is a token

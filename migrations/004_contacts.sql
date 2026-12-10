@@ -1,4 +1,4 @@
--- PMS-128 split: companies + contacts + sites.
+-- companies + contacts + sites.
 
 -- ============================================================================
 -- COMPANIES (Clients)

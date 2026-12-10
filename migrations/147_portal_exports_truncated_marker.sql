@@ -1,4 +1,4 @@
--- PMS-729 phase 2 §7 slice D / I15 follow-up: surface truncation to the SPA.
+-- surface truncation to the SPA.
 --
 -- Post-code-review finding #7 capped the export worker's per-section
 -- fetch at 5k tickets / 20k notes / 10k invoices / 5k quotes to keep a
@@ -26,6 +26,6 @@ ALTER TABLE portal_exports
     ADD COLUMN bundle_section_totals JSONB;
 
 COMMENT ON COLUMN portal_exports.bundle_truncated IS
-    'PMS-729 phase 2 §7 slice D / I15 follow-up: TRUE when the worker capped any per-section fetch and the resulting bundle is incomplete. Rendered as a warning on the SPA export page.';
+    'TRUE when the worker capped any per-section fetch and the resulting bundle is incomplete. Rendered as a warning on the SPA export page.';
 COMMENT ON COLUMN portal_exports.bundle_section_totals IS
-    'PMS-729 phase 2 §7 slice D / I15 follow-up: per-section total row counts observed at bundle time (`{tickets, notes, invoices, quotes}`). Rendered alongside the truncated warning so the customer can see what was skipped.';
+    'per-section total row counts observed at bundle time (`{tickets, notes, invoices, quotes}`). Rendered alongside the truncated warning so the customer can see what was skipped.';

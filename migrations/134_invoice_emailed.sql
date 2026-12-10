@@ -1,4 +1,4 @@
--- PMS-992: what "sent" claims. An invoice moved to `sent` whether or not
+-- what "sent" claims. An invoice moved to `sent` whether or not
 -- anyone was emailed, so the record claimed a delivery that may never have
 -- happened. The send now resolves its recipient first and mails inside the
 -- transaction that freezes the invoice, and these two columns record the

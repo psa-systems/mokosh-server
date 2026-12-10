@@ -1,4 +1,4 @@
-//! PMS-1037: overdue is derived on every invoice read, and a reminder worker
+//! overdue is derived on every invoice read, and a reminder worker
 //! mails the customer on a schedule.
 //!
 //! Overdue is not a status: `is_overdue` and `days_overdue` are computed in
@@ -292,7 +292,7 @@ async fn overdue_is_derived_on_every_read_and_filters_the_list(pool: PgPool) {
 /// invoice 3 days past due gets one mail, a second run the same hour sends
 /// nothing, day 7 sends the second, and reminders off send nothing. The mail
 /// goes to the billing contact and carries the stored document.
-/// MAPPS-1135: a delegated invoice is not reminded about.
+/// a delegated invoice is not reminded about.
 ///
 /// It is created `sent` because the provider sent it, which makes it match
 /// `claim_due_reminders`' predicate exactly: sent, a balance, past due. The

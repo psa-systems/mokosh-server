@@ -1,4 +1,4 @@
-//! PMS-1145: a recorded work-day segment can be corrected or removed.
+//! a recorded work-day segment can be corrected or removed.
 //!
 //! Before this, five routes existed and all five acted on *now*. A clock-in at
 //! the wrong time, a clock-out an hour late, a stray segment from a mis-tap:
@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-/// PMS-1373: today's date at test run time, so the segment date the tests
+/// today's date at test run time, so the segment date the tests
 /// send matches the day segments actually START on when the clock is real.
 /// The hardcoded 2026-06-15 literal drifted into the past and the correction
 /// endpoint began refusing every test that reused it once real time passed
@@ -112,7 +112,7 @@ fn id_of(segment: &Value) -> String {
 }
 
 /// The reason the feature exists: a clock-out entered an hour late is
-/// corrected, and the day's own totals follow, because PMS-950 derives them
+/// corrected, and the day's own totals follow, because an earlier change derives them
 /// from the segments on every read rather than storing them.
 #[mokosh_test]
 async fn a_corrected_segment_changes_the_day_it_belongs_to(pool: PgPool) {

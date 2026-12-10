@@ -1,4 +1,4 @@
-//! PMS-867: a value is accepted or refused identically whether it arrives on a
+//! a value is accepted or refused identically whether it arrives on a
 //! create or on an update.
 //!
 //! Seven text fields carried a `#[validate(length(...))]` on their
@@ -46,7 +46,7 @@ fn over_255() -> String {
 
 /// Assert a write was refused with a 422 that names `field`.
 ///
-/// The status assertion is the load-bearing one: before PMS-867 these update
+/// The status assertion is the load-bearing one: before an earlier change these update
 /// paths answered 500 from the column's own `22001`, so a test that only
 /// checked "not 2xx" would have passed against the defect.
 async fn assert_422_naming(resp: reqwest::Response, field: &str, what: &str) {
@@ -408,7 +408,7 @@ async fn an_invoice_needs_a_line_on_create_and_on_update(pool: PgPool) {
     let id = create_id(&app, &token, "/api/v1/invoices", valid).await;
     let path = format!("/api/v1/invoices/{id}");
 
-    // PMS-867: this replaced every line with none and left a zero-total invoice
+    // this replaced every line with none and left a zero-total invoice
     // that create would have refused. The same request can carry `status`, so it
     // could be sent in that state.
     assert_422_naming(

@@ -1,8 +1,8 @@
 //! Integration tests for the contacts route group.
 //!
 //! Covers:
-//! - PMS-124 F10: company CRUD happy path.
-//! - PMS-17 AC5: site CRUD + the F4 regression pin (`update_site` actually
+//! - An earlier change F10: company CRUD happy path.
+//! - An earlier change AC5: site CRUD + the F4 regression pin (`update_site` actually
 //!   persists), contact CRUD, the `create_portal_access` flag-flip, and
 //!   the F9 filter-validation regression pin.
 
@@ -13,7 +13,7 @@ use sqlx::PgPool;
 
 /// Helper: create a company through the API and return its id.
 ///
-/// Every PMS-17 test starts from "I have a company"; this consolidates
+/// Every test starts from "I have a company"; this consolidates
 /// the bearer + POST boilerplate so each test body stays on the actual
 /// behaviour under test.
 async fn create_company(app: &common::TestApp, token: &str, name: &str) -> String {
@@ -97,7 +97,7 @@ async fn search_company_names(app: &common::TestApp, token: &str, q: &str) -> Ve
         .collect()
 }
 
-/// PMS-372: company search must be a case-insensitive substring (ILIKE
+/// company search must be a case-insensitive substring (ILIKE
 /// `%q%`) match, not a leading-prefix match. The picker calls
 /// `GET /contacts/companies?q=` and users expect the exact full name, an
 /// interior word, and a leading prefix to all find the company. The bug
@@ -215,11 +215,11 @@ async fn company_crud_happy_path(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-17 AC5: company-update F4-bis pin
+// company-update F4-bis pin
 // ============================================================================
 
 /// Sibling of `site_update_persists_changes` for companies. Pins the
-/// PMS-17 expansion: the previous `update_company` only handled name /
+/// expansion: the previous `update_company` only handled name /
 /// company_type / status, silently dropping every other field (industry,
 /// website, phone, address, etc.) on a 200 OK. Cover representative
 /// scalar + nested-object fields and re-GET to prove the writes hit
@@ -295,7 +295,7 @@ async fn company_update_persists_all_fields(pool: PgPool) {
     assert_eq!(get_json["address"]["postal_code"].as_str(), Some("78701"));
 }
 
-/// PMS-1392: `website` / `phone` / `fax` on `UpdateCompanyRequest` are
+/// `website` / `phone` / `fax` on `UpdateCompanyRequest` are
 /// `Option<Option<T>>` now, so an omitted field must leave the column alone
 /// and an explicit `null` must clear it to SQL `NULL` - two states a plain
 /// `Option<T>` field could not tell apart, which is why the fields moved off
@@ -381,7 +381,7 @@ async fn company_update_omit_leaves_unchanged_and_null_clears(pool: PgPool) {
     assert!(get_json["fax"].is_null());
 }
 
-/// PMS-400: a company name must be unique within a tenant
+/// a company name must be unique within a tenant
 /// (case-insensitive, trimmed). Creating a second company with the same
 /// name (differing only by case or surrounding whitespace) must 409 and
 /// insert no row; renaming onto another company's name must 409; re-saving
@@ -411,7 +411,7 @@ async fn company_rejects_duplicate_name(pool: PgPool) {
 
     // No row was inserted: exactly one company named "Acme" exists. The
     // substring search also matches the auto-seeded "Acme Corporation (Demo)"
-    // company (PMS-157 first-visit demo seeding), so filter to the exact name
+    // company (an earlier change first-visit demo seeding), so filter to the exact name
     // to isolate this assertion from demo data rather than asserting against
     // the whole result set.
     let acme_count = search_company_names(&app, &token, "acme")
@@ -456,10 +456,10 @@ async fn company_rejects_duplicate_name(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-17 AC5: site CRUD + F4 regression pin
+// site CRUD + F4 regression pin
 // ============================================================================
 
-/// Pin the PMS-18 fix for F4. The original defect was that `update_site`
+/// Pin the fix for F4. The original defect was that `update_site`
 /// validated the body, then called `get_site` and returned the unmodified
 /// record - a 200 OK that hid a missed write. This test makes the
 /// regression cost a test failure: the PUT response is checked AND an
@@ -516,7 +516,7 @@ async fn site_update_persists_changes(pool: PgPool) {
     assert_eq!(get_json["phone"].as_str(), Some("+15550100"));
 }
 
-/// PMS-1392: `phone` on `UpdateSiteRequest` is `Option<Option<String>>` now.
+/// `phone` on `UpdateSiteRequest` is `Option<Option<String>>` now.
 /// Omitting it leaves the column alone; an explicit `null` clears it. See
 /// `company_update_omit_leaves_unchanged_and_null_clears` for why both
 /// states matter.
@@ -689,7 +689,7 @@ async fn site_crud_happy_path(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-17 AC5: contact CRUD
+// contact CRUD
 // ============================================================================
 
 #[mokosh_test]
@@ -722,7 +722,7 @@ async fn contact_crud_happy_path(pool: PgPool) {
     );
     let created: serde_json::Value = create_resp.json().await.expect("create JSON");
     let contact_id = created["id"].as_str().expect("contact has id").to_string();
-    // PMS-334: the create response carries the linked company's name,
+    // the create response carries the linked company's name,
     // resolved via the LEFT JOIN to companies (previously hardcoded null).
     assert_eq!(
         created["company_name"].as_str(),
@@ -745,7 +745,7 @@ async fn contact_crud_happy_path(pool: PgPool) {
         .iter()
         .find(|c| c["id"].as_str() == Some(&contact_id))
         .expect("contact list should contain the new contact");
-    // PMS-334: the Contacts list Company column is backed by company_name,
+    // the Contacts list Company column is backed by company_name,
     // which the list query now fills from the joined company.
     assert_eq!(
         listed["company_name"].as_str(),
@@ -765,7 +765,7 @@ async fn contact_crud_happy_path(pool: PgPool) {
     let got: serde_json::Value = get_resp.json().await.expect("get JSON");
     assert_eq!(got["first_name"].as_str(), Some("Bob"));
     assert_eq!(got["last_name"].as_str(), Some("Johnson"));
-    // PMS-334: single-contact GET also populates company_name.
+    // single-contact GET also populates company_name.
     assert_eq!(got["company_name"].as_str(), Some("Acme"));
 
     // UPDATE - touch two fields and re-GET to verify persistence (same
@@ -841,7 +841,7 @@ async fn contact_crud_happy_path(pool: PgPool) {
     );
 }
 
-/// PMS-1392: `phone` / `mobile` / `fax` on `UpdateContactRequest` are
+/// `phone` / `mobile` / `fax` on `UpdateContactRequest` are
 /// `Option<Option<String>>` now. Omitting them leaves the columns alone; an
 /// explicit `null` clears each to SQL `NULL`. See
 /// `company_update_omit_leaves_unchanged_and_null_clears` for the underlying
@@ -936,7 +936,7 @@ async fn contact_phone_fields_omit_leaves_unchanged_and_null_clears(pool: PgPool
 }
 
 // ============================================================================
-// PMS-402: freeform company on contacts (nullable company_id + company_name)
+// freeform company on contacts (nullable company_id + company_name)
 // ============================================================================
 
 /// A contact created with a freeform `company_name` and no `company_id`
@@ -1100,10 +1100,10 @@ async fn updating_freeform_to_fk_clears_freeform_name(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-17 AC2: create_portal_access flips is_portal_user
+// create_portal_access flips is_portal_user
 // ============================================================================
 
-/// Pins the PMS-19 behaviour: the create_portal_access flag actually
+/// Pins the behaviour: the create_portal_access flag actually
 /// drives the contact's is_portal_user state. Includes a negative
 /// control (a second contact without the flag) so a future impl that
 /// silently always returns is_portal_user=true does NOT pass.
@@ -1187,7 +1187,7 @@ async fn create_contact_with_portal_access_flips_flag(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-136: granting portal access enqueues a setup-link email + token row
+// granting portal access enqueues a setup-link email + token row
 // ============================================================================
 
 /// Count outstanding (unused, unexpired) setup tokens for a contact.
@@ -1373,7 +1373,7 @@ async fn granting_portal_access_enqueues_setup_link_email(pool: PgPool) {
     );
 }
 
-/// PMS-729 finalize: both `create_portal_access: true` on create and
+/// finalize: both `create_portal_access: true` on create and
 /// `is_portal_user: true` on update write an `audit_log` row against
 /// the `contacts` entity so an admin can see who granted portal access
 /// to whom. Pins the audit-side of the grant flow: without this, a
@@ -1456,10 +1456,10 @@ async fn granting_portal_access_writes_audit_row(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-17 AC4 (F9 regression pin)
+// (F9 regression pin)
 // ============================================================================
 
-/// Pin the PMS-17 AC4 / F9 fix: CompanyFilter.q has #[validate(length(max
+/// Pin the fix: CompanyFilter.q has #[validate(length(max
 /// = 200))], the route handler calls filter.validate()?, and an oversize
 /// q should be rejected with a 4xx rather than silently truncated or
 /// ILIKE'd into a slow scan. ContactFilter shares the same code path so
@@ -1487,7 +1487,7 @@ async fn company_filter_rejects_oversize_q(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-325: contact / company / site field validation.
+// contact / company / site field validation.
 //
 // Invalid phone, time zone, country, and postal code must return a 422 field
 // error (never a 500, never silent acceptance), and a formatted phone must be
@@ -1614,7 +1614,7 @@ async fn company_address_validation(pool: PgPool) {
     );
 }
 
-/// PMS-413: an `internal` own-company is excluded from the default
+/// an `internal` own-company is excluded from the default
 /// `GET /contacts/companies` customer list (so it never appears as a fake
 /// client in pickers), but a direct lookup by id still resolves it.
 #[mokosh_test]
@@ -1803,7 +1803,7 @@ async fn grant_portal_access_mints_slug_roles_token_and_email(pool: PgPool) {
     let outcome: serde_json::Value = resp.json().await.expect("outcome JSON");
     let portal_slug = outcome["portal_slug"].as_str().expect("portal_slug");
     assert_eq!(portal_slug.len(), 16, "slug must be 16 chars");
-    // PMS-1327 / PMS-1374: `setup_link` is `#[serde(skip)]` on the wire so
+    // `setup_link` is `#[serde(skip)]` on the wire so
     // an operator with only the API response cannot mint a password on the
     // contact's behalf; the token reaches the contact through the setup
     // email `send_grant_email` dispatches. The presence of the token is
@@ -1813,7 +1813,7 @@ async fn grant_portal_access_mints_slug_roles_token_and_email(pool: PgPool) {
     // of the database, not out of the response body.
     assert!(
         outcome.get("setup_link").is_none(),
-        "PMS-1327: setup_link must never reach the wire, got {outcome:?}"
+        "setup_link must never reach the wire, got {outcome:?}"
     );
 
     // Slug landed on the Company.
@@ -2048,7 +2048,7 @@ async fn revoke_portal_access_wipes_assignments_and_sessions(pool: PgPool) {
     // Seed a live contact_sessions row so we can assert it gets
     // revoked. Uses a bogus hash - we only care about `revoked_at`.
     // `family_id` is its own id, the head-of-chain shape a login
-    // writes (PMS-1062); the column is NOT NULL since migration 194.
+    // writes; the column is NOT NULL since migration 194.
     sqlx::query(
         "INSERT INTO contact_sessions \
          (id, tenant_id, contact_id, refresh_token_hash, expires_at, family_id) \
@@ -2113,13 +2113,13 @@ async fn revoke_portal_access_wipes_assignments_and_sessions(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-805: a scheme-less website is normalized on the way in, and the website
+// a scheme-less website is normalized on the way in, and the website
 // probe endpoint is reachable, guarded and input-validated.
 // ============================================================================
 
 /// The reporter's case: typing `DentalArtsPractice.com` into the website field
 /// must save, and must persist with the scheme the product wants. The
-/// dangerous-scheme rejection that MAPPS-149 added must survive the change.
+/// dangerous-scheme rejection that earlier change added must survive the change.
 #[mokosh_test]
 async fn company_website_accepts_a_bare_domain(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
@@ -2312,11 +2312,11 @@ async fn website_probe_rejects_impossible_input(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-806: typed phone list + links to multiple companies
+// typed phone list + links to multiple companies
 // ============================================================================
 
 /// Fill in an `email` on a create body that omits one so the caller does not
-/// have to name a placeholder in every fixture. PMS-1329 makes the API path
+/// have to name a placeholder in every fixture. An earlier change makes the API path
 /// reject a create with no email, and every test in this file below that
 /// exercises a different shape (phones, links, primary flags); none of them
 /// are about the email rule specifically, so an injected default keeps them
@@ -2519,7 +2519,7 @@ async fn legacy_shaped_request_still_creates_the_same_contact_and_materializes_c
     )
     .await;
 
-    // The mirrors are byte-for-byte what the pre-PMS-806 request produced.
+    // The mirrors are byte-for-byte what the earlier request produced.
     assert_eq!(created["phone"].as_str(), Some("+15550100"));
     assert_eq!(created["mobile"].as_str(), Some("+15550200"));
     assert_eq!(created["company_id"].as_str(), Some(company_id.as_str()));
@@ -2702,7 +2702,7 @@ async fn removing_links_repromotes_and_recomputes(pool: PgPool) {
     assert_eq!(created["company_id"].as_str(), Some(a.as_str()));
     // Links written by one call share a `created_at` (NOW() is the transaction
     // timestamp), so the list order has to come from the write position, not
-    // from a random uuid tiebreak (PMS-815).
+    // from a random uuid tiebreak.
     assert_eq!(
         link_order(&created),
         vec![a.clone(), b.clone(), c.clone()],
@@ -2980,7 +2980,7 @@ async fn a_scalar_only_update_keeps_the_child_rows_in_step(pool: PgPool) {
     assert_eq!(phones[1]["number"].as_str(), Some("+15550200"));
 }
 
-/// MAPPS-533: an unrecognised `?sort=` is a 422 that says what is accepted,
+/// an unrecognised `?sort=` is a 422 that says what is accepted,
 /// not a silently different ordering.
 ///
 /// `order_by` used to drop an unknown field and sort by the default, answering
@@ -3045,7 +3045,7 @@ async fn an_unknown_sort_field_is_rejected_with_what_is_accepted(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-993: the billing contact is a per-company role
+// the billing contact is a per-company role
 // ============================================================================
 
 /// Helper: create a contact of `company_id` and return its id.
@@ -3237,7 +3237,7 @@ async fn unlinking_the_billing_contact_clears_the_role(pool: PgPool) {
     );
 }
 
-/// PMS-1261: `is_portal_user` and `tags` filter the list and its total. Both
+/// `is_portal_user` and `tags` filter the list and its total. Both
 /// were deserialized and never applied, so "Portal users only" returned every
 /// contact and the count agreed.
 #[mokosh_test]

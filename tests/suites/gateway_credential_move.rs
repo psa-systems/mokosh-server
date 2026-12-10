@@ -1,8 +1,8 @@
-//! PMS-968: gateway credentials move into the secret provider, and a move that
+//! gateway credentials move into the secret provider, and a move that
 //! cannot finish changes nothing.
 //!
 //! The interesting cases are all about partial failure. A credential that moves
-//! is easy; what PMS-912 asked for, after the Bunyip secrets migration wrote
+//! is easy; what an earlier change asked for, after the Bunyip secrets migration wrote
 //! blanks, is that a credential which CANNOT move leaves its row exactly as it
 //! was. So the failing store below is not a mock for convenience: it is the
 //! only way to reach the branch that matters.
@@ -86,7 +86,7 @@ impl SecretProvider for AlreadyClaimedStore {
     }
 }
 
-/// Seed a pre-PMS-968 row: credential in the column, nothing in the store.
+/// Seed a earlier row: credential in the column, nothing in the store.
 async fn seed_legacy_gateway(pool: &PgPool, tenant_id: Uuid, provider: &str, secret_key: &str) {
     let plaintext = serde_json::json!({
         "secret_key": secret_key,
@@ -105,7 +105,7 @@ async fn seed_legacy_gateway(pool: &PgPool, tenant_id: Uuid, provider: &str, sec
     .execute(pool)
     .await
     .expect("seed gateway");
-    // PMS-1312: the connected fact is `integrations.status` now, so a seeded
+    // the connected fact is `integrations.status` now, so a seeded
     // gateway needs the row that makes it connected, the way migration 256 gave
     // one to every gateway a deployment already had.
     common::connect_seeded_gateway(pool, tenant_id, provider, true).await;
@@ -214,7 +214,7 @@ async fn a_store_that_forgets_the_write_does_not_clear_the_column(pool: PgPool) 
 }
 
 /// A credential this deployment's key cannot decrypt is reported and left, not
-/// replaced with a blank. This is the shape of the failure PMS-912 named.
+/// replaced with a blank. This is the shape of the failure an earlier change named.
 #[mokosh_test]
 async fn a_credential_that_cannot_be_decrypted_is_left_alone(pool: PgPool) {
     let tenant = common::DEFAULT_TENANT_ID;
@@ -240,7 +240,7 @@ async fn a_credential_that_cannot_be_decrypted_is_left_alone(pool: PgPool) {
     );
 }
 
-/// The race PMS-1235 closes: a concurrent live save has already claimed the
+/// The race an earlier change closes: a concurrent live save has already claimed the
 /// store address this legacy column would move to. The mover must defer to
 /// it (never call `put`, which `AlreadyClaimedStore` would panic on) and must
 /// still clear the now-redundant column.
@@ -292,7 +292,7 @@ async fn a_failing_row_does_not_block_the_rest(pool: PgPool) {
 /// The acceptance criterion that spans the whole change: after the move, the
 /// pre-auth webhook verifies against a credential that is no longer in the row.
 ///
-/// `tests/pms711_stripe_pay_now.rs` proves the same route still works from a
+/// `tests/stripe_pay_now.rs` proves the same route still works from a
 /// column, because it seeds one and never moves it. This is the other half, and
 /// it is the one that would break silently: the webhook fetches the very secret
 /// it needs to check the signature, so a credential the store cannot return is

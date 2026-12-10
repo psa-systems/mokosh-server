@@ -1,11 +1,11 @@
-//! PMS-1444: the host's Google OAuth client, set from the product.
+//! the host's Google OAuth client, set from the product.
 //!
 //! The decisions are unit-tested in `settings::google_client`: the view carries
 //! names and booleans, a blank or swapped pair is refused by field, and half a
 //! pair is never reported as configured. What needs a database and a booted app
 //! is everything those cannot reach.
 //!
-//! Above all the claim the page rests on. PMS-1430 resolved the client once in
+//! Above all the claim the page rests on. An earlier change resolved the client once in
 //! `main` and handed each service a copy, so a value written after boot was
 //! invisible until a restart. A Settings page whose effect waits for a deploy is
 //! worse than the CLI, which at least says so. `the_write_takes_effect_without_a_restart`
@@ -24,8 +24,8 @@ const OVERVIEW: &str = "/api/v1/integrations/contact-sync";
 
 fn pair() -> serde_json::Value {
     serde_json::json!({
-        "client_id": "pms1444.apps.googleusercontent.com",
-        "client_secret": "GOCSPX-pms1444-secret",
+        "client_id": "tkt1444.apps.googleusercontent.com",
+        "client_secret": "GOCSPX-tkt1444-secret",
     })
 }
 
@@ -34,7 +34,7 @@ fn pair() -> serde_json::Value {
 ///
 /// Driven through the overview rather than through the settings read, because
 /// the settings read would only prove the value reached the provider. What
-/// PMS-1444 promises is that the OAuth flow a customer is about to use picks it
+/// promises is that the OAuth flow a customer is about to use picks it
 /// up, and `configured` on that card is `ContactSyncService::oauth_client()`,
 /// which is the handle the write swaps.
 #[mokosh_test]
@@ -145,13 +145,13 @@ async fn no_response_carries_either_half(pool: PgPool) {
     ] {
         let rendered = body.to_string();
         assert!(
-            !rendered.contains("pms1444") && !rendered.contains("GOCSPX"),
+            !rendered.contains("tkt1444") && !rendered.contains("GOCSPX"),
             "{name} carries the Google client: {rendered}"
         );
     }
 
     // The pair is in the app-secret store, encrypted, and not in
-    // `tenant_settings` where PMS-1430 and migration 258 took it from.
+    // `tenant_settings` where an earlier change and migration 258 took it from.
     let rows: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM app_secrets WHERE name IN \
          ('GOOGLE_CONTACTS_CLIENT_ID', 'GOOGLE_CONTACTS_CLIENT_SECRET')",
@@ -162,7 +162,7 @@ async fn no_response_carries_either_half(pool: PgPool) {
     assert_eq!(rows, 2, "both halves should be stored as governed secrets");
 
     let leaked: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM tenant_settings WHERE value::text LIKE '%pms1444%' \
+        "SELECT count(*) FROM tenant_settings WHERE value::text LIKE '%tkt1444%' \
          OR value::text LIKE '%GOCSPX%'",
     )
     .fetch_one(&pool)
@@ -383,7 +383,7 @@ async fn replacing_a_configured_client_is_audited_as_a_replacement(pool: PgPool)
     for entry in &entries {
         let rendered = entry.to_string();
         assert!(
-            !rendered.contains("pms1444") && !rendered.contains("GOCSPX"),
+            !rendered.contains("tkt1444") && !rendered.contains("GOCSPX"),
             "the audit row carries the credential: {rendered}"
         );
     }

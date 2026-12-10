@@ -1,4 +1,4 @@
-//! PMS-448 phase 1: integration test for the ticket.created
+//! integration test for the ticket.created
 //! workflow executor.
 //!
 //! Pins three guarantees:

@@ -1,4 +1,4 @@
--- MAPPS-674: a portal contact's saved payment methods.
+-- a portal contact's saved payment methods.
 --
 -- The contact types their card once into the payment provider's own hosted
 -- page (Stripe Checkout in `mode: 'setup'`); the provider returns a
@@ -28,7 +28,7 @@
 -- constraint, so a row on a tenant that has retired their gateway keeps
 -- its provider name and the removal path can still call the provider's
 -- detach. When a provider is added there (PayPal Reference Transactions
--- is the next candidate; see MAPPS-674's follow-up note), it gets a row
+-- is the next candidate; see an earlier change's follow-up note), it gets a row
 -- shape here too.
 
 CREATE TABLE contact_payment_methods (
@@ -52,7 +52,7 @@ CREATE TABLE contact_payment_methods (
     -- than an integer so a leading zero survives round-tripping.
     last4 CHAR(4) NOT NULL DEFAULT '',
     -- Two-digit month (1..12) and four-digit year. The expiry-reminder
-    -- worker (MAPPS-674 follow-up: BUNYIP-style 30-day-out scheduler)
+    -- worker (an earlier change follow-up: BUNYIP-style 30-day-out scheduler)
     -- reads these to decide who to email.
     exp_month SMALLINT NOT NULL CHECK (exp_month BETWEEN 1 AND 12),
     exp_year SMALLINT NOT NULL CHECK (exp_year BETWEEN 2000 AND 2100),

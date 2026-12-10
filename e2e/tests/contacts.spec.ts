@@ -72,7 +72,7 @@ test.describe('cross-tenant isolation', () => {
   });
 });
 
-// MAPPS-915 / PMS-1290: the calls the vCard Import page makes, against the
+// the calls the vCard Import page makes, against the
 // deployed stack. Upload and preview only: the import itself writes contacts,
 // which the teardown sweep would have to learn, and its behaviour is pinned by
 // the server's Postgres suite (tests/contact_import_vcard.rs). The upload row

@@ -155,7 +155,7 @@ async fn service_desk_time_slice_happy_path(pool: PgPool) {
         "total should be priced from the derived rate"
     );
 
-    // PMS-145: listing time entries filtered by ticket_id must 200 (the
+    // listing time entries filtered by ticket_id must 200 (the
     // count query previously referenced an unbound placeholder and 500'd on
     // any filter) and return the entry we just logged.
     let filtered = app
@@ -185,7 +185,7 @@ async fn service_desk_time_slice_happy_path(pool: PgPool) {
         filtered["meta"]["total"].as_i64().unwrap_or(0) >= 1,
         "filtered list total should count the entry"
     );
-    // PMS-1481: user and work type names ride on every read, so a timesheet
+    // user and work type names ride on every read, so a timesheet
     // row renders without pairing ids against separate /users and /work-types
     // fetches.
     assert!(
@@ -227,7 +227,7 @@ async fn service_desk_time_slice_happy_path(pool: PgPool) {
         "submitted week has the stopped entry"
     );
 
-    // PMS-183 WITHDRAW: the owner can pull a submitted (not-yet-approved)
+    // An earlier change WITHDRAW: the owner can pull a submitted (not-yet-approved)
     // timesheet back to draft, then resubmit.
     let withdraw: serde_json::Value = app
         .client
@@ -298,8 +298,8 @@ async fn service_desk_time_slice_happy_path(pool: PgPool) {
         "week reads as approved after the manager approves"
     );
 
-    // PMS-144: approval is the billing gate. The billable entry must flip
-    // from not_billed to ready_to_bill so PMS-33 invoicing can consume it.
+    // approval is the billing gate. The billable entry must flip
+    // from not_billed to ready_to_bill so an earlier change invoicing can consume it.
     let entry_id = entry["id"].as_str().expect("entry id");
     let after: serde_json::Value = app
         .client
@@ -317,7 +317,7 @@ async fn service_desk_time_slice_happy_path(pool: PgPool) {
         "approving a billable entry must flip billing_status to ready_to_bill"
     );
 
-    // PMS-183 GUARD: an approved timesheet can no longer be withdrawn.
+    // An earlier change GUARD: an approved timesheet can no longer be withdrawn.
     let withdraw_approved = app
         .client
         .post(app.url(&format!(
@@ -334,7 +334,7 @@ async fn service_desk_time_slice_happy_path(pool: PgPool) {
     );
 }
 
-/// PMS-1563: stopping another user's running timer must answer the same 404
+/// stopping another user's running timer must answer the same 404
 /// as an unknown id, and must leave the `active_timers` row untouched - a
 /// non-owner's stop attempt must not be able to turn someone else's timer
 /// into a time entry.
@@ -433,7 +433,7 @@ async fn non_owner_cannot_stop_another_users_timer(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-328: PUT /time-entries preserves task_id, and the read paths expose it.
+// PUT /time-entries preserves task_id, and the read paths expose it.
 // ============================================================================
 
 use mokosh_server::modules::audit::AuditCtx;
@@ -445,7 +445,7 @@ use mokosh_server::modules::time_tracking::{
 use mokosh_server::utils::error::AppError;
 use mokosh_server::Database;
 
-// PMS-318 sweep: create_time_entry now writes a Create audit row, so the
+// sweep: create_time_entry now writes a Create audit row, so the
 // service signature carries an AuditCtx. A default ctx suffices for tests.
 fn actx() -> AuditCtx {
     AuditCtx {
@@ -495,7 +495,7 @@ fn create_req(
 }
 
 /// Build a create request for the default tenant on a given date with an
-/// explicit duration in minutes (PMS-396 day-cap tests).
+/// explicit duration in minutes (an earlier change day-cap tests).
 fn create_minutes(
     user_id: Uuid,
     work_type_id: Uuid,
@@ -664,7 +664,7 @@ async fn read_paths_expose_task_id(pool: PgPool) {
     assert_eq!(listed.task_id, Some(task_id), "list exposes task_id");
 }
 
-/// PMS-328 (auth gate): edit/delete of a time entry is restricted to the
+/// (auth gate): edit/delete of a time entry is restricted to the
 /// entry's owner or an admin. A second technician must not be able to edit or
 /// delete an entry they do not own, while the owner and an admin can.
 #[mokosh_test]
@@ -777,7 +777,7 @@ async fn non_owner_cannot_edit_or_delete_time_entry(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-396: per-tenant max-hours-per-day cap on a user's day total.
+// per-tenant max-hours-per-day cap on a user's day total.
 // ============================================================================
 
 /// AC6: two entries totaling under the default 24h cap both succeed; a third
@@ -876,7 +876,7 @@ async fn create_honors_configured_lower_cap(pool: PgPool) {
     );
 }
 
-/// PMS-395 AC6: an entry can be created where billable_minutes exceeds
+/// an entry can be created where billable_minutes exceeds
 /// worked_minutes (a minimum increment billed across clients), and both the
 /// split and the billed-on-billable total round-trip through a read.
 #[mokosh_test]
@@ -924,7 +924,7 @@ async fn billable_minutes_can_exceed_worked_and_round_trips(pool: PgPool) {
     assert_eq!(read.billable_minutes, Some(15));
 }
 
-/// PMS-395 AC8: omitting billable_minutes on create preserves the pre-change
+/// omitting billable_minutes on create preserves the pre-change
 /// behavior - billable defaults to the rounded worked time for a billable
 /// entry - while the stored worked figure is left unrounded (AC3).
 #[mokosh_test]
@@ -1016,7 +1016,7 @@ async fn update_enforces_day_cap_excluding_self(pool: PgPool) {
     );
 }
 
-/// PMS-332: the time-entry response carries joined work-item names. A
+/// the time-entry response carries joined work-item names. A
 /// ticket-linked entry returns ticket_number + ticket_title (null project/
 /// task); a project+task entry returns project_name + task_title (null
 /// ticket). Exercised over HTTP through both the get and list read paths.
@@ -1216,7 +1216,7 @@ async fn time_entry_response_carries_work_item_names(pool: PgPool) {
     assert_eq!(listed_project["task_title"].as_str(), Some("Build"));
 }
 
-/// PMS-413: a general / overhead time entry can be created against the
+/// a general / overhead time entry can be created against the
 /// tenant's own-company id (no ticket, no project). The migration 062 backfill
 /// sets `tenants.own_company_id` for the default tenant, so it is available
 /// without going through tenant provisioning. The entry classifies as
@@ -1289,7 +1289,7 @@ async fn general_time_entry_against_own_company(pool: PgPool) {
     );
 }
 
-/// MAPPS-984 - `GET /time-entries/summary` returns the sum of
+/// `GET /time-entries/summary` returns the sum of
 /// non-rejected `duration_minutes` matching the filter. Lets the
 /// dashboard "time this week" widget replace a paged list fetch with one
 /// aggregate request.

@@ -16,7 +16,7 @@ import { isOwnedByThisRun, isStale } from './lib/run';
 // (see e2e/lib/auth-state.ts and src/modules/auth/middleware.rs:67).
 //
 // Coverage note: tickets ARE hard-deletable via DELETE /tickets/{id}
-// (src/modules/tickets/routes.rs, added in PMS-149). They carry run-suffixed
+// (src/modules/tickets/routes.rs, added in an earlier change). They carry run-suffixed
 // titles and are swept before companies, since delete_company refuses while a
 // ticket still references the company. See e2e/README.md.
 

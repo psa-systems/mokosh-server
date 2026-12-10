@@ -1,4 +1,4 @@
-//! PMS-1254: build the template every other test clones, as a step of its own.
+//! build the template every other test clones, as a step of its own.
 //!
 //! The suite builds it by itself when it finds none, under an advisory lock,
 //! so this is not what makes a run correct. It is what makes a run legible.

@@ -1,6 +1,6 @@
 -- Widen the `payments.payment_method` CHECK to include 'paypal'.
 --
--- PMS-1235: `record_gateway_payment` hardcoded 'credit_card' for every
+-- `record_gateway_payment` hardcoded 'credit_card' for every
 -- gateway-confirmed payment, so a PayPal checkout recorded a Stripe-shaped
 -- method. The column's CHECK never allowed anything else, so the fix in
 -- `BillingService::record_gateway_payment` needs a value the constraint

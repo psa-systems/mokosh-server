@@ -507,7 +507,7 @@ pub async fn read_note_editing(db: &Database, tenant_id: TenantId) -> AppResult<
 }
 
 /// Whether Google Contacts is allowed at all for this tenant
-/// (`integrations/google_contacts_enabled`, PSA-70 K). Unset is enabled: the
+/// (`integrations/google_contacts_enabled`). Unset is enabled: the
 /// switch exists to turn it OFF. A stored value that is not a boolean cannot
 /// arrive through `PUT /settings` (validated) and reads as enabled, the same
 /// answer as no row.

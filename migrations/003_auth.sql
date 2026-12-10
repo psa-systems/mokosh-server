@@ -1,4 +1,4 @@
--- PMS-128 split: users + sessions + api_keys + password_reset_tokens, plus teams.
+-- users + sessions + api_keys + password_reset_tokens, plus teams.
 
 -- ============================================================================
 -- USERS & AUTHENTICATION

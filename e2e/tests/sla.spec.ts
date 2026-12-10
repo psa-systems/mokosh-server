@@ -2,7 +2,7 @@ import { expect, test } from '../lib/fixtures';
 import { MAX_PER_PAGE, routes } from '../lib/api';
 import { runSuffix } from '../lib/run';
 
-// SLA CRUD (PMS-155): policies, business hours, holiday calendars. The SLA
+// SLA CRUD: policies, business hours, holiday calendars. The SLA
 // module is NOT tenant-gated (no enableModule needed), but every write is
 // admin-only; the E2E admin satisfies that. SLA targets are skipped: they
 // require a priority_id, which would couple this spec to the tickets module.

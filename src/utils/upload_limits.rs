@@ -1,4 +1,4 @@
-//! The one refusal for an oversized upload (PMS-1204).
+//! The one refusal for an oversized upload.
 //!
 //! Five sites accept a file over HTTP and enforce their own size cap: ticket
 //! attachments and inline images (`modules/tickets/attachments.rs`), a KB
@@ -14,7 +14,7 @@
 //! Call [`oversized_upload_error`], do not build an `AppError` for this case
 //! by hand. A second copy is how the five sites drift again.
 //!
-//! ## The route also needs its own `DefaultBodyLimit` (PMS-1233)
+//! ## The route also needs its own `DefaultBodyLimit`
 //!
 //! `oversized_upload_error` is a refusal a handler returns; it never runs if
 //! axum rejects the body first. Every multipart extractor axum ships wraps the
@@ -73,7 +73,7 @@ mod tests {
         );
     }
 
-    /// Enumerates the five upload-refusal sites named in PMS-1204 and asserts
+    /// Enumerates the five upload-refusal sites named in an earlier change and asserts
     /// each one calls the shared helper rather than building its own
     /// `AppError::PayloadTooLarge` / `BadRequest` for a size-limit refusal.
     #[test]
@@ -86,7 +86,7 @@ mod tests {
                 .join("attachments.rs"),
             src.join("modules").join("tenants").join("logo.rs"),
             src.join("modules").join("branding").join("assets.rs"),
-            // PMS-1290: an uploaded vCard file.
+            // an uploaded vCard file.
             src.join("modules")
                 .join("contact_sync")
                 .join("file_import.rs"),
@@ -113,7 +113,7 @@ mod tests {
         );
     }
 
-    /// PMS-1233: the four routes that own an upload cap must also raise axum's
+    /// the four routes that own an upload cap must also raise axum's
     /// `DefaultBodyLimit` to match it, or the framework's own 2 MiB default
     /// pre-empts every one of those checks. Enumerated by the router-building
     /// file, since that (not the service module the size check lives in, some

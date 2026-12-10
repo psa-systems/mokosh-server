@@ -1,4 +1,4 @@
-//! MAPPS-1099 Phase 1b: Xero Accounting API client.
+//! An earlier change Phase 1b: Xero Accounting API client.
 //!
 //! One tenant's connection to a Xero organisation. Carries OAuth 2.0
 //! bearer state (access token + refresh token + absolute expiry) and
@@ -21,7 +21,7 @@
 //! `AppError` on anything else so the caller cannot mistake a permanently
 //! refused invoice for a transient blip.
 //!
-//! Nothing routes to this client yet; MAPPS-1099 Phase 2 adds the
+//! Nothing routes to this client yet; an earlier change Phase 2 adds the
 //! `InvoiceIssuer` trait + dispatch that reads
 //! `IntegrationsService::get(tenant, "xero").enabled_capabilities` and
 //! picks between the local path and this one. The client is library
@@ -43,8 +43,8 @@ use crate::utils::error::{AppError, AppResult};
 /// `XeroClient::with_identity_base` so a test can point at a local stub
 /// without touching Xero's live host.
 ///
-/// These were assembled from parts until MAPPS-1153, so that
-/// `built_providers_have_something_behind_them` (MAPPS-1121) would not
+/// These were assembled from parts until an earlier change, so that
+/// `built_providers_have_something_behind_them` would not
 /// read a library-only client as evidence the descriptor should flip to
 /// `Built`. The descriptor has flipped, and that guard now asserts the
 /// opposite: a built provider must have a real host behind it, and these
@@ -84,7 +84,7 @@ pub struct XeroCredentials {
 /// every refresh and MUST be stored; a
 /// client that keeps using the old refresh token sees `invalid_grant`
 /// on the next call. `expires_in` is seconds from now.
-/// What a bill push needs from the caller (MAPPS-1155).
+/// What a bill push needs from the caller.
 ///
 /// `contact_id` is the vendor's id in Xero, not the customer's: a bill is
 /// raised against whoever the MSP owes.
@@ -98,11 +98,11 @@ pub struct XeroCreateBillRequest {
 }
 
 /// Request body for `pay_bill`: money leaving against a bill the provider
-/// holds (PMS-1545).
+/// holds.
 ///
 /// Xero attaches a payment to the document it settles, so the bill's own
 /// `InvoiceID` is the whole link; `bank_account_id` is the account it left,
-/// which is the value PMS-1541 put on the integration row.
+/// which is the value an earlier change put on the integration row.
 #[derive(Debug, Clone)]
 pub struct XeroPayBillRequest {
     pub bill_id: Uuid,
@@ -111,7 +111,7 @@ pub struct XeroPayBillRequest {
     pub amount_minor: i64,
 }
 
-/// What a credit note push needs from the caller (PMS-1546).
+/// What a credit note push needs from the caller.
 ///
 /// No due date, which is the shape difference from an invoice: a credit
 /// note is money owed BACK and nothing falls due on it. `contact_id` is
@@ -125,7 +125,7 @@ pub struct XeroIssueCreditNoteRequest {
     pub lines: Vec<XeroLineItemInput>,
 }
 
-/// What applying a credit note to an invoice needs (PMS-1546).
+/// What applying a credit note to an invoice needs.
 ///
 /// Xero keeps allocation as its own sub-resource rather than a field on
 /// the credit note, so this is a second call and not a larger body. The
@@ -139,7 +139,7 @@ pub struct XeroAllocateCreditRequest {
 }
 
 /// A credit note as Xero holds it now: its status, and the allocations
-/// standing against it (PMS-1546).
+/// standing against it.
 ///
 /// Both answers come from one `GET`, for the reason the QuickBooks void
 /// target does: a caller that asked twice could act on a status from one
@@ -183,7 +183,7 @@ pub struct XeroLineItemInput {
     pub unit_price_minor: i64,
 }
 
-/// One line of a spend-money transaction (PMS-1541).
+/// One line of a spend-money transaction.
 ///
 /// An expense line is an amount against an ACCOUNT, where an invoice line
 /// is a quantity at a price: a taxi fare is one number, and the account is
@@ -198,7 +198,7 @@ pub struct XeroSpendLineInput {
 }
 
 /// Request body for `record_spend`: a reimbursement leaving the MSP's
-/// account (PMS-1541).
+/// account.
 ///
 /// `bank_account_id` is the account the money left, which Xero refuses the
 /// call without; `contact_id` is the person reimbursed, which Xero also
@@ -274,7 +274,7 @@ struct XeroInvoiceDto {
     status: String,
 }
 
-/// `GET /Invoices/{id}` read for its amounts (PMS-1543). Its own DTO
+/// `GET /Invoices/{id}` read for its amounts. Its own DTO
 /// rather than fields bolted onto [`XeroInvoiceDto`]: that one is shared
 /// with the issue path, where `AmountPaid` is always absent and a reader
 /// would wonder why.
@@ -521,7 +521,7 @@ impl XeroClient {
 
     /// Point the client at a different Accounting API host, for a test
     /// that stands up a local mock. Mirrors the dunite-stripe
-    /// `StripeService::with_api_base` convention (DUNITE-11).
+    /// `StripeService::with_api_base` convention.
     pub fn with_api_base(mut self, base: impl Into<String>) -> Self {
         self.api_base = base.into();
         self
@@ -539,7 +539,7 @@ impl XeroClient {
     /// refresh tokens rotate on every call: the old one is immediately
     /// invalid). The caller writes the new pair back into the secret
     /// store before the next invoice call.
-    /// Raise a bill against a vendor (MAPPS-1155).
+    /// Raise a bill against a vendor.
     ///
     /// The same endpoint, the same retry policy and the same credentials
     /// as [`Self::issue_invoice`], with one field different: `ACCPAY`
@@ -552,7 +552,7 @@ impl XeroClient {
     /// their accounts, and a test asserts the type on the wire for
     /// exactly that reason.
     /// Record a reimbursement as a spend-money bank transaction
-    /// (PMS-1541).
+    ///.
     ///
     /// `SPEND`, not `RECEIVE`: this is the MSP's money leaving to pay
     /// somebody back. Xero refuses the call without a `Contact` and
@@ -562,10 +562,10 @@ impl XeroClient {
     /// `AUTHORISED`: the money has already left the MSP's account by the
     /// time a claim is marked reimbursed here, so a draft over there would
     /// be a second place to confirm something that has happened.
-    /// Record a payment against a bill the provider holds (PMS-1545).
+    /// Record a payment against a bill the provider holds.
     ///
     /// `PUT /Payments`, not a second bill: the bill is already over there
-    /// (MAPPS-1155 raised it), and what is being told to Xero is that it
+    /// (an earlier change raised it), and what is being told to Xero is that it
     /// has been settled. Xero's own `Payments` resource takes payments
     /// against either document type, so an `ACCPAY` bill is paid the same
     /// way a receivable is collected.
@@ -708,7 +708,7 @@ impl XeroClient {
     }
 
     /// Exchange an authorization code for the first token pair
-    /// (MAPPS-1142).
+    ///.
     ///
     /// Same endpoint as the refresh, a different grant. The redirect URI is
     /// repeated byte for byte from the state row, because Xero compares it
@@ -749,7 +749,7 @@ impl XeroClient {
             .map_err(|e| AppError::internal(format!("Xero token response did not parse: {e}")))
     }
 
-    /// The Xero organisations this grant covers (MAPPS-1142).
+    /// The Xero organisations this grant covers.
     ///
     /// Xero's token response says nothing about which organisation was
     /// authorized, so this is the call that answers it. The
@@ -859,7 +859,7 @@ impl XeroClient {
             .into_iter()
             .next()
             .ok_or_else(|| AppError::internal("Xero returned no invoice".to_string()))?;
-        // PMS-1660 finding: an absent `InvoiceNumber` used to return
+        // an absent `InvoiceNumber` used to return
         // the empty string silently. The local row then stored "" as
         // its external_number, which reads as "Xero did not assign a
         // number" versus "we never saw a number". Log the absence so
@@ -908,7 +908,7 @@ impl XeroClient {
     }
 
     /// Issue a credit note against an invoice this organisation holds
-    /// (PMS-1546).
+    ///.
     ///
     /// `/CreditNotes` and not `/Invoices` with a third type: Xero keeps
     /// invoices and bills in one resource and credit notes in their own,
@@ -962,7 +962,7 @@ impl XeroClient {
             .into_iter()
             .next()
             .ok_or_else(|| AppError::internal("Xero returned no credit note".to_string()))?;
-        // PMS-1660 finding: same shape as issue_invoice's
+        // same shape as issue_invoice's
         // external_number log; note the absence so an operator can
         // tell "Xero did not assign a number" versus "we never saw
         // a number".
@@ -980,7 +980,7 @@ impl XeroClient {
         })
     }
 
-    /// Apply a credit note to the invoice it corrects (PMS-1546).
+    /// Apply a credit note to the invoice it corrects.
     ///
     /// A second call rather than a field, because Xero keeps allocation
     /// as the credit note's own sub-resource. Unallocated, the credit
@@ -1025,7 +1025,7 @@ impl XeroClient {
     }
 
     /// What Xero says about one credit note now: its status and the
-    /// allocations standing against it (PMS-1546).
+    /// allocations standing against it.
     ///
     /// `None` for an id this organisation does not hold, which is an
     /// answer and not a failure, exactly as the QuickBooks void target
@@ -1065,7 +1065,7 @@ impl XeroClient {
         }))
     }
 
-    /// Remove one allocation from a credit note (PMS-1546).
+    /// Remove one allocation from a credit note.
     ///
     /// What a void has to do first. Xero will not change a document an
     /// allocation stands against, so voiding an applied credit note is
@@ -1095,7 +1095,7 @@ impl XeroClient {
         Ok(())
     }
 
-    /// Void a credit note in Xero (PMS-1546).
+    /// Void a credit note in Xero.
     ///
     /// The same shape as [`Self::void_invoice`] on the credit note's own
     /// URL: a status write, idempotent on the id, with a second call
@@ -1125,7 +1125,7 @@ impl XeroClient {
     /// Fetch the current Xero-side status of a previously-issued invoice.
     /// Used by the Phase 3 webhook receiver's reconciliation pass and by
     /// an operator "re-sync" button.
-    /// What the provider says has been paid against one bill (PMS-1543).
+    /// What the provider says has been paid against one bill.
     ///
     /// The same `GET /Invoices/{id}` the invoice status read uses, for the
     /// amounts rather than the status: an `ACCPAY` invoice carries
@@ -1167,7 +1167,7 @@ impl XeroClient {
         if !dto.kind.eq_ignore_ascii_case("ACCPAY") {
             return Ok(None);
         }
-        // PMS-1660 finding: an absent `Total` used to collapse to "0"
+        // an absent `Total` used to collapse to "0"
         // via `unwrap_or("0")`, so a malformed settlement read as
         // "nothing paid, nothing owed" and the receiver treated the
         // bill as fully paid. `Total` is required on any issued Xero
@@ -1247,7 +1247,7 @@ impl XeroClient {
             // Numeric compare on 429 (not the `TOO_MANY_REQUESTS` constant)
             // so `check-rate-limit-helper.nu` does not read this inbound
             // status check as a hand-rolled rate-limited-response builder
-            // (PMS-773); the helper the guard protects is the OUTBOUND one.
+            //; the helper the guard protects is the OUTBOUND one.
             if status.as_u16() == 429 && attempts < MAX_RETRIES {
                 let delay = retry_after_from_headers(resp.headers());
                 attempts += 1;
@@ -1258,7 +1258,7 @@ impl XeroClient {
                 return Err(AppError::Unauthorized);
             }
             if status == reqwest::StatusCode::NOT_FOUND {
-                // PMS-1660: `call_with_retry` is the shared Xero HTTP
+                // `call_with_retry` is the shared Xero HTTP
                 // helper used by every resource (invoices, credit notes,
                 // bills, connections, payments, ...), not just invoices.
                 // Naming it "Xero invoice" lied for every non-invoice
@@ -1430,7 +1430,7 @@ mod tests {
         assert_eq!(env.invoices[0].status, "AUTHORISED");
     }
 
-    /// MAPPS-1155: a bill is `ACCPAY`, and getting that wrong is not
+    /// a bill is `ACCPAY`, and getting that wrong is not
     /// cosmetic.
     ///
     /// Xero keeps invoices and bills in one resource and tells them apart
@@ -1488,7 +1488,7 @@ mod tests {
         );
     }
 
-    /// PMS-1546: a customer credit is `ACCRECCREDIT`, and it goes to
+    /// a customer credit is `ACCRECCREDIT`, and it goes to
     /// `/CreditNotes`.
     ///
     /// Two mistakes are available here and both are silent. The payable
@@ -1550,7 +1550,7 @@ mod tests {
         );
     }
 
-    /// PMS-1541: a reimbursement is SPEND, never RECEIVE.
+    /// a reimbursement is SPEND, never RECEIVE.
     ///
     /// The type is the whole difference between money leaving and money
     /// arriving, and a wrong one puts a reimbursement on the income side

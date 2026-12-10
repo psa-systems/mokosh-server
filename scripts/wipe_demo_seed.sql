@@ -1,4 +1,4 @@
--- Wipe first-visit demo-seed data from a tenant (PMS-239 / PMS-157).
+-- Wipe first-visit demo-seed data from a tenant.
 --
 -- WHY: in a Bunyip deployment every user JIT-lands in one shared tenant
 -- (OIDC_DEFAULT_TENANT_ID; the at+jwt carries no tenant claim yet, docs §3.3),

@@ -1,4 +1,4 @@
-//! PMS-969: PayPal implementation of [`PaymentProvider`].
+//! PayPal implementation of [`PaymentProvider`].
 //!
 //! The tenant's own REST app credentials (`client_id` + `client_secret`, stored
 //! write-only through `crate::secrets`), so an Order is created ON the tenant's
@@ -16,11 +16,11 @@
 //!   locally. PayPal signs RSA-SHA256 over `id|time|webhook_id|crc32(body)`
 //!   against a certificate it serves at a URL in the request headers; checking
 //!   that here would mean RSA and X.509 parsing plus an outbound fetch to a
-//!   request-supplied URL, which is the surface PMS-805 screens for. PayPal's
+//!   request-supplied URL, which is the surface an earlier change screens for. PayPal's
 //!   supported path is to send the headers and body back to
 //!   `POST /v1/notifications/verify-webhook-signature` and be told SUCCESS or
 //!   FAILURE, so that is what this does. One round-trip per webhook, on the
-//!   pre-auth path, accepted for the reason PMS-967 accepted one: PayPal
+//!   pre-auth path, accepted for the reason an earlier change accepted one: PayPal
 //!   retries a failed delivery with backoff for days, so an outage is a delay
 //!   and not a lost payment.
 //! - [`PaypalProvider::capture`] exists because PayPal does not charge on its
@@ -76,7 +76,7 @@ const AUTH_ALGO: &str = "paypal-auth-algo";
 const TOKEN_EXPIRY_MARGIN: Duration = Duration::from_secs(300);
 
 /// Shape of the decrypted config blob for this provider. All write-only
-/// (PMS-342), never logged, never returned to a client.
+///, never logged, never returned to a client.
 ///
 /// `sandbox` lives here rather than reading the gateway row's `is_test_mode`,
 /// because whether a client id belongs to a sandbox app is a property of the
@@ -103,10 +103,10 @@ pub fn from_config(plaintext: &str, http: reqwest::Client) -> AppResult<PaypalPr
     let creds: PaypalCredentials = serde_json::from_str(plaintext).map_err(|_| {
         AppError::Configuration("stored PayPal config is not valid JSON".to_string())
     })?;
-    // PMS-1181: every field is `#[serde(default)]`, so a blob that names none
+    // every field is `#[serde(default)]`, so a blob that names none
     // of them deserialises into empty strings. Building from that produced a
     // provider that reported itself ready, minted nothing, and said nothing
-    // about why - MAPPS-759's defect with the server half left open. Refuse
+    // about why - An earlier change's defect with the server half left open. Refuse
     // here, and `gateway_ready` reports false, which is what it always meant.
     let missing = super::blank_required_fields(&[
         ("client_id", &creds.client_id),
@@ -220,7 +220,7 @@ impl PaypalProvider {
         Ok(value)
     }
 
-    /// PMS-1184: one authenticated POST of a JSON body this module composed as
+    /// one authenticated POST of a JSON body this module composed as
     /// TEXT, for the one request where the bytes matter.
     ///
     /// `post_json` below serialises a `Value`, which reorders object keys; the
@@ -284,7 +284,7 @@ impl PaypalProvider {
     }
 }
 
-/// PMS-1184: the verify-webhook-signature request, with the delivered body
+/// the verify-webhook-signature request, with the delivered body
 /// spliced in byte for byte.
 ///
 /// A string rather than a `Value`, and that is the whole point: the envelope's
@@ -425,7 +425,7 @@ impl PaymentProvider for PaypalProvider {
         let event: Value = serde_json::from_slice(raw_body)
             .map_err(|_| AppError::BadRequest("Malformed PayPal event body".to_string()))?;
 
-        // PMS-1184: the body goes back VERBATIM. It used to be sent as the
+        // the body goes back VERBATIM. It used to be sent as the
         // parsed `event` above, and `serde_json::Map` is a `BTreeMap` unless
         // the `preserve_order` feature is on (it is not, and nothing in the
         // workspace turns it on), so every object was re-emitted with its keys
@@ -455,9 +455,9 @@ impl PaymentProvider for PaypalProvider {
             ));
         }
         if body["verification_status"].as_str() != Some("SUCCESS") {
-            // PMS-1184: one line, because the absence of one is how this cost
+            // one line, because the absence of one is how this cost
             // six payments. A refused delivery leaves no trace in this
-            // deployment (PMS-1182 is the record), so the only evidence was a
+            // deployment (an earlier change is the record), so the only evidence was a
             // row in PayPal's own dashboard saying 401. The event's own id is
             // safe to name and is what PayPal's log is keyed on; the body is
             // not logged, because it carries the payer's name and address.
@@ -473,7 +473,7 @@ impl PaymentProvider for PaypalProvider {
         parse_paypal_event(&event)
     }
 
-    /// PMS-1181: prove the three stored fields without taking a payment.
+    /// prove the three stored fields without taking a payment.
     ///
     /// The token request is exactly what every other call here starts with, so
     /// it proves the client id and secret against the same endpoint a real
@@ -699,7 +699,7 @@ fn parse_paypal_event(event: &Value) -> AppResult<PaymentEvent> {
 mod tests {
     use super::*;
 
-    /// PMS-1184: the delivered body reaches PayPal byte for byte.
+    /// the delivered body reaches PayPal byte for byte.
     ///
     /// The failure this pins is silent and total. PayPal computes the
     /// signature base from the `webhook_event` it is handed, and this module

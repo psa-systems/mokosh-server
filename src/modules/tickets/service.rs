@@ -17,7 +17,7 @@ use crate::utils::pagination::PaginationParams;
 
 use super::models::*;
 
-/// PMS-1198 (CF-9): the sentence both the no-dispatcher fallback body below
+/// (CF-9): the sentence both the no-dispatcher fallback body below
 /// and the seeded `ticket.note_added` template (migration 148) print. Kept
 /// as one literal rather than one function, because the two sides render
 /// through different engines (a Rust `format!` here, a `{{token}}`-replaced
@@ -40,7 +40,7 @@ pub struct TicketService {
     /// is retained so test fixtures that build `TicketService::new`
     /// keep compiling.
     notifications: Option<NotificationsService>,
-    /// PMS-1564: when `Some`, `create_ticket` and `update_ticket` call
+    /// when `Some`, `create_ticket` and `update_ticket` call
     /// `SlaService::evaluate_for_ticket` after their write transaction
     /// commits, so due dates follow the policy's business hours and
     /// pause rules instead of the simple wall-clock math this service
@@ -51,7 +51,7 @@ pub struct TicketService {
 }
 
 impl TicketService {
-    /// PMS-1087: the SLA state of one ticket. `company_scope` is the
+    /// the SLA state of one ticket. `company_scope` is the
     /// contact plane's Company, folded into the WHERE clause so a
     /// ticket of another Company is a 404 exactly as an unknown id is;
     /// staff pass `None`. The state is `compute_sla_status` over the
@@ -81,7 +81,7 @@ impl TicketService {
         .fetch_optional(&mut *tx)
         .await?;
         let row = row.ok_or_else(|| AppError::NotFound("Ticket".to_string()))?;
-        // SPEC-7.16: SLA status is computed by the single shared compute_sla_status helper everywhere a ticket's SLA state is rendered, so the agent view, portal view, and sweep worker cannot disagree (PMS-893).
+        // SPEC-7.16: SLA status is computed by the single shared compute_sla_status helper everywhere a ticket's SLA state is rendered, so the agent view, portal view, and sweep worker cannot disagree.
         let status = mokosh_types::tickets::compute_sla_status(&mokosh_types::tickets::SlaClock {
             created_at: row.created_at,
             sla_due_date: row.sla_due_date,
@@ -144,7 +144,7 @@ impl TicketService {
         }
     }
 
-    /// Wire the SLA evaluator (PMS-1564). The server calls this from
+    /// Wire the SLA evaluator. The server calls this from
     /// `create_api_router` right after building `sla_service`, so
     /// `create_ticket` / `update_ticket` recompute due dates through
     /// `SlaService::evaluate_for_ticket` rather than leaving them on
@@ -210,12 +210,12 @@ impl TicketService {
 
     /// Validate every named foreign id in ONE query inside ONE transaction,
     /// rather than [`Self::validate_fk_opt`]'s one transaction per id
-    /// (PMS-1246). `checks` pairs each table with the id a request named for
+    ///. `checks` pairs each table with the id a request named for
     /// it; a `None` id is skipped, matching `validate_fk_opt`. Reports the
     /// same `"Referenced {table} not found in this tenant"` error the
     /// per-key checks did, for the first table (in `checks` order) whose id
     /// was not found.
-    /// PMS-737: the parent a child may name: this tenant's, the same
+    /// the parent a child may name: this tenant's, the same
     /// company's, and not itself a child.
     // SPEC-7.4: a parent_ticket_id that already has a non-null parent is rejected; nesting is one level only.
     async fn assert_parent_ticket(
@@ -369,7 +369,7 @@ impl TicketService {
         // this tenant before it is linked, so a request cannot point a
         // ticket at another tenant's company/contact/site/etc.
         //
-        // PMS-1667: priority_id, queue_id and the two kb_article fields were
+        // priority_id, queue_id and the two kb_article fields were
         // left out of this list and the FK defeated RLS, so a request could
         // point a ticket at another tenant's row. A missing request-supplied
         // id now surfaces as a named 400 instead of a database FK 500.
@@ -393,7 +393,7 @@ impl TicketService {
             ],
         )
         .await?;
-        // PMS-737: a child names its parent. Checked rather than left to the
+        // a child names its parent. Checked rather than left to the
         // FK, which bypasses RLS, and held to ONE level: a tree of tickets is
         // not what a multi-person request is, and every reader of
         // `parent_ticket_id` would otherwise have to learn to walk one.
@@ -406,7 +406,7 @@ impl TicketService {
         // SPEC-7.59: every ticket mutation opens its transaction with Database::begin_with_tenant(tenant_id), setting the RLS GUC app.current_tenant for its duration.
         // Insert + audit row in one transaction: capture the new row
         // with Postgres to_jsonb and write the audit entry on the same
-        // tx so a rollback drops both. PMS-117.
+        // tx so a rollback drops both. An earlier change.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         sqlx::query(
             r#"
@@ -478,7 +478,7 @@ impl TicketService {
             after,
         )
         .await?;
-        // PMS-448: run operator-defined `ticket.created` workflow
+        // run operator-defined `ticket.created` workflow
         // rules inside the same transaction so an action that
         // reassigns the ticket commits atomically with the ticket
         // row. The executor swallows per-rule failures (they land
@@ -500,11 +500,11 @@ impl TicketService {
         tx.commit().await?;
 
         // SPEC-7.6: SLA evaluation runs after commit, outside any open transaction, falling back to the tenant's default due business days when no policy matches.
-        // PMS-1564: evaluate the ticket's SLA through the business-hours-
+        // evaluate the ticket's SLA through the business-hours-
         // aware evaluator (no-op when no `SlaService` is wired).
         self.evaluate_sla(tenant_id, ticket_id).await;
 
-        // PMS-345: tickets that match no SLA get no resolution due date.
+        // tickets that match no SLA get no resolution due date.
         // Fall back to the tenant-wide standard due date (today + N business
         // days; N = 0 disables it). Only fills when evaluate_sla left
         // sla_due_date NULL, so SLA-derived dates always win.
@@ -605,7 +605,7 @@ impl TicketService {
 
         // Shared filter builder so the data/count placeholder numbering
         // cannot diverge between this and `list_ticket_responses`
-        // (PMS-197). `list_tickets` has no `ticket_statuses` JOIN, so its
+        //. `list_tickets` has no `ticket_statuses` JOIN, so its
         // `is_open` test is a correlated `NOT EXISTS`.
         let TicketFilterSql {
             data_where,
@@ -615,7 +615,7 @@ impl TicketService {
             filter,
             // No authenticated caller is threaded into this lower-level
             // lister; the `my_teams` scope is applied via
-            // `list_ticket_responses` instead (PMS-406).
+            // `list_ticket_responses` instead.
             None,
             "NOT EXISTS (SELECT 1 FROM ticket_statuses s \
              WHERE s.id = t.status_id AND s.is_closed = TRUE)",
@@ -685,7 +685,7 @@ impl TicketService {
         ctx: &AuditCtx,
     ) -> AppResult<Ticket> {
         let ticket = self.get_ticket(tenant_id, ticket_id).await?;
-        // Captured for the PMS-448 phase 2 transition triggers. The
+        // Captured for the transition triggers. The
         // executor runs at the bottom of the tx (before commit) so
         // that any logged rule firing commits atomically with the
         // status/priority change.
@@ -695,11 +695,11 @@ impl TicketService {
         // PSA audit: validate any foreign id being set so an update cannot
         // re-link this ticket to another tenant's rows. Option fields are
         // only checked when present.
-        // PMS-344 follow-up: asset_id is now PATCH-nullable
+        // asset_id is now PATCH-nullable
         // (Option<Option<Uuid>>); only the inner Some(uuid) needs an FK
         // validation. Some(None) means "clear to NULL", which is always
         // safe; None means "leave unchanged".
-        // PMS-1667: status_id was left out of the validate_fks list, and the
+        // status_id was left out of the validate_fks list, and the
         // `is_closed` lookup below (and the UPDATE after it) read from
         // `ticket_statuses` by id alone; a foreign-tenant status id surfaced
         // as a 404 "Record" from fetch_one rather than a named 400.
@@ -725,7 +725,7 @@ impl TicketService {
         // Mutation + audit row in one transaction: snapshot the row
         // before and after (Postgres to_jsonb captures exact stored
         // state) and write the audit entry on the same tx so a rollback
-        // drops both. PMS-117.
+        // drops both. An earlier change.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let before: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM tickets t WHERE tenant_id = $1 AND id = $2",
@@ -736,7 +736,7 @@ impl TicketService {
         .await?;
 
         // SPEC-7.7: only fields actually present in the request get an UPDATE; an omitted field is never overwritten (PATCH semantics).
-        // PMS-1682: one dynamic UPDATE via QueryBuilder instead of up to 22
+        // one dynamic UPDATE via QueryBuilder instead of up to 22
         // sequential single-field statements. Each present field appends
         // `col = $N`; the unconditional last_updated_by_id/updated_at pair
         // and the WHERE clause are appended once at the end, so a K-field
@@ -799,7 +799,7 @@ impl TicketService {
             qb.push_bind(queue_id);
         }
 
-        // PMS-344 follow-up: PATCH-style nullable update for asset_id.
+        // PATCH-style nullable update for asset_id.
         // Some(Some(uuid)) sets the association, Some(None) clears it to
         // NULL (powers the inline-editor "Unassign" button), and None
         // leaves the column untouched. The previous code validated the
@@ -810,7 +810,7 @@ impl TicketService {
             qb.push_bind(asset_id_opt);
         }
 
-        // PMS-1565: the remaining `UpdateTicketRequest` fields, previously
+        // the remaining `UpdateTicketRequest` fields, previously
         // accepted (and FK-validated, for the nullable FKs) but never
         // written. Each nullable FK/date/number column follows the
         // `asset_id` PATCH convention just above: `Some(None)` clears the
@@ -904,7 +904,7 @@ impl TicketService {
         .await?;
 
         // SPEC-7.9: a checkbox-only change is skipped from the audit log, since it carries no customer-visible content change.
-        // PMS-349: a description edit that only flips task-list checkboxes is a
+        // a description edit that only flips task-list checkboxes is a
         // checklist toggle, not a content change, so skip the audit entry to
         // keep the change history free of checkbox noise.
         if !crate::modules::audit::is_task_marker_only_change(&before, &after) {
@@ -922,7 +922,7 @@ impl TicketService {
         }
 
         // SPEC-7.10: run_ticket_status_changed/run_ticket_priority_changed fire inside the same transaction as the field UPDATE, only when the value actually changes.
-        // PMS-448 phase 2: fire transition triggers. Each runs in
+        // fire transition triggers. Each runs in
         // this same transaction so a logged rule firing commits
         // atomically with the underlying transition. The executors
         // record the matching rules to `workflow_rule_runs` AND
@@ -969,7 +969,7 @@ impl TicketService {
         tx.commit().await?;
 
         // SPEC-7.11: SLA re-evaluation runs after commit, outside any open transaction.
-        // PMS-1564: re-evaluate SLA unconditionally. This request may
+        // re-evaluate SLA unconditionally. This request may
         // have changed status or priority itself, so evaluation cannot
         // key off `request` alone.
         // `evaluate_for_ticket` is a cheap no-op when neither changed
@@ -994,7 +994,7 @@ impl TicketService {
     ///
     /// Like `contacts::ContactService::delete_company`: 404 when the ticket is
     /// absent in the tenant, then mutation + audit row in one transaction so a
-    /// rollback drops both. PMS-149 added this so the E2E teardown can remove
+    /// rollback drops both. An earlier change added this so the E2E teardown can remove
     /// test-created tickets and, in turn, their parent company (which
     /// `delete_company` refuses to drop while any ticket references it).
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -1008,7 +1008,7 @@ impl TicketService {
         self.get_ticket(tenant_id, ticket_id).await?;
 
         // Mutation + audit row in one transaction. DELETE: snapshot before,
-        // old = before, after = None. PMS-117 audit convention.
+        // old = before, after = None. An earlier change audit convention.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let before: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM tickets t WHERE tenant_id = $1 AND id = $2",
@@ -1018,7 +1018,7 @@ impl TicketService {
         .fetch_optional(&mut *tx)
         .await?;
 
-        // PMS-1238: the attachment rows cascade away with the ticket, so note
+        // the attachment rows cascade away with the ticket, so note
         // their ids now and remove the blobs once the delete commits.
         let attachment_ids: Vec<Uuid> = sqlx::query_scalar(
             "SELECT id FROM ticket_attachments WHERE tenant_id = $1 AND ticket_id = $2",
@@ -1178,9 +1178,9 @@ impl TicketService {
         .await?;
         tx.commit().await?;
 
-        // PMS-15: customer notification on public notes. Internal notes
+        // customer notification on public notes. Internal notes
         // never leave the building no matter what `send_email` says.
-        // The notifications module (PMS-85 story) will own templating
+        // The notifications module (an earlier change story) will own templating
         // and watcher fan-out; until then we send a single plain-text
         // message to the ticket's contact and record success on the
         // note row so the UI can show a "delivered" indicator.
@@ -1192,14 +1192,14 @@ impl TicketService {
         self.get_note(tenant_id, note_id).await
     }
 
-    /// Why a note cannot be edited, or `None` when it can (PMS-931).
+    /// Why a note cannot be edited, or `None` when it can.
     ///
     /// An edit rewrites the record of what was said, and for some of these rows
     /// the record is the point. Returned as a sentence because the caller turns
     /// it into a 409 and the agent has to be able to act on it.
     fn note_edit_block(note: &TicketNote) -> Option<String> {
         // SPEC-7.34: a note with created_by_contact_id set is refused for edit regardless of note_type, because it is the customer's own words.
-        // The customer's own words, posted through the portal (PMS-449). An
+        // The customer's own words, posted through the portal. An
         // agent editing them is putting words in the customer's mouth.
         if note.created_by_contact_id.is_some() {
             return Some(
@@ -1235,7 +1235,7 @@ impl TicketService {
         }
     }
 
-    /// The tenant's `tickets/note_editing` policy (PMS-974). A stored value
+    /// The tenant's `tickets/note_editing` policy. A stored value
     /// the parser refuses reads as the default rather than as "off", because
     /// the write path validates it and a hand-edited row should not lock every
     /// note in the tenant silently.
@@ -1247,7 +1247,7 @@ impl TicketService {
             .unwrap_or_default())
     }
 
-    /// May `user` edit this note, all gates considered (PMS-974)? The role
+    /// May `user` edit this note, all gates considered? The role
     /// gate is the tenant's policy against the note's author; the row-state
     /// gates (customer author, sent-to-customer, time-entry-note) live in
     /// `mokosh_types::tickets::note_is_editable` alongside the SPA's copy of
@@ -1262,11 +1262,11 @@ impl TicketService {
         )
     }
 
-    /// Edit a note's text (PMS-931).
+    /// Edit a note's text.
     ///
     /// `/tickets/{id}/notes` served GET and POST and nothing else, so a note was
     /// append-only for everyone at every role, its author included. That is the
-    /// correction MAPPS-593 needed: there was no update path being denied to
+    /// correction an earlier change needed: there was no update path being denied to
     /// admins, there was no update path.
     ///
     /// Two gates, and they answer differently on purpose. WHO may edit is a
@@ -1276,7 +1276,7 @@ impl TicketService {
     /// [`Self::note_edit_block`].
     ///
     /// The WHO gate is the tenant's `tickets/note_editing` policy since
-    /// PMS-974 (`NoteEditPolicy`); the default reproduces the PMS-931 rule.
+    /// (`NoteEditPolicy`); the default reproduces the rule.
     ///
     /// The audit row carries the old content as well as the new one, which is
     /// what makes editing acceptable at all: the original survives the edit and
@@ -1433,7 +1433,7 @@ impl TicketService {
             return;
         };
 
-        // PMS-761: the recipient is a client contact, so the message says who
+        // the recipient is a client contact, so the message says who
         // is writing to them and how to ask about it. The subject is left
         // alone: it is the thread key for a ticket the client already
         // associates with this MSP, unlike a quote or an invoice, which arrive
@@ -1464,7 +1464,7 @@ impl TicketService {
                     "ticket_number": ticket_number,
                     "ticket_title": title,
                     "content": content,
-                    // PMS-761 / migration 104. Supplied unconditionally:
+                    // migration 104. Supplied unconditionally:
                     // `render_template` leaves an unresolved key as literal
                     // braces in the delivered message, so a key that a
                     // template might reference has to always have a value.
@@ -1726,7 +1726,7 @@ impl TicketService {
     }
 
     // ========================================================================
-    // LOOKUP MANAGEMENT (PMS-321)
+    // LOOKUP MANAGEMENT
     // SPEC-7.1104: create_* writes an audit row; update_* and delete_* write none.
     //
     // Create/update/delete for the ticket lookup tables, mirroring the
@@ -2523,7 +2523,7 @@ impl TicketService {
             ..Default::default()
         };
         // Portal path has no `users` caller (identity is a `contacts`
-        // row) and never sets `my_teams`, so pass `None` (PMS-406).
+        // row) and never sets `my_teams`, so pass `None`.
         self.list_ticket_responses(tenant_id, None, &filter, pagination)
             .await
     }
@@ -2545,7 +2545,7 @@ impl TicketService {
         Ok(resp)
     }
 
-    /// PMS-449: list `public` notes on a ticket the portal contact's
+    /// list `public` notes on a ticket the portal contact's
     /// company owns. `internal` / `resolution` / `time_entry` notes
     /// are filtered server-side so the customer never sees agent
     /// back-channel discussion. Cross-company access surfaces as 404
@@ -2611,7 +2611,7 @@ impl TicketService {
         ))
     }
 
-    /// PMS-468 / PMS-449 phase 2: list every `note_type='public'`
+    /// list every `note_type='public'`
     /// row authored by a specific contact across all of that
     /// tenant's tickets. Powers the agent UI "show me all comments
     /// from this customer" feed. The partial index on
@@ -2669,7 +2669,7 @@ impl TicketService {
         ))
     }
 
-    /// PMS-449: portal contact posts a new comment onto their own
+    /// portal contact posts a new comment onto their own
     /// company's ticket. Mirrors `create_portal_ticket`'s
     /// attribution pattern - `created_by_id` falls back to the first
     /// admin/manager in the tenant (the FK is still NOT NULL), and
@@ -2783,7 +2783,7 @@ impl TicketService {
     /// ticket came back. A ticket already in an open status stays
     /// unchanged (idempotent) so a double-click does not thrash.
     ///
-    /// PMS-936: `contact_id` is now `Option<Uuid>` so the same reopen
+    /// `contact_id` is now `Option<Uuid>` so the same reopen
     /// implementation covers both the portal contact plane and the
     /// staff plane. `Some(id)` stamps the audit note's
     /// `created_by_contact_id` (portal); `None` leaves it NULL and the
@@ -2858,7 +2858,7 @@ impl TicketService {
 
         // Append a public audit-trail note so the agent side sees the
         // reopen (and any reason) in the same thread the SPA renders.
-        // PMS-1667: `.unwrap_or_else(Uuid::nil)` used to substitute the nil
+        // `.unwrap_or_else(Uuid::nil)` used to substitute the nil
         // UUID when the tenant had no admin/manager user to attribute the
         // note to, so the INSERT below would then raise 23503 on the
         // created_by_id FK after the status flip had already written into
@@ -2877,7 +2877,7 @@ impl TicketService {
             "Cannot reopen ticket: tenant has no admin/manager user to attribute the audit note to"
                 .into(),
         ))?;
-        // PMS-1667: the appended note always said "reopened by customer"
+        // the appended note always said "reopened by customer"
         // even when a staff caller drove the reopen (contact_id None). Pick
         // the actor from whose seat the call came so the thread reads
         // truthfully for a reader.
@@ -2908,7 +2908,7 @@ impl TicketService {
 
         tx.commit().await?;
 
-        // PMS-1564: reopening flips status_id back to open, which is
+        // reopening flips status_id back to open, which is
         // exactly the kind of status change the manual evaluate route
         // exists to redo; the ticket otherwise keeps the due dates it
         // had when it was closed.
@@ -2917,7 +2917,7 @@ impl TicketService {
         self.get_ticket_response(tenant_id, ticket_id).await
     }
 
-    /// PMS-937: contact-owned ticket edit. The route layer has
+    /// contact-owned ticket edit. The route layer has
     /// already gated on `tickets:edit_own`, verified the ticket's
     /// Company scope + reporter contact id, and stripped every field
     /// but title / description from the request body. This method
@@ -2965,7 +2965,7 @@ impl TicketService {
         .await
     }
 
-    /// PMS-937: public wrapper around
+    /// public wrapper around
     /// [`Self::assert_portal_ticket_visible`] so route handlers in
     /// other modules (e.g. the ticket approvals-request surface) can
     /// enforce Company-scope + 404-leak-free existence without
@@ -3044,7 +3044,7 @@ impl TicketService {
         pagination: &PaginationParams,
     ) -> AppResult<(Vec<TicketResponse>, u64)> {
         // SPEC-7.1105: team_id checked against the tenant (400); q matches title, number, company, assignee.
-        // PMS-406: reject a `team_id` that does not belong to this tenant
+        // reject a `team_id` that does not belong to this tenant
         // before binding it, so a caller cannot probe another tenant's
         // team ids; cross-tenant ids 4xx rather than silently returning an
         // empty (tenant-only) list. Mirrors the `validate_fk` guard used
@@ -3056,7 +3056,7 @@ impl TicketService {
         let limit = pagination.limit() as i32;
 
         // Shared filter builder so the data/count placeholder numbering
-        // cannot diverge between this and `list_tickets` (PMS-197). This
+        // cannot diverge between this and `list_tickets`. This
         // method already INNER JOINs `ticket_statuses ts`, so its
         // `is_open` test reads `ts.is_closed` directly.
         let TicketFilterSql {
@@ -3064,7 +3064,7 @@ impl TicketService {
             count_where,
             binds,
         } = build_ticket_filter_sql(filter, caller_id, "ts.is_closed = FALSE");
-        // PMS-894: the SPA's ticket list sorts on ticket number, company,
+        // the SPA's ticket list sorts on ticket number, company,
         // status, priority and assignee, and none of them were sortable here -
         // `order_by` drops an unknown field and sorts by the default, so a
         // client that started sending them would have got `created_at DESC`
@@ -3118,7 +3118,7 @@ impl TicketService {
     }
 
     // ========================================================================
-    // MAPPS-998: per-user saved views for the Tickets list.
+    // per-user saved views for the Tickets list.
     // SPEC-7.1108: names are trimmed and unique per user (409); update is partial; list is name ASC.
     //
     // Every method scopes on `(tenant_id, user_id)`: the UNIQUE on
@@ -3307,7 +3307,7 @@ struct TicketFilterSql {
 }
 
 /// Build the shared ticket filter clauses for `list_tickets` and
-/// `list_ticket_responses` (PMS-197). Both methods share this exact
+/// `list_ticket_responses`. Both methods share this exact
 /// filter taxonomy; constructing the WHERE strings and the ordered bind
 /// list in one place is what keeps the data/count placeholder numbering
 /// from drifting apart between the two callers.
@@ -3323,10 +3323,10 @@ struct TicketFilterSql {
 /// increment after the last placeholder filter (`assigned_to_id`) is not
 /// read today; it is kept so a future placeholder filter added below
 /// stays correctly numbered (the previously-missing increment was the
-/// latent bug PMS-197 called out).
+/// latent bug an earlier change called out).
 ///
 /// `caller_id` is the authenticated user behind the request, used only by
-/// the PMS-406 `my_teams` scope to resolve the caller's team membership;
+/// the `my_teams` scope to resolve the caller's team membership;
 /// `None` on paths with no user (e.g. portal), where `my_teams` is never
 /// set anyway.
 // SPEC-7.22: list_tickets builds its WHERE clause exclusively through this enumeration of every supported filter field; a field not named here is rejected, never silently ignored.
@@ -3343,15 +3343,15 @@ fn build_ticket_filter_sql(
     let mut binds = Vec::new();
 
     if let Some(q) = &filter.q {
-        // PMS-894: the SPA searches company and assignee as well as title and
+        // the SPA searches company and assignee as well as title and
         // number, so a search moved server-side without these silently finds
         // less than the same box did in the browser.
         //
-        // PMS-1249: the predicate is a `t.id IN (<union of pre-filtered id
+        // the predicate is a `t.id IN (<union of pre-filtered id
         // sets>)` rather than the four-branch inline OR / EXISTS the SPA
         // started with. The inline shape made the planner evaluate the whole
         // OR as a row-by-row `Filter` over every row the tenant bitmap
-        // returned (PMS-1248's EXPLAIN recorded 95k rows filtered on a
+        // returned (an earlier change's EXPLAIN recorded 95k rows filtered on a
         // 100k-ticket tenant), because a correlated hashed SubPlan cannot
         // participate in a `BitmapOr` alongside `tickets`' own indexes. The
         // UNION ALL below lets each branch read its own trigram index
@@ -3414,7 +3414,7 @@ fn build_ticket_filter_sql(
         count_idx += 1;
         binds.push(TicketFilterBind::Id(company_id));
     }
-    // MAPPS-311: contact-scoped ticket list. The contact-detail page
+    // contact-scoped ticket list. The contact-detail page
     // already sends `?contact_id={id}` for its "Recent Tickets" rail;
     // the SQL builder previously ignored the field, so the rail
     // rendered the whole tenant's recent tickets instead of the
@@ -3433,7 +3433,7 @@ fn build_ticket_filter_sql(
         count_idx += 1;
         binds.push(TicketFilterBind::Id(assigned_to_id));
     }
-    // PMS-344: filter tickets by their associated asset. Drives the
+    // filter tickets by their associated asset. Drives the
     // Related Tickets section the asset detail page renders.
     if let Some(asset_id) = filter.asset_id {
         data_conds.push(format!("t.asset_id = ${data_idx}"));
@@ -3442,8 +3442,8 @@ fn build_ticket_filter_sql(
         count_idx += 1;
         binds.push(TicketFilterBind::Id(asset_id));
     }
-    // PMS-1368: one parent's children, which is what a multi-person client
-    // request looks like (PMS-737). Tenant scoping is the query's own, so a
+    // one parent's children, which is what a multi-person client
+    // request looks like. Tenant scoping is the query's own, so a
     // parent id from another tenant simply matches nothing.
     if let Some(parent_ticket_id) = filter.parent_ticket_id {
         data_conds.push(format!("t.parent_ticket_id = ${data_idx}"));
@@ -3452,7 +3452,7 @@ fn build_ticket_filter_sql(
         count_idx += 1;
         binds.push(TicketFilterBind::Id(parent_ticket_id));
     }
-    // PMS-406: scope tickets to a single team. The IT / HR / service-vendor
+    // scope tickets to a single team. The IT / HR / service-vendor
     // split is modeled as distinct `teams` rows, not a hardcoded enum, so
     // this is the mechanism the TV-view dashboard uses to show only one
     // team's tickets. Cross-tenant ids are rejected by the caller's
@@ -3464,7 +3464,7 @@ fn build_ticket_filter_sql(
         count_idx += 1;
         binds.push(TicketFilterBind::Id(team_id));
     }
-    // PMS-406: "my teams" scope. Restrict to tickets whose team is one the
+    // "my teams" scope. Restrict to tickets whose team is one the
     // caller belongs to, resolved via a correlated subquery so only the
     // caller id (a single Uuid) needs binding rather than a resolved array.
     // No-op without an authenticated caller (the portal path never sets it).
@@ -3515,13 +3515,13 @@ SELECT
     t.id, t.ticket_number, t.title, t.description,
     t.source, t.company_id, t.contact_id, t.assigned_to_id,
     t.created_by_id,
-    -- MAPPS-1223: the ids behind the editable lookups, each with its name
-    -- below, so the response carries what PMS-1565 lets a client write.
+    -- the ids behind the editable lookups, each with its name
+    -- below, so the response carries what an earlier change lets a client write.
     t.type_id, t.category_id, t.site_id, t.team_id, t.contract_id, t.sla_id,
     t.asset_id, t.procedure_kb_article_id, t.parent_ticket_id,
     t.sla_due_date, t.is_billable, t.billing_status,
     t.estimated_hours, t.actual_hours, t.tags,
-    -- PMS-893: `resolved_at` stops the SLA clock, the same way the sweep
+    -- `resolved_at` stops the SLA clock, the same way the sweep
     -- worker has always treated it. Without it here the badge contradicted
     -- the alerts on every resolved-but-open ticket.
     t.resolved_at, t.closed_at, t.created_at, t.updated_at,
@@ -3543,11 +3543,11 @@ SELECT
     ctr.name AS contract_name,
     slp.name AS sla_name,
     NULLIF(TRIM(COALESCE(au.first_name, '') || ' ' || COALESCE(au.last_name, '')), '') AS assigned_to_name,
-    -- PMS-344: include the asset display name so the SPA's ticket
+    -- include the asset display name so the SPA's ticket
     -- detail can render a link directly without a second fetch. NULL
     -- when the ticket has no associated asset.
     a.name AS asset_name,
-    -- PMS-730: same trick for the procedure article, so the ticket
+    -- same trick for the procedure article, so the ticket
     -- detail can link straight to "how we perform this change".
     pka.title AS procedure_kb_article_title,
     COALESCE(TRIM(cu.first_name || ' ' || cu.last_name), '') AS created_by_name
@@ -3721,7 +3721,7 @@ struct TicketResponseRow {
     created_by_name: String,
 }
 
-/// PMS-897: the public sort key each joined column answers to.
+/// the public sort key each joined column answers to.
 ///
 /// The keys are `mokosh_types::sort::TICKETS`, asserted by a test below - this
 /// is the one allow-list the compiler cannot pair for us, because the
@@ -3729,7 +3729,7 @@ struct TicketResponseRow {
 /// can be sorted without the API ever naming it, and exporting these pairs
 /// would give that away.
 // SPEC-7.23: list_tickets sort keys accepted from the client are limited to this allow-list; a key outside it is rejected (422) rather than translated into an arbitrary SQL expression.
-// SPEC-7.25: these mapped keys must stay exactly equal, in order, to mokosh_types::sort::TICKETS, and no SQL expression may itself be an accepted wire key; enforced by the pms897_tests unit tests below, not the compiler.
+// SPEC-7.25: these mapped keys must stay exactly equal, in order, to mokosh_types::sort::TICKETS, and no SQL expression may itself be an accepted wire key; enforced by the ticket_sort_key_tests unit tests below, not the compiler.
 const TICKET_SORT_COLUMNS: &[(&str, &str)] = &[
     ("created_at", "t.created_at"),
     ("updated_at", "t.updated_at"),
@@ -3761,11 +3761,11 @@ fn unresolved_ticket_response_person_ids(rows: &[TicketResponseRow]) -> Vec<Uuid
 }
 
 impl From<TicketResponseRow> for TicketResponse {
-    // SPEC-7.16: this mapping computes SLA status through the same shared compute_sla_status helper used by the agent view, portal view, and the background SLA sweep worker, so they cannot disagree (PMS-893).
+    // SPEC-7.16: this mapping computes SLA status through the same shared compute_sla_status helper used by the agent view, portal view, and the background SLA sweep worker, so they cannot disagree.
     fn from(r: TicketResponseRow) -> Self {
         // The joined row already carries everything `compute_sla_status`
         // needs, so reuse the shared helper instead of rebuilding a full
-        // Ticket just to call its method. PMS-893: that now means all three
+        // Ticket just to call its method. that now means all three
         // conditions that stop the clock, including the two this mapping used
         // to drop on the floor while the SLA sweep worker honoured them.
         let sla_status = compute_sla_status(&SlaClock {
@@ -3849,7 +3849,7 @@ struct TicketNoteRow {
     created_at: chrono::DateTime<Utc>,
     updated_at: chrono::DateTime<Utc>,
     created_by_name: Option<String>,
-    // PMS-1359: structured fields (all optional).
+    // structured fields (all optional).
     time_minutes: Option<i32>,
     work_summary: Option<String>,
     parts_used: Option<Vec<String>>,
@@ -4021,10 +4021,10 @@ impl From<TicketCategoryRow> for TicketCategoryResponse {
 }
 
 #[cfg(test)]
-mod pms897_tests {
+mod ticket_sort_key_tests {
     use super::TICKET_SORT_COLUMNS;
 
-    /// PMS-897: the one allow-list pairing the compiler cannot check.
+    /// the one allow-list pairing the compiler cannot check.
     ///
     /// Every other `order_by` call site takes `mokosh_types::sort::*` directly,
     /// so a drift is a compile error. This site cannot: its entries pair a
@@ -4056,7 +4056,7 @@ mod pms897_tests {
 }
 
 #[cfg(test)]
-mod pms931_note_edit_tests {
+mod note_edit_tests {
     use super::*;
 
     fn note(note_type: NoteType, emailed: bool, contact: Option<Uuid>) -> TicketNote {
@@ -4116,7 +4116,7 @@ mod pms931_note_edit_tests {
         );
     }
 
-    /// The customer's own words, posted through the portal (PMS-449). An agent
+    /// The customer's own words, posted through the portal. An agent
     /// editing them is putting words in the customer's mouth, so the refusal
     /// holds whatever the note type says.
     #[test]
@@ -4156,7 +4156,7 @@ mod pms931_note_edit_tests {
     }
 }
 
-/// PMS-1087: the columns `get_ticket_sla` reads.
+/// the columns `get_ticket_sla` reads.
 #[derive(sqlx::FromRow)]
 struct TicketSlaRow {
     created_at: chrono::DateTime<chrono::Utc>,

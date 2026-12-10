@@ -200,11 +200,7 @@ pub enum ProviderBuild {
     /// A client exists and something acts on the capabilities.
     Built,
     /// Declared so the capability model can name it; nothing behind it yet.
-    ///
-    /// `tracked_by` is the issue that builds it, kept here rather than in the
-    /// client so the two cannot disagree, and NOT rendered to a tenant: an MSP
-    /// reading their own settings has no use for our issue keys.
-    Planned { tracked_by: &'static str },
+    Planned,
 }
 
 impl ProviderBuild {
@@ -742,26 +738,8 @@ mod tests {
 }
 
 #[cfg(test)]
-mod mapps1121_build_state_tests {
+mod build_state_tests {
     use super::*;
-
-    /// A `Planned` entry names the issue that builds it.
-    ///
-    /// The field is the only thing tying a listed-but-absent provider to the
-    /// work that makes it real; an empty one leaves the next reader grepping
-    /// for whether anyone intends to build it.
-    #[test]
-    fn every_planned_provider_names_its_tracking_issue() {
-        for entry in REGISTRY {
-            if let ProviderBuild::Planned { tracked_by } = entry.build {
-                assert!(
-                    tracked_by.starts_with("MAPPS-") || tracked_by.starts_with("PMS-"),
-                    "{} is planned but `tracked_by` is {tracked_by:?}",
-                    entry.display_name
-                );
-            }
-        }
-    }
 
     /// Built means a client exists, and this is what stops the flag drifting
     /// from the tree.
@@ -844,7 +822,7 @@ mod mapps1121_build_state_tests {
 }
 
 #[cfg(test)]
-mod mapps1122_panel_tests {
+mod panel_tests {
     use super::*;
 
     /// Every provider with a setup surface points at its OWN page.

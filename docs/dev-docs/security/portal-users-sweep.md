@@ -1,6 +1,6 @@
-# Where a portal request path touches `users` (PMS-820)
+# Where a portal request path touches `users`
 
-PMS-820 fixed one crossing: a customer resetting their portal password reached
+An earlier change fixed one crossing: a customer resetting their portal password reached
 the platform reset endpoint, which resolves the account by email against
 `users`, and reset a staff login instead. Fixing only the two endpoints named
 in the issue would leave the question "where else does a portal request reach
@@ -17,12 +17,12 @@ requires, never as the acting identity and never as a credential.
 (`src/modules/tickets/attachments.rs:482`), followed into every service method
 they call, grepped for `FROM users` / `JOIN users` / `INTO users` /
 `UPDATE users` and for any lookup keyed on an email address. Line numbers are
-as of the PMS-820 branch (`main` at `f12e8cc` plus this change).
+as of the branch (`main` at `f12e8cc` plus this change).
 
 | Site | What it does with `users` | Classification |
 | --- | --- | --- |
-| `portal/routes.rs:203` `forgot_password` -> `portal/service.rs:305` `request_password_reset` | nothing: resolves a `contacts` row by `(tenant_slug, email, is_portal_user)` and writes `portal_setup_tokens` | **changed** - this is the fix; before PMS-820 the only reset in the product resolved `users` by email |
-| `portal/routes.rs:234` `reset_password` -> `portal/service.rs:437` | nothing: redeems the contact-bound token, writes `contacts.portal_password_hash` | **changed** - new in PMS-820 |
+| `portal/routes.rs:203` `forgot_password` -> `portal/service.rs:305` `request_password_reset` | nothing: resolves a `contacts` row by `(tenant_slug, email, is_portal_user)` and writes `portal_setup_tokens` | **changed** - this is the fix; before an earlier change the only reset in the product resolved `users` by email |
+| `portal/routes.rs:234` `reset_password` -> `portal/service.rs:437` | nothing: redeems the contact-bound token, writes `contacts.portal_password_hash` | **changed** - new in an earlier change |
 | `auth/routes.rs` `/auth/forgot-password`, `/auth/reset-password` | resolves `users` by email within the resolved tenant | **unchanged** - it is the platform path and stays that way. It is no longer reachable *from* the portal now that the portal has its own, and a portal-only address has no `users` row to find, so it silently 200s. Pinned by `portal_and_platform_resets_never_touch_each_other` |
 | `portal/service.rs:76` `login` | none: `contacts` INNER JOIN `tenants` | not applicable |
 | `portal/service.rs:454` `setup_password`, `:542` `set_password` | none: `portal_setup_tokens` + `contacts` | not applicable |
@@ -37,7 +37,7 @@ as of the PMS-820 branch (`main` at `f12e8cc` plus this change).
 | `knowledge_base/service.rs:865` `list_portal_articles_for_company`; `billing` portal invoice list / get / pay | no `users` reference at all | not applicable |
 | `audit/service.rs` (`LEFT JOIN users`, `:107`, `:130`) | not on a portal request path: the audit list is an agent-only route | not applicable |
 
-**Result.** One crossing existed and it is the one PMS-820 removed. Every
+**Result.** One crossing existed and it is the one an earlier change removed. Every
 remaining hit is a read: three of them satisfy a NOT NULL FK that points at
 `users` because the schema has no contact-shaped alternative, the rest are
 display joins or a staff-facing notification. No portal request path writes a

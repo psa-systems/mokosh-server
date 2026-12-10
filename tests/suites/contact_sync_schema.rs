@@ -1,4 +1,4 @@
-//! PMS-1211 (PSA-70 phase 1): the contact-sync schema holds its own rules.
+//! the contact-sync schema holds its own rules.
 //!
 //! Migration 220 states four things that only a database can prove: the
 //! org-level decision is a unique index and not a convention, provenance
@@ -42,7 +42,7 @@ async fn seed_contact(pool: &PgPool, company_id: Uuid, email: &str) -> Uuid {
     id
 }
 
-/// PSA-70 (B): org-level is the schema's rule, not the service's. A tenant
+/// (B): org-level is the schema's rule, not the service's. A tenant
 /// holds one live connection per provider.
 #[mokosh_test]
 async fn a_tenant_has_one_live_connection_per_provider(pool: PgPool) {
@@ -75,7 +75,7 @@ async fn a_tenant_has_one_live_connection_per_provider(pool: PgPool) {
     assert_eq!(rows, 2, "the disconnected row is kept");
 }
 
-/// PSA-70 (J): deleting a connection must never delete the record of where a
+/// (J): deleting a connection must never delete the record of where a
 /// contact came from, nor the contact.
 #[mokosh_test]
 async fn provenance_survives_deleting_the_connection(pool: PgPool) {
@@ -120,7 +120,7 @@ async fn provenance_survives_deleting_the_connection(pool: PgPool) {
     assert_eq!(contacts, 1, "the contact itself is never deleted");
 }
 
-/// PSA-70 (D): both awkward match shapes are representable, because the queue
+/// (D): both awkward match shapes are representable, because the queue
 /// is keyed on the PAIR. One Google contact matching two Mokosh contacts, and
 /// two Google contacts matching one Mokosh contact.
 #[mokosh_test]

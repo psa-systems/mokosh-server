@@ -1,4 +1,4 @@
-//! Tenant data export (PMS-647, first slice of PMS-646).
+//! Tenant data export (first slice of an earlier change).
 //!
 //! Admin-only, UI-downloadable snapshot of a tenant's business data as one
 //! versioned JSON document. The dump is schema-driven, not per-table code: it
@@ -77,7 +77,7 @@ pub struct DataTransferState {
     pub db: Database,
     /// Shared with the first-visit seed middleware (same `Arc`), so an explicit
     /// "Load demo data" click and the auto-seed agree on the per-process
-    /// `seen` set and never double-seed a tenant (PMS-679).
+    /// `seen` set and never double-seed a tenant.
     pub seed: Arc<SeedService>,
 }
 
@@ -95,7 +95,7 @@ pub fn data_transfer_routes(db: Database, seed: Arc<SeedService>) -> Router {
 
 /// `POST /api/v1/data/seed-demo` - admin-only. Loads the built-in demo dataset
 /// into the caller's tenant, additively and only when it has no business data
-/// yet (never destructive, PMS-679). Mirrors the first-visit auto-seed on
+/// yet (never destructive). Mirrors the first-visit auto-seed on
 /// explicit request so an admin can populate a fresh/evaluation tenant from the
 /// Settings -> Data page. Always `200`: `seeded=false` is a legitimate "already
 /// has data" outcome, not an error.
@@ -108,7 +108,7 @@ async fn seed_demo_data(
     match s.seed.load_demo_data(u.tenant_id, u.id).await? {
         LoadDemoOutcome::Seeded => Ok(Json(json!({
             "seeded": true,
-            // PMS-1666 F3: the old string hardcoded "one sample
+            // the old string hardcoded "one sample
             // company, two contacts, and three tickets" while the
             // embedded bundle seeds two companies, four contacts,
             // five tickets, two projects and one SLA (see
@@ -173,7 +173,7 @@ async fn export_tenant_data(
         if EXCLUDE_TABLES.contains(&table.as_str()) {
             continue;
         }
-        // PMS-1666 F5: a tenant table whose name is not a plain lowercase
+        // a tenant table whose name is not a plain lowercase
         // identifier used to be skipped silently, and it was then absent
         // from both `included_tables` and `excluded_tables` on the
         // envelope. If one ever gets added (unlikely - the convention has
@@ -227,7 +227,7 @@ async fn export_tenant_data(
         "included_tables": included,
         "excluded_tables": EXCLUDE_TABLES,
         "redacted_column_patterns": SECRET_COLUMN_SUBSTRINGS,
-        "notes": "Attachment/file blob payloads are metadata-only; binary bytes are not included (PMS-646).",
+        "notes": "Attachment/file blob payloads are metadata-only; binary bytes are not included.",
         "entities": entities,
     });
     let body = serde_json::to_vec_pretty(&envelope)
@@ -248,7 +248,7 @@ async fn export_tenant_data(
 }
 
 /// 25 MB cap on the uploaded import envelope. Sync import for now; a larger
-/// tenant is a background-job follow-up (PMS-646). Enforced as an axum body
+/// tenant is a background-job follow-up. Enforced as an axum body
 /// limit, so an over-size upload gets a 413 before the handler runs.
 // SPEC-15.2125
 const IMPORT_MAX_BYTES: usize = 25 * 1024 * 1024;
@@ -297,7 +297,7 @@ fn build_id_map(entities: &Map<String, Value>) -> HashMap<Uuid, Uuid> {
 /// the primary key AND any FK reference into the imported set in one pass).
 /// Values not in the map are left unchanged here; dangling-FK / user-reference
 /// resolution needs catalog metadata and is applied during the load
-/// (PMS-648 commit 2). Pure - unit-tested without a database.
+/// (an earlier change commit 2). Pure - unit-tested without a database.
 // SPEC-15.2128
 fn remap_row(mut row: Value, id_map: &HashMap<Uuid, Uuid>, target_tenant: Uuid) -> Value {
     if let Value::Object(obj) = &mut row {
@@ -479,7 +479,7 @@ async fn import_tenant_data(
     )
     .await?;
     tx.commit().await?;
-    // PMS-1238: the wipe emptied the lookup tables the memo vouches for.
+    // the wipe emptied the lookup tables the memo vouches for.
     crate::modules::tenants::forget_seeded_tenant(tenant.get()).await;
 
     Ok(Json(json!({

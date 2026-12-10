@@ -1,9 +1,9 @@
--- PMS-1415: give the portal-grant mail the greeting its two siblings
+-- give the portal-grant mail the greeting its two siblings
 -- already have.
 --
 -- The composer for this template (`src/modules/contacts/service.rs:2501-2508`)
 -- already builds a `salutation` value into the render context for exactly
--- the same reason PMS-774 introduced the placeholder everywhere else:
+-- the same reason an earlier change introduced the placeholder everywhere else:
 -- `contacts.first_name` is NOT NULL but may hold an empty string, so the
 -- greeting word has to come from `salutation` rather than from the bare
 -- name. Migration 184 (itself re-issuing migration 146's body after a
@@ -51,13 +51,13 @@ BEGIN
 
     GET DIAGNOSTICS matched = ROW_COUNT;
     PERFORM mokosh_assert_content_rows_matched(
-        matched, expected, 'auth.portal_grant greeting (PMS-1415)');
+        matched, expected, 'auth.portal_grant greeting');
 
     IF expected = 0 THEN
         RAISE EXCEPTION
             'no notification_templates row carries the auth.portal_grant '
             'Hello {{display_name}}, opening, so this migration would be a '
-            'silent no-op: the seeded text this guards on has moved (PMS-1415/PMS-1117)'
+            'silent no-op: the seeded text this guards on has moved'
             USING ERRCODE = 'check_violation';
     END IF;
 END $$;

@@ -1,6 +1,6 @@
--- PMS-1430: the Google OAuth client is the host's, so no tenant stores one.
+-- the Google OAuth client is the host's, so no tenant stores one.
 --
--- PMS-1264 stored one client id on the SYSTEM tenant and PMS-1340 let every
+-- An earlier change stored one client id on the SYSTEM tenant and an earlier change let every
 -- tenant store its own, both in `tenant_settings` under
 -- (`integrations`, `google_contacts_client_id`), with the matching secret in the
 -- tenant secret provider under `SecretKind::OauthClient`. That put a Google
@@ -14,7 +14,7 @@
 -- This deletes the id rows. The SECRETS beside them cannot be deleted from SQL:
 -- they live in whichever `SecretProvider` the deployment declared, which may be
 -- Infisical over the network, so a one-shot pass
--- (`contact_sync::client_cleanup`, PMS-1320) removes them at the next boot. The
+-- (`contact_sync::client_cleanup`) removes them at the next boot. The
 -- two halves are deliberately separated rather than one being skipped: an id row
 -- left behind would be read by nothing, but a secret left behind is a live
 -- credential nobody can see in the product any more.

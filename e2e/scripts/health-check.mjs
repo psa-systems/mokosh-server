@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PR-mode reachability check (PMS-141): a PR's SHA never deploys to staging,
+// PR-mode reachability check: a PR's SHA never deploys to staging,
 // so the wait-for-deploy.mjs `/version` SHA gate would always time out for
 // PRs. Replace it with a one-shot `GET /api/v1/health` that just confirms
 // staging is up and the suite has something to talk to. The actual coverage
@@ -23,7 +23,7 @@ function deriveApiBase(spaUrl) {
 }
 
 // Required: no domain is hardcoded as a fallback. Inject the per-environment
-// SPA host (staging `https://msp.a8n.systems`, prod `https://msp.psa.systems`).
+// SPA host (staging `https://app.example.com`, prod `https://app.example.net`).
 const spaBaseURL = pick(process.env.E2E_BASE_URL);
 if (!spaBaseURL) {
   console.error('E2E_BASE_URL is unset; set it to the SPA host (see e2e/README.md). Aborting.');

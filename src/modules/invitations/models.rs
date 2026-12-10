@@ -1,4 +1,4 @@
-//! Invitation DTOs (PMS-244).
+//! Invitation DTOs.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -26,12 +26,12 @@ pub struct InvitationResponse {
     pub invited_by: Option<Uuid>,
     pub expires_at: DateTime<Utc>,
     pub created_at: DateTime<Utc>,
-    /// PMS-1161: optional team the invitee joins on accept. `None` means a
-    /// tenant-wide role invite with no team assignment (the shape PMS-244
+    /// optional team the invitee joins on accept. `None` means a
+    /// tenant-wide role invite with no team assignment (the shape an earlier change
     /// originally shipped).
     #[serde(default)]
     pub team_id: Option<Uuid>,
-    /// PMS-1659: whether the invite email dispatch succeeded on the one
+    /// whether the invite email dispatch succeeded on the one
     /// interaction that tried to send it (i.e. the create response). The
     /// invite row is committed either way, but an admin whose SMTP relay
     /// is broken needs to see that the email did not go out without
@@ -42,13 +42,13 @@ pub struct InvitationResponse {
     pub mail_sent: Option<bool>,
 }
 
-/// Slim projection the login path consumes to place an invited user (PMS-244).
+/// Slim projection the login path consumes to place an invited user.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct PendingInvite {
     pub id: Uuid,
     pub tenant_id: Uuid,
     pub role: String,
-    /// PMS-1161: the team the invitee joins on accept. `None` for a
+    /// the team the invitee joins on accept. `None` for a
     /// tenant-wide role invite. `Some` for an invite that additionally
     /// enrols them in a team. Read by
     /// [`InvitationsService::accept`](super::service::InvitationsService::accept)
@@ -61,12 +61,12 @@ pub struct PendingInvite {
 pub struct CreateInvitationRequest {
     #[validate(email)]
     pub email: String,
-    /// One of [`INVITABLE_ROLES`]; defaults to `admin` (MAPPS-330: every Mokosh
+    /// One of [`INVITABLE_ROLES`]; defaults to `admin` (every Mokosh
     /// user is the admin of their own world). Validated in the service (a custom
     /// set check rather than a derive).
     #[serde(default = "default_role")]
     pub role: String,
-    /// PMS-1161: optional team the invitee joins on accept. Verified against
+    /// optional team the invitee joins on accept. Verified against
     /// the invite's own tenant in
     /// [`InvitationsService::create`](super::service::InvitationsService::create);
     /// a foreign-tenant team is a 422 so the invite cannot silently drop

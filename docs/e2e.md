@@ -65,9 +65,9 @@ Set via `e2e/.env` locally (copy from `e2e/.env.example`) or Forgejo Actions sec
 
 | Var | Required | Purpose |
 | --- | --- | --- |
-| `E2E_BASE_URL` | yes | SPA host the browser navigates to. No default. Staging `https://msp.a8n.systems`, prod `https://msp.psa.systems`. |
-| `E2E_API_BASE_URL` | no | `/api/v1` host. Defaults to prepending `api.` to `E2E_BASE_URL` (`msp.a8n.systems` -> `api.msp.a8n.systems`). |
-| `E2E_OP_BASE_URL` | recommended | OIDC OP host (`/oauth2/*`, `/.well-known/*`). On bunyip-as-OP deploys the OP runs on the apex `api.<tld>`, NOT the mokosh API host, so set it explicitly (e.g. `https://api.a8n.systems`). Defaults to `E2E_API_BASE_URL`. |
+| `E2E_BASE_URL` | yes | SPA host the browser navigates to. No default. Staging `https://app.example.com`, prod `https://app.example.net`. |
+| `E2E_API_BASE_URL` | no | `/api/v1` host. Defaults to prepending `api.` to `E2E_BASE_URL` (`app.example.com` -> `api.app.example.com`). |
+| `E2E_OP_BASE_URL` | recommended | OIDC OP host (`/oauth2/*`, `/.well-known/*`). On bunyip-as-OP deploys the OP runs on the apex `api.<tld>`, NOT the mokosh API host, so set it explicitly (e.g. `https://api.example.com`). Defaults to `E2E_API_BASE_URL`. |
 | `E2E_EMAIL` / `E2E_PASSWORD` | yes | The dedicated E2E account (2FA enabled, admin role). |
 | `E2E_TENANT_ID` | yes | UUID of the dedicated E2E tenant. |
 | `E2E_OIDC_CLIENT_ID` | yes | Public PKCE client id for the OP token-flow spec. |

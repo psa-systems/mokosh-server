@@ -1,4 +1,4 @@
--- PMS-1182: every inbound payment webhook leaves a row, verified or refused.
+-- every inbound payment webhook leaves a row, verified or refused.
 --
 -- Before this, a delivery left no trace here at all. `provider_webhook_handler`
 -- resolved the tenant's provider, verified the body, dispatched and answered;
@@ -6,7 +6,7 @@
 -- provider never called us", "we refused it" and "we accepted it and it
 -- matched no invoice" were indistinguishable from inside the application, and
 -- all three present to the MSP as the same thing: the customer paid and the
--- invoice is still outstanding. That cost six real payments under PMS-1184,
+-- invoice is still outstanding. That cost six real payments under an earlier change,
 -- where the only evidence anywhere was a row in PayPal's own dashboard saying
 -- 401.
 --

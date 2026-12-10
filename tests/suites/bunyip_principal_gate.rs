@@ -1,7 +1,7 @@
-//! PMS-698: the user-status / tenant-active gate must fire on BOTH auth paths.
+//! the user-status / tenant-active gate must fire on BOTH auth paths.
 //!
 //! `auth_middleware` runs the bunyip Resource-Server branch first and the
-//! legacy HS256 branch as a fallback. Before PMS-698 only the legacy branch
+//! legacy HS256 branch as a fallback. Before an earlier change only the legacy branch
 //! ran `ensure_user_and_tenant_active`, so deactivating a user or suspending a
 //! tenant was a no-op for the path the SPA actually uses. These tests boot the
 //! real router with the bunyip verifier mounted against a stub OP (Ed25519
@@ -131,7 +131,7 @@ async fn tickets_status(app: &common::TestApp, token: &str) -> reqwest::StatusCo
     tickets_response(app, token).await.0
 }
 
-/// PMS-1125: the status AND the body, so the two paths can be pinned to the
+/// the status AND the body, so the two paths can be pinned to the
 /// same refusal rather than merely both to "not 2xx".
 async fn tickets_response(app: &common::TestApp, token: &str) -> (reqwest::StatusCode, String) {
     let resp = app
@@ -149,7 +149,7 @@ async fn tickets_response(app: &common::TestApp, token: &str) -> (reqwest::Statu
 /// gets a non-2xx on `GET /api/v1/tickets`. The legacy bearer for the same
 /// tenant is asserted alongside it so the two paths are pinned together.
 ///
-/// MAPPS-519 note: this test used to seed its principal via
+/// note: this test used to seed its principal via
 /// `common::seed_admin`, which parks a `users.role='super_admin'` row in
 /// `DEFAULT_TENANT_ID`. Pre-519 the bunyip `admin` claim promoted to
 /// `SuperAdmin`, `is_stuck_in_default` exempted `super_admin`, and both
@@ -173,13 +173,13 @@ async fn suspended_tenant_rejects_both_auth_paths(pool: PgPool) {
     // tenant so the bunyip re-home never fires and both bearers stay
     // pinned to the same tenant across the test.
     let (tenant_id, admin_id, email, password) =
-        common::seed_tenant_with_admin(&pool, "mapps-519-suspend-probe").await;
+        common::seed_tenant_with_admin(&pool, "tests-519-suspend-probe").await;
 
     let op = StubOp::spawn(admin_id, &email).await;
     let app = common::boot_with_bunyip(pool.clone(), op.verifier()).await;
 
     let bunyip = op.mint(admin_id, "admin");
-    // MAPPS-519: the seeded tenant is not the default one, so
+    // the seeded tenant is not the default one, so
     // `common::login` (which hardcodes `tenant_slug="default"`) 401s.
     // POST `/auth/login` with the seeded slug directly.
     let legacy = {
@@ -189,7 +189,7 @@ async fn suspended_tenant_rejects_both_auth_paths(pool: PgPool) {
             .json(&serde_json::json!({
                 "email": email,
                 "password": password,
-                "tenant_slug": "mapps-519-suspend-probe",
+                "tenant_slug": "tests-519-suspend-probe",
             }))
             .send()
             .await
@@ -215,7 +215,7 @@ async fn suspended_tenant_rejects_both_auth_paths(pool: PgPool) {
         "legacy bearer works before the suspension"
     );
 
-    // MAPPS-518: /tenants/{id}/suspend is gated on `RequirePlatformAdmin`
+    // /tenants/{id}/suspend is gated on `RequirePlatformAdmin`
     // (the bunyip bearer's tenant scope no longer grants it). Use the
     // platform-plane bearer minted by `seed_admin` + `/platform/login` to
     // drive the suspension of the seeded tenant.
@@ -270,7 +270,7 @@ async fn inactive_user_rejects_both_auth_paths(pool: PgPool) {
         .await
         .expect("deactivate user");
 
-    // PMS-1125: both paths answer the PMS-698 gate's own 403 and message,
+    // both paths answer the gate's own 403 and message,
     // not a generic 401 the SPA reads as "session expired" and loops on.
     let (bunyip_status, bunyip_body) = tickets_response(&app, &bunyip).await;
     let (legacy_status, legacy_body) = tickets_response(&app, &legacy).await;
@@ -293,9 +293,9 @@ async fn inactive_user_rejects_both_auth_paths(pool: PgPool) {
         "both paths answer the same refusal for the same principal"
     );
 
-    // PMS-1125: the refusal causes no placement side effect. This fixture
+    // the refusal causes no placement side effect. This fixture
     // sits in the default tenant as a demoted `admin`, exactly the shape the
-    // PMS-245 backfill re-homes; before the gate moved ahead of that
+    // backfill re-homes; before the gate moved ahead of that
     // decision, the refused request provisioned a personal tenant and moved
     // the row into it, which is what made the legacy bearer above 404.
     let tenant_id: Uuid = sqlx::query_scalar("SELECT tenant_id FROM users WHERE id = $1")
@@ -310,17 +310,17 @@ async fn inactive_user_rejects_both_auth_paths(pool: PgPool) {
     );
 }
 
-/// PMS-1125: the everyday shape, and the one the 2026-09-07 staging outage
-/// had. A user already placed in a real tenant takes the PMS-777 local-state
+/// the everyday shape, and the one the 2026-09-07 staging outage
+/// had. A user already placed in a real tenant takes the local-state
 /// path (no userinfo hop, no re-home), and that path used to keep only the
-/// `AuthState` half of the placement result: the PMS-698 gate's 403 was
+/// `AuthState` half of the placement result: the gate's 403 was
 /// dropped, the middleware fell through to the legacy decoder, and every
 /// request answered a bare 401 with nothing but a false `JWT error` in the
 /// log. Pins that the refusal reaches the caller from this path too.
 #[mokosh_test]
 async fn inactive_user_in_a_real_tenant_gets_the_gate_reason_on_the_fast_path(pool: PgPool) {
     let (_tenant_id, admin_id, email, password) =
-        common::seed_tenant_with_admin(&pool, "pms-1125-fast-path").await;
+        common::seed_tenant_with_admin(&pool, "tkt-1125-fast-path").await;
     let op = StubOp::spawn(admin_id, &email).await;
     let app = common::boot_with_bunyip(pool.clone(), op.verifier()).await;
 
@@ -332,7 +332,7 @@ async fn inactive_user_in_a_real_tenant_gets_the_gate_reason_on_the_fast_path(po
             .json(&serde_json::json!({
                 "email": email,
                 "password": password,
-                "tenant_slug": "pms-1125-fast-path",
+                "tenant_slug": "tkt-1125-fast-path",
             }))
             .send()
             .await
@@ -382,7 +382,7 @@ async fn inactive_user_in_a_real_tenant_gets_the_gate_reason_on_the_fast_path(po
     );
 }
 
-/// PMS-880: the session cutoff is legacy-only, the way PMS-698 records the
+/// the session cutoff is legacy-only, the way an earlier change records the
 /// `password_changed_at` cutoff is.
 ///
 /// `POST /auth/logout-all` deletes every `user_sessions` row for the user, and

@@ -1,6 +1,6 @@
 ---
 
-# Publish this repo's docs to docs.a8n.systems/docs/mokosh-server on every push
+# Publish this repo's docs to docs.example.com/docs/mokosh-server on every push
 # to develop or main. Mirrors psa-systems/sarracenia's own publish-docs workflow.
 #
 # The pushing binary is the `latest` artifact from psa-systems' Forgejo Generic
@@ -11,7 +11,7 @@
 # secret mapping.
 #
 # SPEC-10.49.11: develop and main both publish to the single
-# `docs.a8n.systems/docs/mokosh-server` target the workflow carries today.
+# `docs.example.com/docs/mokosh-server` target the workflow carries today.
 # Routing develop to a separate "staging docs" target, distinct from main's
 # production route, is a deliberate deferral and tracked as a follow-up.
 # Until then a develop merge overwrites main's published docs on the same
@@ -30,7 +30,7 @@ on:
 
 jobs:
   publish:
-    name: Publish docs to docs.a8n.systems
+    name: Publish docs to docs.example.com
     # Base-medium: one HTTP download plus one `sarracenia push`, no compile.
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
     permissions:
@@ -96,6 +96,7 @@ jobs:
           # Step-scoped for the same reason FORGEJO_TOKEN is above. Also keeps
           # the token's env lifetime to this one step.
           SARRACENIA_TOKEN: ${{ secrets.DOCS_A8N_SYSTEMS_SARRACENIA }}
+          DOCS_STOREFRONT_URL: ${{ vars.DOCS_STOREFRONT_URL }}
         run: |
           # sarracenia walks from cwd (src/lib.rs current_dir()); cd into the
           # docs/public/ directory so docs/public/ is the walk root. The
@@ -111,6 +112,12 @@ jobs:
           # or Storefront's validator calls its own canonical_root_name helper.
           let bin = $"($env.GITHUB_WORKSPACE)/($env.BINARY_FILE)"
           cd docs/public
+          let docs_url = ($env.DOCS_STOREFRONT_URL? | default "" | str trim)
+          if ($docs_url | is-empty) {
+            print --stderr "the DOCS_STOREFRONT_URL Actions variable is not set"
+            exit 1
+          }
+          ^sed --in-place $"s|https://docs.example.com|($docs_url)|" sarracenia.toml
           # Belt-and-suspenders: the include glob `**/*.md` is relative to
           # sarracenia's walk root (cwd). If a future edit drops the `cd`
           # above, cwd would be the repo root and the walk would match every

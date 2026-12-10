@@ -23,7 +23,7 @@ impl ReportsService {
     // SPEC-15.1605: read-only tenant tx, dropped without commit
     /// Run a whitelisted custom report inside a tenant-scoped transaction
     /// so the dynamic (but fully whitelisted) query carries the RLS
-    /// `app.current_tenant` GUC (PMS-256). Read-only: the tx is dropped
+    /// `app.current_tenant` GUC. Read-only: the tx is dropped
     /// (rolled back) after the SELECT. See `super::custom`.
     pub async fn run_custom(
         &self,
@@ -34,16 +34,16 @@ impl ReportsService {
         super::custom::run(&mut tx, tenant_id, spec).await
     }
 
-    // PMS-95 dashboard --------------------------------------------------------
+    // dashboard --------------------------------------------------------
     // SPEC-15.1579, SPEC-15.1580, SPEC-15.1581
-    /// `user_tz` is the active user's `users.timezone` preference (PMS-253).
+    /// `user_tz` is the active user's `users.timezone` preference.
     /// The 30-day ticket trend is the one server-computed per-day bucket on a
     /// `timestamptz`, so it must group by the user's local day rather than the
-    /// UTC day (PMS-360); otherwise a ticket created at 23:30 Pacific lands in
+    /// UTC day; otherwise a ticket created at 23:30 Pacific lands in
     /// tomorrow's UTC bar and the chart disagrees with every other "today"
     /// surface.
     ///
-    /// PMS-406: `team_id`, when `Some`, scopes every aggregate to a single
+    /// `team_id`, when `Some`, scopes every aggregate to a single
     /// team via a parameterized `AND ... team_id = $n`, so the full-screen
     /// TV-view dashboard can request a team-scoped KPI set. The tenant
     /// predicate stays the unconditional first condition; team scoping is
@@ -144,7 +144,7 @@ impl ReportsService {
         })
     }
 
-    // PMS-96 tickets ----------------------------------------------------------
+    // tickets ----------------------------------------------------------
     // SPEC-15.1582, SPEC-15.1583
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn tickets(
@@ -154,7 +154,7 @@ impl ReportsService {
         from: Option<NaiveDate>,
         to: Option<NaiveDate>,
     ) -> AppResult<TicketsReportResponse> {
-        // PMS-1027: the default window ends on the caller's today, the day
+        // the default window ends on the caller's today, the day
         // `dashboard` above already uses, so two reports on one screen agree
         // about whether today's tickets are in.
         let today = mokosh_types::datetime::user_today(chrono::Utc::now(), user_tz);
@@ -189,7 +189,7 @@ impl ReportsService {
         .await?;
         // The name travels with the id here rather than being resolved later
         // from a bare id list, so the PDF export can print "who" and not just
-        // "which row" without a second query (PMS-1196).
+        // "which row" without a second query.
         let by_assignee: Vec<(Option<Uuid>, Option<String>, i64)> = sqlx::query_as(
             r#"SELECT t.assigned_to_id,
                       COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email),
@@ -206,7 +206,7 @@ impl ReportsService {
         .bind(tz_name)
         .fetch_all(&mut *tx)
         .await?;
-        // PMS-1491: a `Some` assignee id with no resolved name is a failed
+        // a `Some` assignee id with no resolved name is a failed
         // lookup; a `None` id (unassigned ticket) is not.
         let unresolved: Vec<Uuid> = by_assignee
             .iter()
@@ -239,7 +239,7 @@ impl ReportsService {
         })
     }
 
-    // PMS-97 time -------------------------------------------------------------
+    // time -------------------------------------------------------------
     // SPEC-15.1584
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn time(
@@ -249,7 +249,7 @@ impl ReportsService {
         from: Option<NaiveDate>,
         to: Option<NaiveDate>,
     ) -> AppResult<TimeReportResponse> {
-        // PMS-1027: same rule as `tickets`.
+        // same rule as `tickets`.
         let today = mokosh_types::datetime::user_today(chrono::Utc::now(), user_tz);
         let (from, to) = (
             from.unwrap_or_else(|| today - chrono::Duration::days(30)),
@@ -259,7 +259,7 @@ impl ReportsService {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         // Joined to `users` for the same reason as the ticket assignee query
         // above: the PDF export names the user rather than printing their id
-        // (PMS-1196).
+        //.
         let by_user: Vec<(Uuid, Option<String>, i64)> = sqlx::query_as(
             r#"SELECT te.user_id,
                       COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email),
@@ -276,7 +276,7 @@ impl ReportsService {
         .await?;
         // Joined to `work_types` for the same reason as the user query above:
         // the PDF export names the work type rather than printing its id
-        // (PMS-1207).
+        //.
         let by_work_type: Vec<(Uuid, Option<String>, i64)> = sqlx::query_as(
             r#"SELECT te.work_type_id, wt.name, SUM(te.duration_minutes)::bigint
                FROM time_entries te
@@ -289,7 +289,7 @@ impl ReportsService {
         .bind(to)
         .fetch_all(&mut *tx)
         .await?;
-        // PMS-1491: `te.user_id` is never null, so any row whose name failed
+        // `te.user_id` is never null, so any row whose name failed
         // to resolve is a failed lookup, not a legitimately absent user.
         let unresolved: Vec<Uuid> = by_user
             .iter()
@@ -333,7 +333,7 @@ impl ReportsService {
         })
     }
 
-    // PMS-98 billing ----------------------------------------------------------
+    // billing ----------------------------------------------------------
     // SPEC-15.1585, SPEC-15.1586
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn billing(
@@ -379,7 +379,7 @@ impl ReportsService {
         let (invoiced, paid, outstanding) =
             totals.unwrap_or((Decimal::ZERO, Decimal::ZERO, Decimal::ZERO));
 
-        // PMS-1418: the report's own scope, echoed back so the PDF can
+        // the report's own scope, echoed back so the PDF can
         // state which client it covers rather than staying silent.
         //
         // The `exists` check above 404s an unknown id, so `None` here means
@@ -434,7 +434,7 @@ impl ReportsService {
         })
     }
 
-    // PMS-179 projects --------------------------------------------------------
+    // projects --------------------------------------------------------
     // SPEC-15.1587
     /// Project delivery: counts by status, budget vs actual (actuals come
     /// from `time_entries` linked to a project), task completion, and
@@ -452,7 +452,7 @@ impl ReportsService {
         .fetch_all(&mut *tx)
         .await?;
 
-        // PMS-366: GROUP BY only emits statuses that have rows, so a tenant
+        // GROUP BY only emits statuses that have rows, so a tenant
         // with no Planning or Cancelled projects loses those buckets and the
         // dashboard counters silently omit those states. A brand-new project
         // (born "planning", since the create form has no status field) then
@@ -533,7 +533,7 @@ impl ReportsService {
         })
     }
 
-    // PMS-179 clients ---------------------------------------------------------
+    // clients ---------------------------------------------------------
     // SPEC-15.1588
     /// Client / CMDB summary: company counts, asset inventory by type and
     /// status, warranties expiring soon, and contract renewals. Powers the
@@ -575,7 +575,7 @@ impl ReportsService {
         .fetch_all(&mut *tx)
         .await?;
 
-        // PMS-366: same zero-omission gap as the projects counter above. Asset
+        // same zero-omission gap as the projects counter above. Asset
         // state has a fixed `assets.status` CHECK set; zero-fill it so every
         // state is always countable and the buckets sum to the asset total.
         const CANONICAL_ASSET_STATUSES: [&str; 5] =
@@ -648,13 +648,13 @@ pub struct DatedCount {
 #[derive(Debug, Clone, Serialize)]
 pub struct AssigneeCount {
     pub assignee_id: Option<Uuid>,
-    /// The assignee's display name, resolved alongside `assignee_id` (PMS-1196).
+    /// The assignee's display name, resolved alongside `assignee_id`.
     /// `None` when `assignee_id` is `None`.
     pub assignee_name: Option<String>,
     pub count: i64,
 }
 
-/// The display name resolved alongside `id` (PMS-1196): `minutes_by_user`
+/// The display name resolved alongside `id`: `minutes_by_user`
 /// names a user the way `AssigneeCount` does.
 #[derive(Debug, Clone, Serialize)]
 pub struct UserCount {
@@ -663,7 +663,7 @@ pub struct UserCount {
     pub count: i64,
 }
 
-/// Like [`UserCount`], for `minutes_by_work_type` (PMS-1207): a work type is
+/// Like [`UserCount`], for `minutes_by_work_type`: a work type is
 /// named through `work_types.name`, joined alongside `work_type_id`.
 #[derive(Debug, Clone, Serialize)]
 pub struct WorkTypeCount {
@@ -710,7 +710,7 @@ pub struct BillingReportResponse {
     pub outstanding: Decimal,
     pub aging: Vec<AgingBucket>,
     /// The company the report is scoped to, resolved alongside `company_id`
-    /// (PMS-1418). `None` means the report covers every client, not that the
+    ///. `None` means the report covers every client, not that the
     /// name failed to resolve: a `company_id` naming no row in this tenant
     /// matches nothing in the totals either, so the two stay consistent.
     pub company_name: Option<String>,
@@ -741,7 +741,7 @@ pub struct ClientsReportResponse {
 }
 
 // ============================================================================
-// PMS-732: REQUEST-TYPE DURATIONS
+// REQUEST-TYPE DURATIONS
 // ============================================================================
 
 /// Measured duration for one request type over a period.
@@ -817,7 +817,7 @@ impl ReportsService {
     /// Every request type is returned, including ones with no tracked time, so
     /// the caller can tell "no data" apart from "not a request type".
     ///
-    /// Default period is the current calendar month, per PMS-732. Note this
+    /// Default period is the current calendar month. Note this
     /// differs from `/reports/time`, which defaults to a trailing 30 days;
     /// worth reconciling if the inconsistency bites.
     pub async fn request_type_durations(
@@ -827,7 +827,7 @@ impl ReportsService {
         from: Option<NaiveDate>,
         to: Option<NaiveDate>,
     ) -> AppResult<RequestTypeDurationsResponse> {
-        // PMS-1027: same rule as `tickets`.
+        // same rule as `tickets`.
         let today = mokosh_types::datetime::user_today(chrono::Utc::now(), user_tz);
         let (from, to) = (
             from.unwrap_or_else(|| month_start(today)),
@@ -895,7 +895,7 @@ impl ReportsService {
 }
 
 // SPEC-15.1580: SLA clock definition
-/// PMS-1238: the SLA clock runs only while a ticket is unresolved, unclosed
+/// the SLA clock runs only while a ticket is unresolved, unclosed
 /// and not in a closed status, the same definition the SLA worker uses.
 const SLA_CLOCK_RUNNING: &str = " AND resolved_at IS NULL AND closed_at IS NULL AND NOT COALESCE((SELECT is_closed FROM ticket_statuses s WHERE s.id = status_id), FALSE)";
 

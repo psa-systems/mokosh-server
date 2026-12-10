@@ -1,7 +1,7 @@
--- PMS-951: record what a time entry drew from a block-hours contract.
+-- record what a time entry drew from a block-hours contract.
 --
 -- `time_entries.contract_id` has existed since `006_time_tracking.sql` and
--- `consume_approved_hours` has read it since PMS-405, and nothing ever set it:
+-- `consume_approved_hours` has read it since an earlier change, and nothing ever set it:
 -- neither INSERT lists the column, it is on neither request DTO, and the only
 -- writer in the tree is direct SQL in `tests/contracts.rs`. So a block-hours
 -- contract was never drawn against by time logged in the app. The balance sat
@@ -26,7 +26,7 @@
 --
 -- Together they are also the idempotency guard. `hours_consumed IS NOT NULL`
 -- means this entry has already drawn, and every claim is
--- `WHERE ... hours_consumed IS NULL`, the same shape PMS-956 uses for a
+-- `WHERE ... hours_consumed IS NULL`, the same shape an earlier change uses for a
 -- one-time contract item. Before this the only guard anywhere was
 -- `approve_timesheet`'s `WHERE approval_status = 'pending'`, which is not a
 -- guard on consumption at all: it is a guard on approval that consumption

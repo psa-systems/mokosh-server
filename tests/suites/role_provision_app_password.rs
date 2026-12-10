@@ -1,11 +1,11 @@
-//! PMS-1423: the boot probe notices that `mokosh_app`'s password is not ours.
+//! the boot probe notices that `mokosh_app`'s password is not ours.
 //!
 //! Every probe before this one asked the MIGRATOR connection about `pg_roles`,
 //! which answers whether the role exists and whether it may log in, and never
 //! whether it logs in with the password this deployment holds. So a rotated or
 //! newly added `MOKOSH_APP_PASSWORD` took the fast path, and the request pool
 //! then failed with a bare `password authentication failed for user
-//! "mokosh_app"` and the container restart-looped. nc-01 did exactly that on
+//! "mokosh_app"` and the container restart-looped. The production host did exactly that on
 //! 2026-09-29 at 12:45 UTC.
 //!
 //! What needs a real Postgres is the discrimination, because it is the whole
@@ -26,8 +26,8 @@ use sqlx::postgres::PgConnectOptions;
 use sqlx::PgPool;
 use std::str::FromStr;
 
-const PASSWORD: &str = "pms1423-the-stored-one";
-const WRONG: &str = "pms1423-the-configured-one";
+const PASSWORD: &str = "tkt1423-the-stored-one";
+const WRONG: &str = "tkt1423-the-configured-one";
 
 /// A connection string for `role` with `password`, against the database this
 /// test is already talking to.
@@ -55,7 +55,7 @@ fn url_for(role: &str, password: &str) -> String {
 /// from the database and then failed on the leftover's own privileges.
 async fn create_role(pool: &PgPool, password: &str) -> String {
     let id = uuid::Uuid::new_v4().simple().to_string();
-    let role = format!("pms1423_{}", &id[..16]);
+    let role = format!("tkt1423_{}", &id[..16]);
     sqlx::query(&format!(
         "CREATE ROLE {role} LOGIN PASSWORD '{}'",
         password.replace('\'', "''")
@@ -100,7 +100,7 @@ async fn drop_role(pool: &PgPool, role: &str) {
         .execute(pool)
         .await
     {
-        eprintln!("PMS-1423: left role {role} behind ({e}); drop it by hand if it accumulates");
+        eprintln!("left role {role} behind ({e}); drop it by hand if it accumulates");
     }
 }
 
@@ -123,7 +123,7 @@ async fn a_wrong_password_is_told_apart_from_a_right_one_and_from_everything_els
     assert_eq!(
         app_login_with(&url_for(&role, WRONG)).await,
         AppLogin::WrongPassword,
-        "this is the state nc-01 was in: the role exists, it can log in, and not with ours"
+        "this is the state the production host was in: the role exists, it can log in, and not with ours"
     );
 
     // Not a wrong password: a database that is not there. Postgres answers
@@ -137,7 +137,7 @@ async fn a_wrong_password_is_told_apart_from_a_right_one_and_from_everything_els
                 .get_database()
                 .unwrap_or("postgres")
         ),
-        "/pms1423_no_such_database",
+        "/tkt1423_no_such_database",
     );
     assert_eq!(
         app_login_with(&missing_db).await,
@@ -151,7 +151,7 @@ async fn a_wrong_password_is_told_apart_from_a_right_one_and_from_everything_els
 
 /// A role that cannot log in at all is not reported as a password mismatch.
 ///
-/// `NOLOGIN` is PMS-1163's state and it has its own probe answer and its own
+/// `NOLOGIN` is an earlier change's state and it has its own probe answer and its own
 /// operator message. If this probe claimed a mismatch for it, the boot error
 /// would tell an operator to check `MOKOSH_APP_PASSWORD` for a role whose
 /// password is irrelevant.
@@ -166,7 +166,7 @@ async fn a_nologin_role_is_not_a_password_mismatch(pool: PgPool) {
     assert_ne!(
         app_login_with(&url_for(&role, PASSWORD)).await,
         AppLogin::WrongPassword,
-        "NOLOGIN is PMS-1163's state, with its own message; the password is not the problem"
+        "NOLOGIN is an earlier change's state, with its own message; the password is not the problem"
     );
 
     drop_role(&pool, &role).await;
@@ -210,7 +210,7 @@ async fn the_probe_never_logs_the_password(pool: PgPool) {
 
     let role = create_role(&pool, PASSWORD).await;
     let wrong = url_for(&role, WRONG);
-    let missing = url_for(&role, PASSWORD).replace("/mokosh", "/pms1423_no_such_database");
+    let missing = url_for(&role, PASSWORD).replace("/mokosh", "/tkt1423_no_such_database");
 
     // Both branches, under the capturing subscriber: the one that decides
     // "mismatch" and the one that decides "not our problem" and logs a reason.

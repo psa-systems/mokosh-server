@@ -1,4 +1,4 @@
--- PMS-1290 (PSA-70, vCard addendum): an uploaded `.vcf` file imports through
+-- (vCard addendum): an uploaded `.vcf` file imports through
 -- the same pipeline as Google Contacts.
 --
 -- ONE tenant-level `vcard` source row in `contact_sync_connections`, not one

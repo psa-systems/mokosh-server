@@ -1,4 +1,4 @@
-//! MAPPS-1100 Phase A: workflow test for the vendors + expense-categories
+//! An earlier change Phase A: workflow test for the vendors + expense-categories
 //! leaf lookups of the Bills and Expenses subsystem.
 //!
 //! Exercises `ExpensesService` directly against a tenant-scoped pool:

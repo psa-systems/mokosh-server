@@ -1,7 +1,7 @@
--- PMS-1140: the two transactional mails that serve two audiences from one
+-- the two transactional mails that serve two audiences from one
 -- template get a portal-side event of their own.
 --
--- The question PMS-1124 left open was whether the password-reset and welcome
+-- The question an earlier change left open was whether the password-reset and welcome
 -- mail name the product or the MSP. Neither, as one template: they are two
 -- mails to two audiences, and the codebase already answers this. Every
 -- template that serves ONLY a portal contact names the MSP
@@ -34,12 +34,12 @@
 --
 -- `auth.password_reset` and `auth.welcome` are NOT touched. After this they
 -- serve staff only, so migration 116's `{{app_name}}` is right for both and
--- PMS-789's decision stands unchanged; migration 204's four tests stay green.
+-- An earlier change's decision stands unchanged; migration 204's four tests stay green.
 --
 -- Seeded for the default tenant (the pattern of migration 021), backfilled
 -- into every existing tenant, and added to the copy lists in
 -- `TenantService::seed_default_config` so a new tenant gets both. A template
--- with no rule is a message that is never sent (PMS-761), so each gets both.
+-- with no rule is a message that is never sent, so each gets both.
 
 BEGIN;
 

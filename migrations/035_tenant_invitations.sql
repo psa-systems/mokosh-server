@@ -1,4 +1,4 @@
--- PMS-244: Mokosh-owned org membership. A tenant admin invites a person by
+-- Mokosh-owned org membership. A tenant admin invites a person by
 -- email; on that person's next Bunyip login the invite resolves them into the
 -- tenant (acceptance is login-driven, see auth::middleware). Orgs live here,
 -- not in Bunyip (which is a personal-subscription IdP with no org concept).
@@ -26,7 +26,7 @@ CREATE UNIQUE INDEX idx_tenant_invitations_pending
     WHERE status = 'pending';
 
 -- Login resolution looks up the newest pending invite for an email across
--- tenants (PMS-244 phase 2), so index the email of live invites.
+-- tenants, so index the email of live invites.
 CREATE INDEX idx_tenant_invitations_email_pending
     ON tenant_invitations (lower(email))
     WHERE status = 'pending';

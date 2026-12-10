@@ -1,4 +1,4 @@
--- PMS-1541: which account a reimbursement leaves, in the provider's own books.
+-- which account a reimbursement leaves, in the provider's own books.
 --
 -- Pushing a reimbursed claim is a SPEND bank transaction in Xero and a
 -- purchase in QuickBooks, and both refuse one without naming the account the
@@ -20,4 +20,4 @@ ALTER TABLE integrations
     ADD COLUMN IF NOT EXISTS external_payment_account_id text;
 
 COMMENT ON COLUMN integrations.external_payment_account_id IS
-    'PMS-1541: the provider account a reimbursement is paid from - a Xero BankAccount AccountID or a QuickBooks Account.Id for the bank or credit-card account. NULL for a provider that is not a delegated invoice issuer, and for a Xero/QuickBooks row whose admin has not set it; reimbursing a delegated claim is refused by name until they do.';
+    'the provider account a reimbursement is paid from - a Xero BankAccount AccountID or a QuickBooks Account.Id for the bank or credit-card account. NULL for a provider that is not a delegated invoice issuer, and for a Xero/QuickBooks row whose admin has not set it; reimbursing a delegated claim is refused by name until they do.';

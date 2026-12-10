@@ -1,4 +1,4 @@
-//! Integration tests for the knowledge base route group (PMS-79).
+//! Integration tests for the knowledge base route group.
 //!
 //! Drives the staff-facing endpoints under `/api/v1/kb` through the real
 //! router (legacy HS256 bearer auth, same harness as `tests/contacts.rs`).
@@ -10,12 +10,12 @@
 //! - restoring a prior version brings its content back as a NEW version
 //! - pg_trgm search finds an article by a fuzzy term
 //! - duplicate per-tenant slug is rejected (409)
-//! - PMS-1126: a version says who wrote it (by name), what kind of change
+//! - An earlier change: a version says who wrote it (by name), what kind of change
 //!   it was and why; a metadata-only edit creates no version but stamps the
 //!   editor; restore takes a note, names the version it brought back, and
 //!   needs the manager role; edit, restore and delete are audited and the
 //!   per-record history route reads them
-//! - PMS-1127: `GET /kb/articles/{id}/tickets` lists the tickets that
+//! - An earlier change: `GET /kb/articles/{id}/tickets` lists the tickets that
 //!   reference the article by either FK, open first, one row per ticket,
 //!   and answers 404 for another tenant's article
 //! - ratings are per-user, mutually exclusive, and toggleable: one vote
@@ -24,13 +24,13 @@
 //!   endpoint reports each caller's current vote (counts never exceed the
 //!   number of distinct voters)
 //!
-//! The portal-visible feed has no HTTP route since PMS-1025 retired the
+//! The portal-visible feed has no HTTP route since an earlier change retired the
 //! portal tree (the agent tree never carried a `/kb/articles/portal`
 //! route either, and the contact plane has no KB route yet, though
 //! `kb:read` is still in the capability catalog). The end-to-end case
 //! that drove the retired route (401 without a bearer; only the contact's
 //! tenant + company published portal-visible articles with one) is
-//! recorded on PMS-1064 as coverage the cut removed.
+//! recorded on an earlier change as coverage the cut removed.
 //! `portal_feed_company_scoping` pins the SQL visibility/scoping the
 //! future route delegates to, at the service level via a direct
 //! `KbService` call.
@@ -619,7 +619,7 @@ async fn vote_is_per_user_exclusive_and_toggleable(pool: PgPool) {
     assert_eq!(got["not_helpful_count"].as_i64(), Some(1));
 }
 
-/// PMS-341: the write path for `client_specific` scoping.
+/// the write path for `client_specific` scoping.
 ///
 /// Exercises every backend acceptance criterion through the real router:
 /// creating a `client_specific` article with `company_ids` persists and
@@ -642,7 +642,7 @@ async fn client_specific_company_ids_write_path(pool: PgPool) {
         .await
         .expect("seed company A");
     let (other_tenant, _other_author, _e, _p) =
-        common::seed_tenant_with_admin(&pool, "pms341-other").await;
+        common::seed_tenant_with_admin(&pool, "tkt341-other").await;
     let foreign_company = uuid::Uuid::new_v4();
     sqlx::query("INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, $3)")
         .bind(foreign_company)
@@ -741,7 +741,7 @@ async fn client_specific_company_ids_write_path(pool: PgPool) {
         Some(1),
         "GET must round-trip company_ids"
     );
-    // PMS-1481: GET also resolves the label beside the id so the SPA
+    // GET also resolves the label beside the id so the SPA
     // stops fetching the full /companies list to render the Access column.
     let names: Vec<&str> = got["company_names"]
         .as_array()
@@ -775,8 +775,8 @@ async fn client_specific_company_ids_write_path(pool: PgPool) {
     );
 }
 
-/// Service-level pin for the portal feed visibility rules (PMS-84). The
-/// HTTP half went with the PMS-1025 cut; see the module comment.
+/// Service-level pin for the portal feed visibility rules. The
+/// HTTP half went with the cut; see the module comment.
 ///
 /// Seeds three published articles directly via SQL (public,
 /// client_specific scoped to company A, client_specific scoped to company
@@ -895,7 +895,7 @@ async fn portal_feed_company_scoping(pool: PgPool) {
     );
 }
 
-/// Seed a ticket that cites `source_kb_article_id` (PMS-485), planted at
+/// Seed a ticket that cites `source_kb_article_id`, planted at
 /// `NOW() - age_days` so the `since` recency window can be exercised.
 /// The classification lookups (status/priority/queue) come from the
 /// default tenant, matching the `tests/reports.rs` seeding strategy; the
@@ -954,7 +954,7 @@ async fn seed_ticket_for_article(
     .expect("seed ticket for article");
 }
 
-/// PMS-485: the "Top ticket-driving articles" widget endpoint
+/// the "Top ticket-driving articles" widget endpoint
 /// (`GET /api/v1/kb/top-ticket-driving-articles`) returns one row per KB
 /// article, `{ id, title, ticket_count }`, ordered by descending count,
 /// scoped to the tenant and a recency window. Tickets with a NULL source
@@ -1131,9 +1131,9 @@ async fn top_ticket_driving_articles_orders_by_count_and_respects_window(pool: P
     );
 }
 
-/// PMS-730 groundwork: `tickets.procedure_kb_article_id` (migration 099)
+/// groundwork: `tickets.procedure_kb_article_id` (migration 099)
 /// attaches the article describing HOW to perform the requested work, and
-/// is a different relation from the PMS-452 `source_kb_article_id` that
+/// is a different relation from the `source_kb_article_id` that
 /// records the article a ticket was opened FROM.
 ///
 /// Three things are pinned here:
@@ -1141,8 +1141,8 @@ async fn top_ticket_driving_articles_orders_by_count_and_respects_window(pool: P
 /// 1. The link round-trips through the API: it is accepted on create and
 ///    returned on both create and get, alongside the resolved article
 ///    title so the SPA can render the procedure link without a second
-///    fetch (the PMS-344 `asset_id` / `asset_name` shape).
-/// 2. It does NOT feed the PMS-485 "top ticket-driving articles" widget.
+///    fetch (the `asset_id` / `asset_name` shape).
+/// 2. It does NOT feed the earlier change "top ticket-driving articles" widget.
 ///    That widget counts `source_kb_article_id` to find docs that are
 ///    FAILING the user; counting attached procedures there would report a
 ///    working runbook as a documentation failure, which is exactly why
@@ -1227,7 +1227,7 @@ async fn procedure_kb_article_round_trips_and_stays_out_of_the_driving_widget(po
         "get response must resolve the article title"
     );
 
-    // The PMS-485 widget counts `source_kb_article_id` only. A ticket
+    // The widget counts `source_kb_article_id` only. A ticket
     // whose ONLY KB link is a procedure must not appear.
     let widget_resp = app
         .client
@@ -1264,7 +1264,7 @@ async fn procedure_kb_article_round_trips_and_stays_out_of_the_driving_widget(po
 }
 
 // ============================================================================
-// PMS-1126: provenance on versions, names on the article, audited writes
+// provenance on versions, names on the article, audited writes
 // ============================================================================
 
 /// Every version names its editor and says what kind of change it was;
@@ -1422,7 +1422,7 @@ async fn versions_say_who_what_kind_and_why(pool: PgPool) {
 }
 
 /// Restore is an edit in another shape, so it takes the role the edit
-/// takes. Before PMS-1126 the route carried only the module gate.
+/// takes. Before an earlier change the route carried only the module gate.
 #[mokosh_test]
 async fn a_technician_cannot_restore_a_version(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
@@ -1573,7 +1573,7 @@ async fn article_writes_are_audited_and_readable_as_history(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-1127: the tickets that reference an article
+// the tickets that reference an article
 // ============================================================================
 
 /// Three tickets point at the article (one from it, one working it, one
@@ -1585,7 +1585,7 @@ async fn article_tickets_lists_referencing_tickets_open_first(pool: PgPool) {
     let (admin_id, email, password) = common::seed_admin(&pool).await;
     let company_id = common::seed_company(&pool).await;
     let (_other_tenant, _other_admin, other_email, other_password) =
-        common::seed_tenant_with_admin(&pool, "pms-1127-other").await;
+        common::seed_tenant_with_admin(&pool, "tkt-1127-other").await;
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
 
@@ -1640,7 +1640,7 @@ async fn article_tickets_lists_referencing_tickets_open_first(pool: PgPool) {
     // updated_at" alone.
     let closed_status: uuid::Uuid = sqlx::query_scalar(
         r#"INSERT INTO ticket_statuses (tenant_id, name, color, is_closed)
-           VALUES ($1, 'Closed (PMS-1127)', '#000000', TRUE) RETURNING id"#,
+           VALUES ($1, 'Closed', '#000000', TRUE) RETURNING id"#,
     )
     .bind(tenant)
     .fetch_one(&pool)
@@ -1696,10 +1696,7 @@ async fn article_tickets_lists_referencing_tickets_open_first(pool: PgPool) {
         by_number("T-BOTH")["status_is_closed"].as_bool(),
         Some(true)
     );
-    assert_eq!(
-        by_number("T-BOTH")["status"].as_str(),
-        Some("Closed (PMS-1127)")
-    );
+    assert_eq!(by_number("T-BOTH")["status"].as_str(), Some("Closed"));
     assert_eq!(
         by_number("T-SRC")["status_is_closed"].as_bool(),
         Some(false)
@@ -1719,7 +1716,7 @@ async fn article_tickets_lists_referencing_tickets_open_first(pool: PgPool) {
             .json(&serde_json::json!({
                 "email": other_email,
                 "password": other_password,
-                "tenant_slug": "pms-1127-other",
+                "tenant_slug": "tkt-1127-other",
             }))
             .send()
             .await
@@ -1752,7 +1749,7 @@ async fn article_tickets_lists_referencing_tickets_open_first(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-1566: a staff read bumps view_count; a contact-plane read does not
+// a staff read bumps view_count; a contact-plane read does not
 // ============================================================================
 
 async fn article_view_count(pool: &PgPool, article_id: uuid::Uuid) -> i32 {
@@ -1767,7 +1764,7 @@ async fn article_view_count(pool: &PgPool, article_id: uuid::Uuid) -> i32 {
 /// and the bump is not merely incidental to a transaction that could abort
 /// it: a second read from the same still-published article increments
 /// again. The contact-plane read of the same article leaves the counter
-/// untouched (PMS-1566).
+/// untouched.
 #[mokosh_test]
 async fn get_article_increments_view_count_and_contact_read_does_not(pool: PgPool) {
     let (author_id, email, password) = common::seed_admin(&pool).await;

@@ -1,4 +1,4 @@
--- PMS-188: make asset_audit_log survive deletion of its asset.
+-- make asset_audit_log survive deletion of its asset.
 --
 -- asset_audit_log.asset_id was declared `REFERENCES assets(id) ON DELETE
 -- CASCADE` (migration 011). That cascade means a `deleted` audit row written

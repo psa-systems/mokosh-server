@@ -208,7 +208,7 @@ impl AuditService {
             let total = cq.fetch_one(&mut *tx).await?;
             (rows, total)
         } else {
-            // SAFETY (PMS-285): the `None` branch is the super-admin cross-tenant
+            // SAFETY: the `None` branch is the super-admin cross-tenant
             // audit listing (route-gated on super_admin). It reads `audit_log`
             // across every tenant with no GUC to set, so it runs on the
             // privileged migrator pool. Ordinary callers take the GUC branch

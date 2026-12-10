@@ -1,11 +1,11 @@
--- MAPPS-551: password_hash is authoritative on `users` per (email,
+-- password_hash is authoritative on `users` per (email,
 -- tenant), never on `identities`. Two portals sharing an email hold
 -- two independent passwords forever; every write (setup, forgot,
 -- change) lands only on the specific users row and the mirror stops
 -- fanning password across the boundary.
 --
 -- Migration 128 seeded `identities.password_hash` from `users` and
--- kept the two in sync via a bidir trigger; migration 134 (MAPPS-548)
+-- kept the two in sync via a bidir trigger; migration 134
 -- added a session-scoped opt-out and a "mirror password_hash only
 -- when it actually changed" guard. Both of those were half-measures:
 -- the setup path was isolated, but a subsequent change-password or
@@ -28,7 +28,7 @@
 -- identity row with the same password_hash; that seed is the initial
 -- identity password and stays consistent until the first per-tenant
 -- write, at which point identity's copy becomes historical and
--- unused. The MAPPS-548 `app.skip_users_identity_mirror` opt-out
+-- unused. The `app.skip_users_identity_mirror` opt-out
 -- stays in place - it still short-circuits the full mirror when
 -- callers explicitly set it, which the setup path does out of
 -- habit; belt-and-braces against any future column addition that
@@ -46,11 +46,11 @@ RETURNS TRIGGER AS $$
 DECLARE
     v_identity_id UUID;
 BEGIN
-    -- MAPPS-548: opt-out. Still supported for callers that want to
+    -- opt-out. Still supported for callers that want to
     -- suppress ALL mirror side-effects for one transaction (e.g. a
     -- setup-password write that should not touch any other row).
     -- Default (flag unset) runs the pre-548 mirror MINUS the
-    -- MAPPS-551 password redaction below.
+    -- password redaction below.
     IF current_setting('app.skip_users_identity_mirror', true) = 'on' THEN
         RETURN NEW;
     END IF;
@@ -105,7 +105,7 @@ BEGIN
                 updated_at = NEW.updated_at
             WHERE identity_id = v_identity_id AND tenant_id = NEW.tenant_id;
 
-            -- MAPPS-551: password_hash is DELIBERATELY OMITTED from
+            -- password_hash is DELIBERATELY OMITTED from
             -- this UPDATE. Every other per-human profile column
             -- still mirrors (identity plane is source of truth for
             -- name, phone, mfa, avatar, timezone, locale, verified
@@ -148,9 +148,9 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    -- MAPPS-551: `password_hash` is DELIBERATELY OMITTED. Post-551
+    -- `password_hash` is DELIBERATELY OMITTED. Post-551
     -- identity's password_hash is not authoritative; it should never
-    -- overwrite a per-tenant users password. The MAPPS-548 CASE
+    -- overwrite a per-tenant users password. The earlier change CASE
     -- guard (only-when-changed) is retired outright because even a
     -- deliberate identity password write should not fan out to
     -- users - the operator wants portal A and portal B at the same

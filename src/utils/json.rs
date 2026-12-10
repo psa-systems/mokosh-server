@@ -1,5 +1,5 @@
 //! A `Json<T>` extractor that reuses the sanitizer's parse instead of paying
-//! for it twice (PMS-1243).
+//! for it twice.
 //!
 //! [`sanitize_json_body`](crate::utils::text::sanitize_json_body) already
 //! parses every JSON request body once, to sanitize it, and (on a body it
@@ -28,7 +28,7 @@ use serde::Serialize;
 #[derive(Clone)]
 pub(crate) struct ParsedJsonBody(pub serde_json::Value);
 
-/// Call counters proving the PMS-1243 acceptance criterion: a well-formed
+/// Call counters proving the acceptance criterion: a well-formed
 /// JSON body is parsed by [`serde_json`] exactly once per request. Test-only,
 /// so production pays nothing for them.
 #[cfg(test)]
@@ -171,7 +171,7 @@ impl<T> From<T> for Json<T> {
     }
 }
 
-/// PMS-1243 acceptance-criteria tests. These drive [`Json`] through the real
+/// acceptance-criteria tests. These drive [`Json`] through the real
 /// [`sanitize_json_body`](crate::utils::text::sanitize_json_body) middleware
 /// with an in-process router (`tower::ServiceExt::oneshot`), no database
 /// needed, and read the outcome off [`parse_counters`] rather than asserting
@@ -230,7 +230,7 @@ mod tests {
 
     /// Acceptance criterion 2: a JSON array of one-character strings just
     /// under the sanitizer's 2 MiB cap still performs exactly one full-body
-    /// parse, the same single buffer the pre-PMS-1243 middleware already
+    /// parse, the same single buffer the earlier middleware already
     /// held (no second, re-serialized copy and no second parse downstream).
     #[tokio::test]
     async fn a_near_cap_json_array_is_parsed_exactly_once() {
@@ -287,7 +287,7 @@ mod tests {
 
     /// Acceptance criterion 3: a chunked body with no `Content-Length` is
     /// still bounded by `MAX_SANITIZED_JSON_BYTES` at the `to_bytes` call,
-    /// unchanged by PMS-1243. `Body::from_stream` produces exactly that
+    /// unchanged by an earlier change. `Body::from_stream` produces exactly that
     /// shape: no known length, delivered as chunks.
     #[tokio::test]
     async fn a_chunked_body_with_no_content_length_is_still_capped() {

@@ -1,4 +1,4 @@
-//! BUNYIP-674 option B: end-to-end grant token pin.
+//! option B: end-to-end grant token pin.
 //!
 //! Boots the real router with the bunyip Resource-Server verifier
 //! mounted against a stub OP (Ed25519 JWKS + `/userinfo`, matching
@@ -12,7 +12,7 @@
 //!   than the caller's own tenant.
 //! - A subsequent revoke through `MokoshBunyipGrantService::upsert`
 //!   plus a cache clear turns the same request into 403 within the
-//!   parent BUNYIP-674 stale-window budget.
+//!   parent an earlier change stale-window budget.
 //! - A re-grant after revoke reinstates the tombstoned users row on
 //!   the next request without minting a fresh mokosh-side `users.id`
 //!   (any FK dependent on the row survives the revoke/re-grant cycle).
@@ -193,7 +193,7 @@ async fn get_me(app: &common::TestApp, token: &str) -> (reqwest::StatusCode, ser
     (status, body)
 }
 
-/// BUNYIP-674 option B end-to-end: an active grant + a grant token
+/// option B end-to-end: an active grant + a grant token
 /// mint together JIT-provision a placement row in the granted
 /// tenant, `GET /auth/me` answers scoped to that tenant at the
 /// grant's role, and the row is keyed on (bunyip_user_id, tenant_id)
@@ -305,7 +305,7 @@ async fn a_granted_token_places_the_grantee_in_the_granted_tenant(pool: PgPool) 
 }
 
 /// A revoke through the mirror + a cache clear turns the same grant
-/// token into 403 on the very next request. The parent BUNYIP-674
+/// token into 403 on the very next request. The parent an earlier change
 /// ticket promises this happens within the 30-second stale-window
 /// budget; the cache clear here is what makes the test deterministic
 /// on the same clock cycle.
@@ -369,7 +369,7 @@ async fn a_revoked_grant_refuses_the_next_request(pool: PgPool) {
     );
 }
 
-/// BUNYIP-674 option B phase 3: a revoke tombstones the placement
+/// option B phase 3: a revoke tombstones the placement
 /// row and a follow-up re-grant reinstates the SAME row (the fresh
 /// id from the first grant, not a second fresh id), so any FK on the
 /// row survives the cycle. This is the belt-and-braces path the

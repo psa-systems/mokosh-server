@@ -1,4 +1,4 @@
-//! PMS-477 phase 2: integration test for the saved-report execution
+//! integration test for the saved-report execution
 //! runtime.
 //!
 //! Pins the contract the SPA depends on:

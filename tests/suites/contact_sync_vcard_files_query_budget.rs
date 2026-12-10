@@ -1,4 +1,4 @@
-//! PMS-1380 (F2): `vcard_files` lists a page of uploads with three queries in
+//! (F2): `vcard_files` lists a page of uploads with three queries in
 //! one transaction (ids, file metadata batch, latest-run batch), not one
 //! transaction and two queries per upload.
 //!

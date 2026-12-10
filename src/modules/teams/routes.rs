@@ -1,6 +1,6 @@
-//! Team API routes (PMS-791 / MAPPS-461).
+//! Team API routes.
 //!
-//! PMS-1162 (2026-09-11): the role-projection reconciliation. Team creation
+//! (2026-09-11): the role-projection reconciliation. Team creation
 //! keeps `RequireAdmin` because there is no team row for a manager id to
 //! hang off yet. Every OTHER write endpoint (`update_team`,
 //! `soft_delete_team`, `add_member`, `update_member_role`, `remove_member`)
@@ -176,7 +176,7 @@ async fn get_team(
     }
 }
 
-/// PMS-1162: the team-management projection guard. Admits an app-role admin
+/// the team-management projection guard. Admits an app-role admin
 /// (super_admin | admin) unconditionally OR the row's own `manager_id`, so
 /// the accountable owner of a team can self-manage it without needing an
 /// admin role at the tenant level. Every other user, including a
@@ -209,7 +209,7 @@ async fn assert_can_manage_team(
     ))
 }
 
-/// `PUT /api/v1/teams/{team_id}` - PMS-1162 projection guard. Admin or the
+/// `PUT /api/v1/teams/{team_id}` - An earlier change projection guard. Admin or the
 /// team's own `manager_id` may edit.
 // SPEC-5.561, SPEC-5.562, SPEC-5.563: guarded partial update.
 async fn update_team(
@@ -228,7 +228,7 @@ async fn update_team(
     Ok(Json(team))
 }
 
-/// `DELETE /api/v1/teams/{team_id}` - PMS-1162 projection guard. Admin or the
+/// `DELETE /api/v1/teams/{team_id}` - An earlier change projection guard. Admin or the
 /// team's own `manager_id` may soft-delete.
 // SPEC-5.561, SPEC-5.564: guarded archive answering 204.
 async fn soft_delete_team(
@@ -259,7 +259,7 @@ async fn list_members(
     Ok(Json(members))
 }
 
-/// `POST /api/v1/teams/{team_id}/members` - PMS-1162 projection guard.
+/// `POST /api/v1/teams/{team_id}/members` - An earlier change projection guard.
 // SPEC-5.561, SPEC-5.566, SPEC-5.567: guarded add answering 201.
 async fn add_member(
     State(state): State<TeamsRouterState>,
@@ -277,7 +277,7 @@ async fn add_member(
     Ok((StatusCode::CREATED, Json(member)))
 }
 
-/// `PUT /api/v1/teams/{team_id}/members/{user_id}` - PMS-1162 projection
+/// `PUT /api/v1/teams/{team_id}/members/{user_id}` - An earlier change projection
 /// guard.
 // SPEC-5.561, SPEC-5.568: guarded role change.
 async fn update_member_role(
@@ -296,7 +296,7 @@ async fn update_member_role(
     Ok(Json(member))
 }
 
-/// `DELETE /api/v1/teams/{team_id}/members/{user_id}` - PMS-1162 projection
+/// `DELETE /api/v1/teams/{team_id}/members/{user_id}` - An earlier change projection
 /// guard. Idempotent: a repeat delete returns 204, not 404.
 // SPEC-5.561, SPEC-5.569: guarded idempotent remove answering 204.
 async fn remove_member(

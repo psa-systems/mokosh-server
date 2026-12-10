@@ -1,4 +1,4 @@
-//! PMS-1063: a contact's second factor, end to end on the contact plane.
+//! a contact's second factor, end to end on the contact plane.
 //!
 //! Enrolment (`POST /contact/auth/me/mfa/setup` then `/enable`) stages a
 //! secret and turns the flag on only after a live code verifies; the

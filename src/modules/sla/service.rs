@@ -56,7 +56,7 @@ impl SlaService {
 
     /// Privileged connection pool for the `sla_sweep` worker.
     ///
-    /// SAFETY (PMS-285): the sweep scans open tickets across EVERY tenant (the
+    /// SAFETY: the sweep scans open tickets across EVERY tenant (the
     /// worker owns the cadence, like the notifications dispatcher's cross-tenant
     /// drain), so it cannot set a single `app.current_tenant` GUC and runs on the
     /// migrator (BYPASSRLS) pool. Per-ticket alert ledger writes that follow are
@@ -96,7 +96,7 @@ impl SlaService {
         Ok(claimed)
     }
 
-    // PMS-108 policies --------------------------------------------------------
+    // policies --------------------------------------------------------
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_policies(
         &self,
@@ -263,7 +263,7 @@ impl SlaService {
         Ok(())
     }
 
-    // PMS-109 targets ---------------------------------------------------------
+    // targets ---------------------------------------------------------
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_targets(
         &self,
@@ -374,7 +374,7 @@ impl SlaService {
         Ok(())
     }
 
-    // PMS-110 business hours --------------------------------------------------
+    // business hours --------------------------------------------------
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_business_hours(
         &self,
@@ -468,7 +468,7 @@ impl SlaService {
         request: &UpsertBusinessHoursRequest,
     ) -> AppResult<BusinessHoursResponse> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // PMS-195: enforce a single default. Clear every other row's
+        // enforce a single default. Clear every other row's
         // `is_default` before promoting this one, mirroring
         // `create_business_hours`.
         if request.is_default {
@@ -527,7 +527,7 @@ impl SlaService {
         Ok(())
     }
 
-    // PMS-111 holiday calendars -----------------------------------------------
+    // holiday calendars -----------------------------------------------
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_holiday_calendars(
         &self,
@@ -651,7 +651,7 @@ impl SlaService {
         Ok(())
     }
 
-    // PMS-112 / PMS-106 evaluator ---------------------------------------------
+    // evaluator ---------------------------------------------
     /// Compute and persist `tickets.first_response_due`, `resolution_due`,
     /// `sla_due_date` for the ticket based on its priority's targets in
     /// its assigned SLA policy.
@@ -663,7 +663,7 @@ impl SlaService {
     /// `holiday_calendars`) supply the non-working dates. Each target is
     /// then evaluated through [`clock::due_at`] using the target's own
     /// `operational_hours` (`24x7` -> wall-clock, `business_hours` ->
-    /// business-hours-aware, PMS-106). If the policy has no business
+    /// business-hours-aware). If the policy has no business
     /// hours configured every target degrades to 24x7.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn evaluate_for_ticket(&self, tenant_id: TenantId, ticket_id: Uuid) -> AppResult<()> {

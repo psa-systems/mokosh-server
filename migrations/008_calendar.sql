@@ -1,4 +1,4 @@
--- PMS-128 split: appointments, availability, time off, on-call.
+-- appointments, availability, time off, on-call.
 
 -- ============================================================================
 -- CALENDAR & SCHEDULING

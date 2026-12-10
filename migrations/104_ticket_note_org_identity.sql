@@ -1,4 +1,4 @@
--- PMS-761: the public ticket-note email names the MSP, and reaches every
+-- the public ticket-note email names the MSP, and reaches every
 -- tenant rather than only the seeded default one.
 --
 -- Two separate defects, both fixed here because either one alone leaves the

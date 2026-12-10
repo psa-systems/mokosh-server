@@ -1,4 +1,4 @@
-//! PMS-711: payment-provider abstraction for invoice "Pay Now".
+//! payment-provider abstraction for invoice "Pay Now".
 //!
 //! One trait, [`PaymentProvider`], models everything the billing service needs
 //! from a third-party gateway: mint a hosted checkout session for an invoice
@@ -7,7 +7,7 @@
 //! ([`stripe::StripeProvider`]); adding PayPal is a new `impl PaymentProvider`,
 //! not a change to `BillingService`.
 //!
-//! PMS-966: that last sentence used to be an intention rather than a fact. The
+//! that last sentence used to be an intention rather than a fact. The
 //! trait existed and was never dispatched through - `BillingService` held a
 //! `StripeProvider` concretely and all three credential lookups carried
 //! `provider = 'stripe'` as a SQL literal, while `GatewayProvider` already
@@ -16,7 +16,7 @@
 //! is now the one place a stored discriminator becomes a provider, and
 //! [`is_supported`] is the one place that answers whether it can.
 //!
-//! Credentials are per-tenant and write-only (PMS-342): the tenant's provider
+//! Credentials are per-tenant and write-only: the tenant's provider
 //! secret lives encrypted in `payment_gateway_configs.config_encrypted` and is
 //! decrypted strictly server-side to build a provider instance. It is never
 //! returned to a client and never logged.
@@ -52,7 +52,7 @@ pub fn is_supported(provider: &str) -> bool {
 
 /// Where this deployment receives `provider`'s webhooks for `tenant_id`.
 ///
-/// PMS-1165: the tenant's gateway response carries this so the admin can
+/// the tenant's gateway response carries this so the admin can
 /// finish the setup in the provider's dashboard. It was the one value the
 /// configuration needed and nothing gave out: the path carries the tenant's
 /// UUID, and that id is deliberately not rendered anywhere in the SPA, so an
@@ -89,7 +89,7 @@ pub fn webhook_url(base: Option<&str>, provider: &str, tenant_id: Uuid) -> Optio
 
 /// One credential a provider needs, named the way that provider names it.
 ///
-/// PMS-1181: the server owns these shapes, so the server is where "is this
+/// the server owns these shapes, so the server is where "is this
 /// field a secret" is answered. The client has its own copy of the labels for
 /// the form it renders; what it cannot have is this decision, because getting
 /// it wrong there means a secret printed on a settings page.
@@ -151,13 +151,13 @@ pub fn credential_specs(provider: &str) -> &'static [CredentialSpec] {
     }
 }
 
-/// PMS-1181: how much of a stored credential may be shown back.
+/// how much of a stored credential may be shown back.
 ///
 /// A field that is not a secret is shown whole, because that is the point:
 /// an admin compares the stored PayPal webhook id against the one PayPal
 /// prints beside the webhook. A secret is shown as its last four characters,
 /// which is enough to tell two pasted keys apart and is the one deliberate
-/// exception to the write-only rule (PMS-342); Stripe shows the same four of
+/// exception to the write-only rule; Stripe shows the same four of
 /// its own keys for the same reason. A value shorter than that is reported as
 /// present with no tail rather than shown in full, since the tail of a short
 /// secret is most of it.
@@ -249,11 +249,11 @@ impl GatewayCheck {
     }
 }
 
-/// PMS-1181: the required fields of `config` that are blank.
+/// the required fields of `config` that are blank.
 ///
 /// Both credential structs are `#[serde(default)]`, so a blob missing every
 /// field deserialises into empty strings and built a provider that reported
-/// itself ready and could not transact - MAPPS-759's defect with the server
+/// itself ready and could not transact - An earlier change's defect with the server
 /// half left open. Each `from_config` calls this and refuses rather than
 /// constructing one.
 // SPEC-13.707
@@ -292,7 +292,7 @@ pub fn build(
     match provider {
         "stripe" => Ok(Box::new(stripe::from_config(plaintext, http)?)),
         "paypal" => Ok(Box::new(paypal::from_config(plaintext, http)?)),
-        // Unreachable for a config written after PMS-966, which refuses to
+        // Unreachable for a config written after an earlier change, which refuses to
         // activate an unsupported provider. Reachable for a row stored before
         // it, so it is a stated error rather than a panic or a silent skip.
         other => Err(AppError::Configuration(format!(
@@ -364,14 +364,14 @@ pub enum PaymentEvent {
         raw: Value,
     },
     /// The buyer approved a checkout and the provider is waiting for the
-    /// merchant to charge them (PMS-969). Stripe never emits this: Checkout
+    /// merchant to charge them. Stripe never emits this: Checkout
     /// charges when the buyer completes. A PayPal Order with `intent=CAPTURE`
     /// is only approved at that point, and the money moves when the merchant
     /// calls capture, so the receiver answers this by calling
     /// [`PaymentProvider::capture`] and lets the resulting completed-capture
     /// event record the payment through the normal path.
     RequiresCapture { order_id: String },
-    /// MAPPS-674: a saved-card SetupIntent completed. Fires when a portal
+    /// a saved-card SetupIntent completed. Fires when a portal
     /// contact finishes typing their card into the provider's hosted page
     /// (Stripe: `checkout.session.completed` with `mode: 'setup'`). The
     /// receiver reads the session metadata to route the row to the calling
@@ -399,7 +399,7 @@ pub enum PaymentEvent {
         brand: String,
         last4: String,
         /// Expiry month (1..12) and four-digit year. The 30-day expiry
-        /// reminder worker (MAPPS-674 follow-up) reads these.
+        /// reminder worker (an earlier change follow-up) reads these.
         exp_month: u8,
         exp_year: u16,
         /// The full event JSON, persisted alongside the row for audit.
@@ -413,7 +413,7 @@ pub enum PaymentEvent {
 }
 
 /// A tenant-configured payment provider. One implementation per provider;
-/// adding PayPal is a new impl, not a change to the billing service (PMS-711).
+/// adding PayPal is a new impl, not a change to the billing service.
 #[async_trait]
 pub trait PaymentProvider: Send + Sync {
     /// Provider discriminator, matching `GatewayProvider::as_str`.
@@ -429,7 +429,7 @@ pub trait PaymentProvider: Send + Sync {
     /// Returns `Unauthorized` on a bad or missing signature; the raw body must
     /// not be trusted before verification passes.
     ///
-    /// Takes the whole header map and is async (PMS-969). The first version
+    /// Takes the whole header map and is async. The first version
     /// took one `signature: &str` and was sync, which was Stripe's shape and
     /// nobody else's: PayPal signs across five headers and its supported
     /// verification is a call to PayPal, so the provider picks its own headers
@@ -441,7 +441,7 @@ pub trait PaymentProvider: Send + Sync {
         headers: &HeaderMap,
     ) -> AppResult<PaymentEvent>;
 
-    /// PMS-1181: check the stored credentials against the provider, without
+    /// check the stored credentials against the provider, without
     /// taking a payment.
     ///
     /// One entry per thing an admin filled in, so "the keys are right and the
@@ -457,13 +457,13 @@ pub trait PaymentProvider: Send + Sync {
     // SPEC-13.711
     async fn check(&self) -> AppResult<Vec<GatewayCheck>>;
 
-    /// Charge an approved checkout (PMS-969). Only meaningful for a provider
+    /// Charge an approved checkout. Only meaningful for a provider
     /// that emits [`PaymentEvent::RequiresCapture`]; a provider that charges
     /// on completion returns an error, because being asked means the receiver
     /// has confused which provider it is talking to.
     async fn capture(&self, order_id: &str) -> AppResult<()>;
 
-    /// MAPPS-674: mint a hosted setup session so a portal contact can save a
+    /// mint a hosted setup session so a portal contact can save a
     /// card WITHOUT being charged. Stripe: `POST /v1/checkout/sessions` with
     /// `mode: 'setup'`. PayPal: Billing Agreement Create (Reference
     /// Transactions), when that surface lands.
@@ -489,7 +489,7 @@ pub trait PaymentProvider: Send + Sync {
         )))
     }
 
-    /// MAPPS-674: detach a stored card from the provider's Customer so a
+    /// detach a stored card from the provider's Customer so a
     /// later charge from us cannot use it. Stripe: `POST
     /// /v1/payment_methods/{pm}/detach`. Called by the removal path BEFORE
     /// deleting the mokosh row so a resurrected row can never point at a
@@ -508,7 +508,7 @@ pub trait PaymentProvider: Send + Sync {
     }
 }
 
-/// MAPPS-674: inputs for [`PaymentProvider::create_setup_intent_session`].
+/// inputs for [`PaymentProvider::create_setup_intent_session`].
 /// Everything the provider needs to mint a hosted setup page and everything
 /// the webhook receiver needs to route the resulting row back to the contact
 /// that clicked Add Card, in one struct so the trait signature stays flat as
@@ -544,7 +544,7 @@ mod tests {
         let config = r#"{"secret_key":"sk_test","webhook_secret":"whsec_test"}"#;
 
         assert!(build("stripe", config, http.clone()).is_ok());
-        // PMS-1181: a PayPal provider built from Stripe's blob used to
+        // a PayPal provider built from Stripe's blob used to
         // succeed, because every PayPal field is `#[serde(default)]`. That was
         // asserted here as the contract; it is the defect. A PayPal config is
         // what builds a PayPal provider.
@@ -579,7 +579,7 @@ mod tests {
         format!("{{{}}}", fields.join(","))
     }
 
-    /// PMS-1181: the form's field list is the provider's requirement list.
+    /// the form's field list is the provider's requirement list.
     #[test]
     fn a_config_naming_every_declared_field_builds() {
         let http = reqwest::Client::new();
@@ -597,9 +597,9 @@ mod tests {
         assert!(credential_specs("").is_empty());
     }
 
-    /// PMS-1181: a blank required field is refused, and the message names it.
+    /// a blank required field is refused, and the message names it.
     ///
-    /// This is MAPPS-759's failure at the layer below: a blob nothing reads
+    /// This is an earlier change's failure at the layer below: a blob nothing reads
     /// deserialised into empty strings, the row reported itself configured,
     /// and the only symptom was a customer's payment never arriving.
     #[test]
@@ -635,7 +635,7 @@ mod tests {
         }
     }
 
-    /// PMS-1181: an identifier comes back whole, a secret as a tail.
+    /// an identifier comes back whole, a secret as a tail.
     ///
     /// Whole is the point for the identifiers: comparing the stored PayPal
     /// webhook id against the one PayPal prints is the check that a wrong one
@@ -703,7 +703,7 @@ mod tests {
         assert_eq!(p.id(), "stripe");
     }
 
-    /// PMS-1165: the URL handed to an admin has to be the one the receiver is
+    /// the URL handed to an admin has to be the one the receiver is
     /// mounted at. `create_api_router` nests both receivers at
     /// `/api/v1/{provider}` with a `/webhooks/{tenant_id}` route, so a change
     /// there without a change here would hand out an endpoint that 404s, and
@@ -745,7 +745,7 @@ mod tests {
     fn no_base_and_no_receiver_both_answer_nothing() {
         let tenant = Uuid::from_u128(7);
         assert_eq!(webhook_url(None, "stripe", tenant), None);
-        // A forwarded-but-unset variable arrives as an empty string (PMS-836),
+        // A forwarded-but-unset variable arrives as an empty string,
         // so blank has to read as unset rather than as an origin of "".
         assert_eq!(webhook_url(Some(""), "stripe", tenant), None);
         assert_eq!(webhook_url(Some("   "), "stripe", tenant), None);

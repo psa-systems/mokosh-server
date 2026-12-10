@@ -1,6 +1,6 @@
 # documentation data for scripts/config-docs.nu, not read by declare_keys! or any
 # Rust code; it carries since/required/changelog facts for variables read outside the registry.
-# Release facts `declare_keys!` cannot carry (PMS-1442); `just config-docs` renders them.
+# Release facts `declare_keys!` cannot carry; `just config-docs` renders them.
 # [[variable]]: read outside crate::config::get; `required` = boot refuses it outside dev/test.
 
 # SPEC-6.34, SPEC-6.4: the since/required facts of every variable read outside the registry.
@@ -214,56 +214,56 @@ name = "STORAGE_BACKEND"
 since = "v0.14.0"
 required = false
 reader = "src/storage/env.rs"
-deprecated = { release = "v0.15.0", replacement = "STORAGE_PROVIDER", issue = "PMS-1317" }
+deprecated = { release = "v0.15.0", replacement = "STORAGE_PROVIDER" }
 
 [[variable]]
 name = "ATTACHMENT_DIR"
 since = "v0.4.0"
 required = false
 reader = "src/storage/env.rs"
-deprecated = { release = "v0.15.0", replacement = "STORAGE_ROOT", issue = "PMS-1317" }
+deprecated = { release = "v0.15.0", replacement = "STORAGE_ROOT" }
 
 [[variable]]
 name = "S3_ENDPOINT"
 since = "v0.14.0"
 required = false
 reader = "src/storage/env.rs"
-deprecated = { release = "v0.15.0", replacement = "STORAGE_S3_ENDPOINT", issue = "PMS-1317" }
+deprecated = { release = "v0.15.0", replacement = "STORAGE_S3_ENDPOINT" }
 
 [[variable]]
 name = "S3_BUCKET"
 since = "v0.14.0"
 required = false
 reader = "src/storage/env.rs"
-deprecated = { release = "v0.15.0", replacement = "STORAGE_S3_BUCKET", issue = "PMS-1317" }
+deprecated = { release = "v0.15.0", replacement = "STORAGE_S3_BUCKET" }
 
 [[variable]]
 name = "S3_REGION"
 since = "v0.14.0"
 required = false
 reader = "src/storage/env.rs"
-deprecated = { release = "v0.15.0", replacement = "STORAGE_S3_REGION", issue = "PMS-1317" }
+deprecated = { release = "v0.15.0", replacement = "STORAGE_S3_REGION" }
 
 [[variable]]
 name = "S3_PATH_STYLE"
 since = "v0.14.0"
 required = false
 reader = "src/storage/env.rs"
-deprecated = { release = "v0.15.0", replacement = "STORAGE_S3_PATH_STYLE", issue = "PMS-1317" }
+deprecated = { release = "v0.15.0", replacement = "STORAGE_S3_PATH_STYLE" }
 
 [[variable]]
 name = "S3_ACCESS_KEY_ID"
 since = "v0.14.0"
 required = false
 reader = "src/storage/env.rs"
-deprecated = { release = "v0.15.0", replacement = "STORAGE_S3_ACCESS_KEY_ID", issue = "PMS-1317" }
+deprecated = { release = "v0.15.0", replacement = "STORAGE_S3_ACCESS_KEY_ID" }
 
 [[variable]]
 name = "S3_SECRET_ACCESS_KEY"
 since = "v0.14.0"
 required = false
 reader = "src/storage/env.rs"
-deprecated = { release = "v0.15.0", replacement = "STORAGE_S3_SECRET_ACCESS_KEY", issue = "PMS-1317" }
+deprecated = { release = "v0.15.0", replacement = "STORAGE_S3_SECRET_ACCESS_KEY" }
 
 [[variable]]
 # SPEC-6.64
@@ -279,40 +279,35 @@ reader = "src/main.rs"
 name = "GOOGLE_OAUTH_CLIENT_ID"
 since = "v0.2.0"
 removed = "v0.14.0"
-issue = "PMS-837"
 action = "No action needed: the server ignores it. Cleanup: delete it from the compose variables; the Google sign-in routes it served are gone."
 
 [[removed]]
 name = "GOOGLE_OAUTH_CLIENT_SECRET"
 since = "v0.2.0"
 removed = "v0.14.0"
-issue = "PMS-837"
 action = "No action needed: the server ignores it. Cleanup: delete it from the compose secrets; the Google sign-in routes it served are gone."
 
 [[removed]]
 name = "GOOGLE_OAUTH_REDIRECT_URI"
 since = "v0.2.0"
 removed = "v0.14.0"
-issue = "PMS-837"
 action = "No action needed: the server ignores it. Cleanup: delete it from the compose variables; the Google sign-in routes it served are gone."
 
 [[removed]]
 name = "OAUTH_SUPER_ADMIN_EMAILS"
 since = "v0.3.0"
 removed = "v0.14.0"
-issue = "PMS-837"
 action = "No action needed: the server ignores it. Cleanup: delete it from the compose variables; only the removed Google sign-in path read it."
 
 [[removed]]
 name = "ORGANIZATIONS_ENABLED"
 since = "v0.14.0"
 removed = "v0.18.0"
-issue = "PMS-1578"
 breaking = "wont-start"
 action = "Retired with no replacement: the flag never changed any behavior. The server now refuses to boot while it is set to a non-blank value; delete it from your compose file or `.env`."
 
 # Authored changelog wording, attached to the entry the facts imply; Changed may also be a behavior change.
-# `breaking` is "wont-start" (restart fails) or "feature-off" (needs `feature`); either needs `issue` and `action`.
+# `breaking` is "wont-start" (restart fails) or "feature-off" (needs `feature`); either needs `action`.
 
 [[change]]
 release = "v0.18.0"
@@ -324,28 +319,24 @@ action = "Optional. The per-IP attempt budget shared by contact-portal login and
 release = "v0.16.0"
 group = "Added"
 variables = ["BUNYIP_MAILER_URL", "BUNYIP_MAILER_CLIENT_ID", "BUNYIP_MAILER_CLIENT_SECRET"]
-issue = "PMS-1482"
 action = "Optional. Base URL and machine credential for Bunyip's mailer relay, read only when MAIL_PROVIDER=bunyip; unset keeps that provider unselectable."
 
 [[change]]
 release = "v0.16.0"
 group = "Added"
 variables = ["APP_SECRET_BACKEND"]
-issue = "PMS-1424"
 action = "Optional. Selects where application-tier secrets live; unset keeps the hosting profile's default."
 
 [[change]]
 release = "v0.16.0"
 group = "Added"
 variables = ["ALLOW_UNINVITED_BUNYIP_SIGNUP"]
-issue = "PMS-1457"
 action = "Optional, off by default. Set `true` only where uninvited Bunyip sign-up is wanted (staging)."
 
 [[change]]
 release = "v0.16.0"
 group = "Changed"
 variables = ["SECRET_BACKEND"]
-issue = "PMS-1424"
 breaking = "feature-off"
 feature = "application-tier secrets (`SMTP_PASSWORD` for outbound mail, the Google Contacts client pair)"
 action = "Now selects tenant-tier secrets only. If you set it expecting application secrets (`SMTP_PASSWORD`, the Google client pair) to move too, also set `APP_SECRET_BACKEND` to the same provider before restarting."
@@ -354,16 +345,14 @@ action = "Now selects tenant-tier secrets only. If you set it expecting applicat
 release = "v0.17.0"
 group = "Added"
 variables = ["XERO_CLIENT_ID", "XERO_CLIENT_SECRET", "XERO_WEBHOOK_KEY", "QUICKBOOKS_CLIENT_ID", "QUICKBOOKS_CLIENT_SECRET", "QUICKBOOKS_VERIFIER_TOKEN"]
-issue = "MAPPS-1139"
 breaking = "feature-off"
 feature = "delegated invoice issuing through Xero and QuickBooks"
-action = "Application-tier secrets served by `APP_SECRET_BACKEND`'s provider, for the reason the Google and Microsoft 365 client pairs are (PMS-1430): the application is the deployment's, not the tenant's. Leave them unset and no tenant can connect either provider, which is what every deployment reads as today. Setting one half of a client pair without the other refuses boot. The two webhook keys are separate: without one, deliveries from that provider cannot be verified and are refused, so an invoice it marks paid stays outstanding in Mokosh."
+action = "Application-tier secrets served by `APP_SECRET_BACKEND`'s provider, for the reason the Google and Microsoft 365 client pairs are: the application is the deployment's, not the tenant's. Leave them unset and no tenant can connect either provider, which is what every deployment reads as today. Setting one half of a client pair without the other refuses boot. The two webhook keys are separate: without one, deliveries from that provider cannot be verified and are refused, so an invoice it marks paid stays outstanding in Mokosh."
 
 [[change]]
 release = "v0.16.0"
 group = "Changed"
 variables = ["GOOGLE_CONTACTS_CLIENT_ID", "GOOGLE_CONTACTS_CLIENT_SECRET"]
-issue = "PMS-1430"
 breaking = "feature-off"
 feature = "Google Contacts import"
 action = "Now an application-tier secret served by `APP_SECRET_BACKEND`'s provider, no longer a plain variable. Move both halves there (an `app_secrets` row, Infisical `/app`, a `{NAME}_FILE` compose secret or an `APP_SECRETS_DIR` file); setting only one half refuses boot."
@@ -372,28 +361,24 @@ action = "Now an application-tier secret served by `APP_SECRET_BACKEND`'s provid
 release = "v0.15.0"
 group = "Added"
 variables = ["OIDC_BACKCHANNEL_CLIENT_ID"]
-issue = "PMS-998"
 action = "Optional. Set it to the OIDC client id Bunyip addresses back-channel logout tokens to; unset refuses every logout token."
 
 [[change]]
 release = "v0.15.0"
 group = "Added"
 variables = ["STORAGE_PROVIDER", "STORAGE_ROOT", "STORAGE_S3_ENDPOINT", "STORAGE_S3_BUCKET", "STORAGE_S3_REGION", "STORAGE_S3_PATH_STYLE", "STORAGE_S3_ACCESS_KEY_ID", "STORAGE_S3_SECRET_ACCESS_KEY"]
-issue = "PMS-1317"
-action = "Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit (PMS-1443)."
+action = "Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit."
 
 [[change]]
 release = "v0.14.0"
 group = "Added"
 variables = ["MOKOSH_DEPLOYMENT_MODE"]
-issue = "PMS-1160"
-action = "Set `self-hosted` or `saas` before restarting; boot refuses without it outside dev/test. Introduced by PMS-1011."
+action = "Set `self-hosted` or `saas` before restarting; boot refuses without it outside dev/test."
 
 [[change]]
 release = "v0.14.0"
 group = "Changed"
 variables = ["MOKOSH_APP_DATABASE_URL", "BASE_URL", "CLIENT_ORIGIN", "SPA_BASE_URL"]
-issue = "PMS-1160"
 breaking = "wont-start"
 action = "Now required outside dev/test: boot refuses when it is unset instead of falling back to a localhost or single-role default. Set it before restarting."
 
@@ -401,119 +386,102 @@ action = "Now required outside dev/test: boot refuses when it is unset instead o
 release = "v0.14.0"
 group = "Added"
 variables = ["CONFIG_BACKEND"]
-issue = "PMS-982"
 action = "Optional. `environment` is the only accepted value and the default."
 
 [[change]]
 release = "v0.14.0"
 group = "Added"
 variables = ["CONFIG_PROVIDERS", "CONFIG_FILE_DIR", "BUNYIP_CONFIG_URL", "BUNYIP_CONFIG_CLIENT_ID", "BUNYIP_CONFIG_CLIENT_SECRET"]
-issue = "PMS-987"
 action = "Optional. Configuration provider chain and its construction values; unset keeps the hosting profile's default."
 
 [[change]]
 release = "v0.14.0"
 group = "Added"
 variables = ["AUTH_PROVIDERS"]
-issue = "PMS-981"
 action = "Optional. Unset keeps the hosting profile's default (`bunyip,local` in saas, `local` self-hosted)."
 
 [[change]]
 release = "v0.14.0"
 group = "Added"
 variables = ["APP_SECRETS_DIR"]
-issue = "PMS-988"
 action = "Optional. Directory the file application-secret provider reads; unset disables that provider."
 
 [[change]]
 release = "v0.14.0"
 group = "Added"
 variables = ["SECRET_BACKEND", "STORAGE_BACKEND"]
-issue = "PMS-910"
 action = "Optional. Unset keeps the default provider (`database` for secrets, `local` for storage)."
 
 [[change]]
 release = "v0.14.0"
 group = "Added"
 variables = ["MAIL_PROVIDER"]
-issue = "PMS-1013"
 action = "Optional. Unset keeps the profile default, or `smtp` when `SMTP_HOST` is set."
 
 [[change]]
 release = "v0.14.0"
 group = "Added"
 variables = ["BUNYIP_STATUS_CLIENT_ID", "BUNYIP_STATUS_CLIENT_SECRET"]
-issue = "PMS-1193"
 action = "Optional. Set both to let Bunyip read provider status with its machine credential."
 
 [[change]]
 release = "v0.16.0"
 group = "Added"
 variables = ["BUNYIP_API_BASE_URL", "BUNYIP_DIRECTORY_CLIENT_ID", "BUNYIP_DIRECTORY_CLIENT_SECRET"]
-issue = "PMS-1208"
 action = "Optional. Set all three to let mokosh-server look invitees up on Bunyip's `/v1/users/lookup` when creating a grant invitation; unset means standalone-mode shape (email-only invite)."
 
 [[change]]
 release = "v0.14.0"
 group = "Added"
 variables = ["ORGANIZATIONS_ENABLED"]
-issue = "PMS-983"
 action = "Optional. Unset follows the hosting profile (off self-hosted, on saas)."
 
 [[change]]
 release = "v0.14.0"
 group = "Added"
 variables = ["KB_ATTACHMENT_MAX_BYTES"]
-issue = "PMS-923"
 action = "Optional. Unset keeps the built-in cap."
 
 [[change]]
 release = "v0.14.0"
 group = "Added"
 variables = ["BRANDING_TENANT_FAVICON_MAX_BYTES", "BRANDING_TENANT_BACKGROUND_MAX_BYTES", "BRANDING_COMPANY_LOGO_MAX_BYTES", "BRANDING_COMPANY_FAVICON_MAX_BYTES", "BRANDING_COMPANY_BACKGROUND_MAX_BYTES"]
-issue = "MAPPS-622"
 action = "Optional. Unset keeps the built-in cap for that asset."
 
 [[change]]
 release = "v0.14.0"
 group = "Added"
 variables = ["MOKOSH_MAX_TENANTS"]
-issue = "MAPPS-457"
 action = "Optional. Unset means no tenant cap."
 
 [[change]]
 release = "v0.12.0"
 group = "Added"
 variables = ["SPA_BASE_URL"]
-issue = "MAPPS-425"
 action = "Optional at the time (required since v0.14.0). Set it to the mokosh-apps origin so SPA-only email links land there."
 
 [[change]]
 release = "v0.12.0"
 group = "Added"
 variables = ["PUBLIC_API_BASE_URL", "ABUSE_CONTACT_EMAIL"]
-issue = "PMS-748"
 action = "Optional. Unset drops the public logo URL or the abuse line from client-facing surfaces."
 
 [[change]]
 release = "v0.12.0"
 group = "Added"
 variables = ["INFISICAL_ADDRESS"]
-issue = "GOV-50"
 action = "Optional. Blank reports Infisical as skipped in the readiness probe."
 
 [[change]]
 release = "v0.6.0"
 group = "Added"
 variables = ["BUNYIP_WEBHOOK_SECRET"]
-issue = "PMS-591"
 action = "Set it to bunyip-api's `BUNYIP_WEBHOOK_SIGNING_SECRET` before restarting; boot refuses without it outside dev/test."
 
 [[change]]
 release = "v0.4.0"
 group = "Changed"
 variables = ["JWT_SECRET", "ENCRYPTION_KEY"]
-issue = "PMS-499"
 breaking = "wont-start"
 action = "Now required outside dev/test: boot refuses an unset value or the built-in dev value. Set a real secret before restarting."
 
@@ -521,5 +489,4 @@ action = "Now required outside dev/test: boot refuses an unset value or the buil
 release = "v0.18.0"
 group = "Added"
 variables = ["BUNYIP_SECRETS_URL", "BUNYIP_SECRETS_CLIENT_ID", "BUNYIP_SECRETS_CLIENT_SECRET"]
-issue = "PMS-1537"
 action = "Optional, and set together or not at all. A hosted deployment points these at bunyip's host-secrets route and the Google OAuth client pair (`GOOGLE_CONTACTS_CLIENT_ID` / `_SECRET`) is then read from there instead of from this deployment's own provider: an operator sets it once in bunyip under Admin > Mokosh. A URL with only one half of the credential refuses boot. Unset on a self-hosted deployment, where the pair stays where `APP_SECRET_BACKEND` says."

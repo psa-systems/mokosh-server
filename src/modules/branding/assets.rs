@@ -707,7 +707,7 @@ mod tests {
     /// tenant id, so a future regression (returning to a shared root
     /// directory per kind) fails here.
     #[test]
-    fn the_unscoped_pairs_are_the_ones_pms_1318_found() {
+    fn the_unscoped_pairs_are_the_ones_found() {
         assert!(
             NOT_TENANT_SCOPED.is_empty(),
             "the tenant-first move brought every pair under its tenant; a new entry here \
@@ -766,7 +766,7 @@ mod tests {
     /// until `BrandingAssetMover` reaches them. Pins both path shapes
     /// so a change to either stays visible here.
     #[test]
-    fn legacy_path_matches_the_pre_pms_1397_layout() {
+    fn legacy_path_matches_the_pre_layout() {
         let tenant = Uuid::from_u128(1);
         let company = Uuid::from_u128(2);
         let s = store();

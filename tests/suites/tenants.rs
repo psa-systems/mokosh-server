@@ -1,8 +1,8 @@
 //! Integration tests for the `tenants` module.
 //!
 //! Covers:
-//! - PMS-124 F10 acceptance: list tenants returns the seeded default.
-//! - PMS-21 AC5: module-config read happy path, module-config
+//! - An earlier change F10 acceptance: list tenants returns the seeded default.
+//! - An earlier change AC5: module-config read happy path, module-config
 //!   write-then-read persistence, cross-tenant access on module-config
 //!   and `GET /tenants/:id` returns 403 for non-super-admin callers.
 
@@ -26,7 +26,7 @@ async fn user_tenant(pool: &PgPool, user_id: uuid::Uuid) -> uuid::Uuid {
 
 #[mokosh_test]
 async fn rehome_moves_default_tenant_user_to_org_tenant_once(pool: PgPool) {
-    // PMS-243: a user mirrored into the default tenant is re-homed to their org
+    // a user mirrored into the default tenant is re-homed to their org
     // tenant on first org-claimed login; scoped to the default tenant and
     // idempotent.
     let (admin_id, _email, _password) = common::seed_admin(&pool).await;
@@ -62,7 +62,7 @@ async fn rehome_moves_default_tenant_user_to_org_tenant_once(pool: PgPool) {
 
 #[mokosh_test]
 async fn ensure_personal_tenant_provisions_then_is_idempotent(pool: PgPool) {
-    // PMS-244: a brand-new SSO user with no invite gets their own personal
+    // a brand-new SSO user with no invite gets their own personal
     // tenant; subsequent logins resolve the same one (no duplicate).
     let svc = TenantService::new(Database::from_pool(pool.clone()));
     let owner_a = uuid::Uuid::new_v4();
@@ -122,7 +122,7 @@ async fn ensure_personal_tenant_provisions_then_is_idempotent(pool: PgPool) {
     assert_eq!(tenant_total, 3, "no duplicate tenants provisioned");
 }
 
-/// PMS-729 finalize: `copy_default_config` MUST propagate the
+/// finalize: `copy_default_config` MUST propagate the
 /// transactional notification templates + rules that portal flows
 /// dispatch through. Without `auth.welcome` on a fresh tenant, the
 /// "grant portal access" write mints a setup token but the follow-on
@@ -134,14 +134,14 @@ async fn ensure_personal_tenant_provisions_then_is_idempotent(pool: PgPool) {
 async fn create_tenant_copies_auth_welcome_template_and_rule(pool: PgPool) {
     let svc = TenantService::new(mokosh_server::Database::from_pool(pool.clone()));
     let req = mokosh_server::modules::tenants::CreateTenantRequest {
-        name: "PMS-729 Welcome-Template Check".into(),
-        slug: "pms729-welcome-copy".into(),
+        name: "An earlier change Welcome-Template Check".into(),
+        slug: "tkt729-welcome-copy".into(),
         billing_email: None,
         billing_contact_name: None,
         subscription_plan: None,
-        admin_email: "owner-pms729-welcome@example.test".into(),
+        admin_email: "owner-tkt729-welcome@example.test".into(),
         admin_first_name: "Owner".into(),
-        admin_last_name: "Pms729Welcome".into(),
+        admin_last_name: "Tkt729Welcome".into(),
         branding: None,
     };
     let tenant = svc
@@ -184,7 +184,7 @@ async fn create_tenant_copies_auth_welcome_template_and_rule(pool: PgPool) {
 async fn RETIRED(pool: PgPool) {
     let notifications =
         NotificationsService::with_encryption_key(Database::from_pool(pool.clone()), [0u8; 32]);
-    // MAPPS-554 dev-port pin: pass a `http://host:PORT` frontend base URL
+    // dev-port pin: pass a `http://host:PORT` frontend base URL
     // so the emitted portal URL should preserve the port. Regression
     // gate for the operator's 2026-08-24 report ("This link is
     // expired or invalid" on first click) - pre-fix the emitted URL
@@ -195,12 +195,12 @@ async fn RETIRED(pool: PgPool) {
         .with_portal_host_suffix(".client.spa.test");
 
     let req = CreateTenantRequest {
-        name: "MAPPS-554 Portal Admin Welcome".into(),
-        slug: "mapps554-portal-admin-welcome".into(),
+        name: "An earlier change Portal Admin Welcome".into(),
+        slug: "tests554-portal-admin-welcome".into(),
         billing_email: None,
         billing_contact_name: None,
         subscription_plan: None,
-        admin_email: "admin-mapps554-welcome@example.test".into(),
+        admin_email: "admin-tests554-welcome@example.test".into(),
         admin_first_name: "Ada".into(),
         admin_last_name: "Admin".into(),
         branding: None,
@@ -210,7 +210,7 @@ async fn RETIRED(pool: PgPool) {
         .await
         .expect("create_tenant with dispatcher + portal suffix");
 
-    // MAPPS-554: no `users` row for the admin email.
+    // no `users` row for the admin email.
     let users_for_admin: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE tenant_id = $1 AND email = $2")
             .bind(tenant.id)
@@ -220,7 +220,7 @@ async fn RETIRED(pool: PgPool) {
             .expect("count admin users row");
     assert_eq!(
         users_for_admin, 0,
-        "MAPPS-554: create_tenant must NOT insert a users row for the admin email"
+        "create_tenant must NOT insert a users row for the admin email"
     );
 
     // Exactly one portal admin contact, linked to the tenant's own_company.
@@ -240,12 +240,12 @@ async fn RETIRED(pool: PgPool) {
     .expect("read admin contact row");
     assert!(
         contact_is_portal,
-        "MAPPS-554: provisioned admin contact must have is_portal_user = TRUE"
+        "provisioned admin contact must have is_portal_user = TRUE"
     );
     assert_eq!(
         contact_portal_role.as_deref(),
         Some("admin"),
-        "MAPPS-554: provisioned admin contact must have portal_role = 'admin'"
+        "provisioned admin contact must have portal_role = 'admin'"
     );
     let own_company_id: uuid::Uuid =
         sqlx::query_scalar("SELECT own_company_id FROM tenants WHERE id = $1")
@@ -255,7 +255,7 @@ async fn RETIRED(pool: PgPool) {
             .expect("read own_company_id");
     assert_eq!(
         contact_company_id, own_company_id,
-        "MAPPS-554: admin contact must be linked to the tenant's own_company"
+        "admin contact must be linked to the tenant's own_company"
     );
 
     let token_count: i64 = sqlx::query_scalar(
@@ -269,7 +269,7 @@ async fn RETIRED(pool: PgPool) {
     .expect("count portal setup tokens");
     assert_eq!(
         token_count, 1,
-        "MAPPS-554: create_tenant must mint exactly one redeemable portal_setup_token for the admin contact"
+        "create_tenant must mint exactly one redeemable portal_setup_token for the admin contact"
     );
 
     let queued: (String, String, String) = sqlx::query_as(
@@ -285,7 +285,7 @@ async fn RETIRED(pool: PgPool) {
         queued.0, req.admin_email,
         "queued email must be addressed to the freshly-created portal admin contact"
     );
-    // MAPPS-554: URL carries the port from `frontend_base_url` when
+    // URL carries the port from `frontend_base_url` when
     // `portal_host_suffix` lacks one (dev). https for the non-localhost
     // suffix (see the dev-vs-prod scheme derivation in
     // `mint_and_send_portal_welcome`).
@@ -295,12 +295,12 @@ async fn RETIRED(pool: PgPool) {
     );
     assert!(
         queued.2.contains(&expected_prefix),
-        "MAPPS-554: queued body must carry the tenant-subdomain portal setup link {expected_prefix}, got: {}",
+        "queued body must carry the tenant-subdomain portal setup link {expected_prefix}, got: {}",
         queued.2,
     );
     assert!(
         !queued.2.contains("/reset-password/") && !queued.2.contains("/set-password/"),
-        "MAPPS-554: queued body must NOT carry the mokosh-apex users-side link shape, got: {}",
+        "queued body must NOT carry the mokosh-apex users-side link shape, got: {}",
         queued.2,
     );
     assert!(
@@ -308,7 +308,7 @@ async fn RETIRED(pool: PgPool) {
         "queued subject must be non-empty so the mail client renders a subject line"
     );
 
-    // MAPPS-554 end-to-end: the emailed token must be redeemable via
+    // end-to-end: the emailed token must be redeemable via
     // `PortalAuthService::setup_password`. Extracts the token straight
     // out of the queued email body, feeds it to the same service the
     // portal handler calls, and asserts the redemption returns 204 +
@@ -330,7 +330,7 @@ async fn RETIRED(pool: PgPool) {
         "test-jwt-secret".to_string(),
     );
     portal_svc
-        .setup_password(token, "MAPPS-554-fresh-token-pass-01!")
+        .setup_password(token, "An earlier change-fresh-token-pass-01!")
         .await
         .expect("fresh token from create_tenant welcome must redeem cleanly");
     let hash: Option<String> =
@@ -341,7 +341,7 @@ async fn RETIRED(pool: PgPool) {
             .expect("read portal_password_hash");
     assert!(
         hash.is_some(),
-        "MAPPS-554: setup_password must persist portal_password_hash on redemption"
+        "setup_password must persist portal_password_hash on redemption"
     );
 }
 
@@ -349,7 +349,7 @@ async fn RETIRED(pool: PgPool) {
 async fn list_tenants_returns_default(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
     let app = common::boot(pool).await;
-    // MAPPS-518: /api/v1/tenants is gated on `RequirePlatformAdmin`, so use
+    // /api/v1/tenants is gated on `RequirePlatformAdmin`, so use
     // the platform-plane bearer minted by `/platform/login` (which
     // `seed_admin` also seeds a row for). A tenant `AuthContext` bearer
     // now returns 401 here.
@@ -377,11 +377,11 @@ async fn list_tenants_returns_default(pool: PgPool) {
     assert_eq!(default["slug"].as_str(), Some("default"));
 }
 
-// PMS-260 + MAPPS-518: `tenants::list_tenants` runs no SQL tenant filter
+// `tenants::list_tenants` runs no SQL tenant filter
 // (listing every tenant is its whole job); the only thing standing between a
 // tenant-scoped caller and the full list is the route's
 // `RequirePlatformAdmin` guard (previously `RequireSuperAdmin`, before
-// MAPPS-518 retired the role-based bypass). Pin that guard: a tenant
+// An earlier change retired the role-based bypass). Pin that guard: a tenant
 // bearer must get 401 (no platform admin identity in the token), never
 // the global tenant list.
 #[mokosh_test]
@@ -389,7 +389,7 @@ async fn list_tenants_rejects_non_super_admin(pool: PgPool) {
     let (_admin_id, _admin_email, _admin_password) = common::seed_admin(&pool).await;
     // A second tenant exists, so an unscoped leak would be observable.
     let (_tenant_b_id, _b_uid, _b_email, _b_password) =
-        common::seed_tenant_with_admin(&pool, "pms260-list-b").await;
+        common::seed_tenant_with_admin(&pool, "tkt260-list-b").await;
     // A tenant-A admin (role `admin`) with only a tenant bearer, no
     // platform_admins row.
     let (_tech_id, tech_email, tech_password) = common::seed_user(
@@ -418,7 +418,7 @@ async fn list_tenants_rejects_non_super_admin(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-21 AC5: module config + cross-tenant authz
+// module config + cross-tenant authz
 // ============================================================================
 
 /// `GET /tenants/{id}/modules/{module}` returns 200 with a default
@@ -512,7 +512,7 @@ async fn module_config_write_then_read_persists(pool: PgPool) {
 async fn module_config_cross_tenant_returns_403(pool: PgPool) {
     let (_admin_id, _admin_email, _admin_password) = common::seed_admin(&pool).await;
     let (tenant_b_id, _b_user_id, _b_email, _b_password) =
-        common::seed_tenant_with_admin(&pool, "pms21-tenant-b").await;
+        common::seed_tenant_with_admin(&pool, "tkt21-tenant-b").await;
     // Tenant-A admin (not super_admin) - cannot reach tenant B.
     let (_tech_a_id, tech_a_email, tech_a_password) = common::seed_user(
         &pool,
@@ -560,7 +560,7 @@ async fn module_config_cross_tenant_returns_403(pool: PgPool) {
 async fn cross_tenant_get_tenant_returns_403(pool: PgPool) {
     let (_admin_id, _admin_email, _admin_password) = common::seed_admin(&pool).await;
     let (tenant_b_id, _b_user_id, _b_email, _b_password) =
-        common::seed_tenant_with_admin(&pool, "pms21-tenant-b-get").await;
+        common::seed_tenant_with_admin(&pool, "tkt21-tenant-b-get").await;
     let (_tech_id, tech_email, tech_password) = common::seed_user(
         &pool,
         common::DEFAULT_TENANT_ID,
@@ -588,7 +588,7 @@ async fn cross_tenant_get_tenant_returns_403(pool: PgPool) {
 
 #[mokosh_test]
 async fn ensure_default_config_seeds_off_psa_tenant_idempotently(pool: PgPool) {
-    // PMS-288: a tenant provisioned off the PSA path (auth/SSO or manual) has no
+    // a tenant provisioned off the PSA path (auth/SSO or manual) has no
     // lookup config and no per-tenant sequences, so ticket creation 500s.
     // ensure_default_config backfills both, idempotently.
     let svc = TenantService::new(Database::from_pool(pool.clone()));
@@ -597,7 +597,7 @@ async fn ensure_default_config_seeds_off_psa_tenant_idempotently(pool: PgPool) {
     let tenant = uuid::Uuid::new_v4();
     sqlx::query(
         "INSERT INTO tenants (id, name, slug, status, kind)
-         VALUES ($1, 'Off-PSA', 'off-psa-288', 'active', 'org')",
+         VALUES ($1, 'Off-PSA', 'off-tkt-288', 'active', 'org')",
     )
     .bind(tenant)
     .execute(&pool)
@@ -669,21 +669,21 @@ async fn ensure_default_config_seeds_off_psa_tenant_idempotently(pool: PgPool) {
 
 #[mokosh_test]
 async fn create_tenant_sets_org_kind(pool: PgPool) {
-    // PMS-287: `create_tenant` must set the NOT-NULL `kind` column. Migration
+    // `create_tenant` must set the NOT-NULL `kind` column. Migration
     // 019_tenant_kind dropped the column default, so omitting it inserts NULL
     // and the INSERT fails with SQLSTATE 23502 (POST /api/v1/tenants 500s). This
     // is the org-create path, so kind must be 'org'. No existing test exercised
     // the create_tenant insert, which is why the missing column went unnoticed.
     let svc = TenantService::new(Database::from_pool(pool.clone()));
     let req = CreateTenantRequest {
-        name: "PMS-287 Org".into(),
-        slug: "pms287-org".into(),
+        name: "An earlier change Org".into(),
+        slug: "tkt287-org".into(),
         billing_email: None,
         billing_contact_name: None,
         subscription_plan: None,
-        admin_email: "owner-pms287@example.test".into(),
+        admin_email: "owner-tkt287@example.test".into(),
         admin_first_name: "Owner".into(),
-        admin_last_name: "Pms287".into(),
+        admin_last_name: "Tkt287".into(),
         branding: None,
     };
 
@@ -700,20 +700,20 @@ async fn create_tenant_sets_org_kind(pool: PgPool) {
     assert_eq!(kind, "org", "create_tenant provisions an org-kind tenant");
 }
 
-/// PMS-413: `create_tenant` also provisions an `internal` own-company named
+/// `create_tenant` also provisions an `internal` own-company named
 /// after the tenant and points `tenants.own_company_id` at it.
 #[mokosh_test]
 async fn create_tenant_provisions_internal_own_company(pool: PgPool) {
     let svc = TenantService::new(Database::from_pool(pool.clone()));
     let req = CreateTenantRequest {
-        name: "PMS-413 Org".into(),
-        slug: "pms413-org".into(),
+        name: "An earlier change Org".into(),
+        slug: "tkt413-org".into(),
         billing_email: None,
         billing_contact_name: None,
         subscription_plan: None,
-        admin_email: "owner-pms413@example.test".into(),
+        admin_email: "owner-tkt413@example.test".into(),
         admin_first_name: "Owner".into(),
-        admin_last_name: "Pms413".into(),
+        admin_last_name: "Tkt413".into(),
         branding: None,
     };
 
@@ -738,15 +738,18 @@ async fn create_tenant_provisions_internal_own_company(pool: PgPool) {
             .await
             .expect("own-company row exists");
     assert_eq!(company_type, "internal", "own-company is type internal");
-    assert_eq!(name, "PMS-413 Org", "own-company is named after the tenant");
+    assert_eq!(
+        name, "An earlier change Org",
+        "own-company is named after the tenant"
+    );
 }
 
-/// MAPPS-396: caller-supplied branding lands on the initial insert so the
+/// caller-supplied branding lands on the initial insert so the
 /// SPA can create-and-brand in one round-trip rather than a
 /// create-then-update pair. Round-trip: create -> read column ->
 /// GET response -> assert every populated field.
 ///
-/// `logo_url` is not exercised here: PMS-1472 made `create_tenant` run the
+/// `logo_url` is not exercised here: An earlier change made `create_tenant` run the
 /// same `validate_branding_patch` / `assert_branding_patch_owned_by_tenant`
 /// checks `update_tenant` runs, and an image path can only name an asset
 /// under the tenant's own (not-yet-minted) id, so a legal `logo_url` for
@@ -759,18 +762,18 @@ async fn create_tenant_persists_optional_branding(pool: PgPool) {
     let svc = TenantService::new(Database::from_pool(pool.clone()));
     let branding = mokosh_types::tenants::TenantBranding {
         primary_color: Some("#2563eb".to_string()),
-        support_email: Some("help@acme-mapps396.example".to_string()),
+        support_email: Some("help@acme-tests396.example".to_string()),
         ..Default::default()
     };
     let req = CreateTenantRequest {
-        name: "MAPPS-396 Branded".into(),
-        slug: "mapps396-branded".into(),
+        name: "An earlier change Branded".into(),
+        slug: "tests396-branded".into(),
         billing_email: None,
         billing_contact_name: None,
         subscription_plan: None,
-        admin_email: "owner-mapps396@example.test".into(),
+        admin_email: "owner-tests396@example.test".into(),
         admin_first_name: "Owner".into(),
-        admin_last_name: "Mapps396".into(),
+        admin_last_name: "Tests396".into(),
         branding: Some(branding.clone()),
     };
 
@@ -791,24 +794,24 @@ async fn create_tenant_persists_optional_branding(pool: PgPool) {
     );
     assert_eq!(
         raw["support_email"].as_str(),
-        Some("help@acme-mapps396.example"),
+        Some("help@acme-tests396.example"),
         "branding.support_email must round-trip through create_tenant"
     );
 }
 
-/// MAPPS-396: omitting `branding` lands the tenant with an empty-object
+/// omitting `branding` lands the tenant with an empty-object
 /// default rather than NULL (the column is NOT NULL DEFAULT '{}') so
-/// pre-MAPPS-396 clients keep working.
+/// earlier clients keep working.
 #[mokosh_test]
 async fn create_tenant_omitting_branding_uses_empty_default(pool: PgPool) {
     let svc = TenantService::new(Database::from_pool(pool.clone()));
     let req = CreateTenantRequest {
-        name: "MAPPS-396 Bare".into(),
-        slug: "mapps396-bare".into(),
+        name: "An earlier change Bare".into(),
+        slug: "tests396-bare".into(),
         billing_email: None,
         billing_contact_name: None,
         subscription_plan: None,
-        admin_email: "owner-bare-mapps396@example.test".into(),
+        admin_email: "owner-bare-tests396@example.test".into(),
         admin_first_name: "Owner".into(),
         admin_last_name: "Bare".into(),
         branding: None,
@@ -831,7 +834,7 @@ async fn create_tenant_omitting_branding_uses_empty_default(pool: PgPool) {
     );
 }
 
-/// PMS-1472: `POST /api/v1/tenants` must refuse an invalid branding value
+/// `POST /api/v1/tenants` must refuse an invalid branding value
 /// with the same validation error `update_tenant` gives, not write it
 /// verbatim. Mirrors the format check `update_tenant` already runs
 /// (`validate_branding_patch`).
@@ -846,9 +849,9 @@ async fn create_tenant_rejects_an_invalid_branding_value(pool: PgPool) {
         .post(app.url("/api/v1/tenants"))
         .bearer_auth(&token)
         .json(&serde_json::json!({
-            "name": "PMS-1472 Bad Color",
-            "slug": "pms1472-bad-color",
-            "admin_email": "owner-pms1472-bad-color@example.test",
+            "name": "An earlier change Bad Color",
+            "slug": "tkt1472-bad-color",
+            "admin_email": "owner-tkt1472-bad-color@example.test",
             "admin_first_name": "Owner",
             "admin_last_name": "BadColor",
             "branding": { "primary_color": "not-a-color" }
@@ -863,7 +866,7 @@ async fn create_tenant_rejects_an_invalid_branding_value(pool: PgPool) {
     );
 
     let exists: bool =
-        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM tenants WHERE slug = 'pms1472-bad-color')")
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM tenants WHERE slug = 'tkt1472-bad-color')")
             .fetch_one(&pool)
             .await
             .expect("check tenant was not created");
@@ -873,14 +876,14 @@ async fn create_tenant_rejects_an_invalid_branding_value(pool: PgPool) {
     );
 }
 
-/// PMS-1472: `POST /api/v1/tenants` must refuse a `logo_url` naming a path
+/// `POST /api/v1/tenants` must refuse a `logo_url` naming a path
 /// owned by a different tenant, the same ownership error `update_tenant`
-/// gives (PMS-1371's `assert_branding_patch_owned_by_tenant`).
+/// gives (an earlier change's `assert_branding_patch_owned_by_tenant`).
 #[mokosh_test]
 async fn create_tenant_rejects_a_logo_url_naming_another_tenants_path(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
     let (other_tenant_id, _other_admin_id, _other_email, _other_password) =
-        common::seed_tenant_with_admin(&pool, "pms1472-other-tenant").await;
+        common::seed_tenant_with_admin(&pool, "tkt1472-other-tenant").await;
     let app = common::boot(pool.clone()).await;
     let token = common::platform_login(&app, &email, &password).await;
 
@@ -889,9 +892,9 @@ async fn create_tenant_rejects_a_logo_url_naming_another_tenants_path(pool: PgPo
         .post(app.url("/api/v1/tenants"))
         .bearer_auth(&token)
         .json(&serde_json::json!({
-            "name": "PMS-1472 Cross Tenant Logo",
-            "slug": "pms1472-cross-tenant-logo",
-            "admin_email": "owner-pms1472-cross-logo@example.test",
+            "name": "An earlier change Cross Tenant Logo",
+            "slug": "tkt1472-cross-tenant-logo",
+            "admin_email": "owner-tkt1472-cross-logo@example.test",
             "admin_first_name": "Owner",
             "admin_last_name": "CrossLogo",
             "branding": {
@@ -908,7 +911,7 @@ async fn create_tenant_rejects_a_logo_url_naming_another_tenants_path(pool: PgPo
     );
 
     let exists: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM tenants WHERE slug = 'pms1472-cross-tenant-logo')",
+        "SELECT EXISTS(SELECT 1 FROM tenants WHERE slug = 'tkt1472-cross-tenant-logo')",
     )
     .fetch_one(&pool)
     .await
@@ -919,14 +922,14 @@ async fn create_tenant_rejects_a_logo_url_naming_another_tenants_path(pool: PgPo
     );
 }
 
-/// PMS-413: a tenant provisioned off the PSA create path (e.g. a manually
+/// a tenant provisioned off the PSA create path (e.g. a manually
 /// inserted org tenant a bunyip user lands in) gets an own-company when
 /// `ensure_default_config` runs, and a second run is a no-op (one company).
 #[mokosh_test]
 async fn ensure_default_config_backfills_own_company_idempotently(pool: PgPool) {
     // A tenant inserted directly, bypassing create_tenant: no own_company yet.
     let (tenant_id, _user_id, _email, _password) =
-        common::seed_tenant_with_admin(&pool, "pms413-backfill").await;
+        common::seed_tenant_with_admin(&pool, "tkt413-backfill").await;
 
     let pre: Option<uuid::Uuid> =
         sqlx::query_scalar("SELECT own_company_id FROM tenants WHERE id = $1")
@@ -968,7 +971,7 @@ async fn ensure_default_config_backfills_own_company_idempotently(pool: PgPool) 
     );
 }
 
-/// PMS-777: `ensure_default_config` runs on the per-request bunyip auth path,
+/// `ensure_default_config` runs on the per-request bunyip auth path,
 /// where its three `SELECT EXISTS` guards were three round trips on every
 /// authenticated request forever, to answer a question that flips at most once
 /// per tenant. A tenant this process has already seeded is memoized, so the
@@ -1063,7 +1066,7 @@ async fn a_seeded_tenant_is_not_probed_again(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-751: the caller's own tenant, addressed without an id
+// the caller's own tenant, addressed without an id
 // ============================================================================
 
 /// The organization settings page could neither load nor save, because the SPA
@@ -1123,7 +1126,7 @@ async fn current_reads_and_renames_the_callers_own_tenant(pool: PgPool) {
     assert_eq!(stored, "Acme IT");
 }
 
-/// PMS-896: the organisation record round-trips through the surface the
+/// the organisation record round-trips through the surface the
 /// onboarding flow writes to, with and without the one optional field.
 ///
 /// End to end rather than on the conversion alone: the point of the endpoint is
@@ -1216,7 +1219,7 @@ async fn the_organisation_record_persists_with_and_without_a_website(pool: PgPoo
     );
 }
 
-/// PMS-896: phone and email are required, so a submission missing either is
+/// phone and email are required, so a submission missing either is
 /// refused and nothing is written. The generic `PUT /current` patch cannot say
 /// this (a logo upload sends two keys and no phone), which is why the
 /// organisation record has its own surface.
@@ -1254,15 +1257,15 @@ async fn an_organisation_submission_requires_a_phone_and_an_email(pool: PgPool) 
     assert_ne!(name, "Contoso IT", "a refused submission writes nothing");
 }
 
-/// PMS-896: the organisation surface carries the same admin gate as the rename
-/// it performs (PMS-751); a non-admin's onboarding does not reach it
-/// (MAPPS-524).
+/// the organisation surface carries the same admin gate as the rename
+/// it performs; a non-admin's onboarding does not reach it
+///.
 #[mokosh_test]
 async fn a_non_admin_cannot_submit_the_organisation_record(pool: PgPool) {
     let (_tech_id, tech_email, tech_password) = common::seed_user(
         &pool,
         common::DEFAULT_TENANT_ID,
-        "pms896-tech@example.com",
+        "tkt896-tech@example.com",
         "technician",
     )
     .await;
@@ -1313,7 +1316,7 @@ async fn a_non_admin_can_read_but_not_rename_their_tenant(pool: PgPool) {
     let (_tech_id, tech_email, tech_password) = common::seed_user(
         &pool,
         common::DEFAULT_TENANT_ID,
-        "pms751-tech@example.com",
+        "tkt751-tech@example.com",
         "technician",
     )
     .await;
@@ -1347,17 +1350,17 @@ async fn a_non_admin_can_read_but_not_rename_their_tenant(pool: PgPool) {
     assert_ne!(stored, "Renamed by a technician");
 }
 
-/// PMS-751: the new routes address the caller's own tenant and nothing else, so
+/// the new routes address the caller's own tenant and nothing else, so
 /// a second tenant's row must be unreachable through them however the caller is
 /// authenticated.
 #[mokosh_test]
 async fn current_cannot_reach_another_tenant(pool: PgPool) {
     let (other_tenant, _id, _email, _password) =
-        common::seed_tenant_with_admin(&pool, "pms751-other").await;
+        common::seed_tenant_with_admin(&pool, "tkt751-other").await;
     let (_tech_id, email, password) = common::seed_user(
         &pool,
         common::DEFAULT_TENANT_ID,
-        "pms751-scoped@example.com",
+        "tkt751-scoped@example.com",
         "admin",
     )
     .await;
@@ -1384,7 +1387,7 @@ async fn current_cannot_reach_another_tenant(pool: PgPool) {
 }
 
 // ============================================================================
-// MAPPS-429: organisation contact + logo
+// organisation contact + logo
 // ============================================================================
 
 /// The logo has to reach a client's browser AND a client's mail client, neither
@@ -1473,7 +1476,7 @@ async fn a_non_admin_cannot_replace_the_logo(pool: PgPool) {
     let (_tech_id, email, password) = common::seed_user(
         &pool,
         common::DEFAULT_TENANT_ID,
-        "mapps429-tech@example.com",
+        "tests429-tech@example.com",
         "technician",
     )
     .await;
@@ -1528,7 +1531,7 @@ async fn an_unsupported_image_type_is_refused(pool: PgPool) {
     }
 }
 
-/// PMS-758: `branding` is a JSONB document written by more than one caller.
+/// `branding` is a JSONB document written by more than one caller.
 ///
 /// The organisation settings page sends four contact keys; the logo upload
 /// sends two of its own. A whole-document write meant saving the settings page
@@ -1541,7 +1544,7 @@ async fn a_partial_branding_write_keeps_the_keys_it_did_not_mention(pool: PgPool
     let app = common::boot(pool.clone()).await;
     let token = common::login(&app, &email, &password).await;
 
-    // What the logo upload writes. PMS-1371: the path must name the caller's
+    // What the logo upload writes. the path must name the caller's
     // own tenant, since ownership is now checked alongside the prefix.
     let logo_url = format!("/api/v1/public/tenants/{}/logo", common::DEFAULT_TENANT_ID);
     let resp = app
@@ -1608,7 +1611,7 @@ async fn a_partial_branding_write_keeps_the_keys_it_did_not_mention(pool: PgPool
     );
 }
 
-/// PMS-776: the PATCH document is checked before it is merged.
+/// the PATCH document is checked before it is merged.
 ///
 /// These keys are read by a client, not by us: three of them compose the
 /// contact sentence in a client's email and `logo_url` becomes an `<img src>`
@@ -1695,8 +1698,8 @@ async fn branding_a_client_will_read_is_validated_on_write(pool: PgPool) {
     assert!(current["branding"]["logo_url"].is_null());
 }
 
-/// PMS-776: the two endpoints that write a branding value agree about it.
-/// They still write to different stores (PMS-703 F18); what they no longer do
+/// the two endpoints that write a branding value agree about it.
+/// They still write to different stores; what they no longer do
 /// is disagree about which values are legal.
 #[mokosh_test]
 async fn the_settings_endpoint_validates_branding_like_the_tenants_endpoint(pool: PgPool) {
@@ -1729,7 +1732,7 @@ async fn the_settings_endpoint_validates_branding_like_the_tenants_endpoint(pool
 }
 
 // ---------------------------------------------------------------------------
-// PMS-761: the organisation identity every client-facing email renders
+// the organisation identity every client-facing email renders
 // ---------------------------------------------------------------------------
 
 /// The identity in a client's email has to be the identity of the tenant that
@@ -1751,9 +1754,9 @@ async fn the_org_identity_loads_the_callers_own_tenant(pool: PgPool) {
                 billing_email: None,
                 billing_contact_name: None,
                 subscription_plan: None,
-                admin_email: "owner-pms761@example.test".into(),
+                admin_email: "owner-tkt761@example.test".into(),
                 admin_first_name: "Owner".into(),
-                admin_last_name: "Pms761".into(),
+                admin_last_name: "Tkt761".into(),
                 branding: None,
             },
             &AuditCtx::system(common::DEFAULT_TENANT_ID),
@@ -1788,7 +1791,7 @@ async fn the_org_identity_loads_the_callers_own_tenant(pool: PgPool) {
     assert_eq!(default.contact_name(), None);
 }
 
-/// PMS-761: `dispatch` resolves rules by (tenant_id, event_type) and skips
+/// `dispatch` resolves rules by (tenant_id, event_type) and skips
 /// silently when a tenant has none, so a client-facing template with no rule is
 /// a message that is never sent. `ticket.note_added` was seeded for the default
 /// tenant only and never copied, and `forms.request_link` had its template
@@ -1805,9 +1808,9 @@ async fn a_new_tenant_can_actually_send_the_client_facing_email(pool: PgPool) {
                 billing_email: None,
                 billing_contact_name: None,
                 subscription_plan: None,
-                admin_email: "owner-pms761b@example.test".into(),
+                admin_email: "owner-tkt761b@example.test".into(),
                 admin_first_name: "Owner".into(),
-                admin_last_name: "Pms761b".into(),
+                admin_last_name: "Tkt761b".into(),
                 branding: None,
             },
             &AuditCtx::system(common::DEFAULT_TENANT_ID),
@@ -1834,7 +1837,7 @@ async fn a_new_tenant_can_actually_send_the_client_facing_email(pool: PgPool) {
     }
 }
 
-/// MAPPS-457: instance-wide creation cap set via `with_max_tenants`. When the
+/// instance-wide creation cap set via `with_max_tenants`. When the
 /// current count is >= cap, `create_tenant` returns `AppError::Conflict` and
 /// commits no rows. Below-cap creates succeed and increment the count.
 #[mokosh_test]
@@ -1853,8 +1856,8 @@ async fn create_tenant_enforces_max_tenants_cap(pool: PgPool) {
     // First create fits under the cap (count -> cap - 1 + 1 = cap).
     svc.create_tenant(
         &CreateTenantRequest {
-            name: "MAPPS-457 Under Cap".into(),
-            slug: "mapps457-under".into(),
+            name: "An earlier change Under Cap".into(),
+            slug: "tests457-under".into(),
             billing_email: None,
             billing_contact_name: None,
             subscription_plan: None,
@@ -1872,8 +1875,8 @@ async fn create_tenant_enforces_max_tenants_cap(pool: PgPool) {
     let err = svc
         .create_tenant(
             &CreateTenantRequest {
-                name: "MAPPS-457 Over Cap".into(),
-                slug: "mapps457-over".into(),
+                name: "An earlier change Over Cap".into(),
+                slug: "tests457-over".into(),
                 billing_email: None,
                 billing_contact_name: None,
                 subscription_plan: None,
@@ -1900,7 +1903,7 @@ async fn create_tenant_enforces_max_tenants_cap(pool: PgPool) {
     );
 }
 
-/// MAPPS-457: `with_max_tenants(None)` (unset env) leaves creation uncapped.
+/// `with_max_tenants(None)` (unset env) leaves creation uncapped.
 /// Regression guard so future work does not accidentally default to a ceiling.
 #[mokosh_test]
 async fn create_tenant_uncapped_by_default(pool: PgPool) {
@@ -1909,8 +1912,8 @@ async fn create_tenant_uncapped_by_default(pool: PgPool) {
     for i in 0..3 {
         svc.create_tenant(
             &CreateTenantRequest {
-                name: format!("MAPPS-457 Uncapped {i}"),
-                slug: format!("mapps457-uncapped-{i}"),
+                name: format!("An earlier change Uncapped {i}"),
+                slug: format!("tests457-uncapped-{i}"),
                 billing_email: None,
                 billing_contact_name: None,
                 subscription_plan: None,
@@ -1926,7 +1929,7 @@ async fn create_tenant_uncapped_by_default(pool: PgPool) {
     }
 }
 
-/// MAPPS-457: two non-personal tenants cannot share a name (case-insensitive).
+/// two non-personal tenants cannot share a name (case-insensitive).
 /// The second create returns 409 with the documented copy; no rows on the
 /// losing side. Personal tenants are exempt (covered by a peer test below).
 #[mokosh_test]
@@ -1973,7 +1976,7 @@ async fn create_tenant_rejects_case_insensitive_duplicate_name(pool: PgPool) {
     assert!(msg.contains("name"), "err must mention name: {msg}");
 }
 
-/// MAPPS-457: personal tenants (auto-generated names from user first names) are
+/// personal tenants (auto-generated names from user first names) are
 /// exempt from the case-insensitive name uniqueness constraint. Two users named
 /// "Chris" can both provision a "Chris's workspace" tenant.
 #[mokosh_test]
@@ -1989,7 +1992,7 @@ async fn create_personal_tenant_allows_duplicate_names(pool: PgPool) {
         .expect("second personal tenant with the same auto-generated name still provisions");
 }
 
-/// MAPPS-457: rename via `update_tenant` also enforces case-insensitive
+/// rename via `update_tenant` also enforces case-insensitive
 /// uniqueness against every OTHER non-personal tenant; renaming to the row's
 /// own name is a no-op (idempotent).
 #[mokosh_test]
@@ -2071,7 +2074,7 @@ async fn update_tenant_rejects_case_insensitive_duplicate_name(pool: PgPool) {
     .expect("self-rename is idempotent");
 }
 
-/// MAPPS-459 (PMS-728 slice 3): entitlement absent = pass-through. A fresh
+/// (an earlier change slice 3): entitlement absent = pass-through. A fresh
 /// tenant with no `tenant_membership_entitlements` row consults nothing (no
 /// integration wired), so `ensure_principal_usable` succeeds.
 #[mokosh_test]
@@ -2087,7 +2090,7 @@ async fn ensure_principal_usable_passes_when_no_entitlement_row(pool: PgPool) {
         .expect("no entitlement row = pass-through");
 }
 
-/// MAPPS-459: entitlement status = `active` passes. Regression pin so a future
+/// entitlement status = `active` passes. Regression pin so a future
 /// change to the entitlement writer does not accidentally block active tenants.
 #[mokosh_test]
 async fn ensure_principal_usable_passes_when_entitlement_active(pool: PgPool) {
@@ -2105,9 +2108,9 @@ async fn ensure_principal_usable_passes_when_entitlement_active(pool: PgPool) {
         .expect("active entitlement = pass");
 }
 
-/// PMS-1059: entitlement status = `unknown` is the seed state a tenant carries
+/// entitlement status = `unknown` is the seed state a tenant carries
 /// before the integration has ever reported on it, and it passes the gate. The
-/// PMS-1059 LEFT-JOINed read collapses the two prior statements into one, but
+/// An earlier change LEFT-JOINed read collapses the two prior statements into one, but
 /// the pass-through semantics for a non-suspended non-expired row must be
 /// preserved.
 #[mokosh_test]
@@ -2126,7 +2129,7 @@ async fn ensure_principal_usable_passes_when_entitlement_unknown(pool: PgPool) {
         .expect("unknown entitlement = pass");
 }
 
-/// MAPPS-459: entitlement status = `suspended` rejects with the same "not
+/// entitlement status = `suspended` rejects with the same "not
 /// active" copy the operator-side `tenants.status = 'suspended'` path returns,
 /// so a caller cannot distinguish billing suspension from operator suspension.
 #[mokosh_test]
@@ -2156,7 +2159,7 @@ async fn ensure_principal_usable_rejects_when_entitlement_suspended(pool: PgPool
     );
 }
 
-/// MAPPS-459: entitlement `active` but `expires_at < NOW()` rejects. Bunyip
+/// entitlement `active` but `expires_at < NOW()` rejects. Bunyip
 /// may hand us an active state that has since lapsed and there is no reason to
 /// wait for the next webhook to catch up.
 #[mokosh_test]
@@ -2176,7 +2179,7 @@ async fn ensure_principal_usable_rejects_when_entitlement_expired(pool: PgPool) 
         .expect_err("expired entitlement must reject");
 }
 
-/// MAPPS-459: upsert semantics - a later write replaces the prior state, so a
+/// upsert semantics - a later write replaces the prior state, so a
 /// suspended tenant that becomes active again on the next webhook is
 /// pass-through immediately.
 #[mokosh_test]
@@ -2213,7 +2216,7 @@ async fn set_tenant_entitlement_upserts_on_repeat_writes(pool: PgPool) {
     assert_eq!(count, 1, "one row per tenant, not one row per write");
 }
 
-/// MAPPS-459: an unknown status string is rejected at the write API so a
+/// an unknown status string is rejected at the write API so a
 /// misconfigured caller cannot smuggle a novel state into the enum column
 /// (the CHECK constraint would catch it too; the service-level guard just
 /// yields a clean 400 instead of a raw sqlx violation).
@@ -2261,12 +2264,12 @@ async fn the_ticket_note_template_asks_for_the_organisation_identity(pool: PgPoo
 async fn cancel_and_reactivate_flip_tenant_status_RETIRED(pool: PgPool) {
     let svc = TenantService::new(Database::from_pool(pool.clone()));
     let req = CreateTenantRequest {
-        name: "MAPPS-558 Cancel Test".into(),
-        slug: "mapps558-cancel".into(),
+        name: "An earlier change Cancel Test".into(),
+        slug: "tests558-cancel".into(),
         billing_email: None,
         billing_contact_name: None,
         subscription_plan: None,
-        admin_email: "cancel@mapps558.example".into(),
+        admin_email: "cancel@tests558.example".into(),
         admin_first_name: "Cancel".into(),
         admin_last_name: "Test".into(),
         branding: None,
@@ -2285,7 +2288,7 @@ async fn cancel_and_reactivate_flip_tenant_status_RETIRED(pool: PgPool) {
         .expect("read status after cancel");
     assert_eq!(
         status, "cancelled",
-        "MAPPS-558: cancel_tenant must set tenants.status = 'cancelled'"
+        "cancel_tenant must set tenants.status = 'cancelled'"
     );
 
     svc.activate_tenant(tid).await.expect("activate_tenant");
@@ -2296,15 +2299,15 @@ async fn cancel_and_reactivate_flip_tenant_status_RETIRED(pool: PgPool) {
         .expect("read status after reactivate");
     assert_eq!(
         status_after, "active",
-        "MAPPS-558: activate_tenant must un-cancel a Cancelled tenant"
+        "activate_tenant must un-cancel a Cancelled tenant"
     );
 }
 
-/// MAPPS-562: `create_tenant` must provision a hidden "system"
+/// `create_tenant` must provision a hidden "system"
 /// `users` row so `tickets.created_by_id` (NOT NULL FK to users)
 /// has an attribution target on tenants that otherwise carry no
 /// admin/manager rows. Pre-562 the client provisioning path
-/// stopped inserting any users row (MAPPS-554), so portal ticket
+/// stopped inserting any users row, so portal ticket
 /// creation 500'd with CONFIGURATION_ERROR ("tenant has no
 /// admin/manager user to attribute it to"). Migration 137 backfills
 /// the same shape for pre-562 tenants.
@@ -2318,12 +2321,12 @@ async fn cancel_and_reactivate_flip_tenant_status_RETIRED(pool: PgPool) {
 async fn create_tenant_provisions_system_attribution_user(pool: PgPool) {
     let svc = TenantService::new(Database::from_pool(pool.clone()));
     let req = CreateTenantRequest {
-        name: "MAPPS-562 System User".into(),
-        slug: "mapps562-system-user".into(),
+        name: "An earlier change System User".into(),
+        slug: "tests562-system-user".into(),
         billing_email: None,
         billing_contact_name: None,
         subscription_plan: None,
-        admin_email: "admin@mapps562.example".into(),
+        admin_email: "admin@tests562.example".into(),
         admin_first_name: "Ada".into(),
         admin_last_name: "Admin".into(),
         branding: None,
@@ -2343,20 +2346,17 @@ async fn create_tenant_provisions_system_attribution_user(pool: PgPool) {
     .await
     .expect("read attribution user");
     let (email, role, status, password_hash, first_name, last_name) =
-        row.expect("MAPPS-562: create_tenant must insert exactly one hidden system users row");
+        row.expect("create_tenant must insert exactly one hidden system users row");
 
     assert_eq!(
-        email, "system+mapps562-system-user@mokosh.local",
-        "MAPPS-562: attribution user email uses the reserved suffix"
+        email, "system+tests562-system-user@mokosh.local",
+        "attribution user email uses the reserved suffix"
     );
-    assert_eq!(role, "admin", "MAPPS-562: attribution user role='admin'");
-    assert_eq!(
-        status, "active",
-        "MAPPS-562: attribution user status='active'"
-    );
+    assert_eq!(role, "admin", "attribution user role='admin'");
+    assert_eq!(status, "active", "attribution user status='active'");
     assert!(
         password_hash.is_none(),
-        "MAPPS-562: attribution user password_hash is NULL so it cannot log in"
+        "attribution user password_hash is NULL so it cannot log in"
     );
     assert_eq!(first_name, "System");
     assert_eq!(last_name, "Attribution");
@@ -2376,7 +2376,7 @@ async fn create_tenant_provisions_system_attribution_user(pool: PgPool) {
     .expect("run fallback query");
     assert!(
         fallback.is_some(),
-        "MAPPS-562: fallback query must find the system attribution user"
+        "fallback query must find the system attribution user"
     );
 }
 
@@ -2449,7 +2449,7 @@ async fn create_tenant_seeds_three_builtin_portal_roles(pool: PgPool) {
         "Read-Only must carry only *:read capabilities, got {readonly_caps:?}"
     );
 
-    // PMS-1118: a tenant created today holds exactly what the default
+    // a tenant created today holds exactly what the default
     // tenant holds after every seed migration (171 inserted it, 179, 180,
     // 197 appended, 199 backfilled), and exactly what the code seed's
     // constants say. Compared as sets, per role, in both directions.
@@ -2474,7 +2474,7 @@ async fn create_tenant_seeds_three_builtin_portal_roles(pool: PgPool) {
         let migrated: std::collections::BTreeSet<String> = migrated.into_iter().collect();
         assert_eq!(
             fresh, migrated,
-            "PMS-1118: {name} on a new tenant must equal the migrated default tenant's row"
+            "{name} on a new tenant must equal the migrated default tenant's row"
         );
         let constant: std::collections::BTreeSet<String> =
             mokosh_server::modules::contact_portal::capabilities::BUILTIN_ROLES
@@ -2485,7 +2485,7 @@ async fn create_tenant_seeds_three_builtin_portal_roles(pool: PgPool) {
                 .iter()
                 .map(|c| c.to_string())
                 .collect();
-        assert_eq!(fresh, constant, "PMS-1118: {name} must equal BUILTIN_ROLES");
+        assert_eq!(fresh, constant, "{name} must equal BUILTIN_ROLES");
     }
 
     // Re-invoke: idempotency + ON CONFLICT DO NOTHING.
@@ -2537,7 +2537,7 @@ async fn companies_carry_a_nullable_portal_slug_column(pool: PgPool) {
     );
 }
 
-/// PMS-1659: suspend_tenant on an id with no row answered 200 and
+/// suspend_tenant on an id with no row answered 200 and
 /// was indistinguishable from a successful flip; the row count is
 /// now enforced so a missing id surfaces as a NotFound rather than
 /// masking a stale caller or a cross-tenant slip.
@@ -2555,7 +2555,7 @@ async fn suspend_tenant_rejects_an_unknown_id(pool: PgPool) {
     );
 }
 
-/// PMS-1659: activate_tenant on an id with no row answered 200;
+/// activate_tenant on an id with no row answered 200;
 /// now returns NotFound so the operator does not flip a phantom row.
 #[mokosh_test]
 async fn activate_tenant_rejects_an_unknown_id(pool: PgPool) {

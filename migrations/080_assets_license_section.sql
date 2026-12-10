@@ -1,4 +1,4 @@
--- PMS-454: asset licence section.
+-- asset licence section.
 --
 -- Manual QA expanded the CMDB scope (issue comment) to include a
 -- per-asset licence section so a software asset can record who it is

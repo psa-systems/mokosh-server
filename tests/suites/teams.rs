@@ -1,4 +1,4 @@
-//! Integration tests for the `teams` module (PMS-791 / MAPPS-461).
+//! Integration tests for the `teams` module.
 //!
 //! Covers all 36 tests enumerated in
 //! docs/mokosh-orgs/02-implementation-plan.md §1g:
@@ -867,7 +867,7 @@ async fn add_member_to_archived_team_succeeds(pool: PgPool) {
 
 /// 35. existing_tickets_with_null_team_id_read_back_ok
 ///
-/// Confirms the pre-PMS-791 world (tickets with NULL team_id) is
+/// Confirms the earlier world (tickets with NULL team_id) is
 /// preserved end-to-end. Inserts a ticket with team_id NULL and reads
 /// the row. Regression pin for phase 3.
 #[mokosh_test]
@@ -918,7 +918,7 @@ async fn team_delete_of_team_with_tickets_soft_deletes_not_hard(pool: PgPool) {
     assert_eq!(ticket_team, Some(team.id), "ticket still references team");
 }
 
-/// PMS-1659: reactivating an archived team with `is_active: true` and no
+/// reactivating an archived team with `is_active: true` and no
 /// `name` on the same PATCH used to skip the uniqueness probe, so a name
 /// clash with an active team surfaced only as the Postgres unique-index
 /// error (a generic 500) instead of the 409 "A team with this name

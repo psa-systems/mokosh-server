@@ -1,5 +1,5 @@
 //! Re-export of the shared contacts DTOs from `mokosh-types`.
-//! See [`mokosh_types`] and PMS-129.
+//! See [`mokosh_types`] and an earlier change.
 
 pub use mokosh_types::contacts::*;
 
@@ -10,7 +10,7 @@ use uuid::Uuid;
 /// checkbox list in the role-picker modal + label chips on the
 /// contact edit page.
 ///
-/// PMS-929 (prompt 012): `company_id` marks whether the role is
+/// (prompt 012): `company_id` marks whether the role is
 /// tenant-wide (`None`) or scoped to a single Company (`Some(id)`).
 /// `#[serde(default)]` so a wire payload from a pre-migration client or
 /// a hand-crafted test fixture without the field deserializes to
@@ -25,7 +25,7 @@ pub struct PortalRoleSummary {
     pub is_builtin: bool,
     #[serde(default)]
     pub company_id: Option<Uuid>,
-    /// MAPPS-635 E: count of contacts currently holding this role
+    /// count of contacts currently holding this role
     /// (via `contact_role_assignments`). Populated by the list
     /// handler so the Settings > Contact Roles table can render a
     /// real number in its CONTACTS column instead of the hard-coded
@@ -35,7 +35,7 @@ pub struct PortalRoleSummary {
     pub contacts_count: i64,
 }
 
-/// PMS-1187: one access request, as staff read it.
+/// one access request, as staff read it.
 ///
 /// Carries the note the contact wrote, because the whole point of asking is to
 /// say why, and the MSP deciding needs it.
@@ -53,7 +53,7 @@ pub struct PortalAccessRequestRow {
     pub resolved_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
-/// PMS-1187: how staff answer one.
+/// how staff answer one.
 // SPEC-15.130: grant is a required boolean
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct ResolveAccessRequest {

@@ -1,6 +1,6 @@
--- PMS-950: a day of an employee's time is a thing the system holds.
+-- a day of an employee's time is a thing the system holds.
 --
--- With timesheets on (PMS-943), an employee clocks in for the day and the
+-- With timesheets on, an employee clocks in for the day and the
 -- items worked that day are read against that day. The day is the unit, and
 -- it covers the whole working day rather than only the parts a client pays
 -- for. Nothing recorded that a day had started: a timesheet is a grouping of
@@ -19,7 +19,7 @@
 -- shift stays on the day it started.
 --
 -- Numbered 188 and not 135: `mokosh-contact-login` holds 135 through 187,
--- all applied on staging, and PMS-965 renumbers the file that was never
+-- all applied on staging, and an earlier change renumbers the file that was never
 -- applied, which would have been this one.
 
 CREATE TABLE work_day_segments (

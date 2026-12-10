@@ -44,7 +44,7 @@ const fn date(name: &'static str) -> ParamSpec {
 
 /// Which report a descriptor names. `export_report` matches this
 /// exhaustively, so a registry entry with no export decision fails to
-/// compile instead of 404ing at run time (PMS-839).
+/// compile instead of 404ing at run time.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum ReportKind {
     Dashboard,
@@ -57,7 +57,7 @@ enum ReportKind {
     Clients,
 }
 
-/// A discoverable report type and its parameter schema (PMS-93 AC1).
+/// A discoverable report type and its parameter schema.
 #[derive(Serialize)]
 struct ReportDescriptor {
     /// Not on the wire: it selects the export arm, not something a client
@@ -71,7 +71,7 @@ struct ReportDescriptor {
 }
 
 // SPEC-15.1577: the one registry served by GET /reports and resolved by export
-/// The one list of reports (PMS-839). `GET /reports` serves it verbatim and
+/// The one list of reports. `GET /reports` serves it verbatim and
 /// `GET /reports/{key}/export` resolves its path segment through it, so the
 /// registry, the export switch and the 404 all read from the same array.
 const REPORTS: &[ReportDescriptor] = &[
@@ -153,7 +153,7 @@ pub fn reports_routes(service: ReportsService) -> Router {
         .route("/reports/dashboard", get(dashboard))
         .route("/reports/tickets", get(tickets_report))
         .route("/reports/time", get(time_report))
-        // PMS-732: measured duration per client-request type.
+        // measured duration per client-request type.
         .route("/reports/request-types", get(request_types_report))
         .route("/reports/billing", get(billing_report))
         .route("/reports/projects", get(projects_report))
@@ -172,14 +172,14 @@ struct DateRange {
 
 // SPEC-15.1577
 /// Registry of available report types and their parameter schemas, so a
-/// client can discover what it can run (PMS-93 AC1).
+/// client can discover what it can run.
 async fn list_reports(
     RequireReports { .. }: RequireReports,
 ) -> AppResult<Json<&'static [ReportDescriptor]>> {
     Ok(Json(REPORTS))
 }
 
-/// PMS-406: `team_id` scopes the dashboard aggregates to a single team so
+/// `team_id` scopes the dashboard aggregates to a single team so
 /// the full-screen TV-view dashboard can request a team-scoped KPI set.
 #[derive(Deserialize)]
 struct DashboardQ {
@@ -252,7 +252,7 @@ async fn projects_report(
 async fn clients_report(
     State(s): State<ReportsRouterState>,
     RequireReports { user: u, .. }: RequireReports,
-    // PMS-350: the clients report is Client Profitability - it sums
+    // the clients report is Client Profitability - it sums
     // invoiced / paid / outstanding from the invoices table, so it carries
     // the same financial data as the Invoices page and the billing report.
     // Gate it behind the same finance check rather than letting any
@@ -263,7 +263,7 @@ async fn clients_report(
 }
 
 // SPEC-15.1598
-/// Catalog the custom-report builder draws from (PMS-180): sources and
+/// Catalog the custom-report builder draws from: sources and
 /// their whitelisted dimensions / measures / filters.
 async fn custom_schema(
     RequireReports { .. }: RequireReports,
@@ -298,7 +298,7 @@ struct ExportQ {
     from: Option<NaiveDate>,
     to: Option<NaiveDate>,
     company_id: Option<Uuid>,
-    /// PMS-406: team-scope the dashboard export, mirroring the JSON route.
+    /// team-scope the dashboard export, mirroring the JSON route.
     team_id: Option<Uuid>,
 }
 
@@ -308,9 +308,9 @@ fn default_csv() -> String {
 
 // SPEC-15.1591, SPEC-15.1592, SPEC-15.1593, SPEC-15.1578: format is parsed before the key; finance gate above the format switch
 /// Generic export. `:report` selects which report to serialise; `csv` and
-/// `pdf` are the implemented formats (PMS-876). Every other value is a 400 and
+/// `pdf` are the implemented formats. Every other value is a 400 and
 /// not a 501: one branch serves them all, so an unsupported `format` is an
-/// out-of-range query parameter, not a server-side gap (PMS-854). Adding PDF
+/// out-of-range query parameter, not a server-side gap. Adding PDF
 /// shrank that rejected set; it did not change the status of what is still in
 /// it.
 async fn export_report(
@@ -321,9 +321,9 @@ async fn export_report(
 ) -> AppResult<Response> {
     let format = ExportFormat::parse(&q.format)?;
     // The registry resolves the path segment, so `GET /reports` and this
-    // export serve exactly the same set of keys (PMS-839). Plain `{report}`,
+    // export serve exactly the same set of keys. Plain `{report}`,
     // not `{report:?}`: Debug quoted the name inside the sentence, so the 404
-    // read `report "widgets" not found` (PMS-775).
+    // read `report "widgets" not found`.
     let Some(descriptor) = REPORTS.iter().find(|r| r.key == report) else {
         return Err(AppError::NotFound(format!("Report {report}")));
     };
@@ -366,7 +366,7 @@ async fn export_report(
         .await,
         // The one registered key a GET export cannot serve: the spec travels
         // in a POST body. Say so rather than 404ing a report that exists.
-        // Unchanged by PMS-876: adding a second format does not give a GET a
+        // Unchanged by an earlier change: adding a second format does not give a GET a
         // body to carry the spec in.
         ReportKind::Custom => Err(AppError::BadRequest(
             "The custom report cannot be exported through GET /reports/custom/export: its spec travels in a request body. POST /reports/custom with \"format\": \"csv\" instead.".to_string(),
@@ -374,7 +374,7 @@ async fn export_report(
         ReportKind::Billing => {
             // The billing export carries the same revenue / A/R figures as
             // GET /reports/billing, so it enforces the same finance gate
-            // rather than letting any reports-enabled role read it (PMS-350:
+            // rather than letting any reports-enabled role read it (an earlier change:
             // closing the export side-door around the financial report gate).
             // The gate is above the format switch, so PDF cannot become a
             // second side-door around it.
@@ -404,7 +404,7 @@ async fn export_report(
             // The clients export is Client Profitability (invoiced / paid /
             // outstanding), the same financial data as GET /reports/clients,
             // so it enforces the same finance gate as the billing export above
-            // rather than leaving a CSV side-door open (PMS-350). Same reason
+            // rather than leaving a CSV side-door open. Same reason
             // it sits above the format switch.
             if !u.role.can_manage_billing() {
                 return Err(AppError::Forbidden(
@@ -426,7 +426,7 @@ async fn export_report(
 /// Which serialization the caller asked for.
 ///
 /// An enumerated query parameter, so a value outside the implemented set is an
-/// out-of-range request and stays a 400 rather than becoming a 501 (PMS-854).
+/// out-of-range request and stays a 400 rather than becoming a 501.
 /// Adding PDF shrinks the rejected set; it does not change the status for what
 /// remains in it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -458,7 +458,7 @@ impl ExportFormat {
 /// format switch inside every report arm. That is the point: a report cannot
 /// acquire a CSV writer and no PDF one, because there is nowhere to put a
 /// half-pair, and `export_report` still matches `ReportKind` exhaustively so a
-/// new registry entry fails to compile until both exist (PMS-839).
+/// new registry entry fails to compile until both exist.
 async fn emit<T>(
     format: ExportFormat,
     descriptor: &ReportDescriptor,
@@ -473,10 +473,10 @@ async fn emit<T>(
                     axum::http::header::CONTENT_TYPE,
                     "text/csv; charset=utf-8".to_string(),
                 ),
-                // MAPPS-641's `DownloadButton` reads the filename the server
+                // An earlier change's `DownloadButton` reads the filename the server
                 // sets in `Content-Disposition` for both formats of this
                 // export, so the CSV branch carries the same header the PDF
-                // branch does (PMS-1417).
+                // branch does.
                 (
                     axum::http::header::CONTENT_DISPOSITION,
                     crate::utils::content_disposition::content_disposition(&format!(
@@ -489,7 +489,7 @@ async fn emit<T>(
         )
             .into_response()),
         ExportFormat::Pdf => {
-            // PMS-1206: a report stores nothing and is generated the moment
+            // a report stores nothing and is generated the moment
             // this request is answered, so that moment is its own date.
             let bytes = pdf::render(
                 to_pdf(data, descriptor.name),
@@ -568,10 +568,10 @@ fn csv_for_time(r: &TimeReportResponse) -> String {
 }
 
 // SPEC-15.1596
-/// PMS-772. `count` is the grouped-count header every other export uses.
+/// An earlier change. `count` is the grouped-count header every other export uses.
 /// A request type with no tracked time in the period leaves the three
 /// measurement cells empty rather than writing 0: no data is not a zero
-/// measurement, which is the distinction the JSON nulls carry (PMS-732).
+/// measurement, which is the distinction the JSON nulls carry.
 fn csv_for_request_types(r: &RequestTypeDurationsResponse) -> String {
     let mut s = format!(
         "from,to\n{},{}\n\nrequest_type,slug,kb_article,count,total_minutes,average_minutes\n",
@@ -650,7 +650,7 @@ fn csv_for_clients(r: &ClientsReportResponse) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// PDF writers (PMS-876). One per CSV writer above, and paired with it at the
+// PDF writers. One per CSV writer above, and paired with it at the
 // `emit` call site so neither can exist without the other.
 //
 // Each builds a `pdf::Document` and lays out nothing: the title is the
@@ -692,7 +692,7 @@ fn pdf_for_dashboard(r: &DashboardResponse, title: &str) -> pdf::Document {
 
 // SPEC-15.1597, SPEC-15.1583
 fn pdf_for_tickets(r: &TicketsReportResponse, title: &str) -> pdf::Document {
-    // PMS-1491: `assignee_name` is `None` both for a legitimately unassigned
+    // `assignee_name` is `None` both for a legitimately unassigned
     // ticket (`assignee_id` is also `None`) and for an id whose name failed
     // to resolve; only the latter is logged.
     let unresolved: Vec<Uuid> = r
@@ -757,7 +757,7 @@ fn pdf_for_time(r: &TimeReportResponse, title: &str) -> pdf::Document {
 // SPEC-15.1596
 /// A request type with no tracked time in the period leaves its three
 /// measurement cells empty rather than writing 0, exactly as the CSV does: no
-/// data is not a zero measurement (PMS-732).
+/// data is not a zero measurement.
 fn pdf_for_request_types(r: &RequestTypeDurationsResponse, title: &str) -> pdf::Document {
     pdf::Document::new(title)
         .subtitle(format!("{} to {}", r.from, r.to))
@@ -867,7 +867,7 @@ fn pdf_for_clients(r: &ClientsReportResponse, title: &str) -> pdf::Document {
 }
 
 // SPEC-15.1589
-/// PMS-732: how long each client-request type actually takes, measured from
+/// how long each client-request type actually takes, measured from
 /// the time tracked against the tickets those requests produced.
 async fn request_types_report(
     State(s): State<ReportsRouterState>,
@@ -886,7 +886,7 @@ mod tests {
     use super::*;
     use rust_decimal::Decimal;
 
-    /// PMS-839: the exhaustive match in `export_report` only gates a new
+    /// the exhaustive match in `export_report` only gates a new
     /// registry entry if that entry needs a new `ReportKind`. Reusing a
     /// variant would slip an entry past the compiler and silently export
     /// another report's data under it.
@@ -930,7 +930,7 @@ mod tests {
         }
     }
 
-    /// PMS-1418: every CSV exporter routes a free-text label through
+    /// every CSV exporter routes a free-text label through
     /// `custom::csv_cell`, so a label containing a comma or a quote survives
     /// the round trip quoted rather than corrupting the row it sits in.
     #[test]

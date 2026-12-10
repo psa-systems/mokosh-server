@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { loginViaSpa } from '../lib/login';
 import { attachPageDiagnostics } from '../lib/page-diagnostics';
 
-// AC7 regression for the PMS-515 form-validation unification (PMS-516 component
-// `rules` + PMS-517 `FormGuard` + PMS-518 per-form migration): a form that
+// AC7 regression for the form-validation unification (an earlier change component
+// `rules` + an earlier change `FormGuard` + an earlier change per-form migration): a form that
 // presents required fields must reject an empty submit with a per-field inline
 // error for EVERY missing field at once (not just the first), stay on the form
 // (no POST / no navigation), and clear a field's error as it is corrected.
@@ -17,7 +17,7 @@ import { attachPageDiagnostics } from '../lib/page-diagnostics';
 // `goto('/tickets/new')` reboots the WASM app, which wipes the in-memory bearer;
 // the app then silently re-auths from the persisted OP cookies and its
 // `/auth/callback` lands on the DEFAULT route (`/dashboard`), dropping the
-// deep-linked path entirely. PMS-519 run 2531 proved this: after
+// deep-linked path entirely. An earlier change run 2531 proved this: after
 // `goto('/tickets/new')` the page sat on `/dashboard` and `Create Ticket` never
 // appeared. Clicking the sidebar + list-page router `Link`s keeps the single
 // WASM instance alive, so the bearer survives and the requested route renders.
@@ -27,12 +27,12 @@ import { attachPageDiagnostics } from '../lib/page-diagnostics';
 // `attachPageDiagnostics` folds the URL trail + request list into any thrown
 // error - fj cannot download the Playwright trace artifact, so this is the only
 // way to see the failure mode in CI logs. `auth.spec.ts` is `test.fixme` (its
-// remaining red is the PMS-148 logout redirect), so this is the only spec in
+// remaining red is the logout redirect), so this is the only spec in
 // the browser projects that logs in: two logins total per browser (setup plus
 // this one), under the 5/min/email cap.
 // In-app sidebar/list navigation. Firefox paints the post-WASM-nav DOM more
 // slowly than Chromium/WebKit, so a bare `.click()` on its default action
-// timeout could miss the link before it rendered (PMS-543, run 2782:
+// timeout could miss the link before it rendered (run 2782:
 // `a[href="/tickets"]` "never visible" on firefox while chromium/webkit pass).
 // Wait for the `:visible` instance explicitly first - the same 15s visibility
 // wait the Create buttons below already use. The `:visible` + `.first()`
@@ -43,39 +43,39 @@ async function navClick(page: Page, href: string): Promise<void> {
   await link.click();
 }
 
-test.describe('form validation (PMS-518 / AC7)', () => {
-  // PMS-1408: still skipped on chromium, but for ONE named cause now instead of
+test.describe('form validation (an earlier change / AC7)', () => {
+  // still skipped on chromium, but for ONE named cause now instead of
   // three, and the cause is measured rather than assumed.
   //
-  // The quarantine was for the post-login crash PMS-592 recorded ("Target page,
+  // The quarantine was for the post-login crash an earlier change recorded ("Target page,
   // context or browser has been closed"), blamed on the container's 64 MB
   // /dev/shm. Two of the three causes are fixed: the runners pass --shm-size=2g
-  // (DEV-396) and `e2e/lib/login.ts`'s credential step assigns the DOM value
+  // and `e2e/lib/login.ts`'s credential step assigns the DOM value
   // instead of relying on fill(), which that file records as the real cause
-  // behind PMS-592 and PMS-595. The third is not, and the evidence is in CI: the
+  // behind an earlier change. The third is not, and the evidence is in CI: the
   // step this ticket added to e2e.yml reported, on run 47331, `/dev/shm` at 2.0G
   // and `fc-list` at 0 fonts. With no fonts, headless chromium aborts inside
-  // font fallback (DEV-756) and Playwright reports the SAME closed-target error
+  // font fallback and Playwright reports the SAME closed-target error
   // a resource crash gives - which is why raising shared memory never helped and
   // the investigation stayed on the wrong cause for months.
   //
   // So the exit condition is now a number anybody can read off a run rather than
   // a judgement call: when the E2E job's "fc-list reports N font(s)" line shows a
   // non-zero N, delete this skip. The runner needs the fonted dev image
-  // (oci-images v1.13.0, DEV-756); nothing in this repository can supply it.
+  // (oci-images v1.13.0); nothing in this repository can supply it.
   //
   // If it crashes on chromium AFTER the fonts land, do not put a skip back:
   // attach the trace and a DEBUG=pw:browser run to a new issue carrying the
   // signature, so the next quarantine also names a cause somebody can act on.
   test.skip(
     ({ browserName }) => browserName === 'chromium',
-    'chromium aborts in font fallback on a fontless runner (DEV-756; see the fc-list line in the E2E job log, PMS-1408)',
+    'chromium aborts in font fallback on a fontless runner (see the fc-list line in the E2E job log)',
   );
   // ONE test, ONE login. The suite is rate-limited to 5 logins/min/email
   // (src/modules/auth/routes.rs); `setup` already spends one, so both forms are
   // exercised in a single test rather than a login-per-test beforeEach.
   //
-  // MAPPS-347 (fixed on mokosh-apps 39872ab, merged into main): the SPA-side
+  // (fixed on mokosh-apps 39872ab, merged into main): the SPA-side
   // regression that swallowed "Title is required." (and sibling Description /
   // Company) inline errors on empty new-ticket submit is closed. The Input
   // component's always-installed `onmounted` + `onkeydown` handlers from
@@ -107,8 +107,8 @@ test.describe('form validation (PMS-518 / AC7)', () => {
       await createTicket.waitFor({ state: 'visible', timeout: 15_000 });
       await createTicket.click();
 
-      // The PMS-514/518 fix: every missing required field reports together -
-      // Title, Description, and Company each in their own inline slot. MAPPS-322
+      // The fix: every missing required field reports together -
+      // Title, Description, and Company each in their own inline slot. An earlier change
       // routed the missing-company error into the CompanyPicker's own inline
       // slot (it now takes an `error:` prop), so it reads "Company is required."
       // from the shared `Rule::Required` message - matching the Title/Description
@@ -135,7 +135,7 @@ test.describe('form validation (PMS-518 / AC7)', () => {
       await createContact.waitFor({ state: 'visible', timeout: 15_000 });
       await createContact.click();
 
-      // First and Last name each get their own inline error (PMS-518 split the
+      // First and Last name each get their own inline error (an earlier change split the
       // old single shared "First and last name are required." banner message).
       await expect(page.getByText('First name is required.')).toBeVisible();
       await expect(page.getByText('Last name is required.')).toBeVisible();

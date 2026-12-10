@@ -1,4 +1,4 @@
-//! PMS-1029: tax is computed from the tenant's rate over the taxable lines,
+//! tax is computed from the tenant's rate over the taxable lines,
 //! and the invoice records the rate it used.
 //!
 //! The tenant has carried a default tax rate since migration 010 and every

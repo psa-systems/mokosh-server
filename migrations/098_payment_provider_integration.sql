@@ -1,4 +1,4 @@
--- PMS-711: schema for the tenant-owned payment-provider integration (Stripe
+-- schema for the tenant-owned payment-provider integration (Stripe
 -- Pay Now first; the provider interface is adapter-shaped so PayPal follows
 -- without a schema change).
 --

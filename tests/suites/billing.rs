@@ -1,4 +1,4 @@
-//! Integration tests for the PMS-33 (Billing) core working component:
+//! Integration tests for the earlier change (Billing) core working component:
 //! generating an invoice from a company's billable time entries.
 //!
 //! Covers:
@@ -11,7 +11,7 @@
 //!   `POST /api/v1/payments`) transitions the invoice status.
 //!
 //! Money columns are bound as `Decimal` values (the dev `sqlx` feature
-//! set enables `rust_decimal`, PMS-199). Assertions read money back
+//! set enables `rust_decimal`). Assertions read money back
 //! through the JSON API, where it is serialised by the service layer.
 
 use crate::common;
@@ -40,10 +40,10 @@ async fn seed_work_type(pool: &PgPool) -> Uuid {
     id
 }
 
-/// PMS-999: issue an invoice without emailing anyone, which is what a test
+/// issue an invoice without emailing anyone, which is what a test
 /// needs before it can record a payment against it. A payment is only legal
 /// against a document the customer has been given, and `skip_email` is the
-/// server's own path for an invoice delivered some other way (PMS-992), so it
+/// server's own path for an invoice delivered some other way, so it
 /// needs no billing contact seeded.
 async fn issue(app: &common::TestApp, token: &str, invoice_id: &str) {
     let resp = app
@@ -151,7 +151,7 @@ async fn generate_invoice_from_time_entries(pool: PgPool) {
     .await
     .expect("seed ignored non-billable entry");
 
-    // PMS-144: a BILLABLE but unapproved entry (billing_status='not_billed')
+    // a BILLABLE but unapproved entry (billing_status='not_billed')
     // must NOT be swept in - billing now consumes only 'ready_to_bill', which
     // timesheet approval produces. This is the approval gate's negative control.
     let unapproved_id = Uuid::new_v4();
@@ -273,7 +273,7 @@ async fn generate_invoice_from_time_entries(pool: PgPool) {
     );
     assert!(ignored_link.is_none(), "non-billable entry stays unlinked");
 
-    // PMS-144: the billable-but-unapproved entry must also be untouched -
+    // the billable-but-unapproved entry must also be untouched -
     // proof the approval gate holds (only ready_to_bill is invoiceable).
     let unapproved =
         sqlx::query("SELECT billing_status, invoice_id FROM time_entries WHERE id = $1")
@@ -330,7 +330,7 @@ async fn payment_against_generated_invoice_transitions_status(pool: PgPool) {
     let invoice: serde_json::Value = resp.json().await.expect("invoice JSON");
     let invoice_id = invoice["id"].as_str().expect("invoice id").to_string();
 
-    // PMS-999: pay a document the customer has actually been given.
+    // pay a document the customer has actually been given.
     issue(&app, &token, &invoice_id).await;
 
     // Record a full payment via the existing payments endpoint.
@@ -380,14 +380,14 @@ async fn payment_against_generated_invoice_transitions_status(pool: PgPool) {
     );
 }
 
-/// PMS-999: a payment cannot send an invoice.
+/// a payment cannot send an invoice.
 ///
 /// `recompute_invoice_balance` derived the status from the money, and its
 /// fall-through was a literal `'sent'`, so recording a payment against a
 /// draft rewrote that draft to `sent` in raw SQL. That was the only route to
 /// the status that did not go through `update_invoice`, and so the only one
 /// that skipped everything being sent means: no `sent_at`, no frozen issuer
-/// snapshot (PMS-911), no stored document (PMS-959), and since PMS-993 no
+/// snapshot, no stored document, and since an earlier change no
 /// billing contact for the pay-now mail to address.
 #[mokosh_test]
 async fn a_payment_against_an_unsent_invoice_is_refused(pool: PgPool) {
@@ -500,7 +500,7 @@ async fn a_payment_against_an_unsent_invoice_is_refused(pool: PgPool) {
     assert!(accepted.status().is_success(), "{}", accepted.status());
 }
 
-// PMS-186: invoice and payment responses carry the company's display name
+// invoice and payment responses carry the company's display name
 // so the client never has to surface a raw company_id UUID.
 #[mokosh_test]
 async fn billing_responses_carry_company_name(pool: PgPool) {
@@ -569,7 +569,7 @@ async fn billing_responses_carry_company_name(pool: PgPool) {
     );
 
     // --- Payment create + list carry company_name ---
-    // PMS-999: the payment needs an issued invoice to attach to.
+    // the payment needs an issued invoice to attach to.
     issue(&app, &token, &invoice_id).await;
     let payment: serde_json::Value = app
         .client
@@ -622,7 +622,7 @@ async fn billing_responses_carry_company_name(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-333: payment_terms lookup + invoice FK.
+// payment_terms lookup + invoice FK.
 // ============================================================================
 
 /// Find a payment term id by name from `GET /payment-terms`.
@@ -648,7 +648,7 @@ async fn term_id(app: &common::TestApp, token: &str, name: &str) -> String {
         .to_string()
 }
 
-/// Migration 050 seeds Net 30 (PMS-934 renamed it from `net30`) as the single
+/// Migration 050 seeds Net 30 (an earlier change renamed it from `net30`) as the single
 /// default per tenant; setting a new
 /// default clears the prior one.
 #[mokosh_test]
@@ -668,7 +668,7 @@ async fn payment_terms_seeded_and_single_default(pool: PgPool) {
         .await
         .expect("JSON");
     let rows = list["data"].as_array().expect("data");
-    // PMS-934: the seeded names are readable now. `name` is the display field
+    // the seeded names are readable now. `name` is the display field
     // and the invoice dropdown renders it verbatim, so the seed no longer puts
     // an identifier there.
     let net30 = rows
@@ -854,7 +854,7 @@ async fn invoice_rejects_cross_tenant_payment_term(pool: PgPool) {
     );
 }
 
-/// PMS-342: the payment-gateway secret is write-only. The upsert response and
+/// the payment-gateway secret is write-only. The upsert response and
 /// the `GET /payment-gateways` list must never echo the decrypted credential;
 /// they expose only non-secret metadata plus `configured`. Updating a gateway
 /// without re-sending `config` preserves the stored secret.
@@ -864,7 +864,7 @@ async fn payment_gateway_secret_is_write_only(pool: PgPool) {
     let app = common::boot(pool).await;
     let token = common::login(&app, &email, &password).await;
 
-    const SECRET: &str = "sk_live_supersecret_PMS342";
+    const SECRET: &str = "sk_live_supersecret_TKT342";
 
     // 1. Create a gateway carrying a secret in its config blob.
     let resp = app
@@ -901,7 +901,7 @@ async fn payment_gateway_secret_is_write_only(pool: PgPool) {
         "a stored gateway reports configured = true"
     );
 
-    // PMS-968: the credential is in the secret store now, not in the row. The
+    // the credential is in the secret store now, not in the row. The
     // column being NULL is what says so, and the ciphertext lives in `secrets`
     // under the key the row's own (tenant_id, provider) gives.
     let column: Option<String> = sqlx::query_scalar(
@@ -1021,7 +1021,7 @@ async fn payment_gateway_secret_is_write_only(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-695: concurrent payments against one invoice must not lose an update.
+// concurrent payments against one invoice must not lose an update.
 // `create_payment` locks the invoice row before inserting, and both the
 // create and delete paths derive `amount_paid` from `SUM(payments.amount)`.
 // ============================================================================
@@ -1041,7 +1041,7 @@ async fn seed_sent_invoice(pool: &PgPool, company_id: Uuid, total: &str) -> Uuid
     )
     .bind(id)
     .bind(common::DEFAULT_TENANT_ID)
-    .bind(format!("PMS695-{}", &id.simple().to_string()[..8]))
+    .bind(format!("TKT695-{}", &id.simple().to_string()[..8]))
     .bind(company_id)
     .bind(common::dec(total))
     .execute(pool)
@@ -1092,7 +1092,7 @@ async fn invoice_state(pool: &PgPool, invoice_id: Uuid) -> (String, String, Stri
 /// handler finishes in well under the time the second request needs to reach
 /// the server, so the two never overlap. Instead a third transaction takes the
 /// invoice row lock first, both requests are sent and park against it, and the
-/// lock is only released once both are in flight. Pre-PMS-695 both requests get
+/// lock is only released once both are in flight. Older both requests get
 /// their unlocked `SELECT total, amount_paid` in before either `UPDATE
 /// invoices` can proceed, which is exactly the failing interleaving. Post-fix
 /// they queue on the `FOR UPDATE` lock instead and serialise.
@@ -1137,7 +1137,7 @@ async fn payments_sum(pool: &PgPool, invoice_id: Uuid) -> String {
 }
 
 /// Two concurrent partial payments that together settle the invoice: both
-/// must land and the invoice must end fully paid. Before PMS-695 the two
+/// must land and the invoice must end fully paid. Before an earlier change the two
 /// requests both read `amount_paid = 0` and the later write discarded the
 /// earlier one, leaving `amount_paid = 600.00` against `1000.00` of payments.
 #[mokosh_test]
@@ -1209,7 +1209,7 @@ async fn concurrent_overpayment_is_rejected(pool: PgPool) {
     );
 }
 
-/// PMS-1225: the overpay guard must read `amount_credited` too, not just
+/// the overpay guard must read `amount_credited` too, not just
 /// `amount_paid`. Reproduces the issue's exact failing scenario: invoice
 /// `INV-000101`, total 100.00, no payments yet; credit note `CN-000005` for
 /// 60.00 has already dropped `balance_due` to 40.00. Before the fix the guard
@@ -1328,7 +1328,7 @@ async fn deleting_a_payment_recomputes_from_remaining(pool: PgPool) {
     );
 }
 
-// =====================================================================// PMS-993: the billing contact is the invoice recipient
+// =====================================================================// the billing contact is the invoice recipient
 // ============================================================================
 
 /// AC2 negative: a recipient from another company (or another tenant) is a
@@ -1432,7 +1432,7 @@ async fn sending_without_a_billing_contact_is_refused(pool: PgPool) {
             .is_none(),
         "a refused send freezes no issuer"
     );
-    // PMS-959 stores the issued document as a `files` ledger row, not a table
+    // stores the issued document as a `files` ledger row, not a table
     // of its own (see `billing::documents::store_issued`).
     let documents: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM files \
@@ -1506,7 +1506,7 @@ async fn sending_persists_the_resolved_billing_contact(pool: PgPool) {
     );
 }
 
-/// PMS-1227: `update_invoice` cannot walk a draft straight into a terminal
+/// `update_invoice` cannot walk a draft straight into a terminal
 /// status. Those transitions have their own endpoints with their own
 /// preconditions (`void_invoice`, `write_off_invoice`), each writing detail
 /// columns this path never touches; accepting the status verbatim here used
@@ -1567,7 +1567,7 @@ async fn update_invoice_rejects_void_and_written_off_status(pool: PgPool) {
     );
 }
 
-/// PMS-1004: a generated line describes the work, not the row.
+/// a generated line describes the work, not the row.
 ///
 /// `Time entry {uuid}` was the description of every line the builder wrote,
 /// and it reached the API, the page and the PDF a customer receives. The
@@ -1653,7 +1653,7 @@ async fn a_generated_line_describes_the_work_not_the_row(pool: PgPool) {
     }
 }
 
-/// MAPPS-984 - `GET /invoices/summary` collapses the full list to a
+/// `GET /invoices/summary` collapses the full list to a
 /// count + total so the dashboard "open invoices" widget stops paging.
 /// Same filter shape as `GET /invoices`; sent/partially_paid rows sum.
 #[mokosh_test]

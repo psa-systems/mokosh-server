@@ -1,9 +1,9 @@
--- PMS-1213 (PSA-70 phase 3): what the matcher and the importer need that
+-- what the matcher and the importer need that
 -- migration 220 did not carry.
 --
 -- Numbered 227 rather than 222: 222 to 226 are held by open branches
--- (PMS-1208, PMS-1210, BUNYIP-674), and two migrations sharing a version stop
--- every database booting (PMS-965).
+--, and two migrations sharing a version stop
+-- every database booting.
 
 -- ============================================================================
 -- 1. An exact email match can still be a question
@@ -25,7 +25,7 @@ ALTER TABLE contact_sync_candidates
     );
 
 -- ============================================================================
--- 2. The company a created contact probably belongs to (PSA-70 G)
+-- 2. The company a created contact probably belongs to
 -- ============================================================================
 --
 -- An imported contact's organisation is free text and is stored as
@@ -38,6 +38,6 @@ ALTER TABLE contact_sync_candidates
 --
 -- SET NULL so deleting the company withdraws the suggestion rather than the
 -- provenance row. The id is chosen by a tenant-scoped read, never taken from a
--- request, so the FK bypassing RLS (PMS-333) cannot link across tenants.
+-- request, so the FK bypassing RLS cannot link across tenants.
 ALTER TABLE contact_sync_links
     ADD COLUMN suggested_company_id UUID REFERENCES companies(id) ON DELETE SET NULL;

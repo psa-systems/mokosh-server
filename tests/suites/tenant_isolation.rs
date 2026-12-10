@@ -1,14 +1,14 @@
-//! PMS-236: org-tenant isolation integration suite.
+//! org-tenant isolation integration suite.
 //!
 //! A user authenticated to Tenant B can never read, write, search, or
 //! enumerate Tenant A's data through the API, and tenant-scoped settings and
-//! users stay isolated. This is the automated form of the PMS-236 manual QA
+//! users stay isolated. This is the automated form of the manual QA
 //! plan (the issue chose automation over a one-shot manual pass).
 //!
 //! Relationship to the sibling isolation suites, so the coverage reads as one
 //! set and this file does not duplicate them:
 //!
-//! - `tests/per_user_isolation.rs` (PMS-264) pins the same cross-tenant
+//! - `tests/per_user_isolation.rs` pins the same cross-tenant
 //!   read/write denial across modules, but between two tenants whose users are
 //!   `technician`. This file uses two tenants whose users are `admin`, which is
 //!   the role that matters for the cross-tenant admin guard
@@ -17,7 +17,7 @@
 //!   role and would mask the very isolation under test. It also adds the AC
 //!   that per-user does not: search scoping, `ticket_number` per-tenant
 //!   sequencing, settings/branding/module isolation, and user scoping.
-//! - `tests/rls_isolation.rs` (PMS-257) pins the DB-engine face of the policy
+//! - `tests/rls_isolation.rs` pins the DB-engine face of the policy
 //!   (fail-closed read on an unset GUC, `WITH CHECK` on writes) under an
 //!   unprivileged `NOBYPASSRLS` role. This file adds the two-real-tenant read
 //!   case (`rls_read_scoping_with_guc`): with `app.current_tenant` set to B,
@@ -92,7 +92,7 @@ async fn provision_with_email(pool: &PgPool, app: &common::TestApp, login_email:
     }
 }
 
-/// Pre-empt the racy first-visit demo-seed middleware (PMS-157): on the first
+/// Pre-empt the racy first-visit demo-seed middleware: on the first
 /// authenticated request the router spawns a detached task that seeds a demo
 /// company + contacts + tickets into a fresh tenant, which would inject
 /// nondeterministic rows into the counts/lists under test. The seeder claims a
@@ -113,7 +113,7 @@ async fn mark_demo_seeded(pool: &PgPool, tenant_id: Uuid) {
 }
 
 /// `POST /auth/login` binds the lookup to `(tenant_id, email)` and falls back
-/// to the default tenant when no hint is supplied (PMS-138), so a user in a
+/// to the default tenant when no hint is supplied, so a user in a
 /// non-default tenant must name its tenant to be found.
 async fn login_in_tenant(app: &common::TestApp, email: &str, tenant_id: Uuid) -> String {
     let resp = app

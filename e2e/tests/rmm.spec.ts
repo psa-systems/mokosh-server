@@ -3,7 +3,7 @@ import { MAX_PER_PAGE, routes } from '../lib/api';
 import { enableModule } from '../lib/factories';
 import { runSuffix } from '../lib/run';
 
-// RMM CRUD (PMS-155): connection -> alert rule + device mapping. The module is
+// RMM CRUD: connection -> alert rule + device mapping. The module is
 // tenant-gated ('rmm_integration', default disabled) and every route is
 // admin-only; the E2E admin satisfies both.
 //

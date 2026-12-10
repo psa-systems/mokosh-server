@@ -1,4 +1,4 @@
-//! PMS-658: integration tests for the suspicious-login notify-and-approve gate.
+//! integration tests for the suspicious-login notify-and-approve gate.
 //!
 //! Exercises the device signal, which needs no IP2Location DB: a login from a
 //! new device is flagged (`approval_required`, tokens withheld), the emailed

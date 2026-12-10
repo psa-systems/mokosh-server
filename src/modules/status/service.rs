@@ -320,7 +320,7 @@ impl StatusService {
     /// worker can log a size per tick.
     // SPEC-15.2118
     pub async fn purge_older_than(&self, cutoff: DateTime<Utc>) -> AppResult<u64> {
-        // SAFETY (PMS-285): cross-tenant maintenance. The delete is
+        // SAFETY: cross-tenant maintenance. The delete is
         // bounded by `observed_at` and the caller is a background job,
         // never a request handler.
         let result = sqlx::query("DELETE FROM status_observations WHERE observed_at < $1")

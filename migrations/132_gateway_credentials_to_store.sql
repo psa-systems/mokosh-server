@@ -1,7 +1,7 @@
--- PMS-968: let a gateway row say "my credential is not here".
+-- let a gateway row say "my credential is not here".
 --
 -- `payment_gateway_configs.config_encrypted` has been NOT NULL since migration
--- 010, holding AES-256-GCM ciphertext under the host `ENCRYPTION_KEY`. PMS-967
+-- 010, holding AES-256-GCM ciphertext under the host `ENCRYPTION_KEY`. An earlier change
 -- built `crate::secrets`, which puts that decision in one place and lets an
 -- operator choose Infisical instead. This is the column change that lets a row
 -- point at it.

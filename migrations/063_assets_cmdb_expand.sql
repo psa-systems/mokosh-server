@@ -1,9 +1,9 @@
--- PMS-454: expand the asset schema with the CMDB fields the existing
+-- expand the asset schema with the CMDB fields the existing
 -- model was missing. The original `assets` table (migration 011) already
 -- carried site_id, status, purchase_date, purchase_price,
 -- warranty_expiry, end_of_life, manufacturer, model, serial_number, and
 -- the asset_relationships join. This migration adds the remaining
--- columns the QA report and the PMS-454 spec called out:
+-- columns the QA report and the spec called out:
 --
 --   - assigned_user_id : tech / user the asset is issued to.
 --   - ip_address      : primary IPv4 / IPv6 (Postgres INET handles both).

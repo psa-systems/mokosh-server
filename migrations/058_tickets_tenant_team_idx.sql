@@ -1,4 +1,4 @@
--- PMS-406: index the team-scoped ticket queries.
+-- index the team-scoped ticket queries.
 --
 -- Wiring the `team_id` ticket filter (GET /api/v1/tickets?team_id=...) and the
 -- team-scoped dashboard aggregates (GET /reports/dashboard?team_id=...) means

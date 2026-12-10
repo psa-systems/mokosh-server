@@ -1,4 +1,4 @@
-//! PMS-1487 asset inline edit (server half): `PATCH /api/v1/assets/{id}`.
+//! asset inline edit (server half): `PATCH /api/v1/assets/{id}`.
 //!
 //! The partial-update verb the SPA drawer calls on blur. Three states on
 //! every nullable field: key absent leaves the column untouched, key
@@ -251,7 +251,7 @@ fn field_messages<'a>(body: &'a Value, field: &str) -> Vec<&'a str> {
         .unwrap_or_default()
 }
 
-/// PMS-1488 - a malformed IP is a 422 with `fields[].field = "ip_address"`,
+/// a malformed IP is a 422 with `fields[].field = "ip_address"`,
 /// not a raw `Database operation failed` from the Postgres `::inet` cast.
 #[mokosh_test]
 async fn patch_rejects_malformed_ip_before_sql(pool: PgPool) {
@@ -288,7 +288,7 @@ async fn patch_rejects_malformed_ip_before_sql(pool: PgPool) {
     }
 }
 
-/// PMS-1488 - malformed MAC rejected the same way (`macaddr` cast would
+/// malformed MAC rejected the same way (`macaddr` cast would
 /// otherwise raise `invalid input syntax for type macaddr`).
 #[mokosh_test]
 async fn patch_rejects_malformed_mac_before_sql(pool: PgPool) {
@@ -325,7 +325,7 @@ async fn patch_rejects_malformed_mac_before_sql(pool: PgPool) {
     }
 }
 
-/// PMS-1488 - `POST /assets` also runs the DTO validators (an import or
+/// `POST /assets` also runs the DTO validators (an import or
 /// future-CLI create path cannot sneak past them).
 #[mokosh_test]
 async fn create_rejects_malformed_ip_and_mac(pool: PgPool) {

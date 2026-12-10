@@ -1,4 +1,4 @@
-//! PMS-259: per-personal-tenant lookup seeding + the system-shared class.
+//! per-personal-tenant lookup seeding + the system-shared class.
 //!
 //! Drives `TenantService::ensure_personal_tenant` directly against a per-test
 //! database (mirroring `tests/contracts.rs`). A freshly provisioned personal
@@ -180,7 +180,7 @@ async fn system_shared_class_guards_global_rows(pool: PgPool) {
     assert_eq!(globals, 1, "the global system-shared row persisted");
 }
 
-/// PMS-743: a provisioned personal tenant is named after its owner.
+/// a provisioned personal tenant is named after its owner.
 ///
 /// The name is not internal. It renders in the client request-form email
 /// subject and in invitation mail, so before this every MSP's clients received
@@ -199,7 +199,7 @@ async fn a_personal_tenant_is_named_after_its_owner(pool: PgPool) {
         .await
         .expect("provision from an email");
     // Nothing usable about the owner: the generic is the honest answer, and is
-    // still what the owner renames in Settings (MAPPS-426).
+    // still what the owner renames in Settings.
     let anonymous = svc
         .ensure_personal_tenant(Uuid::new_v4(), None, None)
         .await

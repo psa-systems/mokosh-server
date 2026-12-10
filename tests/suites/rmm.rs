@@ -1,6 +1,6 @@
-//! Integration test for the RMM module (PMS-103).
+//! Integration test for the RMM module.
 //!
-//! Covers the gaps the PMS-100 story-verification pass surfaced:
+//! Covers the gaps the story-verification pass surfaced:
 //!   * `RmmSyncWorker::sync_one` against a mocked `RmmProvider`
 //!     drives the full sync loop: UPSERT mapping, create/link asset,
 //!     write `asset_audit_log` with `action='synced'`, and flip the
@@ -15,7 +15,7 @@
 //!     NOT open a new ticket.
 //!   * `rmm_connections.api_key_encrypted` ciphertext does not
 //!     contain a plaintext canary (zero-key regression guard mirrored
-//!     from PMS-92).
+//!     from an earlier change).
 
 use crate::common;
 
@@ -60,7 +60,7 @@ async fn sync_writes_mapping_asset_audit_and_status(pool: PgPool) {
     let company_id = common::seed_company(&pool).await;
     let conn_id = seed_connection(&pool, "canary-key-not-in-cipher", Some("hmac-secret")).await;
     // Pre-bind the mapping to the company so the worker promotes it
-    // into an asset (per PMS-103 spec: company_id on mapping is the
+    // into an asset (per an earlier change spec: company_id on mapping is the
     // gate for autonomous asset creation).
     seed_unlinked_mapping(&pool, conn_id, "device-A", company_id).await;
 
@@ -150,7 +150,7 @@ async fn sync_one_skips_a_connection_already_claimed_by_another_replica(pool: Pg
     // the picker's `sync_status <> 'in_progress'` filter before either
     // claims. Here the first replica's claim is represented by setting
     // `sync_status = 'in_progress'` directly, then the second replica's
-    // `sync_one` call must lose the atomic claim (PMS-1470) and return
+    // `sync_one` call must lose the atomic claim and return
     // without ever reaching `link_or_create_asset`.
     common::seed_admin(&pool).await;
     let tenant_id = common::DEFAULT_TENANT_ID;
@@ -333,7 +333,7 @@ async fn alert_ingest_routes_through_tickets_service_and_honors_suppression_and_
     );
 }
 
-/// PMS-1567: a rule matches but the alerting device has no
+/// a rule matches but the alerting device has no
 /// `rmm_device_mappings` row (no mapped company), so the ingest loop
 /// must skip it without reaching the ticket-creation path.
 #[mokosh_test]
@@ -373,7 +373,7 @@ async fn alert_ingest_skips_rule_when_device_has_no_mapped_company(pool: PgPool)
     );
 }
 
-/// PMS-1567: a rule matches and the device is mapped, but the tenant has
+/// a rule matches and the device is mapped, but the tenant has
 /// no active `super_admin`/`admin`/`manager` user to act as the default
 /// ticket creator, so the ingest loop must skip it without reaching the
 /// ticket-creation path.
@@ -431,7 +431,7 @@ async fn channel_credentials_are_encrypted_at_rest(pool: PgPool) {
     let tenant_id = common::DEFAULT_TENANT_ID;
     let token = common::login(&app, "test-admin@example.com", "test-password-12345").await;
 
-    let canary = "PMS103-not-encrypted-canary-token";
+    let canary = "TKT103-not-encrypted-canary-token";
     let create_resp = app
         .client
         .post(app.url("/api/v1/rmm/connections"))
@@ -473,7 +473,7 @@ async fn run_tick_marks_connection_failed_with_last_error_on_provider_failure(po
     // `datto` passes the `rmm_connections_provider_check` constraint but has
     // no `build_provider` match arm, so it resolves to `UnimplementedProvider`,
     // which fails loudly on `list_devices` without making a network call
-    // (PMS-1463: the failure path through `run_tick`, not `sync_one`, is what
+    // (the failure path through `run_tick`, not `sync_one`, is what
     // this test exercises).
     let conn_id = seed_connection_with_provider(&pool, "datto").await;
 
@@ -493,7 +493,7 @@ async fn run_tick_marks_connection_failed_with_last_error_on_provider_failure(po
     );
 }
 
-/// PMS-1479: device mapping and alert rule list/get reads resolve
+/// device mapping and alert rule list/get reads resolve
 /// `rmm_connection_name` via a join, never a per-row lookup. Covers a
 /// named connection and a connection that belongs to another tenant
 /// (unreachable through the API, since `rmm_connection_id` is validated

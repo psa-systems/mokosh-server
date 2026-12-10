@@ -1,6 +1,6 @@
 //! Tests for the website-as-asset migration.
 //!
-//! `#[mokosh_test]` (PMS-1254) clones a database from a fully-migrated
+//! `#[mokosh_test]` clones a database from a fully-migrated
 //! template, so the "before" state for a data migration cannot be
 //! observed directly. Instead these tests pin the post-migration
 //! invariants: the `Website` asset type exists per tenant, and

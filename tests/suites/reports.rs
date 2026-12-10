@@ -1,4 +1,4 @@
-//! Integration tests for the reports module (PMS-93 / PMS-146).
+//! Integration tests for the reports module.
 //!
 //! Asserts the registry endpoint lists the report types, that each
 //! aggregate reflects seeded data, that CSV export works, and that a
@@ -73,7 +73,7 @@ async fn seed_open_ticket(
 /// Seed an open ticket with an explicit `created_at` instant. Same lookup
 /// strategy as [`seed_open_ticket`]; used to plant a ticket at a UTC moment
 /// that falls on a different calendar day depending on the viewer's timezone
-/// (PMS-360).
+///.
 async fn seed_open_ticket_at(
     pool: &PgPool,
     tenant_id: Uuid,
@@ -343,11 +343,11 @@ async fn reports_registry_and_aggregates(pool: PgPool) {
     assert!(!body.trim().is_empty(), "csv export returns content");
 }
 
-// PMS-854: an unsupported export format is a 400, never a 501. The docs
+// an unsupported export format is a 400, never a 501. The docs
 // claimed 501 for three months while the handler returned 400, so pin the
 // status a client branches on rather than leaving it to a comment.
 //
-// PMS-876 moved `pdf` out of this list by implementing it; what the test
+// An earlier change moved `pdf` out of this list by implementing it; what the test
 // asserts is unchanged, because adding a format shrinks the rejected set
 // without changing the status of anything still in it. `xlsx` and the empty
 // string stand in for that set now.
@@ -407,7 +407,7 @@ async fn billing_report_is_tenant_scoped(pool: PgPool) {
     );
 }
 
-// PMS-260: the dashboard aggregates (open-by-priority, ticket trend) are
+// the dashboard aggregates (open-by-priority, ticket trend) are
 // tenant-scoped - a second tenant's tickets never inflate this tenant's
 // counts. Aggregates leak counts even when rows are hidden, so this pins
 // the COUNT(*) scoping directly at the service layer.
@@ -422,7 +422,7 @@ async fn dashboard_is_tenant_scoped(pool: PgPool) {
 
     // A second tenant with three open tickets of its own.
     let (tenant_b, user_b, _b_email, _b_pw) =
-        common::seed_tenant_with_admin(&pool, "pms260-dash-b").await;
+        common::seed_tenant_with_admin(&pool, "tkt260-dash-b").await;
     let company_b = seed_company(&pool, tenant_b, "Tenant B Co").await;
     for n in 0..3 {
         seed_open_ticket(&pool, tenant_b, company_b, user_b, &format!("B-{n}")).await;
@@ -446,7 +446,7 @@ async fn dashboard_is_tenant_scoped(pool: PgPool) {
     );
 }
 
-/// PMS-360: the 30-day ticket trend buckets `created_at` by the active user's
+/// the 30-day ticket trend buckets `created_at` by the active user's
 /// timezone, not UTC. A ticket created at 03:00 UTC is still the previous
 /// evening in America/Los_Angeles, so an LA viewer must see it on the prior
 /// day while a UTC viewer sees it on the UTC day. Same instant, two day
@@ -454,7 +454,7 @@ async fn dashboard_is_tenant_scoped(pool: PgPool) {
 #[mokosh_test]
 async fn dashboard_trend_buckets_in_user_timezone(pool: PgPool) {
     let (tenant, admin, _email, _pw) =
-        common::seed_tenant_with_admin(&pool, "pms360-trend-tz").await;
+        common::seed_tenant_with_admin(&pool, "tkt360-trend-tz").await;
     let company = seed_company(&pool, tenant, "TZ Co").await;
 
     // 03:00 UTC today: late yesterday evening in Los Angeles (UTC-7/-8).
@@ -504,7 +504,7 @@ fn dec(v: &serde_json::Value) -> f64 {
         .unwrap_or(f64::NAN)
 }
 
-// --- PMS-179 project + client report seed helpers ---------------------------
+// --- project + client report seed helpers ---------------------------
 
 /// Seed a project. Numeric/date columns are inlined (not bound) so we don't
 /// pull in a Decimal bind; `target_end_sql` is a raw SQL date expression
@@ -683,7 +683,7 @@ async fn set_company_status(pool: &PgPool, company_id: Uuid, status: &str) {
         .expect("set company status");
 }
 
-// PMS-179: projects report reflects seeded delivery data; appears in the
+// projects report reflects seeded delivery data; appears in the
 // registry; CSV export works.
 #[mokosh_test]
 async fn projects_report_aggregates(pool: PgPool) {
@@ -767,7 +767,7 @@ async fn projects_report_aggregates(pool: PgPool) {
     };
     assert_eq!(count_for("active"), 1, "one active project");
     assert_eq!(count_for("planning"), 1, "one planning project");
-    // PMS-366: every canonical state is countable even at zero, so a tenant
+    // every canonical state is countable even at zero, so a tenant
     // with no Cancelled/On-Hold/Completed projects still renders those tiles.
     for state in ["planning", "active", "on_hold", "completed", "cancelled"] {
         assert!(
@@ -817,7 +817,7 @@ async fn projects_report_aggregates(pool: PgPool) {
     );
 }
 
-// PMS-179: clients report reflects seeded CMDB / contract data; CSV works.
+// clients report reflects seeded CMDB / contract data; CSV works.
 #[mokosh_test]
 async fn clients_report_aggregates(pool: PgPool) {
     let tenant = common::DEFAULT_TENANT_ID;
@@ -889,7 +889,7 @@ async fn clients_report_aggregates(pool: PgPool) {
         .filter_map(|b| b["count"].as_i64())
         .sum();
     assert_eq!(by_type, 2, "assets_by_type sums to all assets");
-    // PMS-366: every canonical asset state is countable even at zero, and the
+    // every canonical asset state is countable even at zero, and the
     // buckets still sum to the asset total.
     let assets_by_status = rep["assets_by_status"].as_array().unwrap();
     for state in ["active", "inactive", "retired", "in_repair", "in_stock"] {
@@ -933,7 +933,7 @@ async fn clients_report_aggregates(pool: PgPool) {
     );
 }
 
-// PMS-179 (AC5): the clients report is tenant-scoped - a second tenant's
+// (AC5): the clients report is tenant-scoped - a second tenant's
 // assets never leak into this tenant's counts.
 #[mokosh_test]
 async fn clients_report_is_tenant_scoped(pool: PgPool) {
@@ -981,7 +981,7 @@ async fn clients_report_is_tenant_scoped(pool: PgPool) {
     );
 }
 
-// --- PMS-180 custom report builder ------------------------------------------
+// --- custom report builder ------------------------------------------
 
 /// POST a custom-report spec and return the HTTP status code.
 async fn custom_post_status(app: &common::TestApp, token: &str, body: serde_json::Value) -> u16 {

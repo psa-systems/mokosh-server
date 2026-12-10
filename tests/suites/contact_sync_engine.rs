@@ -1,4 +1,4 @@
-//! PMS-1213 (PSA-70 phase 3): one sync, against a fixture account.
+//! one sync, against a fixture account.
 //!
 //! The People API's wire format is pinned in `contact_sync::google`'s own
 //! tests against a stub server. What is pinned HERE is what a sync does to the
@@ -395,7 +395,7 @@ async fn a_sync_links_queues_and_creates_and_a_second_run_changes_nothing(pool: 
 }
 
 /// An expired cursor is a clean full read: what is gone is flagged, and no
-/// Mokosh contact is changed or removed (PSA-70 I).
+/// Mokosh contact is changed or removed.
 #[mokosh_test]
 async fn an_expired_cursor_resyncs_and_flags_what_is_gone_without_touching_contacts(pool: PgPool) {
     let f = Fixture::new(pool, &[CLIENTS]).await;
@@ -459,7 +459,7 @@ async fn an_expired_cursor_resyncs_and_flags_what_is_gone_without_touching_conta
 }
 
 /// A field a human locked is not overwritten; an unlocked one follows the
-/// source; the address is never replaced (PSA-70 H).
+/// source; the address is never replaced.
 #[mokosh_test]
 async fn a_changed_source_respects_locks_and_never_replaces_the_email(pool: PgPool) {
     let f = Fixture::new(pool, &[CLIENTS]).await;
@@ -540,7 +540,7 @@ async fn a_source_failure_is_recorded_by_its_kind_and_keeps_the_cursor(pool: PgP
 }
 
 /// A blank selection is "not chosen yet", never "import everything"
-/// (PSA-70 E): the source is not even read.
+///: the source is not even read.
 #[mokosh_test]
 async fn nothing_is_imported_before_a_label_is_chosen(pool: PgPool) {
     let f = Fixture::new(pool, &[]).await;
@@ -554,7 +554,7 @@ async fn nothing_is_imported_before_a_label_is_chosen(pool: PgPool) {
     assert_eq!(f.scalar::<i64>("SELECT count(*) FROM contacts").await, 0);
 }
 
-/// PMS-1216 phase 10: the awkward account, driven through the real engine.
+/// the awkward account, driven through the real engine.
 ///
 /// The ticket asks for verification against a real Google account holding
 /// deliberately awkward data, "not fixtures alone", and that half needs a person
@@ -727,7 +727,7 @@ async fn the_awkward_account_imports_through_the_engine(pool: PgPool) {
     assert_eq!(before, f.state().await, "no row moved on the second run");
 }
 
-/// PMS-1358: the label filter is re-applied on every sync, and a contact that
+/// the label filter is re-applied on every sync, and a contact that
 /// LEAVES the selected label is kept rather than deleted.
 ///
 /// David's requirement was to import only the label that names his clients, and
@@ -817,7 +817,7 @@ async fn a_contact_that_leaves_the_selected_label_is_kept_and_stops_being_update
     assert_eq!(f.scalar::<i64>("SELECT count(*) FROM contacts").await, 1);
 }
 
-/// PMS-1433: iCloud's delta carries group membership on the group card, not
+/// iCloud's delta carries group membership on the group card, not
 /// the contact's own, so an incremental run whose card set held no group card
 /// for a record reports `group_ids: []` even though the contact's real
 /// membership has not changed. An already-linked contact must keep syncing
@@ -890,7 +890,7 @@ async fn a_linked_contact_keeps_syncing_on_a_delta_with_no_group_card(pool: PgPo
     );
 }
 
-/// PMS-1433: the fix above must not mask a genuine deselection. A contact
+/// the fix above must not mask a genuine deselection. A contact
 /// removed from every selected group still resolves to `Plan::NotSelected`
 /// even on an incremental delta, because the group card that changed to drop
 /// the member is itself present in that delta and reports the membership
@@ -1001,7 +1001,7 @@ async fn two_records_for_one_address_do_not_create_two_contacts(pool: PgPool) {
     );
 }
 
-/// PMS-1242: the preview says what the import will do, and writes nothing.
+/// the preview says what the import will do, and writes nothing.
 /// Previewed, then imported: the counts agree.
 #[mokosh_test]
 async fn a_preview_writes_nothing_and_agrees_with_the_import(pool: PgPool) {

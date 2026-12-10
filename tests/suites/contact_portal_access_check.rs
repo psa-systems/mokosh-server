@@ -1,4 +1,4 @@
-//! PMS-1222: the contact-portal middleware must re-check, on every
+//! the contact-portal middleware must re-check, on every
 //! request, the same conditions `ContactAuthService::login` checks
 //! before it mints a token - not just once at token issuance.
 //!
@@ -83,14 +83,14 @@ async fn me_status(app: &common::TestApp, token: &str) -> StatusCode {
         .status()
 }
 
-/// Revoking `is_portal_user` mid-session - the exact scenario PMS-1222
+/// Revoking `is_portal_user` mid-session - the exact scenario an earlier change
 /// names ("their own portal access is revoked at the contact level
 /// rather than the session level") - must reject the very next
 /// request on the still-live, unexpired access token.
 #[mokosh_test]
 async fn revoking_portal_access_rejects_the_next_request(pool: PgPool) {
     let (contact_id, company_slug, setup_token) =
-        seed_portal_contact(&pool, "revoke-access@pms1222.example").await;
+        seed_portal_contact(&pool, "revoke-access@tkt1222.example").await;
     let app = common::boot(pool.clone()).await;
 
     let password = "Kq7$mZ2n#PxR9wLf";
@@ -108,7 +108,7 @@ async fn revoking_portal_access_rejects_the_next_request(pool: PgPool) {
         .post(app.url("/api/v1/contact/auth/login"))
         .json(&serde_json::json!({
             "slug": company_slug,
-            "email": "revoke-access@pms1222.example",
+            "email": "revoke-access@tkt1222.example",
             "password": password,
         }))
         .send()
@@ -139,7 +139,7 @@ async fn revoking_portal_access_rejects_the_next_request(pool: PgPool) {
     assert_eq!(
         me_status(&app, &token).await,
         StatusCode::UNAUTHORIZED,
-        "PMS-1222: revoking portal access at the contact level must reject the very next \
+        "revoking portal access at the contact level must reject the very next \
          request on the same token, not after the 15-minute access-token TTL"
     );
 }

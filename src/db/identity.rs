@@ -1,4 +1,4 @@
-//! MAPPS-475 (MAPPS-474 phase 1): read helpers for `identities` and
+//! read helpers for `identities` and
 //! `tenant_memberships`.
 //!
 //! Phase 1 does NOT wire these into any handler; the auth service still
@@ -8,7 +8,7 @@
 //!
 //! Both tables are cross-tenant lookup tables, so every read here runs on
 //! the BYPASSRLS migrator pool with no `app.current_tenant` GUC. That is a
-//! requirement, not a convenience: PMS-1040 audited every call site below,
+//! requirement, not a convenience: An earlier change audited every call site below,
 //! confirmed all of them pass `db().migrator_pool()`, and on that basis
 //! migration 195 gave `tenant_memberships` the fail-closed
 //! `tenant_isolation` policy as a backstop. A caller that hands one of
@@ -43,7 +43,7 @@ pub struct IdentityRow {
     pub status: String,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
-    /// MAPPS-497 item 4 (PMS-502 identity extension): the highest TOTP
+    /// item 4 (an earlier change identity extension): the highest TOTP
     /// step this identity has burned via the identity-first login path.
     /// Non-null with default 0 so a fresh identity accepts any positive
     /// step. Written by `IdentityRepo::record_identity_mfa_success` as a
@@ -108,7 +108,7 @@ pub struct MembershipRow {
 
 pub struct MembershipRepo;
 
-/// PMS-1208 finding 11: a grant-arm row from
+/// a grant-arm row from
 /// [`MembershipRepo::list_views_for_identity`]. A struct rather than
 /// a tuple so a reordered SELECT does not silently bind the wrong value
 /// to the wrong field (sqlx's `FromRow` matches on column NAME, not
@@ -116,8 +116,8 @@ pub struct MembershipRepo;
 #[derive(sqlx::FromRow)]
 struct GrantArmRow {
     id: Uuid,
-    /// Nullable per migration 225: a row written by a pre-BUNYIP-674-
-    /// webhook test seed, or any pre-PMS-1393 record, has `NULL` here.
+    /// Nullable per migration 225: a row written by a earlier-
+    /// webhook test seed, or any earlier record, has `NULL` here.
     bunyip_grant_id: Option<Uuid>,
     tenant_id: Uuid,
     name: String,
@@ -180,7 +180,7 @@ impl MembershipRepo {
     }
 
     // SPEC-2.167
-    /// MAPPS-491: resolve `tenant_memberships.id` from an email + tenant
+    /// resolve `tenant_memberships.id` from an email + tenant
     /// pair. Used as the fallback for legacy tokens minted before phase 2
     /// (no `mid` claim) and in `generate_tokens` at mint time.
     pub async fn find_id_by_email_and_tenant(
@@ -202,13 +202,13 @@ impl MembershipRepo {
         .await
     }
 
-    /// MAPPS-491: list every active membership for an identity joined
+    /// list every active membership for an identity joined
     /// against `tenants` so callers get a wire-ready `MembershipView`
     /// (tenant name/slug/kind included) in one round trip. Ordered by
     /// `joined_at` so the phase-3 picker leads with the identity's
     /// longest-standing tenant.
     ///
-    /// PMS-1393: each row also carries the live `mokosh_bunyip_grants` id when
+    /// each row also carries the live `mokosh_bunyip_grants` id when
     /// the seat came from a grant, because that id is what makes
     /// `DELETE /api/v1/my-grants/{id}` callable and nothing else on the wire
     /// held it. Three things about the join are deliberate.
@@ -238,7 +238,7 @@ impl MembershipRepo {
         identity_id: Uuid,
         active_tenant_id: Option<Uuid>,
     ) -> Result<Vec<mokosh_types::auth::MembershipView>, sqlx::Error> {
-        // PMS-1208 finding 11: grant rows are collected FIRST, and
+        // grant rows are collected FIRST, and
         // tenant_memberships rows for the same tenant are skipped.
         //
         // Why the order matters. Migration 157's
@@ -265,7 +265,7 @@ impl MembershipRepo {
         // put a row here) and does not affect their real access,
         // which the owner path resolves separately.
         // `bunyip_grant_id` is nullable per migration 225: a row written
-        // by a pre-BUNYIP-674-webhook test seed, or any pre-PMS-1393
+        // by a earlier-webhook test seed, or any earlier
         // record, has `NULL` there. Keep the type Option so sqlx can
         // decode either case; the switcher's bunyip-mint path hides
         // the "Switch" affordance when the id is None, consistent with
@@ -314,10 +314,10 @@ impl MembershipRepo {
                 tenant_kind: r.kind,
                 role: r.role,
                 status: "active".to_string(),
-                // PMS-1210: mokosh mirror id, used by DELETE
+                // mokosh mirror id, used by DELETE
                 // `/api/v1/my-grants/{id}` (mokosh's own row).
                 mokosh_bunyip_grant_id: Some(r.id),
-                // PMS-1208 finding 4: bunyip source-of-truth id, used by
+                // bunyip source-of-truth id, used by
                 // the SPA's tenant switcher to mint a grant-scoped at+jwt
                 // at bunyip's `POST /v1/grants/{id}/access-token`. Already
                 // `Option` on the SELECT because the mirror column is
@@ -366,7 +366,7 @@ impl MembershipRepo {
 
 impl IdentityRepo {
     // SPEC-2.167
-    /// MAPPS-491: resolve `identities.id` from an email. Convenience
+    /// resolve `identities.id` from an email. Convenience
     /// used by the middleware to enrich `AuthState` with `identity_id`
     /// when only the user row is in scope.
     pub async fn find_id_by_email(pool: &PgPool, email: &str) -> Result<Option<Uuid>, sqlx::Error> {
@@ -377,7 +377,7 @@ impl IdentityRepo {
     }
 
     // SPEC-2.171
-    /// MAPPS-497 item 4 (PMS-502 identity extension): burn the
+    /// item 4 (an earlier change identity extension): burn the
     /// just-accepted TOTP step on the identity plane. Compare-and-set:
     /// only advances the watermark when the new step is strictly
     /// greater than the last one. Returns `true` on advance, `false`

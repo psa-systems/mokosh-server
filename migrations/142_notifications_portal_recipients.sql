@@ -1,4 +1,4 @@
--- PMS-729 phase 2 §7 slice B / I12: portal notifications inbox.
+-- portal notifications inbox.
 --
 -- The `notifications` table (migration 013) hangs off `user_id`; portal
 -- identities are a `contacts` row, not a `users` row, so a portal
@@ -31,4 +31,4 @@ CREATE INDEX idx_notifications_contact_unread
     WHERE contact_id IS NOT NULL AND read_at IS NULL;
 
 COMMENT ON COLUMN notifications.contact_id IS
-    'PMS-729 phase 2 §7 slice B: portal recipient identity. Set when the dispatcher fans out to a `contacts` row (via a `recipient_contact_id` context key or a rule with `contacts` in its recipients JSONB).';
+    'portal recipient identity. Set when the dispatcher fans out to a `contacts` row (via a `recipient_contact_id` context key or a rule with `contacts` in its recipients JSONB).';

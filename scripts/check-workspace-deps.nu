@@ -1,6 +1,6 @@
 #!/usr/bin/env nu
 
-# PMS-785: `[workspace.dependencies]` is the workspace's version registry, so it
+# `[workspace.dependencies]` is the workspace's version registry, so it
 # must describe what the workspace actually shares.
 #
 # A workspace dependency only reaches the build graph when a member writes
@@ -83,7 +83,7 @@ def main [] {
     if ($violations | is-empty) {
         print $"workspace-deps OK: all ($pinned | length) [workspace.dependencies] entries are inherited, and no member re-pins one"
     } else {
-        print --stderr "ERROR: [workspace.dependencies] does not match what the workspace shares (PMS-785)."
+        print --stderr "ERROR: [workspace.dependencies] does not match what the workspace shares."
         print --stderr "Delete an entry no member inherits, or make the member inherit it with"
         print --stderr "`<crate> = { workspace = true }` so the table's version and features are the ones the build uses."
         # One line per violation, not a `table`: the manifest column is wide and

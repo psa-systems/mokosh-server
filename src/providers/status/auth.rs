@@ -1,11 +1,11 @@
-//! PMS-1193 / BUNYIP-641: the auth gate on the admin provider-status routes.
+//! the auth gate on the admin provider-status routes.
 //!
 //! Two shapes are accepted, tried in this order:
 //!
 //! 1. **A Bunyip machine credential** presented as HTTP Basic
 //!    (`Authorization: Basic base64(client_id:client_secret)`). This is the
 //!    shape `bunyip/docs/provider-status-contract.md` documents Bunyip's
-//!    aggregator (BUNYIP-634) uses to call every application in the suite;
+//!    aggregator uses to call every application in the suite;
 //!    the credential itself is a Bunyip `oauth_clients` row provisioned once
 //!    per environment. Mokosh verifies the incoming `client_id` and
 //!    `client_secret` byte-for-byte against `BUNYIP_STATUS_CLIENT_ID` and
@@ -15,7 +15,7 @@
 //!    caller here.
 //!
 //! 2. **A staff admin session** ([`RequireAdmin`]). Unchanged from before
-//!    PMS-1193; a human operator hitting the endpoint directly still lands
+//!    An earlier change; a human operator hitting the endpoint directly still lands
 //!    on the same 200 they always did.
 //!
 //! A caller presenting Basic auth whose bytes do NOT match the configured
@@ -27,7 +27,7 @@
 //!
 //! Both env keys unset mean the machine-credential path is disabled and the
 //! extractor delegates every request to `RequireAdmin`; this is the pre-
-//! PMS-1193 behaviour and is what a self-hosted deployment with no Bunyip
+//! behaviour and is what a self-hosted deployment with no Bunyip
 //! aggregator connected runs on.
 
 use axum::extract::FromRequestParts;
@@ -97,7 +97,7 @@ where
         }
         // Staff-session fallback. Delegates entirely to `RequireAdmin`; a
         // 401 from there is what a caller with no credentials at all gets,
-        // which is the pre-PMS-1193 behaviour. `AuthRejection` converts
+        // which is the earlier behaviour. `AuthRejection` converts
         // through `From<AuthRejection> for AppError` so the two extractors
         // present the same envelope on refusal.
         match RequireAdmin::from_request_parts(parts, state).await {
@@ -128,7 +128,7 @@ enum BunyipBasicOutcome {
 
 /// The configured machine credential, or `None` when the path is disabled.
 ///
-/// PMS-1218: the ONLY configuration read on this path, kept out of
+/// the ONLY configuration read on this path, kept out of
 /// [`verify_bunyip_basic`] so the decision itself is a pure function. It used
 /// to read the two keys inline, which made every outcome depend on
 /// process-global state and made the unit tests below assert on whatever a
@@ -179,7 +179,7 @@ mod tests {
 
     /// No configured credential: the outcome is `NotConfigured` whatever the
     /// caller sent, so the staff-session fallback runs the way it did before
-    /// PMS-1193.
+    /// An earlier change.
     #[test]
     fn an_unconfigured_credential_falls_through() {
         assert_eq!(
@@ -188,7 +188,7 @@ mod tests {
         );
     }
 
-    /// PMS-1218: a malformed header is `NotAttempted`, which is what this
+    /// a malformed header is `NotAttempted`, which is what this
     /// test has always been named for and could not previously assert.
     ///
     /// The decision used to read the configured credential itself, so with

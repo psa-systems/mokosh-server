@@ -1,4 +1,4 @@
--- MAPPS-532: give the portal a revocation point.
+-- give the portal a revocation point.
 --
 -- The portal identity plane is stateless: `PortalAuthService::login` mints
 -- a JWT and writes nothing but `portal_last_login_at`, and `PortalJwtClaims`
@@ -13,7 +13,7 @@
 --                              flight when this migration lands keep working
 --                              until they expire.
 --
--- Same shape as `users.password_changed_at` (PMS-681) on the platform side,
+-- Same shape as `users.password_changed_at` on the platform side,
 -- and read on every portal request by `portal_auth_middleware`, which
 -- already loads this row for the contact's names.
 

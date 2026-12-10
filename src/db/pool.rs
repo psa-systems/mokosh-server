@@ -133,6 +133,7 @@ impl Database {
     pub async fn run_migrations(&self) -> AppResult<()> {
         let mut migrator = sqlx::migrate!("./migrations");
         migrator.set_ignore_missing(true);
+        super::checksum_repair::repair_checksums(&self.migrator_pool, &migrator).await?;
         migrator
             .run(&self.migrator_pool)
             .await

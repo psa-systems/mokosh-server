@@ -1,4 +1,4 @@
-//! PMS-1477: a server response that returns a person's name (or no name)
+//! a server response that returns a person's name (or no name)
 //! logs at INFO, once per response, naming the surface and the unresolved
 //! ids, for every id it was asked to resolve and could not. A `NULL` id
 //! (a system-issued row) is not a failure and logs nothing.

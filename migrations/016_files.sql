@@ -1,4 +1,4 @@
--- PMS-128 split: file storage table.
+-- file storage table.
 
 -- ============================================================================
 -- FILE STORAGE

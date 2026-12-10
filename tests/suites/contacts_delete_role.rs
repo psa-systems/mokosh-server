@@ -1,4 +1,4 @@
-//! PMS-1298: deleting a company, contact or site needs the manager role.
+//! deleting a company, contact or site needs the manager role.
 
 use crate::common;
 

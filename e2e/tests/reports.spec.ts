@@ -2,7 +2,7 @@ import { expect, test } from '../lib/fixtures';
 import { routes } from '../lib/api';
 import { enableModule } from '../lib/factories';
 
-// Reports read smoke (PMS-155). Reports are read-only aggregations behind the
+// Reports read smoke. Reports are read-only aggregations behind the
 // tenant-gated `reports` module (enabled first). Every endpoint returns 200
 // with no mandatory params (date ranges default to the last 30 days; billing
 // additionally needs a manager role, which the E2E admin has). Nothing is

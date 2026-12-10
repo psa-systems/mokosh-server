@@ -1,4 +1,4 @@
-//! PMS-448 AC4: integration test for ticket templates.
+//! integration test for ticket templates.
 //!
 //! Pins the new-ticket pre-fill surface:
 //!   - admin CRUD round-trip works and stores subject / description /

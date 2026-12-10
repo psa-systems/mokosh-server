@@ -1,4 +1,4 @@
-//! PMS-453: saved dashboards service.
+//! saved dashboards service.
 
 use chrono::{DateTime, Utc};
 use sqlx::FromRow;
@@ -34,7 +34,7 @@ impl From<DashboardRow> for SavedDashboardResponse {
     }
 }
 
-/// PMS-683: every query runs inside `Database::begin_with_tenant`, which sets
+/// every query runs inside `Database::begin_with_tenant`, which sets
 /// the `app.current_tenant` GUC transaction-locally, so `saved_dashboards` and
 /// `scheduled_dashboards` are safe under the fail-closed `tenant_isolation` RLS
 /// policy (migration 095). The cross-tenant sweep in ScheduledDashboardsWorker
@@ -233,7 +233,7 @@ impl DashboardsService {
         Ok(row.map(Into::into))
     }
 
-    // PMS-471: schedule machinery ------------------------------------------
+    // schedule machinery ------------------------------------------
 
     // SPEC-15.1642
     /// Create a schedule for the dashboard. Re-uses the `get`
@@ -413,7 +413,7 @@ impl From<ScheduleRow> for ScheduledDashboardResponse {
 }
 
 // SPEC-15.1643
-/// PMS-471: parse + advance a cron expression. Returns the next
+/// parse + advance a cron expression. Returns the next
 /// firing strictly after `anchor`. Mirrors
 /// `saved_reports::service::compute_next_run` but is kept module-local
 /// rather than shared via `utils` to avoid forming a coupling between

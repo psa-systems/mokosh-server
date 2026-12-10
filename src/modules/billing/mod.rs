@@ -3,12 +3,12 @@
 //!
 //! Schema lives in `010_billing.sql` (+ later per-feature migrations); this
 //! module wires the HTTP + service layer on top. Endpoints landed incrementally
-//! across the PMS-33 story.
+//! across the story.
 //!
-//! ## PMS-711: payment-provider "Pay Now"
+//! ## An earlier change: payment-provider "Pay Now"
 //!
 //! A tenant connects their OWN Stripe account (a per-tenant restricted key,
-//! stored write-only in `payment_gateway_configs` per PMS-342), so funds settle
+//! stored write-only in `payment_gateway_configs`), so funds settle
 //! to them and the platform is never in the money flow. The [`provider`] module
 //! abstracts the gateway behind [`PaymentProvider`]; [`provider::StripeProvider`]
 //! is the first adapter, and adding PayPal is a new impl rather than a rewrite.
@@ -41,7 +41,7 @@ pub mod issuer_delegation;
 pub mod models;
 pub mod provider_invoice;
 pub mod webhook_invoice_issuer;
-// PMS-979: what an invoice number is and who it belongs to.
+// what an invoice number is and who it belongs to.
 pub mod numbering;
 pub mod provider;
 pub mod routes;

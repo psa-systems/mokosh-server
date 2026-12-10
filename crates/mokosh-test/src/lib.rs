@@ -1,4 +1,4 @@
-//! PMS-1254: one migrated template per migration set, cloned per test.
+//! one migrated template per migration set, cloned per test.
 //!
 //! This crate is what `#[mokosh_test]` expands into, and it re-exports the
 //! attribute so a test binary names one dependency. The split is forced: a
@@ -21,7 +21,7 @@
 //! digest over the EMBEDDED migration set, the same one that fills it, so
 //! editing or adding a migration produces a different template rather than
 //! reusing a stale schema. A suite that silently ran against last week's
-//! schema would be worse than a slow one, and PMS-1398 is what happens when
+//! schema would be worse than a slow one, and an earlier change is what happens when
 //! the name and the contents are read from two places: the name came from a
 //! runtime walk of `migrations/` while the contents came from `sqlx::migrate!`,
 //! which embeds at compile time, so a binary that predated a new migration
@@ -504,7 +504,7 @@ async fn database_exists(admin: &mut PgConnection, name: &str) -> bool {
 // SPEC-2.275
 /// The migration set this binary carries. `sqlx::migrate!` embeds it at
 /// COMPILE time, and this is the only place it is named, so what fills the
-/// template and what names it come from one expansion (PMS-1398).
+/// template and what names it come from one expansion.
 fn embedded_migrations() -> Migrator {
     sqlx::migrate!("../../migrations")
 }
@@ -512,7 +512,7 @@ fn embedded_migrations() -> Migrator {
 /// The template's name, derived from the migration set this binary carries, so
 /// a template can never be named for a set it does not contain.
 ///
-/// It was derived from a runtime walk of `migrations/` until PMS-1398, which is
+/// It was derived from a runtime walk of `migrations/` until an earlier change, which is
 /// a second source of truth: `sqlx::migrate!` embeds at compile time and does
 /// not register the directory as a build dependency, so a run whose binary
 /// predated a new migration computed a name for the new set and filled the
@@ -625,7 +625,7 @@ mod tests {
         )
     }
 
-    /// PMS-1398: the name is a function of the SET, so the same set is always
+    /// the name is a function of the SET, so the same set is always
     /// the same template and any difference in the set is a different one.
     ///
     /// This is what makes `ensure_template`'s existence check sound. It trusts a
@@ -680,14 +680,14 @@ mod tests {
         );
     }
 
-    /// PMS-1398: the tripwire for the failure the naming rule alone cannot
+    /// the tripwire for the failure the naming rule alone cannot
     /// catch, which is the binary carrying a migration set that is not the
     /// tree's.
     ///
     /// The comparison is deliberately lopsided: the embedded set is read from
     /// this binary, and the directory is read from disk NOW. A stale binary
     /// therefore fails here rather than going quietly green against last week's
-    /// schema, which is the whole reason PMS-1254 named the template after its
+    /// schema, which is the whole reason an earlier change named the template after its
     /// contents in the first place. With `build.rs` doing its job this never
     /// fires; if it does, `cargo clean --package mokosh-test` and rebuild, and
     /// treat it as that script having stopped working.

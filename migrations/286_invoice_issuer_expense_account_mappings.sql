@@ -1,4 +1,4 @@
--- MAPPS-1155: which ledger account an expense category is in the provider's
+-- which ledger account an expense category is in the provider's
 -- own chart of accounts.
 --
 -- QuickBooks puts a bill line against an expense ACCOUNT: every element of
@@ -21,7 +21,7 @@
 -- Shape is migration 282's, deliberately: same provider CHECK, same
 -- uniqueness per (tenant, provider, subject), same fail-closed RLS.
 --
--- PMS-1265: granted to `mokosh_app`, the role that serves.
+-- granted to `mokosh_app`, the role that serves.
 
 CREATE TABLE IF NOT EXISTS invoice_issuer_expense_account_mappings (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

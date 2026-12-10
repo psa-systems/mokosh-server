@@ -1,4 +1,4 @@
--- PMS-1541: which contact a person is in the provider's own list.
+-- which contact a person is in the provider's own list.
 --
 -- A reimbursement names the person who was paid back. Xero requires a
 -- `Contact` on every bank transaction and refuses the call without one;
@@ -19,7 +19,7 @@
 -- Shape is migration 285's, deliberately: same provider CHECK, same
 -- uniqueness per (tenant, provider, subject), same fail-closed RLS.
 --
--- PMS-1265: granted to `mokosh_app`, the role that serves.
+-- granted to `mokosh_app`, the role that serves.
 
 CREATE TABLE IF NOT EXISTS invoice_issuer_user_mappings (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

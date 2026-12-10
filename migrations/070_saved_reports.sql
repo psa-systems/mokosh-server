@@ -1,4 +1,4 @@
--- PMS-457 phase 1: saved custom-report definitions.
+-- saved custom-report definitions.
 --
 -- A `saved_reports` row stores a tenant-scoped report DEFINITION
 -- (which entity to query, which columns + filters + grouping +

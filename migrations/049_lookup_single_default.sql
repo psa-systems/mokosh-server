@@ -1,4 +1,4 @@
--- PMS-323: enforce "at most one default per tenant" at the DATABASE layer for
+-- enforce "at most one default per tenant" at the DATABASE layer for
 -- the five tenant-scoped lookup tables that carry an `is_default` flag:
 -- tax_rates, ticket_statuses, ticket_priorities, ticket_queues, project_types.
 --

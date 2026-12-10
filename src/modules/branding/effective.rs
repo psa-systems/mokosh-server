@@ -94,7 +94,7 @@ pub fn effective_branding(tenant: &TenantBranding, company: &CompanyBranding) ->
 /// to the vendor's product name when both are absent. So the portal sign-in
 /// page read "Mokosh Platform" under the MSP's own logo, and the "not shared
 /// with you" screen and the read-only profile said "your provider", while every
-/// email the same MSP sent said "Niceguy IT": `OrgIdentity::name()` uses the
+/// email the same MSP sent said "Example MSP": `OrgIdentity::name()` uses the
 /// organization's own name, `tenants.name`, which onboarding requires.
 ///
 /// This fills `company_name` with that name when neither side set a name, so
@@ -272,9 +272,9 @@ mod tests {
         let out = customer_branding(
             &TenantBranding::default(),
             &CompanyBranding::default(),
-            "Niceguy IT",
+            "Example MSP",
         );
-        assert_eq!(out.company_name.as_deref(), Some("Niceguy IT"));
+        assert_eq!(out.company_name.as_deref(), Some("Example MSP"));
         assert_eq!(out.display_name, None, "display_name is not invented");
     }
 
@@ -286,7 +286,7 @@ mod tests {
             display_name: Some("Niceguy Support".into()),
             ..TenantBranding::default()
         };
-        let out = customer_branding(&tenant, &CompanyBranding::default(), "Niceguy IT");
+        let out = customer_branding(&tenant, &CompanyBranding::default(), "Example MSP");
         assert_eq!(out.display_name.as_deref(), Some("Niceguy Support"));
         assert_eq!(out.company_name, None);
 
@@ -294,7 +294,7 @@ mod tests {
             company_name: Some("Acme Portal".into()),
             ..CompanyBranding::default()
         };
-        let out = customer_branding(&TenantBranding::default(), &company, "Niceguy IT");
+        let out = customer_branding(&TenantBranding::default(), &company, "Example MSP");
         assert_eq!(out.company_name.as_deref(), Some("Acme Portal"));
     }
 
@@ -306,8 +306,8 @@ mod tests {
             display_name: Some("   ".into()),
             ..TenantBranding::default()
         };
-        let out = customer_branding(&tenant, &CompanyBranding::default(), "Niceguy IT");
-        assert_eq!(out.company_name.as_deref(), Some("Niceguy IT"));
+        let out = customer_branding(&tenant, &CompanyBranding::default(), "Example MSP");
+        assert_eq!(out.company_name.as_deref(), Some("Example MSP"));
 
         let out = customer_branding(
             &TenantBranding::default(),
@@ -321,7 +321,7 @@ mod tests {
     #[test]
     fn nothing_but_the_name_changes() {
         let plain = effective_branding(&tenant_full(), &company_full());
-        let customer = customer_branding(&tenant_full(), &company_full(), "Niceguy IT");
+        let customer = customer_branding(&tenant_full(), &company_full(), "Example MSP");
         assert_eq!(plain, customer, "a fully configured brand is untouched");
     }
 }

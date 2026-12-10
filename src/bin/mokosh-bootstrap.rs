@@ -38,7 +38,7 @@ const DEFAULT_ADMIN_LAST_NAME: &str = "Admin";
 #[tokio::main]
 async fn main() -> ExitCode {
     // Load .env / .env.infisical so values can be read via env vars without
-    // forcing the operator to `export` them in their shell. PMS-1577: a
+    // forcing the operator to `export` them in their shell. a
     // missing file is the documented default; a malformed one is not.
     for result in [dotenvy::from_filename(".env.infisical"), dotenvy::dotenv()] {
         if let Err(e) = result {
@@ -50,7 +50,7 @@ async fn main() -> ExitCode {
         }
     }
 
-    // PMS-1656 finding 4: a set-but-unparseable RUST_LOG used to
+    // a set-but-unparseable RUST_LOG used to
     // silently fall back to `info` with no trace. Match on the env
     // var directly and report a parse failure on stderr (the
     // subscriber is not initialised yet).
@@ -87,7 +87,7 @@ async fn main() -> ExitCode {
             }
         }
         // `mokosh-bootstrap qa-seed --tenant <uuid>` loads the QA walkthrough
-        // dataset (PMS-331) into a tenant explicitly marked QA. `qa-teardown`
+        // dataset into a tenant explicitly marked QA. `qa-teardown`
         // removes it. Both fail closed against any non-QA / production tenant.
         Some("qa-seed") => match run_qa("qa-seed", &args).await {
             Ok(()) => ExitCode::SUCCESS,
@@ -103,7 +103,7 @@ async fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        // PMS-729: seed a small portal-login fixture set (three tenants +
+        // seed a small portal-login fixture set (three tenants +
         // one portal contact per tenant, all sharing PORTAL_DEV_PASSWORD)
         // so a developer can exercise the client-portal login flow at
         // `http://{slug}.client.localhost:4301/portal/login`. Fail-closes
@@ -115,7 +115,7 @@ async fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        // PMS-602: normalize existing free-text company industries to the
+        // normalize existing free-text company industries to the
         // canonical set across all tenants. Re-runnable / no-op-safe.
         Some("normalize-company-industries") => match run_normalize_industries().await {
             Ok(()) => ExitCode::SUCCESS,
@@ -149,12 +149,12 @@ USAGE:
 
 SUBCOMMANDS:
     bootstrap-infisical    First-run setup of a fresh Infisical instance.
-    qa-seed                Seed the QA walkthrough dataset into a QA-marked tenant (PMS-331).
+    qa-seed                Seed the QA walkthrough dataset into a QA-marked tenant.
     qa-teardown            Remove the QA walkthrough dataset from a QA-marked tenant.
-    dev-seed-portal        Seed portal-login fixture tenants + contacts (PMS-729, dev only).
+    dev-seed-portal        Seed portal-login fixture tenants + contacts (dev only).
     normalize-company-industries
                            Normalize existing free-text company industries to the canonical
-                           set across all tenants (PMS-602). Re-runnable; reports unmapped values.
+                           set across all tenants. Re-runnable; reports unmapped values.
     --version, -V          Print version information and exit.
 
 ENVIRONMENT (qa-seed / qa-teardown):
@@ -239,7 +239,7 @@ async fn run_bootstrap_infisical() -> anyhow::Result<()> {
     Ok(())
 }
 
-// --- qa-seed / qa-teardown (PMS-331) -------------------------------------
+// --- qa-seed / qa-teardown -------------------------------------
 
 /// Drive the on-demand QA walkthrough dataset seed / teardown. `subcommand` is
 /// `"qa-seed"` or `"qa-teardown"`. The target tenant is taken from
@@ -272,7 +272,7 @@ async fn run_qa(subcommand: &str, args: &[String]) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// PMS-729: seed the client-portal login fixture set (three tenants +
+/// seed the client-portal login fixture set (three tenants +
 /// one portal contact each, sharing a fixed dev password). The seeder
 /// itself refuses to run outside `ENVIRONMENT=development|dev|test`, so
 /// no additional guard is needed here.
@@ -306,7 +306,7 @@ async fn run_dev_seed_portal() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// PMS-602: rewrite existing free-text `companies.industry` values to the
+/// rewrite existing free-text `companies.industry` values to the
 /// canonical set across every tenant. Cross-tenant operator task, so it
 /// connects the privileged `DATABASE_URL` (BYPASSRLS) as both pools like the QA
 /// tooling does.
@@ -347,7 +347,7 @@ fn parse_tenant_arg(args: &[String]) -> anyhow::Result<uuid::Uuid> {
 }
 
 fn require_env(key: &str) -> anyhow::Result<String> {
-    // PMS-1657: see src/cli/mod.rs's twin. A set-but-empty value is an
+    // see src/cli/mod.rs's twin. A set-but-empty value is an
     // operator mistake (unlanded export), not a valid value here.
     match std::env::var(key) {
         Ok(v) if !v.is_empty() => Ok(v),

@@ -1,4 +1,4 @@
-//! PMS-1244: `set_password_with_token` (the shared body of the contact
+//! `set_password_with_token` (the shared body of the contact
 //! plane's `setup_password`/`reset_password`) must run Argon2
 //! `verify_password` exactly once per redemption attempt, by looking the
 //! row up via its equality-matchable `lookup_hash` instead of scanning
@@ -97,7 +97,7 @@ async fn reset_password_verifies_exactly_once_with_multiple_candidates(pool: PgP
 
     // Failure case: seed a fresh candidate set (the one above is now used)
     // and submit a token whose lookup hash matches nothing. Still exactly
-    // one verify (against the PMS-1244 dummy hash), not zero and not N.
+    // one verify (against the dummy hash), not zero and not N.
     for i in 0..5 {
         seed_candidate(
             &app.pool,

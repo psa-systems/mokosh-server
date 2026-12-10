@@ -1,4 +1,4 @@
--- PMS-64 AC5: recurring-invoicing idempotency ledger.
+-- recurring-invoicing idempotency ledger.
 --
 -- A recurring billing run turns each active contract's recurring line
 -- items into an invoice, once per billing period. To stay idempotent

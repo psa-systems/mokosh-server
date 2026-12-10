@@ -1,4 +1,4 @@
--- PMS-475 / PMS-456 phase 2: per-tenant cap for the CI impact-graph
+-- per-tenant cap for the CI impact-graph
 -- traversal.
 --
 -- The new `GET /api/v1/assets/{id}/impact?direction=...&depth=N`

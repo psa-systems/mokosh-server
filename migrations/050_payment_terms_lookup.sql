@@ -1,12 +1,12 @@
--- PMS-333: replace the free-text `invoices.payment_terms` column with a
+-- replace the free-text `invoices.payment_terms` column with a
 -- tenant-scoped `payment_terms` lookup table so the MAPPS Settings hub
--- (MAPPS-170) can manage the option set per tenant and the invoice form can
+-- can manage the option set per tenant and the invoice form can
 -- offer a managed dropdown. Storage model is a normalized FK
 -- (`invoices.payment_term_id -> payment_terms.id`) so terms are rename-safe.
 --
 -- Mirrors the project_types lookup (048): explicit RLS policy + updated_at
 -- trigger (the 038/024 sweeps already ran, so a table created now must attach
--- both itself), the single-default partial unique index from PMS-323 (049),
+-- both itself), the single-default partial unique index from an earlier change (049),
 -- and a per-tenant seed so copy_default_config can replicate to new tenants.
 --
 -- The legacy `invoices.payment_terms` string column is KEPT for one release
@@ -87,7 +87,7 @@ WHERE i.payment_terms IS NOT NULL
   );
 
 -- ============================================================================
--- 6. Single-default-per-tenant DB guard (PMS-323 pattern). The seed gives each
+-- 6. Single-default-per-tenant DB guard (an earlier change pattern). The seed gives each
 -- tenant exactly one default (net30), so the index builds cleanly.
 -- ============================================================================
 CREATE UNIQUE INDEX idx_payment_terms_one_default ON payment_terms (tenant_id) WHERE is_default;

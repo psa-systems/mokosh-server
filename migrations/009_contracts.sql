@@ -1,4 +1,4 @@
--- PMS-128 split: contracts + items + hour balances + rate cards.
+-- contracts + items + hour balances + rate cards.
 
 -- ============================================================================
 -- CONTRACTS

@@ -1,4 +1,4 @@
--- BUNYIP-674 [BUNYIP-626 child 3]: local mirror of the Bunyip grant table
+-- [an earlier change child 3]: local mirror of the Bunyip grant table
 -- so a revoked cross-account grant takes effect on the next request
 -- rather than at the next `at+jwt` refresh.
 --
@@ -7,7 +7,7 @@
 -- (grantee_bunyip_user_id, mokosh_account_id) triple on every emit. A
 -- revoked event drops the role to NULL and stamps `revoked_at`; a granted
 -- event carries the current role and NULLs `revoked_at`, so a duplicate
--- delivery (BUNYIP-211-style retry) is idempotent and a `granted` event
+-- delivery (an earlier change-style retry) is idempotent and a `granted` event
 -- arriving AFTER a `revoked` one for the same grant reinstates it (the
 -- authoritative state is whatever Bunyip last sent).
 --
@@ -62,10 +62,10 @@ CREATE INDEX mokosh_bunyip_grants_active_by_grantee_idx
     WHERE revoked_at IS NULL;
 
 COMMENT ON TABLE mokosh_bunyip_grants IS
-    'BUNYIP-674: local mirror of Bunyip mokosh_account_grants. Refreshed by the mokosh_grant_changed webhook so revocation takes effect within the next request rather than the at+jwt refresh.';
+    'local mirror of Bunyip mokosh_account_grants. Refreshed by the mokosh_grant_changed webhook so revocation takes effect within the next request rather than the at+jwt refresh.';
 COMMENT ON COLUMN mokosh_bunyip_grants.mokosh_account_id IS
     'The mokosh tenant slug (Bunyip does not have local tenant knowledge; a stale row that names a tenant that no longer exists is inert).';
 COMMENT ON COLUMN mokosh_bunyip_grants.bunyip_grant_id IS
     'The id on Bunyip mokosh_account_grants that wrote this row. Kept for observability (correlating an audit trail); not a uniqueness key because revoke-then-regrant on Bunyip mints a new id.';
 COMMENT ON COLUMN mokosh_bunyip_grants.role IS
-    'App-level RBAC role from PMS-1162 while the grant is active; NULL after revocation. The CHECK constraint pins the role-vs-revoked_at coupling so a webhook that violates it surfaces at write time.';
+    'App-level RBAC role from an earlier change while the grant is active; NULL after revocation. The CHECK constraint pins the role-vs-revoked_at coupling so a webhook that violates it surfaces at write time.';

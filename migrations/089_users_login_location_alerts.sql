@@ -1,4 +1,4 @@
--- PMS-657: detect a country-level login-location change on the legacy cookie
+-- detect a country-level login-location change on the legacy cookie
 -- login and notify the user.
 --
 -- last_login_country holds the ISO 3166-1 alpha-2 code of the country the user

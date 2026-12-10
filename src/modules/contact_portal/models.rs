@@ -23,7 +23,7 @@ pub struct ContactSession {
     pub tenant_id: Uuid,
     pub company_id: Uuid,
     pub email: String,
-    // PMS-985: this deliberately carries NO capability set. Every
+    // this deliberately carries NO capability set. Every
     // server-side decision loads the effective set from `portal_roles`
     // for the request being served (see
     // `crate::modules::auth::caller_context::load_contact_capabilities`),
@@ -32,13 +32,13 @@ pub struct ContactSession {
     /// `contact_sessions.id` - the refresh-token session row this
     /// access token was minted from. Used by the logout + rotate paths.
     pub sid: Uuid,
-    /// PMS-1247: the effective role set for THIS request, resolved on the
+    /// the effective role set for THIS request, resolved on the
     /// first check and shared by every clone of the session (the extractor
     /// hands handlers clones). The session is built per request by the
     /// middleware, so this never outlives the request and a role revoke still
     /// lands on the next one.
     pub role_cache: std::sync::Arc<tokio::sync::OnceCell<Vec<String>>>,
-    /// PMS-1382: `contacts.timezone`, resolved on the first `today()` call
+    /// `contacts.timezone`, resolved on the first `today()` call
     /// and shared by every clone of the session, mirroring `role_cache`.
     /// The session is rebuilt per request by the middleware, so a timezone
     /// change on the contact record takes effect on the contact's next
@@ -57,7 +57,7 @@ pub struct ContactJwtClaims {
     pub cid: Uuid,
     pub email: String,
     /// The effective capability set as it stood when this token was
-    /// minted, for the SPA to paint with. PMS-985: the server NEVER
+    /// minted, for the SPA to paint with. the server NEVER
     /// reads it back - `decode_token` hands it to nobody - because it
     /// is a snapshot and an admin can change the assignment a second
     /// later. It stays on the wire so a cold-loading SPA has something
@@ -72,7 +72,7 @@ pub struct ContactJwtClaims {
 
 /// Request body for `POST /api/v1/contact/auth/login`.
 ///
-/// mokosh-contact-login prompt 011 (PMS-928): the body now dual-accepts
+/// mokosh-contact-login prompt 011: the body now dual-accepts
 /// `portal_id` (9-digit numeric, preferred) alongside `slug` (legacy
 /// 16-char Crockford, kept for one release cycle so live invitation
 /// emails from prompts 003-010 keep working). At least one of the two
@@ -97,18 +97,18 @@ pub struct ContactLoginRequest {
     pub password: String,
     /// TOTP code, sent on the second attempt after a `mfa_required`
     /// response. Verified against `contacts.portal_mfa_secret` when
-    /// `portal_mfa_enabled` is set (PMS-1063); ignored otherwise.
+    /// `portal_mfa_enabled` is set; ignored otherwise.
     #[serde(default)]
     pub mfa_code: Option<String>,
     /// One of the single-use recovery codes handed out when MFA was
     /// enabled, for a contact whose authenticator is gone. Wins over
     /// `mfa_code` when both are present, so an SPA that still sends an
-    /// empty `mfa_code` cannot block the recovery path (PMS-1063).
+    /// empty `mfa_code` cannot block the recovery path.
     #[serde(default)]
     pub recovery_code: Option<String>,
 }
 
-/// PMS-1086: `PUT /api/v1/contact/auth/me/password` body. The current
+/// `PUT /api/v1/contact/auth/me/password` body. The current
 /// password is re-verified so a stolen access token cannot rotate the
 /// credential out from under the customer; the new one goes through
 /// the shared password policy.
@@ -120,8 +120,8 @@ pub struct ContactChangePasswordRequest {
     pub new_password: String,
 }
 
-/// PMS-1085: one row on `GET /api/v1/contact/auth/me/sessions`. A
-/// session here is a ROTATION FAMILY (PMS-1062), not a refresh-token
+/// one row on `GET /api/v1/contact/auth/me/sessions`. A
+/// session here is a ROTATION FAMILY, not a refresh-token
 /// row: `id` is `contact_sessions.family_id`, which a rotation keeps,
 /// so the SPA can hold on to it across the 15-minute refresh cycle
 /// and `DELETE .../sessions/{id}` names the same thing the list
@@ -144,7 +144,7 @@ pub struct ContactSessionResponse {
     pub current: bool,
 }
 
-/// PMS-1063: `POST /api/v1/contact/auth/me/mfa/setup` body. The
+/// `POST /api/v1/contact/auth/me/mfa/setup` body. The
 /// current password is required so a stolen access token cannot
 /// enrol an attacker's authenticator on the customer's account.
 #[derive(Debug, Clone, Deserialize, Validate)]
@@ -153,7 +153,7 @@ pub struct ContactMfaSetupRequest {
     pub current_password: String,
 }
 
-/// PMS-1063: `POST /api/v1/contact/auth/me/mfa/setup` response. The
+/// `POST /api/v1/contact/auth/me/mfa/setup` response. The
 /// base32 secret is shown for manual entry and the `otpauth://` URI is
 /// rendered as a QR code; neither is ever returned again.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -162,7 +162,7 @@ pub struct ContactMfaSetupResponse {
     pub provisioning_uri: String,
 }
 
-/// PMS-1063: `POST /api/v1/contact/auth/me/mfa/enable` body. Proves
+/// `POST /api/v1/contact/auth/me/mfa/enable` body. Proves
 /// possession of the authenticator with one live code, and re-proves
 /// the password so an enrolment started with a stolen token cannot be
 /// finished with it either.
@@ -175,14 +175,14 @@ pub struct ContactMfaEnableRequest {
     pub current_password: String,
 }
 
-/// PMS-1063: `POST /api/v1/contact/auth/me/mfa/enable` response. The
+/// `POST /api/v1/contact/auth/me/mfa/enable` response. The
 /// recovery codes are surfaced once; only their hashes are stored.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ContactMfaEnableResponse {
     pub recovery_codes: Vec<String>,
 }
 
-/// PMS-1063: `POST /api/v1/contact/auth/me/mfa/disable` body. Needs
+/// `POST /api/v1/contact/auth/me/mfa/disable` body. Needs
 /// the current password AND a live code (or a recovery code) so a
 /// stolen access token cannot quietly remove the second factor.
 // SPEC-5.480
@@ -239,7 +239,7 @@ pub struct ContactMe {
     pub caps: Vec<String>,
     #[serde(default)]
     pub mfa_enabled: bool,
-    /// MAPPS-617: resolved brand for this contact's tenant + Company
+    /// resolved brand for this contact's tenant + Company
     /// so the SPA can paint the in-app surfaces (sidebar, dashboard,
     /// ticket detail) without an extra `/host` round-trip after
     /// sign-in. On the login mfa-required path this field is omitted
@@ -251,7 +251,7 @@ pub struct ContactMe {
     pub effective_branding: mokosh_types::tenants::EffectiveBranding,
 }
 
-/// MAPPS-618 (mokosh-branding prompt 002): response body for
+/// (mokosh-branding prompt 002): response body for
 /// `GET /api/v1/contact/companies/self/branding`. Powers the
 /// contact-plane branding editor's "Inherits from MSP default: X"
 /// hints: the SPA holds the raw tenant + Company sides so a per-field
@@ -302,12 +302,12 @@ pub struct ContactSetPasswordRequest {
     pub password: String,
 }
 
-// PMS-1343: the request bodies for `forgot-password` and `reset-password` went
+// the request bodies for `forgot-password` and `reset-password` went
 // with those endpoints. The MSP reissues a portal password by resending the
 // setup link (`POST /contacts/{id}/resend-portal-invite`), which redeems
 // through `ContactSetPasswordRequest` above.
 
-/// mokosh-contact-login prompt 010 (PMS-918): request body for
+/// mokosh-contact-login prompt 010: request body for
 /// `POST /api/v1/contact/auth/login-link`. Slug-less: the finder
 /// resolves the tenant from an optional `slug` (a Company's
 /// `portal_slug`) the SPA passes when it has one in localStorage. If
@@ -325,7 +325,7 @@ pub struct ContactRequestLoginLinkRequest {
     /// fresh install.
     #[serde(default)]
     pub slug: Option<String>,
-    /// mokosh-contact-login prompt 011 (PMS-928): optional Company
+    /// mokosh-contact-login prompt 011: optional Company
     /// `portal_id` (9-digit numeric). Preferred over `slug` when both
     /// are supplied. When present, the finder scopes the eventual
     /// redeem-time contact lookup to this Company so a duplicated
@@ -337,7 +337,7 @@ pub struct ContactRequestLoginLinkRequest {
 }
 
 /// mokosh-contact-login prompt 010: response body of the redeem
-/// endpoint. Post MAPPS-637 the shape is a single `Option`: `auto`
+/// endpoint. Post an earlier change the shape is a single `Option`: `auto`
 /// is populated on the single-match happy path (session already
 /// minted, or MFA/set-password gated), and `None` when the token
 /// is invalid / expired / would have resolved to more than one
@@ -348,7 +348,7 @@ pub struct ContactRequestLoginLinkRequest {
 #[derive(Debug, Clone, Serialize)]
 pub struct LoginLinkRedeemOutcome {
     pub auto: Option<ContactLoginResponse>,
-    /// MAPPS-637: always `None`. Field retained for one release
+    /// always `None`. Field retained for one release
     /// cycle so a client on the older wire still deserialises the
     /// response body without a schema mismatch.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -361,24 +361,24 @@ pub struct LoginLinkRedeemOutcome {
 pub struct ContactRedeemLoginLinkRequest {
     #[validate(length(min = 1, message = "token is required"))]
     pub token: String,
-    /// PMS-1077: the second POST for a contact with MFA on carries the
+    /// the second POST for a contact with MFA on carries the
     /// same token plus the TOTP code; the first POST answered
     /// `mfa_required: true` and left the link live.
     #[serde(default)]
     pub mfa_code: Option<String>,
-    /// PMS-1077: a single-use recovery code instead of the TOTP, the
+    /// a single-use recovery code instead of the TOTP, the
     /// same rule as the password login (wins when both are sent).
     #[serde(default)]
     pub recovery_code: Option<String>,
 }
 
-// MAPPS-637: `LoginLinkCandidates`, `LoginLinkCandidate`,
+// `LoginLinkCandidates`, `LoginLinkCandidate`,
 // `ContactSelectLoginCandidateRequest`, and `ContactLoginSelectClaims`
 // were the aggregate-by-email machinery. All retired with the
 // `/login-link/select` route in the same ticket; nothing on the
 // wire reads or writes them any more.
 
-/// PMS-935: response body for `GET /api/v1/contact/dashboard/summary`.
+/// response body for `GET /api/v1/contact/dashboard/summary`.
 /// Every counter is scoped to the signed-in contact's Company; the
 /// `recent_activity` feed is capped at 10 items and sorted DESC on
 /// `occurred_at`. Reads the same source-of-truth tables the staff
@@ -392,7 +392,7 @@ pub struct ContactDashboardSummary {
     pub recent_activity: Vec<ActivityItem>,
 }
 
-/// PMS-935: one row of `ContactDashboardSummary.recent_activity`.
+/// one row of `ContactDashboardSummary.recent_activity`.
 /// Distinct from the internal audit-log row shape (which carries
 /// actor / entity / diff): this is a customer-facing snippet the
 /// SPA renders in a widget alongside the tile grid.
@@ -407,7 +407,7 @@ pub struct ActivityItem {
     pub occurred_at: chrono::DateTime<chrono::Utc>,
 }
 
-/// PMS-935: request body for `PUT /api/v1/contact/auth/me`. Every
+/// request body for `PUT /api/v1/contact/auth/me`. Every
 /// field is `Option`: a `None` (or an unsupplied JSON key) is treated
 /// as "leave unchanged" so the SPA can PATCH a single attribute
 /// without needing to round-trip the full contact row. Email is NOT
@@ -431,7 +431,7 @@ pub struct ContactSelfUpdateRequest {
 /// Response body for `GET /api/v1/contact/portal/{slug}/host`. Public
 /// endpoint used by the SPA to render branding + a "This portal is
 /// not available" splash for suspended tenants (mirrors the pre-pivot
-/// PortalHostHint shape, MAPPS-559).
+/// PortalHostHint shape).
 #[derive(Debug, Clone, Serialize)]
 pub struct ContactPortalHostHint {
     pub company_name: String,
@@ -441,7 +441,7 @@ pub struct ContactPortalHostHint {
     /// SPA gates the login form on `status == "active"` and renders
     /// a suspended splash otherwise.
     pub tenant_status: String,
-    /// MAPPS-617: fully resolved brand for the (tenant, Company) tuple
+    /// fully resolved brand for the (tenant, Company) tuple
     /// so the SPA paints logo + colors + background + wordmark on the
     /// step-2 login without a second round-trip. Every field is
     /// `Option<String>`; both sides falling through leaves `None` and
@@ -449,7 +449,7 @@ pub struct ContactPortalHostHint {
     pub effective_branding: mokosh_types::tenants::EffectiveBranding,
 }
 
-/// PMS-1187: a contact's request for access to an area of their portal.
+/// a contact's request for access to an area of their portal.
 #[derive(Debug, Clone, Serialize)]
 pub struct PortalAccessRequestResponse {
     pub id: Uuid,
@@ -459,7 +459,7 @@ pub struct PortalAccessRequestResponse {
     pub requested_at: chrono::DateTime<chrono::Utc>,
 }
 
-/// PMS-1187: what the contact sends to ask for access.
+/// what the contact sends to ask for access.
 ///
 /// `area` is the portal area in the customer's terms, validated against the
 /// closed `ACCESS_AREAS` set: a customer asking for "invoices" should not have

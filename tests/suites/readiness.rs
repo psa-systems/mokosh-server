@@ -1,4 +1,4 @@
-//! Integration test for the readiness probe (PMS-130).
+//! Integration test for the readiness probe.
 //!
 //! `/api/v1/ready` runs a live DB ping plus a best-effort Infisical
 //! probe gated on `INFISICAL_ADDRESS`. The integration harness
@@ -19,7 +19,7 @@ use sqlx::PgPool;
 /// test-integration` runs inside the dev compose `server` container,
 /// which exports `INFISICAL_ADDRESS` (compose.dev.yml) while the
 /// `infisical` service itself is an opt-in profile, so the probe hit
-/// an absent host and 503'd after its 1s timeout (PMS-685). PMS-707
+/// an absent host and 503'd after its 1s timeout. An earlier change
 /// made that export EMPTY by default, so set the empty value here
 /// rather than removing the key: that is the exact shape compose now
 /// hands the container, and asserting "skipped" on it guards the
@@ -30,7 +30,7 @@ use sqlx::PgPool;
 fn unconfigure_infisical() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        // GOV-50: blank the canonical INFISICAL_ADDRESS so the probe reads unconfigured.
+        // blank the canonical INFISICAL_ADDRESS so the probe reads unconfigured.
         std::env::set_var("INFISICAL_ADDRESS", "");
     });
 }

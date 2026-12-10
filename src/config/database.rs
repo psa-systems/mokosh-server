@@ -1,9 +1,9 @@
-//! The database configuration provider (PMS-987): read declared keys out of
+//! The database configuration provider: read declared keys out of
 //! the `app_config` table (migration 210).
 //!
 //! `app_config` is one row per key (`name` PRIMARY KEY), the value stored
 //! in plaintext because this is configuration, not secrets. The encrypted
-//! sibling is `app_secrets` (PMS-988), which serves `SecretProvider`. The
+//! sibling is `app_secrets`, which serves `SecretProvider`. The
 //! split is deliberate: an SMTP HOST goes here (a compromised row dump is
 //! not a leak worth encrypting against), an SMTP PASSWORD goes over there
 //! (a compromised row dump without `ENCRYPTION_KEY` is unusable).
@@ -27,12 +27,12 @@
 //!
 //! # Load-once
 //!
-//! Like `AppSecretsDatabaseProvider` (PMS-988), every application-tier key
+//! Like `AppSecretsDatabaseProvider`, every application-tier key
 //! is preloaded at construction and cached in a `HashMap`. The trait's
 //! `get` is sync, so a blocking DB call from every read path would either
 //! deadlock the runtime or force every caller onto the blocking pool. A
 //! save through this provider therefore requires a chain rebuild for this
-//! process to see it, which is what the migrate CLI (PMS-1012) will drive.
+//! process to see it, which is what the migrate CLI will drive.
 
 use std::collections::HashMap;
 use std::sync::RwLock;
@@ -80,11 +80,11 @@ impl DatabaseProvider {
             });
         }
 
-        // SAFETY (PMS-285): app_config is application-scope and carries no
+        // SAFETY: app_config is application-scope and carries no
         // RLS policy; there is no tenant GUC to set. `db.pool()` is the
         // request-serving `mokosh_app` pool, which has SELECT on the table
         // per migration 210.
-        // SPEC-2.208; SAFETY (PMS-285) above.
+        // SPEC-2.208; SAFETY above.
         let rows: Vec<(String, String)> = sqlx::query_as::<_, (String, String)>(
             "SELECT name, value FROM app_config WHERE name = ANY($1)",
         )
@@ -170,7 +170,7 @@ impl ConfigProvider for DatabaseProvider {
         )
     }
 
-    /// PMS-1012: upsert `key` -> `value` into `app_config` and update the
+    /// upsert `key` -> `value` into `app_config` and update the
     /// cache. The row and the cache move together, so a read that follows
     /// a write sees the new value. A failing DB write leaves the cache and
     /// the previous value serving.
@@ -196,7 +196,7 @@ impl ConfigProvider for DatabaseProvider {
                 ));
             }
         };
-        // SAFETY (PMS-285): app_config is application-scope and carries no
+        // SAFETY: app_config is application-scope and carries no
         // RLS policy; there is no tenant GUC to set.
         sqlx::query(
             r#"
@@ -219,7 +219,7 @@ impl ConfigProvider for DatabaseProvider {
     }
 
     // SPEC-6.23
-    /// PMS-1012: delete the `app_config` row and drop the cached value. A
+    /// delete the `app_config` row and drop the cached value. A
     /// row that is already gone is not an error.
     async fn delete(&self, key: &str) -> AppResult<()> {
         if super::registry::tier_of(key) == Some(Tier::Bootstrap) {

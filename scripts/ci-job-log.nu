@@ -1,6 +1,6 @@
 #!/usr/bin/env nu
 
-# PMS-1426: print a Forgejo Actions job's log.
+# print a Forgejo Actions job's log.
 #
 # This exists because the log looked unreachable for a long time and that
 # belief, not the API, is what made CI triage guesswork. Every obvious route
@@ -24,7 +24,7 @@
 #   nu scripts/ci-job-log.nu --run 47904           # a run id, whatever its status
 #   nu scripts/ci-job-log.nu --list                # recent runs, no log
 #
-# Pipe it: `nu scripts/ci-job-log.nu | rg 'FAIL \['` is how PMS-1426 classified
+# Pipe it: `nu scripts/ci-job-log.nu | rg 'FAIL \['` is how an earlier change classified
 # ten failures in one pass.
 
 # SPEC-10.195: --run picks a run directly; else newest match of the 50 most

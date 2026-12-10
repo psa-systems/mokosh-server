@@ -1,4 +1,4 @@
-//! PMS-1561 (F4): `IntegrationsService::get()` only pays for
+//! (F4): `IntegrationsService::get()` only pays for
 //! `contact_sync_states` when the caller actually asked about
 //! `Capability::Contacts`.
 //!

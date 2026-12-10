@@ -101,7 +101,7 @@ async fn ingest_status(
         .and_then(|h| h.to_str().ok())
         .ok_or(AppError::Unauthorized)?;
 
-    // SAFETY (PMS-139): unauthenticated machine webhook. The tenant is
+    // SAFETY: unauthenticated machine webhook. The tenant is
     // named by the signed `X-Tenant-Id` header and authenticated by the
     // HMAC check below against that tenant's per-connection secret. A
     // wrong tenant finds no secret and 401s; `from_trusted` is the

@@ -1,13 +1,13 @@
--- PMS-471 / PMS-453 phase 2b: scheduled dashboard delivery.
+-- scheduled dashboard delivery.
 --
--- PMS-453 phase 1 shipped the per-user `saved_dashboards` table. The
+-- phase 1 shipped the per-user `saved_dashboards` table. The
 -- widget-rendering SPA surface (phase 2a) is in flight separately;
 -- this migration adds the schedule + worker queue so a user can mark
 -- a saved dashboard "deliver this weekly to my email". The worker
 -- materialises the dashboard's layout JSONB into a simple text /
 -- HTML snapshot and enqueues an `email` row into `notifications`,
 -- which the existing DispatcherWorker drains with SMTP + retry
--- backoff (mirrors the scheduled_reports pattern from PMS-478).
+-- backoff (mirrors the scheduled_reports pattern from an earlier change).
 --
 -- The schedule row is owned by the same user that owns the parent
 -- saved_dashboard (saved dashboards are private to their owner;

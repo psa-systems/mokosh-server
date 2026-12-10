@@ -1,10 +1,10 @@
-//! Filtered-list placeholder regression suite (PMS-197).
+//! Filtered-list placeholder regression suite.
 //!
 //! The May-21 mass merge introduced a latent bug class: a dynamic
 //! `count_query` plus a `where_clause` whose positional placeholders
 //! collide with the appended `LIMIT`/`OFFSET` binds, so any filtered
 //! list 500s while the no-filter read works (which hid it for five
-//! authors). PMS-178 fixed the audit-log site and proved it with
+//! authors). An earlier change fixed the audit-log site and proved it with
 //! `tests/audit_list.rs`; this suite extends that coverage to the
 //! remaining `count_query` / where-placeholder family members the
 //! original PR never audited:

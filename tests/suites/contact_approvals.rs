@@ -1,4 +1,4 @@
-//! PMS-1084: a contact decides the approvals addressed to it, on the
+//! a contact decides the approvals addressed to it, on the
 //! same `GET /approvals/pending` and `POST /approvals/{id}/decision`
 //! the staff SPA calls. A staff user addresses an approval to a
 //! contact with `approver_contact_id`; the contact, holding
@@ -326,7 +326,7 @@ async fn addressing_an_approval_validates_the_contact(pool: PgPool) {
     assert_eq!(ok.status(), StatusCode::OK);
 }
 
-// PMS-1230: deleting a contact who is the sole approver on an approval
+// deleting a contact who is the sole approver on an approval
 // must succeed, leaving the approval row in the "unknown approver"
 // state (all three approver columns NULL) rather than failing the
 // DELETE with the `ticket_approvals_approver_xor` CHECK.

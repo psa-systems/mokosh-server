@@ -1,9 +1,9 @@
--- PMS-928 (mokosh-contact-login prompt 011): 9-digit numeric Portal ID
+-- (mokosh-contact-login prompt 011): 9-digit numeric Portal ID
 -- on companies, alongside the existing 16-char Crockford portal_slug.
 --
 -- The slug stays for one release cycle so live invitation emails from
 -- prompts 003-010 keep working via a client-side compat redirect
--- (MAPPS-589). A follow-up ticket drops portal_slug once the 72h
+--. A follow-up ticket drops portal_slug once the 72h
 -- magic-link TTL of the last slug-shape invitation has expired.
 --
 -- Column notes:

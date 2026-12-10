@@ -1,4 +1,4 @@
--- PMS-875: move the system-shared READ half into the opt-in function.
+-- move the system-shared READ half into the opt-in function.
 --
 -- `039_system_shared_class.sql` split the class in two: a one-shot loop that
 -- recreated `tenant_isolation` with the `tenant_id IS NULL` read disjunct on

@@ -1,21 +1,21 @@
-//! PMS-896: the organisation record an account owns.
+//! the organisation record an account owns.
 //!
 //! The organisation IS the tenant row: the name in `tenants.name`, the contact
-//! details in `tenants.branding` (MAPPS-429, PMS-755, and `website` here). What
+//! details in `tenants.branding` (and `website` here). What
 //! did not exist was a surface stating which of those fields an account must
 //! supply. `PUT /api/v1/tenants/{current,{id}}` cannot state it: its `branding`
 //! is a PATCH document shared with the logo upload and the per-key settings
-//! writer (PMS-758), so a logo upload sends two keys and must not be refused
+//! writer, so a logo upload sends two keys and must not be refused
 //! for carrying no phone number.
 //!
 //! This is that surface, and it is a whole-record submission: an optional field
 //! the caller omits is written as an explicit null, so what the account last
 //! submitted is what the record holds. Phone and email are required, website is
-//! optional, matching the Mokosh Apps onboarding flow (MAPPS-429).
+//! optional, matching the Mokosh Apps onboarding flow.
 //!
 //! Which tenant the record hangs off is never in the request: it is the
 //! caller's own tenant, resolved by the auth path from local membership state
-//! (PMS-244). bunyip owns no organisation record and needs no change for this.
+//!. bunyip owns no organisation record and needs no change for this.
 
 use serde_json::{json, Value};
 
@@ -42,7 +42,7 @@ pub fn organization_update(request: &OrganizationProfileRequest) -> AppResult<Up
         "support_contact_name",
         request.contact_name.as_deref(),
     )?;
-    // PMS-805's rule, so an MSP who types `acme.example` stores
+    // An earlier change's rule, so an MSP who types `acme.example` stores
     // `https://acme.example` exactly as a company website would.
     let website = optional(
         "website",
@@ -55,14 +55,14 @@ pub fn organization_update(request: &OrganizationProfileRequest) -> AppResult<Up
     Ok(UpdateTenantRequest {
         name: Some(name),
         // The organisation submission never renames the tenant's portal
-        // slug (MAPPS-449 owns that surface); pass `None` so the update
+        // slug (an earlier change owns that surface); pass `None` so the update
         // is a no-op for the slug column.
         slug: None,
         billing_email: None,
         billing_contact_name: None,
         settings: None,
         // Nulls, not omissions: this is the whole record, and a merged document
-        // clears a key with an explicit null (PMS-758).
+        // clears a key with an explicit null.
         branding: Some(json!({
             "support_phone": phone,
             "support_email": email,
@@ -222,7 +222,7 @@ mod tests {
     }
 
     /// The contact name is the one field of the three that stays optional
-    /// (MAPPS-429 collects it, PMS-896 does not require it).
+    /// (an earlier change collects it, an earlier change does not require it).
     #[test]
     fn the_contact_name_is_optional() {
         let mut request = submission();

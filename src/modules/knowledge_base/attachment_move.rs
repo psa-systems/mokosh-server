@@ -1,6 +1,6 @@
-//! PMS-960: move every KB attachment under its tenant, once.
+//! move every KB attachment under its tenant, once.
 //!
-//! Before PMS-960 a KB attachment was stored at the flat `kb-articles/{id}`,
+//! Before an earlier change a KB attachment was stored at the flat `kb-articles/{id}`,
 //! with no tenant anywhere in the path. The layout is now
 //! `{tenant}/kb-articles/{id}` like every other stored object, which leaves the
 //! files already on a customer's volume in the wrong place. This is what walks
@@ -8,7 +8,7 @@
 //!
 //! ## Why a one-shot rather than a scheduled job
 //!
-//! This ran as an hourly [`Job`](crate::scheduler::Job) until PMS-1320, because
+//! This ran as an hourly [`Job`](crate::scheduler::Job) until an earlier change, because
 //! [`Scheduler`](crate::scheduler::Scheduler) fires every registered job once
 //! immediately at startup, so an hourly registration got the one-shot behaviour
 //! and a free retry. That is a recurring job whose whole purpose is a one-time
@@ -32,11 +32,11 @@
 //!
 //! ## Why the ledger drives it
 //!
-//! PMS-957 gave `files` a row per stored object holding the path below the
+//! An earlier change gave `files` a row per stored object holding the path below the
 //! storage root, so "what is still at the old location" is a query rather than
 //! a directory walk, and once the move is done it is a query that returns
 //! nothing. A row with no ledger entry is selected too, because the ledger's
-//! completeness is a property of PMS-957's backfill rather than something this
+//! completeness is a property of an earlier change's backfill rather than something this
 //! job should assume.
 //!
 //! ## What it does about failure
@@ -78,7 +78,7 @@ impl MoveOutcome {
     }
 }
 
-/// Walks pre-PMS-960 KB attachments to their tenant-scoped location.
+/// Walks earlier KB attachments to their tenant-scoped location.
 #[derive(Clone)]
 pub struct KbAttachmentMover {
     db: Database,
@@ -102,7 +102,7 @@ impl KbAttachmentMover {
     /// rename is a metadata operation, and a KB image is an illustration in an
     /// article rather than a bulk upload channel.
     pub async fn run_tick(&self) -> AppResult<MoveOutcome> {
-        // SAFETY (PMS-285): this runs on the BYPASSRLS migrator pool because it
+        // SAFETY: this runs on the BYPASSRLS migrator pool because it
         // is a cross-tenant sweep with no `app.current_tenant` to set - the
         // same shape as the calendar, SLA and billing workers. It reads ids and
         // tenant ids only, and every write below re-derives its tenant from the
@@ -158,7 +158,7 @@ impl KbAttachmentMover {
     ///
     /// Tenant-scoped, unlike the sweep above: the tenant is known by this point
     /// so there is no reason to write through the privileged pool. An
-    /// attachment with no ledger row updates nothing and is left to PMS-957's
+    /// attachment with no ledger row updates nothing and is left to an earlier change's
     /// own writers; this job exists to move files, not to backfill a ledger.
     async fn record_moved(&self, tenant_id: Uuid, id: Uuid, key: &ObjectKey) -> AppResult<()> {
         let path = key.relative_path()?.to_string_lossy().to_string();
@@ -177,7 +177,7 @@ impl KbAttachmentMover {
 impl KbAttachmentMover {
     // SPEC-15.1097
     /// The name this pass is logged under, and the only thing left of the
-    /// `Job` impl it used to carry (PMS-1320). It is handed to
+    /// `Job` impl it used to carry. It is handed to
     /// [`crate::scheduler::one_shot::spawn_once`] at boot rather than
     /// registered on the scheduler: this corrects history once and never
     /// becomes due again, so an hourly interval was a recurring job doing a

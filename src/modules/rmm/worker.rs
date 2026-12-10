@@ -17,7 +17,7 @@
 //! drive a deterministic tick against a mocked provider without
 //! waiting on the tick interval.
 //!
-//! See PMS-103 for the AC list.
+//! See an earlier change for the AC list.
 
 use std::sync::Arc;
 
@@ -86,7 +86,7 @@ impl RmmSyncWorker {
               )
             "#,
         )
-        // SAFETY (PMS-285): the sync worker picks due `rmm_connections` across
+        // SAFETY: the sync worker picks due `rmm_connections` across
         // EVERY tenant (the worker owns the cadence), so it cannot set a single
         // tenant GUC and runs on the migrator (BYPASSRLS) pool. Each row carries
         // its `tenant_id`, and the per-connection device work below sets that
@@ -192,7 +192,7 @@ impl RmmSyncWorker {
                WHERE id = $1"#,
         )
         .bind(connection_id)
-        // SAFETY (PMS-285): `rmm_connections` status bookkeeping for the
+        // SAFETY: `rmm_connections` status bookkeeping for the
         // cross-tenant sync worker, keyed by connection id. Migrator pool (the
         // mark_in_progress/mark_failed companions carry no tenant either).
         .execute(self.db.migrator_pool())
@@ -212,7 +212,7 @@ impl RmmSyncWorker {
                WHERE id = $1 AND sync_status <> 'in_progress'"#,
         )
         .bind(connection_id)
-        // SAFETY (PMS-285): cross-tenant RMM worker connection-status write keyed
+        // SAFETY: cross-tenant RMM worker connection-status write keyed
         // by connection id; no tenant in scope. Migrator pool.
         .execute(self.db.migrator_pool())
         .await
@@ -230,7 +230,7 @@ impl RmmSyncWorker {
         )
         .bind(err)
         .bind(connection_id)
-        // SAFETY (PMS-285): cross-tenant RMM worker connection-status write keyed
+        // SAFETY: cross-tenant RMM worker connection-status write keyed
         // by connection id; no tenant in scope. Migrator pool.
         .execute(self.db.migrator_pool())
         .await

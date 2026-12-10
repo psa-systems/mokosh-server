@@ -1,4 +1,4 @@
--- PMS-58 follow-up: appointment reminders.
+-- appointment reminders.
 --
 -- Two parts:
 --   1. The `appointment_reminders` dedupe ledger. The reminder worker

@@ -1,4 +1,4 @@
--- MAPPS-518 (MAPPS-513 stage B): retire the super_admin `users` role.
+-- (an earlier change stage B): retire the super_admin `users` role.
 --
 -- The platform super-admin persona now lives exclusively in
 -- `platform_admins` (see migrations 131 + 132 which create the table and
@@ -27,7 +27,7 @@
 --     `ensure_principal_usable` refuses any principal whose `status !=
 --     'active'`, so an accidental future gate on the role still can't
 --     let the row in.
---   * MAPPS-498 identities-mirror path (the "resend welcome email on
+--   * An earlier change identities-mirror path (the "resend welcome email on
 --     tenant Test also reset my super-admin password" bug): with
 --     `password_hash = NULL` on the users row, no credential can be
 --     mirrored TO here from an identity write — verify_password fails

@@ -1,4 +1,4 @@
-//! Integration test: SLA at-risk / breach notifications (PMS-106
+//! Integration test: SLA at-risk / breach notifications (an earlier change
 //! follow-up).
 //!
 //! Drives `SlaSweepWorker` directly (no HTTP, no sleep) against a ticket

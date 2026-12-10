@@ -1,4 +1,4 @@
--- PMS-748: say who sent a request form, who it was meant for, and how to ask.
+-- say who sent a request form, who it was meant for, and how to ask.
 --
 -- Two changes that only make sense together: a place for a form to carry the
 -- MSP's contact details, and the email copy that uses them.
@@ -36,7 +36,7 @@ ALTER TABLE form_definitions
 -- New placeholders (`sender_name`, `company_name`, `contact_line`,
 -- `abuse_notice`, `abuse_notice_html`) are supplied on every send by
 -- `FormsService::queue_request_link_email`. An unsupplied key renders its own
--- braces to the client (`render_template`), which was the MAPPS-425 defect, so
+-- braces to the client (`render_template`), which was the defect, so
 -- none of these is conditional server-side: every one is always present, and
 -- the two that can be empty are empty STRINGS rather than absent keys.
 --
