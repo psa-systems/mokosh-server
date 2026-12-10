@@ -22,7 +22,7 @@ if current.status.is_frozen() {
 }
 ```
 
-Voiding is bounded the same way, and has its own endpoint rather than a status on this PUT (see "Voiding" below): a `sent` invoice cannot be edited, cannot be cancelled, and cannot be voided.
+Voiding is bounded the same way, and it has its own endpoint rather than a status on this PUT (see "Voiding" below): a `sent` invoice cannot be edited, cannot be cancelled, and cannot be voided.
 
 ## What each state can do
 
@@ -46,7 +46,7 @@ Switching schemes renumbers nothing. A number is a stored string on the invoice 
 
 `POST /invoices/{id}/void` with an optional `{ reason }` moves a `draft` or `pending` invoice to `void` and records `voided_at`, `voided_by_id` and `void_reason`. Finance only. Every other status is refused with a 409 that names it and points at the credit note, because past `pending` the customer holds a copy. The reason is optional where the write-off's is required: a draft withdrawn before anyone saw it often has nothing to say. No amount is frozen beside it either, for the same reason: a write-off forgives a debt that was genuinely owed, while a void says nothing was ever owed.
 
-Crediting an invoice does NOT void it. In an earlier iteration a credit note covering the invoice's full total moved it to `void` (first introduced as the first writer `void` ever had, then narrowed after a 5.00 goodwill credit voided a paid invoice). That read a credited invoice as a cancelled one, which it is not: the document stood, the customer holds it, and the credit note is the correction. A credit that takes the balance to zero now lands on `paid`, which is also what Stripe does - "if a credit note reduces the balance of an open invoice to 0, the invoice status changes to paid" ([Stripe: issue credit notes](https://docs.stripe.com/invoicing/dashboard/credit-notes)) - so a tenant reconciling against their gateway sees the same shape on both sides. Such an invoice carries no `paid_at`: nothing is owed and nobody paid.
+Crediting an invoice does NOT void it. Previously, a credit note covering the invoice's full total moved it to `void` (introduced as the first writer `void` ever had, then narrowed after a 5.00 goodwill credit voided a paid invoice). That read a credited invoice as a cancelled one, which it is not: the document stood, the customer holds it, and the credit note is the correction. A credit that takes the balance to zero now lands on `paid`, which is also what Stripe does - "if a credit note reduces the balance of an open invoice to 0, the invoice status changes to paid" ([Stripe: issue credit notes](https://docs.stripe.com/invoicing/dashboard/credit-notes)) - so a tenant reconciling against their gateway sees the same shape on both sides. Such an invoice carries no `paid_at`: nothing is owed and nobody paid.
 
 Voiding is allowed pre-send and in exactly one other place: sending an amendment voids the invoice it replaces (below). There is still no endpoint that voids a sent invoice on its own, because the only thing that justifies it is a replacement document the customer can hold instead.
 
@@ -72,7 +72,7 @@ Creation makes a draft. Nothing is emailed, nothing is frozen, and no document i
 
 Sending is the `draft`/`pending` -> `sent` transition on `PUT /invoices/{id}`, and it is the one act that emails the customer, freezes the issuer snapshot and stores the document. It is also the only place `sent` is written, so the state on the invoice answers "has this gone out" without a second flag: `draft` or `pending` means nobody has been told, `sent_at` says when it went, and `emailed_to` with `emailed_at` says to whom. A send the relay refuses rolls all of it back, so a `sent` invoice is never one nobody received.
 
-One named audit row records the delivery itself, beside the whole-row `update` snapshot audit writes: `invoice.sent` with the `method` (`email` | `postal` | `other`), the `note` on `other`, and (on `email`) the `address` and the `billing_contact_id`. The earlier `invoice.marked_sent` event is gone: every delivery now rides on `invoice.sent` carrying its method, so a reader filtering by "the delivery happened" sees one row rather than two kinds. The row is written inside the send's transaction, so a refusal takes it away with the transition; failed email attempts are instead recorded as `invoice.send_failed` in a NEW transaction (after the rollback), with the method, the address and the reason, so the attempt leaves a trace the rollback cannot take with it.
+One named audit row records the delivery itself, beside the whole-row `update` snapshot the audit layer writes: `invoice.sent` with the `method` (`email` | `postal` | `other`), the `note` on `other`, and (on `email`) the `address` and the `billing_contact_id`. The earlier `invoice.marked_sent` event is gone: every delivery now rides on `invoice.sent` carrying its method, so a reader filtering by "the delivery happened" sees one row rather than two kinds. The row is written inside the send's transaction, so a refusal takes it away with the transition; failed email attempts are instead recorded as `invoice.send_failed` in a NEW transaction (after the rollback), with the method, the address and the reason, so the attempt leaves a trace the rollback cannot take with it.
 
 The rows are in `audit_log` and readable through the admin audit-log endpoint, not through the per-record history feed: `HISTORY_ENTITY_TYPES` deliberately excludes billing so a technician cannot browse an invoice's trail.
 
@@ -117,9 +117,9 @@ The refusals each point at a different instrument, because "cannot be amended" l
 
 Those preconditions are checked twice: when the amendment is created, and again in the transaction that sends it, because a payment or a credit note can land against the original while the draft sits. Stripe refuses to finalise a revision in exactly those cases, and for the same reason.
 
-The link is stored in one direction only. The amendment carries `amends_invoice_id`; an invoice's `amended_by` (id, number and status of the amendment) is resolved by looking for the invoice that names it, on the detail read only. Stripe stores the reverse pointer as `latest_revision`; here it is derived, because the single-writer rule is that a derived fact gets one home and the second one is the only one that can be silently wrong. An amendment can itself be amended, and each invoice then names the one that replaced IT rather than the end of the chain.
+The link is stored in one direction only. The amendment carries `amends_invoice_id`; an invoice's `amended_by` (id, number and status of the amendment) is resolved by looking for the invoice that names it, on the detail read only. Stripe stores the reverse pointer as `latest_revision`; here it is derived, because the single-writer rule for a derived fact is that it gets one home and the second one is the only one that can be silently wrong. An amendment can itself be amended, and each invoice then names the one that replaced IT rather than the end of the chain.
 
-What an amendment does NOT inherit: `sent_at`, `emailed_at`, `emailed_to`, `issuer_snapshot`, and every payment, void and write-off column. It is copied column by column rather than wholesale for exactly that reason - an amendment carrying the snapshot would freeze the wrong moment's branding (the snapshot freezes at the FIRST send), and one carrying `emailed_to` would claim to have been sent before it existed. It is dated today and its due date is re-derived from its payment term, so it cannot arrive already overdue.
+What an amendment does NOT inherit: `sent_at`, `emailed_at`, `emailed_to`, `issuer_snapshot`, and every payment, void and write-off column. It is copied column by column rather than wholesale for exactly that reason - an amendment carrying the snapshot would freeze the wrong moment's branding (the issuer snapshot freezes at the FIRST send), and one carrying `emailed_to` would claim to have been sent before it existed. It is dated today and its due date is re-derived from its payment term, so it cannot arrive already overdue.
 
 ## AC3 decision: no separate pre-send "cancel"
 
@@ -145,7 +145,7 @@ The choice is tenant-wide, not per invoice. An MSP's documents should look alike
 
 Which documents follow it:
 
-- The invoice, at the moment it is rendered. A draft renders live, so it follows the tenant's current choice; `GET /invoices/{id}/pdf?template=<key>` previews another one on the MSP's own data while the invoice is still editable. The parameter is a staff affordance: it was later opened to the contact plane too, and a contact passing it is refused rather than served a layout nobody picked.
+- The invoice, at the moment it is rendered. A draft renders live, so it follows the tenant's current choice; `GET /invoices/{id}/pdf?template=<key>` previews another one on the MSP's own data while the invoice is still editable. The parameter is a staff affordance: that route was later opened to the contact plane too, and a contact passing it is refused rather than served a layout nobody picked.
 - The credit note, at creation, which is when it is issued and when its document is stored.
 - The statement, every time, because the statement is a read model that stores nothing.
 - NOT the report export (`GET /reports/{key}/export?format=pdf`). An internal report is not a document a client receives and carries no branding at all; it stays Classic.
@@ -158,4 +158,4 @@ An already-sent invoice keeps its stored bytes. The rendered PDF is written insi
 
 The invoice detail page (`mokosh-apps`, `src/pages/billing.rs`) mirrors this model: Edit / Send / Void render only while editable (`draft` / `pending`), Record Payment renders only while collectible, and a frozen invoice shows an inline note explaining that it is a finalized record and cannot be edited, cancelled, or voided.
 
-Its Void button still sends `PUT /invoices/{id}` with `{"status":"void"}`, which is now a 422, so voiding a draft has been broken from the client since that landed. Pointing it at `POST /invoices/{id}/void` is tracked on the client side.
+Its Void button still sends `PUT /invoices/{id}` with `{"status":"void"}`, which the server now rejects with a 422, so voiding a draft has been broken from the client since that landed. Pointing it at `POST /invoices/{id}/void` is tracked separately on the client.
