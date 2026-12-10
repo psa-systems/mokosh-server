@@ -4,7 +4,7 @@
 //! (the REST API) and `mokosh-apps` (the WASM frontend). Both
 //! crates depend on this one; previously the model trees were
 //! byte-identical copies maintained by hand. See cross-cutting issue
-//! `#12` in `docs/dev-docs/codebase-state.md` and PMS-129.
+//! `#12` in `docs/dev-docs/codebase-state.md`.
 //!
 //! Module shape mirrors the consuming feature modules:
 //!
@@ -19,14 +19,13 @@
 //! belongs in the server or client crate.
 
 pub mod auth;
-// PMS-1375: the billing status vocabulary, and the rules over it that both
-// sides need. The response and request structs stay server-side; see the
-// module doc for why.
+// The billing status vocabulary, and the rules over it that both sides need.
+// The response and request structs stay server-side; see the module doc for why.
 pub mod billing;
 pub mod contacts;
 pub mod datetime;
 pub mod forms;
-// PMS-1310: the integration vocabulary (capability, provider, status). Which
+// The integration vocabulary (capability, provider, status). Which
 // capabilities a provider SUPPORTS is not here; see the module doc.
 pub mod integrations;
 pub mod members;
@@ -34,8 +33,8 @@ pub mod mileage_tracking;
 pub mod sort;
 pub mod teams;
 pub mod tenants;
-// PMS-924: `sanitize_invisible`, the one definition of "a value that looks the
-// same to a person is the same value in the database".
+// `sanitize_invisible`, the one definition of "a value that looks the same
+// to a person is the same value in the database".
 pub mod text;
 pub mod tickets;
 pub mod time_tracking;
@@ -48,7 +47,7 @@ pub(crate) fn default_true() -> bool {
     true
 }
 
-/// PMS-344 follow-up: distinguish "field absent" from "field present
+/// Follow-up helper: distinguish "field absent" from "field present
 /// with null value" on an `Option<T>` request field. Pair it with
 /// `#[serde(default, deserialize_with = "crate::deserialize_double_option")]`
 /// and a field of type `Option<Option<T>>`:

@@ -1,13 +1,13 @@
-//! Canonical date-bucketing in the active user's timezone (PMS-360).
+//! Canonical date-bucketing in the active user's timezone.
 //!
 //! Every UI surface and server aggregate that buckets a UTC instant by
 //! calendar day must agree on which day that instant falls on. The single
-//! source of truth is the user's `users.timezone` preference (PMS-253), not
-//! the browser locale, not the server session (UTC), and not `chrono::Local`.
+//! source of truth is the user's `users.timezone` preference, not the
+//! browser locale, not the server session (UTC), and not `chrono::Local`.
 //! Two users in different zones therefore correctly see the same UTC instant
 //! land on different days when it is a different day for each of them.
 //!
-//! These helpers live in the shared crate (PMS-129) so `mokosh-server` SQL
+//! These helpers live in the shared crate so `mokosh-server` SQL
 //! aggregates and the `mokosh-apps` WASM renders bucket identically: the
 //! frontend calls [`user_local_date`] / [`user_today`] for every
 //! date-bucketed render, and the server binds [`canonical_tz_name`] into its

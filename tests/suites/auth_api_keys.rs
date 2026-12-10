@@ -264,3 +264,80 @@ async fn a_narrow_scope_key_is_refused_outside_its_scope_with_403(pool: PgPool) 
         StatusCode::OK
     );
 }
+
+// A key's own scope bounds what it can do to /me/api-keys, so it cannot mint
+// itself a wider key, list keys, or revoke one through its own management
+// route.
+#[mokosh_test]
+async fn a_scoped_key_cannot_escalate_through_its_own_management_route(pool: PgPool) {
+    let (app, session) = app_with_session(pool).await;
+    let narrow = create_key(
+        &app,
+        &session,
+        json!({ "name": "reader", "scopes": ["tickets:read"] }),
+    )
+    .await;
+    let narrow = narrow["key"].as_str().unwrap();
+
+    let create = app
+        .client
+        .post(app.url("/api/v1/auth/me/api-keys"))
+        .bearer_auth(narrow)
+        .json(&json!({ "name": "backup" }))
+        .send()
+        .await
+        .expect("send create api key");
+    assert_eq!(create.status(), StatusCode::FORBIDDEN);
+
+    assert_eq!(
+        get_status(&app, "/api/v1/auth/me/api-keys", narrow).await,
+        StatusCode::FORBIDDEN
+    );
+
+    let revoke = app
+        .client
+        .delete(app.url(&format!("/api/v1/auth/me/api-keys/{}", Uuid::new_v4())))
+        .bearer_auth(narrow)
+        .send()
+        .await
+        .expect("send revoke api key");
+    assert_eq!(revoke.status(), StatusCode::FORBIDDEN);
+}
+
+#[mokosh_test]
+async fn a_key_holding_api_keys_write_can_still_manage_api_keys(pool: PgPool) {
+    let (app, session) = app_with_session(pool).await;
+    let manager = create_key(
+        &app,
+        &session,
+        json!({ "name": "key-manager", "scopes": ["api_keys:write", "api_keys:read"] }),
+    )
+    .await;
+    let manager = manager["key"].as_str().unwrap();
+
+    let created = app
+        .client
+        .post(app.url("/api/v1/auth/me/api-keys"))
+        .bearer_auth(manager)
+        .json(&json!({ "name": "child", "scopes": ["tickets:read"] }))
+        .send()
+        .await
+        .expect("send create api key");
+    assert_eq!(created.status(), StatusCode::OK);
+
+    assert_eq!(
+        get_status(&app, "/api/v1/auth/me/api-keys", manager).await,
+        StatusCode::OK
+    );
+
+    let created: Value = created.json().await.expect("create api key JSON");
+    let child_id = created["id"].as_str().unwrap();
+    let revoke = app
+        .client
+        .delete(app.url(&format!("/api/v1/auth/me/api-keys/{child_id}")))
+        .bearer_auth(manager)
+        .send()
+        .await
+        .expect("send revoke api key");
+    assert!(revoke.status().is_success(), "revoke: {}", revoke.status());
+}
