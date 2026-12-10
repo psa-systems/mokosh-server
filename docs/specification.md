@@ -5888,8 +5888,8 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 
 ### 10.1 Compile and lint gate (`.forgejo/workflows/check.yml`)
 
-- **SPEC-10.1** On every `pull_request` targeting `main`, `check.yml` must run four jobs (layout in 10.300-10.309): `classify` and `guards` and `secrets` on `${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}`, and `cargo` on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}`; the `cargo` job must fail if it exceeds its 45-minute timeout, and the `guards` and `secrets` jobs if they exceed 15 minutes each.
-- **SPEC-10.2** `check.yml` must not declare a `push` trigger for `main`: re-running compile and lint after a merge gates nothing, since the pull request already covered the merge commit.
+- **SPEC-10.1** On every `pull_request` targeting `main`, `check.yml` must run, besides the jobs the adopted profiles require (section 16), four jobs (layout in 10.300-10.309): `classify` and `guards` and `secrets` on `${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}`, and `cargo` on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}`; the `cargo` job must fail if it exceeds its 45-minute timeout, and the `guards` and `secrets` jobs if they exceed 15 minutes each.
+- **SPEC-10.2** _Retired._ SPEC-10.49.3 states the `push` trigger of `check.yml`.
 - **SPEC-10.3** The `guards` job's checkout step must set `fetch-depth: 0` (so migration-immutability can diff against `origin/main`) and `submodules: true` (so `common/common.just` resolves and `just --list` parses); the `cargo` job checks out at the default depth without submodules (10.304), and `classify` and `secrets` use `fetch-depth: 0` without submodules.
 - **SPEC-10.4** The `guards` job must shallow-clone (`fetch-depth: 1`) `<org>/mokosh-apps` to path `mokosh-apps` using `secrets.FORGEJO_PAT`, for the route-consumers check, only when the `routes` step reports a routing-relevant diff (10.308).
 - **SPEC-10.5** The `cargo` job must set `CARGO_BUILD_JOBS` to `nproc/2` in `$GITHUB_ENV`, capping build parallelism at half the host's cores.
@@ -5905,7 +5905,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 
 ### 10.3 Integration test gate (`.forgejo/workflows/integration.yml`)
 
-- **SPEC-10.12** On every `pull_request` into `main` (never `push`), the workflow must run three jobs: `build` (compiles once), `test` (a matrix of 3 shards, `fail-fast: false`), and `summary` (`needs: test`, `if: always()`); a pull request whose changed paths all match the `paths-ignore` list (10.327) does not trigger it.
+- **SPEC-10.12** On every `pull_request` into `main` (never `push`), the workflow must run these jobs: `build` (compiles once), `test` (a matrix of 3 shards, `fail-fast: false`), and `summary` (`needs: test`, `if: always()`).
 - **SPEC-10.13** The `build` job must run on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}` with a 45-minute timeout and env `SQLX_OFFLINE=true`, `RUST_BACKTRACE=1`.
 - **SPEC-10.14** Before building, the job must fail with exit 1 and an `::error::` annotation if free disk space on the workspace filesystem is under 25 GB.
 - **SPEC-10.15** The Rust build cache must use `shared-key: integration`, matching `cache-warm.yml`'s `warm-integration` job.
@@ -5927,13 +5927,13 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 
 ### 10.5 End-to-end gate (`.forgejo/workflows/e2e.yml`)
 
-- **SPEC-10.28** The workflow must trigger on `push: main`, `pull_request: main`, and `workflow_dispatch` with a required `environment` choice input (`staging` default, or `production`).
+- **SPEC-10.28** The workflow must trigger on `push: main`, `pull_request` into `develop` and `main`, and `workflow_dispatch` with a required `environment` choice input (`staging` default, or `production`).
 - **SPEC-10.29** All triggers must serialize under `concurrency: group: e2e-staging, cancel-in-progress: false`, so no run is ever cancelled mid-flight.
 - **SPEC-10.30** The job must run on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}` with a 20-minute timeout and `defaults.run.working-directory: e2e`.
 - **SPEC-10.31** Every environment-switched `E2E_*` env var must resolve to its production secret only when `inputs.environment == 'production'`, else to its staging secret (exact secret names in 10.317); `E2E_OIDC_CLIENT_ID` must be the single `secrets.MOKOSH_OIDC_CLIENT_ID`, shared across environments; `E2E_ENVIRONMENT` must be `production` only on an explicit production dispatch, else `staging`.
 - **SPEC-10.32** Checkout must use `fetch-depth: 0` only for a `push` or a staging `workflow_dispatch` (the paths running `wait-for-deploy.mjs`'s `git log` walk), else `fetch-depth: 1` (10.316).
 - **SPEC-10.33** The job must install dependencies with `bun install --frozen-lockfile` and browsers with `bun x playwright install chromium firefox webkit`, with no separate Node setup step (the runner image ships `nodejs24`/`bun` pre-baked).
-- **SPEC-10.34** The job must report `/dev/shm` free space and `fc-list` font count as warnings only, never failing the job, because `E2E / *` is intended as a required status check on `main`.
+- **SPEC-10.34** The job must report `/dev/shm` free space and `fc-list` font count as warnings only, never failing the job, because the job is intended as a required status check on `main`.
 - **SPEC-10.35** On `push` or a `workflow_dispatch` with `environment=staging`, the job must run `node24 scripts/wait-for-deploy.mjs` (SHA-polling deploy-sync gate); on `pull_request` or a production dispatch, it must instead run `node24 scripts/health-check.mjs` (reachability check only); the two conditions must be mutually exclusive by event/environment.
 - **SPEC-10.36** On `push`, `pull_request`, or a staging dispatch, the job must run `node24 scripts/check-e2e-bootstrapped.mjs` to set a `skip` output; the suite step must be skipped, not failed, when `steps.seeded.outputs.skip == 'true'`.
 - **SPEC-10.37** The suite must run as `bun x playwright test`, adding `--grep-invert @external` only for a production dispatch.
@@ -5948,7 +5948,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 - **SPEC-10.43** Build metadata env vars `MOKOSH_GIT_HASH` (`git rev-parse --short=12 HEAD`), `MOKOSH_GIT_DESCRIBE` (`git describe --tags --always --dirty`), `MOKOSH_BUILD_DATE` (ISO-8601 UTC), `SOURCE_DATE_EPOCH` (`git log -1 --pretty=%ct HEAD`) must be exported and passed as `--build-arg` to the Docker build.
 - **SPEC-10.44** The buildx builder must use the `docker-container` driver, required for cache export; `build-oci-image.yml` obtains it through the shared `<org>/common` `setup-buildx` composite action (builder name `build-oci-image`), which `check-oci-build-cache.nu` accepts in place of an inline `--driver docker-container`.
 - **SPEC-10.45** The image build must use `--cache-from type=gha` and, when not a dry run, `--cache-to type=gha,mode=max,ignore-error=true`; a dry run must use `--load` and skip `--push`/`--cache-to` entirely, so a simulated run never mutates the shared cache.
-- **SPEC-10.46** `create-release.yml` must trigger on `pull_request_target: closed` into `main`, and its `create-release` job must run only `if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release/v')`, calling the reusable workflow `https://<forge-host>/<org>/common/.forgejo/workflows/create-release.yml@main` with `runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}` and `secrets: inherit`.
+- **SPEC-10.46** `create-release.yml` must trigger on `pull_request_target: closed` into `main`, and its `create-release` job must run only `if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release/v')`, calling `common`'s reusable `create-release.yml`, pinned as common PSTD-1.6.1 requires, with `runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}` and `secrets: inherit`.
 
 ### 10.7 Cache warmup (`.forgejo/workflows/cache-warm.yml`)
 
@@ -5957,8 +5957,8 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 
 ### 10.8 Dependency updates (`.forgejo/workflows/renovate.yml`, `renovate.json`)
 
-- **SPEC-10.49** `renovate.yml` must trigger on `schedule: "0 2 * * 6"` (Saturday 02:00 UTC) and `workflow_dispatch`, calling the pinned reusable workflow at commit `f466fa87127d4c5d78e9b8d5a730bfc59ef45450` (aliased `main`) with `target_repository: ${{ github.repository }}` and secrets `RENOVATE_CI_TOKEN`, `PUBLIC_GITHUB_REPO_TOKEN`, `PSA_SYSTEMS_PRIVATE_PACKAGE_PAT`, `A8N_TOOLS_PRIVATE_PACKAGE_PAT`, `FORGEJO_PAT`.
-- **SPEC-10.50** `renovate.json` must extend `local><org>/common:renovate-default`, set `gitAuthor` to `renovate-bot <renovate-bot@users.noreply.<forge-host>>`, enable `osvVulnerabilityAlerts`, and restrict `enabledManagers` to exactly `cargo`, `docker-compose`, `dockerfile`, `github-actions`; Renovate must not open a PR for any other manager (for example npm in `e2e/`) from this config.
+- **SPEC-10.49** `renovate.yml` is governed by common PSTD-1.6.1, common PSTD-1.7.5 and common PSTD-1.7.6.
+- **SPEC-10.50** `renovate.json` is governed by common PSTD-1.5.1, common PSTD-1.5.2, common PSTD-1.7.1 and common PSTD-1.7.2.
 - **SPEC-10.51** The `packageRules` entry matching package names `rust`/`rustc` must group them under `groupName: "rust toolchain"`, separate from any other dependency grouping, so a toolchain bump never folds into a general dependency-update PR.
 
 ### 10.9 `justfile`: recipe wiring and precedence
@@ -6113,7 +6113,8 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 
 ### 10.24 Secret-scan exemptions (`.noseyparker-ignore.txt`)
 
-- **SPEC-10.164** `.noseyparker-ignore.txt` must list only individual file/directory paths, never a widened parent glob, each with a comment stating why its matches are not real secrets, and the comments must not quote the matched fixture strings themselves, since quoting would re-trigger the scanner on the ignore file itself.
+- **SPEC-10.164** `.noseyparker-ignore.txt` is governed by common PSTD-1.8.1 and common PSTD-1.8.2. Its comments must not
+  quote the matched fixture strings themselves, since quoting would re-trigger the scanner on the ignore file itself.
 - **SPEC-10.165** A real secret committed under any exempted path must be treated as the same incident class the scanner exists to catch on a clean path; the exemption is scoped to known-safe fixtures, never a blanket allowance for the listed paths.
 
 ### 10.25 Environment variable registry file (`.env.example`)
@@ -6233,7 +6234,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 - **SPEC-10.300**: `check.yml` must declare `concurrency` group `${{ github.workflow }}-${{ github.ref }}` with
   `cancel-in-progress: true`, so a new push to a pull request cancels that pull request's superseded run, while two
   different pull requests (distinct `refs/pull/<n>/merge` refs) never share a group.
-- **SPEC-10.301**: `check.yml` must define four jobs: `classify`; `cargo` and `guards`, each with `needs: classify` and
+- **SPEC-10.301**: `check.yml` must define, besides the jobs the adopted profiles require (section 16), four jobs: `classify`; `cargo` and `guards`, each with `needs: classify` and
   `if: needs.classify.outputs.run_gate == 'true'`; and `secrets`, which has no `needs` and no `if`, so it runs on every
   pull request, including one whose only change is comments, because its scanners read git history that such a pull
   request still extends. When `run_gate` is not `true`, `cargo` and `guards` are skipped and none of their compile,
@@ -6357,9 +6358,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 
 ### 10.42 Test and cache workflows: details not stated in 10.3, 10.4 and 10.7
 
-- **SPEC-10.327**: `integration.yml` must skip the pull-request run when every changed path matches `**.md`, `docs/**`,
-  `LICENSE`, `.gitignore`, `.editorconfig` or `renovate.json` (`paths-ignore`); a single other changed path triggers the
-  full suite.
+- **SPEC-10.327**: _Retired._ common PSTD-1.3.1 governs how a workflow skips work for a pull request.
 - **SPEC-10.328**: `integration.yml` must declare `concurrency` group `${{ github.workflow }}-${{ github.ref }}` with
   `cancel-in-progress: true`, so a newer push to a pull request supersedes that pull request's obsolete run.
 - **SPEC-10.329**: Every workflow step that installs cargo-nextest (`integration.yml` jobs `build` and `test`,
@@ -6656,41 +6655,26 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 
 ### 10.49 Develop branch model
 
-Mokosh-server adopts the develop branch model (mirror storefront an earlier change and bunyip SPEC-3.40): every change merges
-into `develop` by pull request, a person merges `develop` into `main` on their own cadence, and CI splits the work by
-trigger so a pull request runs only a fast minimal gate while a push to `develop` runs the full test gate. A push to
-`main` publishes `mokosh-server:latest` via `build-oci-image.yml`. Tag pushes `v*` publish `:vX.Y.Z` unchanged.
+The repository follows the develop branch flow of `common` (section 16): every change merges into `develop` by pull
+request, and a person merges `develop` into `main` on their own cadence. A pull request into `develop` runs only checks
+that compile nothing. A pull request into `main` also runs the full suite (`check-full`, the Postgres-backed
+integration shards), so the promotion is what gates the heavy work. No workflow runs on a push to `develop`. A push to
+`main` publishes `mokosh-server:latest` through `build-oci-image.yml`; a `v*` tag push publishes `:vX.Y.Z`.
 
-Under the final shape of the model (trim + flip + PR-into-main gating) `develop` is the fast-landing branch
-and `main` is where promotions pay the heavy test suite. A pull request INTO `develop` runs only the lightweight PR
-gate (`check` for fmt + clippy, `classify`, `guards`, `secrets`, `dependency-scan`). A pull request INTO `main` runs
-the same PR gate plus the heavy suite (`check-full`, `integration` tests across Postgres shards, `e2e`), so the
-develop -> main promotion is what actually gates the heavy work. A push to `develop` runs no heavy job: the commits
-have already passed the PR gate they came in on. A push to `main` runs only the OCI image build (publishes `:latest`),
-`post-merge-guards`, `publish-docs`, and the usual `guards` + `secrets`; it does not re-run the test suite the
-promotion PR already proved. Re-running the full test gate on both the promotion PR and the main push would be a
-30-60 minute duplication; running it once, as a required check on the promotion PR, is enough.
+`dependency-scan` runs on every `pull_request` event, whatever its target branch, so a vulnerability shows up on the
+`develop` pull request that introduces it.
 
-`dependency-scan` is the exception: it runs on every `pull_request` event, regardless of target branch, so a
-vulnerability shows up on the develop PR that introduces it instead of on the eventual develop -> main PR.
-
-SPEC-10.49 supersedes the earlier an earlier change position that `check.yml` must not carry a `push:` trigger. The
-`main`-side push remains at the workflow level so the lightweight jobs still run; the heavy jobs guard themselves on
-`github.base_ref == 'main'` and run only when the PR targets main.
-
-- **SPEC-10.49.1** The Check workflow must declare a `check` job that runs only on `pull_request`. It must call the
-  shared `check-rust` composite action with `fmt_and_clippy_only: "true"`, so only fmt and clippy run; the Compile and
-  Unit tests steps the composite action otherwise runs are skipped.
+- **SPEC-10.49.1** _Retired._ A pull request into `develop` compiles nothing (common PSTD-1.3.10), so the Check workflow
+  has no lint-only job.
 - **SPEC-10.49.2** The Check workflow must declare a `check-full` job that runs only on a `pull_request` whose
   target is `main` (`if: github.event_name == 'pull_request' && github.base_ref == 'main'`). It must call the same
   `check-rust` composite action without `fmt_and_clippy_only`, so the full suite (Compile, Unit tests, and every guard
   the composite action runs) executes. A PR into develop does NOT run this job.
-- **SPEC-10.49.3** The Check workflow's `push:` trigger must list `develop` and `main` at the workflow level, so
-  `classify`, `guards` and `secrets` run on a push to either branch (catching post-merge drift). The heavy jobs
-  (`check-full`, `dependency-scan`) do not fire on push at all under the current model.
+- **SPEC-10.49.3** The Check workflow's `push:` trigger must list only `main`, so `classify`, `guards` and `secrets` run
+  on a push to `main` (catching post-merge drift). The `check-full` and `dependency-scan` jobs do not run on a push.
 - **SPEC-10.49.4** The Check workflow's `pull_request:` trigger must list exactly the branches `develop` and `main`.
-- **SPEC-10.49.5** The Check workflow's `concurrency` must cancel only on `pull_request`. A push to `develop` or
-  `main` must never be cancelled by another concurrent push.
+- **SPEC-10.49.5** The Check workflow's `concurrency` must cancel only on `pull_request`. A push to `main` must never be
+  cancelled by another concurrent push.
 - **SPEC-10.49.6** The Check workflow must declare a `dependency-scan` job that runs on every `pull_request` event
   (`if: github.event_name == 'pull_request'`), on `vars.RUNS_ON_OPENSUSE_MEDIUM`, and runs `cargo audit --file
   Cargo.lock`. Running on every PR surfaces a new RUSTSEC advisory the moment the vulnerable dependency enters develop,
@@ -6709,16 +6693,12 @@ SPEC-10.49 supersedes the earlier an earlier change position that `check.yml` mu
   must guard themselves on `github.base_ref == 'main'` so they fire only on a PR into main; the `classify` job runs
   on every PR so Forgejo always posts its status. A PR into develop sees all four jobs skipped (status "success" for
   skipped jobs), keeping develop merges fast; the develop -> main PR pays the Postgres-backed suite once.
-- **SPEC-10.49.9** The cache-warm workflow `cache-warm.yml` (SPEC-10.7) must trigger on `push` to both `develop` and
-  `main`, so the shared build cache primes after a merge into either long-lived branch. The warm job compiles
-  dependencies only and runs no tests, so running it on both branches is cheap.
-- **SPEC-10.49.10** The end-to-end gate `e2e.yml` (SPEC-10.5) must trigger on `push` to `develop` only, and on
-  `pull_request` against `develop` and `main`. A manual `workflow_dispatch` remains available for an operator-forced
-  run from any ref.
-- **SPEC-10.49.11** The documentation publishing workflow `publish-docs.yml` must trigger on `push` to `develop` and
-  `main`. Both branches publish to the same target, the URL in the `DOCS_STOREFRONT_URL` Actions variable (the
-  workflow must fail when it is unset); splitting to
-  a separate staging docs target is deferred.
+- **SPEC-10.49.9** The cache-warm workflow `cache-warm.yml` (SPEC-10.7) must trigger on `push` to `main` only.
+- **SPEC-10.49.10** The end-to-end gate `e2e.yml` (SPEC-10.5) must trigger on `push` to `main`, on `pull_request`
+  against `develop` and `main`, and on a manual `workflow_dispatch` from any ref.
+- **SPEC-10.49.11** The documentation publishing workflow `publish-docs.yml` must trigger on `push` to `main` and on
+  `workflow_dispatch`, and must refuse to publish from any other ref. It must publish to the URL in the
+  `DOCS_STOREFRONT_URL` Actions variable and fail when that variable is unset.
 - **SPEC-10.49.12** The post-merge guards workflow `post-merge-guards.yml` (SPEC-10.2) must trigger on `push` to
   `main` only. The migration-immutability guard matters on the branch releases publish from; running it on develop
   too would just double the work.
@@ -11309,3 +11289,37 @@ This repository adopts these profiles of `common`; each requirement they state i
 
 - `common/docs/profile-specification.md`, chapter 1: Rust test build profile.
 - `common/docs/profile-specification.md`, chapter 2: PostgreSQL test profile.
+- `common/docs/profile-standards.md`, chapter 1: Repository profile.
+- `common/docs/profile-standards.md`, chapter 2: Develop branch flow.
+
+### Deviations
+
+The repository does not satisfy these requirements of the adopted profiles.
+
+Standing deviation:
+
+- common PSTD-1.3.1: `integration.yml` and `e2e.yml` are local workflows. `common` has no shared workflow that runs a
+  sharded nextest archive against PostgreSQL, or a Playwright suite against a deployment.
+
+Temporary deviations. Each stands only until the repository is changed to satisfy the requirement, because the profiles
+were adopted before that work was done; a later change to this section removes it.
+
+- common PSTD-1.1.6: `specification` accepts a push from any account with write access.
+- common PSTD-1.1.8: no workflow runs `check-specification`.
+- common PSTD-1.1.9: a pull request from `specification` runs the same jobs as any other pull request.
+- common PSTD-1.1.14: no workflow triggers on the `edited`, `labeled` or `unlabeled` pull request activity types.
+- common PSTD-1.3.3, common PSTD-1.3.4 and common PSTD-1.3.5: there is no spell check job and no spell check
+  configuration.
+- common PSTD-1.3.6, common PSTD-1.3.7 and common PSTD-1.3.8: there is no `dprint.json` and no `check-dprint` job.
+- common PSTD-1.3.10: a pull request into `develop` runs `cargo clippy`.
+- common PSTD-1.3.13: two workflows that run for a pull request are named `Integration` and `E2E`.
+- common PSTD-1.5.2: `renovate.json` sets `enabledManagers`.
+- common PSTD-1.5.8: `oci-build/gosu-entrypoint.sh` differs from the shared script in its comments.
+- common PSTD-1.6.1 and common PSTD-1.6.3: references to `common` name `main` or differing commits, not the commit of the
+  submodule pointer.
+- common PSTD-1.8.1: `.noseyparker-ignore.txt` lists directories.
+- common PSTD-1.8.2: known strings are suppressed by path, not by finding id.
+- common PSTD-1.8.5: the secrets scan exclusions of `check.yml` and of the `justfile` differ.
+- common PSTD-2.2.2: a pull request into `develop` runs a compiling job and runs neither the spell check nor
+  `check-dprint`.
+- common PSTD-2.2.4: `check.yml`, `cache-warm.yml`, `e2e.yml` and `publish-docs.yml` trigger on a push to `develop`.
