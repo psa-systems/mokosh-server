@@ -27,20 +27,20 @@ and 9 cover application secrets, authentication and email.
 
 The order is chosen so that each phase is usable on its own and no phase depends on one after it.
 
-**1. Write it down.** Produce `providers.md` and this file. It
+**1. Write it down.** The first phase produces `providers.md` and this file. It
 comes first because the vocabulary and the tier rule are what every later phase is judged against.
 
 **2. Settle the vocabulary.** Rename `SecretStore` and
 `ObjectStore` to `SecretProvider` and `ObjectProvider`. Early and cheap: every later phase either uses these names
-or adds to the confusion. Bunyip carries a matching rename.
+or adds to the confusion. Bunyip gets a matching rename.
 
 **3. The configuration seam.** Add `ConfigProvider`
 (`src/config/`), the declared key registry with a tier on each key, and the build-time guard that fails on an
 environment read outside the provider and its named entry points. This is the phase that actually prevents the
 incident, because it is the one that makes bypassing impossible. Everything after it depends on the seam
-existing. It landed with every read moved and no allowlist of exceptions, which is why the originally-planned
-follow-up was folded into it rather than sequenced after it: a
-follow-up whose every criterion named an artefact this phase creates could not run on its own.
+existing. It landed with every read moved and no allowlist of exceptions; a follow-up whose every criterion
+named an artefact this phase creates was folded into it rather than sequenced after it, since it could not run
+on its own.
 
 **4. More configuration providers.** Add file, database and
 Bunyip implementations with declared priority and several enabled at once. Multiple providers of one kind is a
@@ -54,7 +54,7 @@ and its providers, adopting Bunyip's boot contract rather than inventing a secon
 `DeploymentMode` so a hosting profile supplies default providers. One binary, two profiles, no cargo feature.
 
 **7. Refresh.** Make application configuration re-resolvable as
-an atomic generation swap, then surface staleness and the
+an atomic generation swap, and surface staleness and the
 refresh control. Together these are what remove the edit-restart-hope loop.
 
 **8. The operator tooling.** Add `provider-status`,
@@ -80,9 +80,10 @@ The same model is being adopted in all three applications, and Bunyip is the ref
 secrets governance (`SecretsStorage`, `GovernedSecret`, `secrets-status` / `secrets-migrate` / `secrets-purge`)
 already implements most of what phases 5 and 8 add here.
 
-- Bunyip covers the vocabulary, configuration providers, and the aggregated view of the whole suite.
-- Drillmark covers providers and the registry, serving the status contract, and authentication selection once Mokosh's interface has
-  shipped.
+- Bunyip has tracked work covering the vocabulary, configuration providers, and the aggregated view of the whole
+  suite.
+- Drillmark has tracked work covering providers and the registry, serving the status contract, and authentication
+  selection once Mokosh's interface has shipped.
 
 The status contract is versioned and defined once, in Bunyip. All three applications serve the same shape, so
 Bunyip can show them on one page and a discrepancy is visible without anyone knowing to go looking for it.
@@ -100,8 +101,7 @@ site, built one module group at a time so each PR stays small enough to read in 
 
 Each phase owns its own sections of `docs/specification.md` and its own slice of the source tree, so the phases
 can land in any order without colliding on content; only this file and `CLAUDE.md`'s one-line pointer to the
-specification are shared. The requirement-level rewrite of every section is delivered as one pull request, tracked by
-the epic and the issues below.
+specification are shared. The requirement-level rewrite of every section is delivered as one pull request.
 
 1. Sections 1-2, foundation and server core.
 2. Section 3, providers and secrets.
