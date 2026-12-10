@@ -110,6 +110,8 @@ pub fn auth_routes(auth_service: AuthService) -> Router {
         .route("/memberships", get(list_my_memberships))
         // Let the onboarding screen finish. See the handler.
         .route("/me/complete-onboarding", post(complete_onboarding))
+        // parity record: 2026-12-08 - /me/password, /me/sessions and /me/sessions/{session_id}
+        // have no mokosh-apps caller; the SPA changes passwords via /platform/me/password.
         .route("/me/password", put(change_password))
         .route("/me/sessions", get(get_sessions))
         .route("/me/sessions/{session_id}", delete(delete_session))
@@ -117,7 +119,8 @@ pub fn auth_routes(auth_service: AuthService) -> Router {
         .route("/me/mfa/setup", post(start_mfa_enrollment))
         .route("/me/mfa/enable", post(enable_mfa))
         .route("/me/mfa/disable", post(disable_mfa))
-        // Personal API keys
+        // Personal API keys. parity record: 2026-12-04 - /me/api-keys and /me/api-keys/{key_id}
+        // have no mokosh-apps caller; standalone deployments show a static note in profile.rs.
         .route("/me/api-keys", get(list_api_keys))
         .route("/me/api-keys", post(create_api_key))
         .route("/me/api-keys/{key_id}", delete(revoke_api_key))
