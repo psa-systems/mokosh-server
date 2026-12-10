@@ -10,7 +10,7 @@
 //! the cadence so a single bad row does not stall the next firing.
 //!
 //! The "materialise" step is intentionally shallow at v1: the
-//! SPA-side widget surface (an earlier changea) is being built in
+//! SPA-side widget surface (an earlier change) is being built in
 //! parallel and there is no server-side widget execute path to drive
 //! yet. The snapshot today is a name + the widget keys from the
 //! layout JSONB; once 2a lands the worker can swap in a richer
@@ -252,7 +252,7 @@ impl Job for ScheduledDashboardsWorker {
 /// for the email body. v1 surfaces the dashboard name + the widget
 /// keys the SPA stored - enough for the recipient to know what got
 /// scheduled without having to click through. The richer widget
-/// render replaces this once an earlier changea lands.
+/// render replaces this once an earlier change lands.
 fn render_snapshot(name: &str, layout: &serde_json::Value) -> String {
     let mut out = format!("Snapshot of dashboard: {name}\n\n");
     let widgets = extract_widget_keys(layout);

@@ -2117,7 +2117,7 @@ async fn revoke_portal_access_wipes_assignments_and_sessions(pool: PgPool) {
 // probe endpoint is reachable, guarded and input-validated.
 // ============================================================================
 
-/// The reporter's case: typing `DentalArtsPractice.com` into the website field
+/// The reporter's case: typing `Example-Practice.com` into the website field
 /// must save, and must persist with the scheme the product wants. The
 /// dangerous-scheme rejection that earlier change added must survive the change.
 #[mokosh_test]
@@ -2132,7 +2132,7 @@ async fn company_website_accepts_a_bare_domain(pool: PgPool) {
         .bearer_auth(&token)
         .json(&serde_json::json!({
             "name": "Dental Arts Practice",
-            "website": "DentalArtsPractice.com",
+            "website": "Example-Practice.com",
         }))
         .send()
         .await
@@ -2145,7 +2145,7 @@ async fn company_website_accepts_a_bare_domain(pool: PgPool) {
     let created: serde_json::Value = resp.json().await.expect("create JSON");
     assert_eq!(
         created["website"].as_str(),
-        Some("https://dentalartspractice.com")
+        Some("https://example-practice.com")
     );
 
     // Independent GET: the normalized value is what reached Postgres, not just
@@ -2163,7 +2163,7 @@ async fn company_website_accepts_a_bare_domain(pool: PgPool) {
         .expect("get JSON");
     assert_eq!(
         got["website"].as_str(),
-        Some("https://dentalartspractice.com")
+        Some("https://example-practice.com")
     );
 
     // The normalizer never manufactures a URL out of a dangerous scheme.
