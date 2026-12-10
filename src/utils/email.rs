@@ -21,7 +21,7 @@ use uuid::Uuid;
 use crate::config::{self, registry as keys};
 use crate::utils::error::{AppError, AppResult};
 
-/// PMS-761: who a client-facing message is from, as the client reads it.
+/// Who a client-facing message is from, as the client reads it.
 ///
 /// Two plain strings rather than the `OrgIdentity` they are composed from, so
 /// the mail layer keeps knowing nothing about tenants: this module owns
@@ -41,11 +41,11 @@ pub struct SenderIdentity<'a> {
 
 /// What the invoice email renders, beyond who it is from.
 ///
-/// PMS-991: the message is the invoice, not the payment link. `portal_link` is
+/// The message is the invoice, not the payment link. `portal_link` is
 /// `Some` only when the tenant has a connected payment gateway and the server
 /// knows its portal origin; without it the body still says what is owed and by
 /// when and carries the document. `pdf` is the stored document as issued
-/// (PMS-959) when there is one.
+/// when there is one.
 #[derive(Debug, Clone, Copy)]
 pub struct InvoiceSent<'a> {
     pub invoice_number: &'a str,
@@ -55,7 +55,7 @@ pub struct InvoiceSent<'a> {
     pub pdf: Option<&'a [u8]>,
 }
 
-/// PMS-1037: what a reminder about an overdue invoice says. The same fields
+/// What a reminder about an overdue invoice says. The same fields
 /// as [`InvoiceSent`] plus how far past due it is.
 #[derive(Debug, Clone, Copy)]
 pub struct InvoiceReminder<'a> {
@@ -67,7 +67,7 @@ pub struct InvoiceReminder<'a> {
     pub pdf: Option<&'a [u8]>,
 }
 
-/// A file carried by a message (PMS-991).
+/// A file carried by a message.
 #[derive(Debug, Clone, Copy)]
 pub struct EmailAttachment<'a> {
     pub filename: &'a str,
@@ -78,7 +78,7 @@ pub struct EmailAttachment<'a> {
 /// Anything that can send mokosh's transactional emails.
 #[async_trait]
 pub trait Mailer: Send + Sync {
-    /// PMS-700: the single send primitive. `html` is the optional HTML
+    /// The single send primitive. `html` is the optional HTML
     /// alternative; `Some` produces a `multipart/alternative` message with
     /// `text` as the fallback part, `None` a single-part plain-text message.
     /// Body copy for transactional mail lives in `notification_templates`,
@@ -96,7 +96,7 @@ pub trait Mailer: Send + Sync {
         self.send_multipart(to, subject, body, None).await
     }
 
-    /// PMS-991: a plain-text message carrying files. The default sends the
+    /// A plain-text message carrying files. The default sends the
     /// text alone and says so at `warn`, because a mailer that cannot carry
     /// an attachment must not silently pretend it did; the SMTP mailer
     /// overrides it with a `multipart/mixed` message.
@@ -120,7 +120,7 @@ pub trait Mailer: Send + Sync {
         self.send_multipart(to, subject, text, None).await
     }
 
-    /// PMS-1013: exercise the mailer's transport without an unsolicited send.
+    /// Exercise the mailer's transport without an unsolicited send.
     ///
     /// The default is `Ok(())`: a mailer that carries no bytes off the box
     /// (`LogMailer`) cannot fail to reach anything, so the verify is trivially
@@ -134,16 +134,16 @@ pub trait Mailer: Send + Sync {
         Ok(())
     }
 
-    /// PMS-711, reshaped by PMS-991: tell a client contact that an invoice has
+    /// Tell a client contact that an invoice has
     /// been sent, with the document attached and, when the tenant has a
     /// connected payment gateway, a link to the portal page whose "Pay Now"
-    /// opens a provider checkout. Before PMS-991 the whole message was gated
+    /// opens a provider checkout. Earlier the whole message was gated
     /// on the gateway, so a fresh install with none sent nothing on Send and
     /// nobody could tell; the invoice is the message and the link is an extra.
     /// The default composes a plain-text body and routes it through
     /// [`Mailer::send_with_attachments`], so every mailer inherits it.
     ///
-    /// PMS-761: `from` is required, for the same reason as the quote. An email
+    /// `from` is required, for the same reason as the quote. An email
     /// asking someone to pay, from nobody in particular, is indistinguishable
     /// from the invoice fraud it would be mistaken for.
     async fn send_invoice_sent(
@@ -185,7 +185,7 @@ pub trait Mailer: Send + Sync {
             .await
     }
 
-    /// PMS-1037: a reminder that an invoice is past due. Composed by
+    /// A reminder that an invoice is past due. Composed by
     /// [`compose_invoice_reminder`] and routed through
     /// [`Mailer::send_with_attachments`] like the invoice itself, so every
     /// mailer inherits it and a test mailer records it the same way.
@@ -214,13 +214,13 @@ pub trait Mailer: Send + Sync {
             .await
     }
 
-    /// PMS-761: the two methods below take no [`SenderIdentity`], and should
+    /// The two methods below take no [`SenderIdentity`], and should
     /// not be given one. They are mokosh speaking to its own user about their
     /// account, not an MSP speaking to a client. Dressing a "confirm this
     /// sign-in" message in a tenant's name and logo makes it look like the
     /// phishing it exists to prevent.
     ///
-    /// PMS-657: alert the user that a sign-in came from a country they have not
+    /// Alert the user that a sign-in came from a country they have not
     /// signed in from before. The default composes a plain-text body and routes
     /// it through [`Mailer::send_text`], so every mailer inherits it without a
     /// per-impl override.
@@ -247,7 +247,7 @@ pub trait Mailer: Send + Sync {
             .await
     }
 
-    /// PMS-658: email a single-use code to approve a suspicious sign-in that has
+    /// Email a single-use code to approve a suspicious sign-in that has
     /// been held pending approval. The default composes a plain-text body and
     /// routes it through [`Mailer::send_text`], so every mailer inherits it.
     /// `country`/`ip` are optional (geoip may be off or the IP non-public).
@@ -399,7 +399,7 @@ impl SmtpMailer {
     }
 }
 
-/// PMS-774: the greeting every transactional message opens with.
+/// The greeting every transactional message opens with.
 ///
 /// The greeting WORD lives here and in the templates; only the name travels as
 /// data. Both name columns this is fed from are `NOT NULL` but may hold empty
@@ -422,7 +422,7 @@ pub fn salutation(name: &str) -> String {
 /// explicitly (its `hostname` feature is disabled here, so the `None` path
 /// would fall back to `@localhost`); anchoring the id to the sending domain
 /// keeps it RFC 5322 valid and deliverable. Google Workspace bounces messages
-/// that carry no `Message-ID` at all (PMS-624).
+/// that carry no `Message-ID` at all.
 fn new_message_id(from: &Mailbox) -> String {
     format!("<{}@{}>", Uuid::new_v4(), from.email.domain())
 }
@@ -440,7 +440,7 @@ fn base_builder(from: &Mailbox, to: Mailbox) -> MessageBuilder {
 
 /// Reject a recipient in the RFC 2606 reserved `.invalid` TLD, which is
 /// guaranteed never to resolve. Mokosh mints `{sub}@unresolved.invalid`
-/// placeholders for users whose IdP email is not verified yet (PMS-635); handing
+/// placeholders for users whose IdP email is not verified yet; handing
 /// one to the relay always bounces, so fail locally with an actionable error
 /// instead of emitting a message that can only be rejected.
 // SPEC-4.65: a recipient in the reserved .invalid TLD fails locally rather than reaching a transport.
@@ -455,7 +455,7 @@ fn reject_undeliverable_recipient(to: &Mailbox) -> AppResult<()> {
     Ok(())
 }
 
-/// The invoice email's subject and body (PMS-991). A free function so the
+/// The invoice email's subject and body. A free function so the
 /// wording is pinned by a test without a mailer: the link paragraph appears
 /// only when there is a link, and the attachment is named only when there is
 /// one, so no recipient is told to click or open something that is not there.
@@ -495,7 +495,7 @@ pub fn compose_invoice_sent(
     (subject, body)
 }
 
-/// The reminder email's subject and body (PMS-1037). Names the amount, the
+/// The reminder email's subject and body. Names the amount, the
 /// due date and how many days past it the invoice is; the pay link and the
 /// attachment are mentioned only when present, as in [`compose_invoice_sent`].
 pub fn compose_invoice_reminder(
@@ -539,7 +539,7 @@ pub fn compose_invoice_reminder(
     (subject, body)
 }
 
-/// Assemble a plain-text message carrying files (PMS-991): `multipart/mixed`
+/// Assemble a plain-text message carrying files: `multipart/mixed`
 /// with the text first and each attachment after it. Free, like
 /// [`build_message`], so a unit test can inspect the bytes.
 fn build_message_with_attachments(
@@ -574,7 +574,7 @@ fn build_message_with_attachments(
 /// Assemble the outbound message. `html` decides the shape: `Some` yields a
 /// `multipart/alternative` carrying the plain text first and the HTML second,
 /// `None` a single-part plain-text body. Free function so a unit test can
-/// inspect the formatted bytes without an SMTP transport (PMS-700).
+/// inspect the formatted bytes without an SMTP transport.
 fn build_message(
     from: &Mailbox,
     to: Mailbox,
@@ -676,7 +676,7 @@ impl Mailer for SmtpMailer {
         Ok(())
     }
 
-    /// PMS-1013: connect to the relay and send a NOOP. A refusal is an
+    /// Connect to the relay and send a NOOP. A refusal is an
     /// [`AppError::Configuration`] the caller reports the way `MailerConfig::build`
     /// does, so a boot-time verify fails loudly on the same class of error a
     /// live send would - just without asking somebody to receive a test message.
@@ -695,8 +695,8 @@ impl Mailer for SmtpMailer {
     }
 }
 
-/// PMS-1482: Bunyip's shared mailer relay (`POST /v1/mailer/send`,
-/// BUNYIP-602). The caller authenticates with a machine credential over HTTP
+/// Bunyip's shared mailer relay (`POST /v1/mailer/send`).
+/// The caller authenticates with a machine credential over HTTP
 /// Basic directly on the send call (no separate token exchange, unlike the
 /// Bunyip configuration provider's `client_credentials` grant): see
 /// `bunyip-api`'s `handlers::mailer::relay_send`.
@@ -758,7 +758,7 @@ fn required_mailer_var(key: &config::ConfigKey, name: &str) -> AppResult<String>
     }
 }
 
-/// Mailer backed by Bunyip's shared mailer relay (PMS-1482). Bytes leave the
+/// Mailer backed by Bunyip's shared mailer relay. Bytes leave the
 /// server over HTTPS, not SMTP: Bunyip owns the SMTP infrastructure and the
 /// verified sending domain, so this mailer carries no transport configuration
 /// of its own beyond the relay's base URL and machine credential.
@@ -851,13 +851,13 @@ pub struct MailerConfig {
 }
 
 impl MailerConfig {
-    /// PMS-982: the six `SMTP_*` values come from the configuration provider.
+    /// The six `SMTP_*` values come from the configuration provider.
     /// Every emptiness and default rule below is unchanged; only where the
     /// string comes from moved.
     ///
-    /// PMS-988 (deferred wiring): `SMTP_PASSWORD` will move onto the
+    /// Deferred wiring: `SMTP_PASSWORD` will move onto the
     /// application-tier secret provider (`crate::app_secrets`) when that
-    /// seam's migrate CLI lands (PMS-1012) and there is an operator runbook
+    /// seam's migrate CLI lands and there is an operator runbook
     /// to walk. Until then the read stays on the configuration provider so
     /// a deployment whose `SMTP_PASSWORD` is a plain compose variable
     /// upgrades without a fatal boot.
@@ -920,8 +920,8 @@ impl MailerConfig {
 }
 
 /// Live-swappable [`Mailer`] handle. Wraps the active mailer behind a
-/// [`std::sync::RwLock`] so a settings change can rebuild and swap it in place
-/// (PMS-638). Every consumer keeps holding an `Arc<dyn Mailer>` (this type,
+/// [`std::sync::RwLock`] so a settings change can rebuild and swap it in
+/// place. Every consumer keeps holding an `Arc<dyn Mailer>` (this type,
 /// upcast) and picks up the new configuration on its next send; `main` builds
 /// one at startup and distributes clones, while the admin email-settings
 /// handler holds the concrete `Arc<SharedMailer>` and calls [`SharedMailer::swap`].
@@ -981,7 +981,7 @@ impl Mailer for SharedMailer {
     }
 }
 
-/// Which provider carries outbound mail for this deployment (PMS-1013).
+/// Which provider carries outbound mail for this deployment.
 ///
 /// The two are the strings the `deployment::provider` module already spells:
 /// `log` for [`LogMailer`], `smtp` for [`SmtpMailer`]. A new provider is a
@@ -995,10 +995,10 @@ pub enum EmailProviderKind {
     /// fresh customer image.
     Log,
     /// SMTP relay via [`SmtpMailer`]. The hosting profile's default in `saas`,
-    /// because the deployed instance sets `SMTP_HOST` explicitly (PMS-1018).
+    /// because the deployed instance sets `SMTP_HOST` explicitly.
     Smtp,
-    /// Bunyip's shared mailer relay via [`ApiMailer`] (PMS-1482). Not a
-    /// hosting-profile default for any mode today: PMS-1018 confirmed the
+    /// Bunyip's shared mailer relay via [`ApiMailer`]. Not a
+    /// hosting-profile default for any mode today: the
     /// deployed `saas` instance already sends through `smtp` directly, so this
     /// is an explicit `MAIL_PROVIDER=bunyip` opt-in, not a profile row.
     Api,
@@ -1035,7 +1035,7 @@ impl EmailProviderKind {
 /// The email provider selection for this process, and which of the two
 /// mechanisms decided it: [`crate::utils::deployment::EnablementSource`].
 ///
-/// PMS-1013 makes the choice deliberate. Log is never a silent fallback: it is
+/// The selection is deliberate. Log is never a silent fallback: it is
 /// either the hosting profile's default (self-hosted with nothing set) or an
 /// explicit `MAIL_PROVIDER=log` from the operator. An unusable `smtp` (no
 /// `SMTP_HOST`) is a boot error rather than a silent degrade to Log.
@@ -1050,7 +1050,7 @@ impl EmailConfig {
     /// [`crate::secrets::SecretsConfig::from_env`] and
     /// [`crate::storage::StorageProviderKind::from_env`] follow. Reads through
     /// [`crate::config::get`], so the value goes through the same seam as
-    /// every other declared key (PMS-982): the key is registered in
+    /// every other declared key: the key is registered in
     /// `src/config/registry.rs` and cannot be read outside it.
     pub fn from_env(profile_default: &str) -> AppResult<Self> {
         let raw = crate::config::get(&crate::config::registry::MAIL_PROVIDER).unwrap_or_default();
@@ -1065,13 +1065,13 @@ impl EmailConfig {
     /// Priority, from strongest to weakest:
     /// 1. An explicit `MAIL_PROVIDER=log|smtp` wins outright.
     /// 2. An unset `MAIL_PROVIDER` with `SMTP_HOST` set infers `smtp` as an
-    ///    Explicit choice, so pre-PMS-1013 deployments that never named a
+    ///    Explicit choice, so older deployments that never named a
     ///    provider keep the SMTP mailer they had.
     /// 3. Otherwise the hosting profile's default stands.
     ///
     /// `profile_default` is the resolved provider NAME from `utils::deployment`
     /// (`log` in self-hosted, `smtp` in saas). This module never holds the
-    /// deployment shape - PMS-904's `only_the_auth_service_and_the_startup_wiring_know_the_deployment_mode`
+    /// deployment shape - the `only_the_auth_service_and_the_startup_wiring_know_the_deployment_mode`
     /// guard covers that - it only needs a resolved name.
     // SPEC-4.68: explicit MAIL_PROVIDER wins, else an inferred smtp from SMTP_HOST, else the profile default.
     pub fn resolve(profile_default: &str, raw: &str, smtp_host_set: bool) -> AppResult<Self> {
@@ -1151,7 +1151,7 @@ pub fn build_mailer(
             }
             mailer_config.build()
         }
-        // PMS-1482: the Bunyip mailer relay carries its own base URL and
+        // The Bunyip mailer relay carries its own base URL and
         // machine credential, none of which `MailerConfig` holds, so this arm
         // reads its own env-sourced config rather than the SMTP fields the
         // caller passed in. Fails loud when any of the three is missing.
@@ -1186,7 +1186,7 @@ pub fn init_selected_kind(kind: EmailProviderKind) {
 /// The provider chosen at boot. `None` until [`init_selected_kind`] runs -
 /// tests without a boot-wiring call reach this arm and treat it as SMTP-
 /// compatible (the mailer built from `MailerConfig` decides), matching the
-/// pre-PMS-1013 behaviour where nothing recorded a kind at all.
+/// earlier behaviour where nothing recorded a kind at all.
 pub fn selected_kind() -> Option<EmailProviderKind> {
     SELECTED_KIND.get().copied()
 }
@@ -1195,7 +1195,7 @@ pub fn selected_kind() -> Option<EmailProviderKind> {
 mod tests {
     use super::*;
 
-    /// PMS-1037: the reminder names the amount, the due date and how far
+    /// The reminder names the amount, the due date and how far
     /// past it the invoice is, and mentions the link and the attachment only
     /// when they are there.
     #[test]
@@ -1242,7 +1242,7 @@ mod tests {
         "Mokosh <noreply@mokosh.example>".parse().unwrap()
     }
 
-    /// PMS-774: the templates append the punctuation, so the helper must never
+    /// The templates append the punctuation, so the helper must never
     /// return a trailing space or comma of its own, and a blank name must not
     /// leave one behind either.
     #[derive(Clone, Default)]
@@ -1314,7 +1314,7 @@ mod tests {
         assert_eq!(format!("{},", salutation("David")), "Hello David,");
     }
 
-    /// PMS-774: the greeting word belongs to the template, never to the data.
+    /// The greeting word belongs to the template, never to the data.
     ///
     /// `forms.request_link` used to pass the WORD "Hello" as the recipient's
     /// NAME when there was no contact, so the same placeholder rendered a
@@ -1372,7 +1372,7 @@ mod tests {
         );
     }
 
-    /// PMS-624: every outbound message must carry a `Message-ID` (Google
+    /// Every outbound message must carry a `Message-ID` (Google
     /// Workspace bounces messages that lack one). Every send path funnels
     /// through `base_builder`, so asserting its output guards them all.
     #[test]
@@ -1396,7 +1396,7 @@ mod tests {
         assert!(raw.contains("Date: "), "missing Date header:\n{raw}");
     }
 
-    /// PMS-635: a user whose IdP email is unverified is mirrored under
+    /// A user whose IdP email is unverified is mirrored under
     /// `{sub}@unresolved.invalid`. That domain can only bounce, so the send is
     /// refused locally rather than handed to the relay.
     #[test]
@@ -1433,7 +1433,7 @@ mod tests {
         }
     }
 
-    /// PMS-700: an authored `body_html` must reach the wire as the second part
+    /// An authored `body_html` must reach the wire as the second part
     /// of a `multipart/alternative` message, with the plain text kept as the
     /// fallback part.
     #[test]
@@ -1468,7 +1468,7 @@ mod tests {
         );
     }
 
-    /// PMS-700: a template with no `body_html` must still produce the previous
+    /// A template with no `body_html` must still produce the previous
     /// single-part plain-text message, not an empty HTML alternative.
     #[test]
     fn build_message_without_html_stays_single_part_plain_text() {
@@ -1491,7 +1491,7 @@ mod tests {
         );
     }
 
-    /// PMS-638: swapping the inner mailer must redirect subsequent sends to the
+    /// Swapping the inner mailer must redirect subsequent sends to the
     /// new instance for every consumer holding the shared handle.
     #[tokio::test]
     async fn shared_mailer_swaps_the_active_mailer() {
@@ -1564,7 +1564,7 @@ mod tests {
         }
     }
 
-    // PMS-1378 retired `Mailer::send_quote_ready` + its two unit tests
+    // `Mailer::send_quote_ready` + its two unit tests were retired
     // (`the_quote_email_names_the_organisation_and_how_to_reach_it`,
     // `a_quote_without_an_expiry_omits_the_deadline`); the quote send now
     // routes through `NotificationsService::dispatch("quote.sent", ..)` and
@@ -1573,7 +1573,7 @@ mod tests {
     // integration tests under `tests/suites/quote_signoff.rs` cover the rendered
     // shape end-to-end against the actual template.
 
-    /// PMS-761: same for the invoice. An unattributed request for payment is
+    /// Same for the invoice. An unattributed request for payment is
     /// the exact shape of invoice fraud, so the organisation is named in the
     /// subject and the opening sentence both.
     #[tokio::test]
@@ -1603,7 +1603,7 @@ mod tests {
         assert!(body.ends_with(contoso().contact_line), "{body}");
     }
 
-    /// PMS-991: the invoice is the message and the link is an extra. Without a
+    /// The invoice is the message and the link is an extra. Without a
     /// gateway there is no link and no "pay online" sentence to point at
     /// nothing; without a document there is no "attached" sentence either.
     #[test]
@@ -1640,7 +1640,7 @@ mod tests {
         );
     }
 
-    /// PMS-991: the SMTP shape. A message with a file is `multipart/mixed`
+    /// The SMTP shape. A message with a file is `multipart/mixed`
     /// with the text first and the file as a named, typed attachment; one
     /// without a file is the plain message it always was.
     #[test]
@@ -1671,7 +1671,7 @@ mod tests {
         assert!(!raw.contains("multipart"), "{raw}");
     }
 
-    /// PMS-761: the account-security emails are mokosh speaking to its own
+    /// The account-security emails are mokosh speaking to its own
     /// user, not an MSP speaking to a client, and must stay unbranded. A tenant
     /// name and logo on "approve your sign-in" is what phishing looks like.
     #[tokio::test]
@@ -1708,7 +1708,7 @@ mod tests {
         assert!(!body.contains("Contoso"), "{body}");
     }
 
-    /// PMS-1013: a provider name to a kind, and the two enum names match the
+    /// A provider name to a kind, and the two enum names match the
     /// strings the `deployment::provider` table already spells. The parse
     /// refuses anything else - a typo does not silently become one of the two.
     #[test]
@@ -1737,7 +1737,7 @@ mod tests {
         }
     }
 
-    /// PMS-1482: `bunyip` joins the known names, mapped through
+    /// `bunyip` joins the known names, mapped through
     /// [`EmailProviderKind::Api`], and round-trips back to the same
     /// `deployment::provider::BUNYIP` string `as_str` reports.
     #[test]
@@ -1752,8 +1752,8 @@ mod tests {
         );
     }
 
-    /// PMS-1013: unset MAIL_PROVIDER with SMTP_HOST set infers smtp
-    /// (backward compat with the pre-PMS-1013 implicit rule) and marks the
+    /// Unset MAIL_PROVIDER with SMTP_HOST set infers smtp
+    /// (backward compat with the earlier implicit rule) and marks the
     /// source Explicit; unset with no host takes the profile default and
     /// marks it Profile; an explicit value wins over both regardless of the
     /// host, and an unrecognised value is refused.
@@ -1779,7 +1779,7 @@ mod tests {
         assert_eq!(
             inferred.source,
             crate::utils::deployment::EnablementSource::Explicit,
-            "SMTP_HOST is the pre-PMS-1013 explicit signal; keeping that shape means \
+            "SMTP_HOST is the long-standing explicit signal; keeping that shape means \
              existing deployments do not silently switch to LogMailer"
         );
 
@@ -1802,7 +1802,7 @@ mod tests {
         assert!(EmailConfig::resolve(provider::LOG, "quiet", false).is_err());
     }
 
-    /// PMS-1013: `explicit_providers` reports only what the operator chose
+    /// `explicit_providers` reports only what the operator chose
     /// (or the inferred smtp signal), so the boot record can distinguish a
     /// provider left on by the profile from one the operator selected. This
     /// is what the status collector's `ProviderOverrides` reads.
@@ -1823,7 +1823,7 @@ mod tests {
             .is_none());
     }
 
-    /// PMS-1013: `build_mailer` is fail-loud on `smtp` with no host, and it
+    /// `build_mailer` is fail-loud on `smtp` with no host, and it
     /// warns rather than refusing on `log` with a host so a mistaken relay
     /// configuration surfaces without stopping a deployment that deliberately
     /// suppressed outbound mail.
@@ -1897,7 +1897,7 @@ mod tests {
         "BUNYIP_MAILER_CLIENT_SECRET",
     ];
 
-    /// PMS-1482: `MAIL_PROVIDER=bunyip` is explicit, so there is no
+    /// `MAIL_PROVIDER=bunyip` is explicit, so there is no
     /// "not enabled" case: an unset `BUNYIP_MAILER_URL` is a named boot
     /// error, not a silent no-op mailer.
     #[test]
@@ -1947,7 +1947,7 @@ mod tests {
         assert_eq!(cfg.client_secret.expose_secret(), "secret");
     }
 
-    /// PMS-1482: `build_mailer(Api, _)` is fail-loud on the same missing
+    /// `build_mailer(Api, _)` is fail-loud on the same missing
     /// config `ApiMailerConfig::from_env` refuses, through the one
     /// construction path every `EmailProviderKind` goes through.
     #[test]
@@ -1972,7 +1972,7 @@ mod tests {
         }
     }
 
-    /// PMS-1013: LogMailer's default verify is trivially Ok. SmtpMailer's
+    /// LogMailer's default verify is trivially Ok. SmtpMailer's
     /// verify is tested against a live relay in integration; the unit test
     /// pins that a mailer with no transport reports success without a network
     /// call, so the boot verify is safe on `log` deployments.
