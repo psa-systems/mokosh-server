@@ -363,7 +363,8 @@ pub struct ErrorDetail {
     pub errors: Option<Vec<FieldError>>,
 }
 
-// SPEC-4.54: Database always renders the fixed generic message; errors[] only on Validation/QueryError.
+// SPEC-4.54: Database and Internal always render a fixed generic message;
+// errors[] only on Validation/QueryError.
 impl From<AppError> for ErrorResponse {
     fn from(error: AppError) -> Self {
         let errors = match &error {
@@ -375,9 +376,18 @@ impl From<AppError> for ErrorResponse {
 
         // The `AppError::Database` variant carries the raw sqlx cause on it so
         // panics and logs name what broke; the wire body stays generic so no
-        // constraint / table / column names leak.
+        // constraint / table / column names leak. `AppError::Internal` is the
+        // catch-all for "should not normally happen" and every call site
+        // (storage faults included) passes it a raw diagnostic string on the
+        // assumption that it never reaches an HTTP client; scrub it here the
+        // same way, logging the full text server-side first so the
+        // diagnostic is not lost, only kept off the wire.
         let message = match &error {
             AppError::Database(_) => "Database operation failed".to_string(),
+            AppError::Internal(msg) => {
+                tracing::error!(error = %msg, "internal error (scrubbed from response)");
+                "Internal error".to_string()
+            }
             _ => error.to_string(),
         };
 
