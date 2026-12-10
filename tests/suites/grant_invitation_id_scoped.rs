@@ -1,4 +1,4 @@
-//! PMS-1500: id-scoped accept/decline for the grantee inbox. The
+//! id-scoped accept/decline for the grantee inbox. The
 //! inbox returns rows without the plaintext accept token (by design,
 //! the plaintext is only ever handed back once on the create response),
 //! so the SPA's `TenantSwitcher` needs a path that acts on `id` + an
@@ -80,8 +80,8 @@ async fn create_invitation(
 
 #[mokosh_test]
 async fn authenticated_grantee_accepts_their_own_invitation_by_id(pool: PgPool) {
-    let owner_tenant = seed_tenant(&pool, "pms1500-owner").await;
-    let grantee_tenant = seed_tenant(&pool, "pms1500-grantee").await;
+    let owner_tenant = seed_tenant(&pool, "tkt1500-owner").await;
+    let grantee_tenant = seed_tenant(&pool, "tkt1500-grantee").await;
     let inviter = Uuid::new_v4();
     let grantee_bunyip = Uuid::new_v4();
     seed_bunyip_user(
@@ -89,7 +89,7 @@ async fn authenticated_grantee_accepts_their_own_invitation_by_id(pool: PgPool) 
         grantee_tenant,
         grantee_bunyip,
         "grantee-id@example.com",
-        "pw-pms1500-01",
+        "pw-tkt1500-01",
     )
     .await;
     let invitation_id = create_invitation(
@@ -105,8 +105,8 @@ async fn authenticated_grantee_accepts_their_own_invitation_by_id(pool: PgPool) 
     let token = common::login_with_tenant(
         &app,
         "grantee-id@example.com",
-        "pw-pms1500-01",
-        "pms1500-grantee",
+        "pw-tkt1500-01",
+        "tkt1500-grantee",
     )
     .await;
 
@@ -122,13 +122,13 @@ async fn authenticated_grantee_accepts_their_own_invitation_by_id(pool: PgPool) 
     assert_eq!(resp.status(), reqwest::StatusCode::OK);
     let body: Value = resp.json().await.expect("body");
     assert_eq!(body["status"].as_str(), Some("accepted"));
-    assert_eq!(body["tenant_slug"].as_str(), Some("pms1500-owner"));
+    assert_eq!(body["tenant_slug"].as_str(), Some("tkt1500-owner"));
 }
 
 #[mokosh_test]
 async fn a_different_user_cannot_accept_someone_elses_invitation(pool: PgPool) {
-    let owner_tenant = seed_tenant(&pool, "pms1500-foreign-owner").await;
-    let user_tenant = seed_tenant(&pool, "pms1500-foreign-user").await;
+    let owner_tenant = seed_tenant(&pool, "tkt1500-foreign-owner").await;
+    let user_tenant = seed_tenant(&pool, "tkt1500-foreign-user").await;
     let inviter = Uuid::new_v4();
     let intended_grantee = Uuid::new_v4();
     let foreign_user = Uuid::new_v4();
@@ -137,7 +137,7 @@ async fn a_different_user_cannot_accept_someone_elses_invitation(pool: PgPool) {
         user_tenant,
         foreign_user,
         "foreign@example.com",
-        "pw-pms1500-02",
+        "pw-tkt1500-02",
     )
     .await;
     let invitation_id = create_invitation(
@@ -153,8 +153,8 @@ async fn a_different_user_cannot_accept_someone_elses_invitation(pool: PgPool) {
     let token = common::login_with_tenant(
         &app,
         "foreign@example.com",
-        "pw-pms1500-02",
-        "pms1500-foreign-user",
+        "pw-tkt1500-02",
+        "tkt1500-foreign-user",
     )
     .await;
 
@@ -176,8 +176,8 @@ async fn a_different_user_cannot_accept_someone_elses_invitation(pool: PgPool) {
 
 #[mokosh_test]
 async fn an_expired_invitation_410s_on_the_id_path(pool: PgPool) {
-    let owner_tenant = seed_tenant(&pool, "pms1500-expired-owner").await;
-    let grantee_tenant = seed_tenant(&pool, "pms1500-expired-grantee").await;
+    let owner_tenant = seed_tenant(&pool, "tkt1500-expired-owner").await;
+    let grantee_tenant = seed_tenant(&pool, "tkt1500-expired-grantee").await;
     let inviter = Uuid::new_v4();
     let grantee_bunyip = Uuid::new_v4();
     seed_bunyip_user(
@@ -185,7 +185,7 @@ async fn an_expired_invitation_410s_on_the_id_path(pool: PgPool) {
         grantee_tenant,
         grantee_bunyip,
         "expired-grantee@example.com",
-        "pw-pms1500-03",
+        "pw-tkt1500-03",
     )
     .await;
     let invitation_id = create_invitation(
@@ -209,8 +209,8 @@ async fn an_expired_invitation_410s_on_the_id_path(pool: PgPool) {
     let token = common::login_with_tenant(
         &app,
         "expired-grantee@example.com",
-        "pw-pms1500-03",
-        "pms1500-expired-grantee",
+        "pw-tkt1500-03",
+        "tkt1500-expired-grantee",
     )
     .await;
 
@@ -232,8 +232,8 @@ async fn an_expired_invitation_410s_on_the_id_path(pool: PgPool) {
 
 #[mokosh_test]
 async fn a_declined_invitation_cannot_be_re_accepted(pool: PgPool) {
-    let owner_tenant = seed_tenant(&pool, "pms1500-double-owner").await;
-    let grantee_tenant = seed_tenant(&pool, "pms1500-double-grantee").await;
+    let owner_tenant = seed_tenant(&pool, "tkt1500-double-owner").await;
+    let grantee_tenant = seed_tenant(&pool, "tkt1500-double-grantee").await;
     let inviter = Uuid::new_v4();
     let grantee_bunyip = Uuid::new_v4();
     seed_bunyip_user(
@@ -241,7 +241,7 @@ async fn a_declined_invitation_cannot_be_re_accepted(pool: PgPool) {
         grantee_tenant,
         grantee_bunyip,
         "double-grantee@example.com",
-        "pw-pms1500-04",
+        "pw-tkt1500-04",
     )
     .await;
     let invitation_id = create_invitation(
@@ -257,8 +257,8 @@ async fn a_declined_invitation_cannot_be_re_accepted(pool: PgPool) {
     let token = common::login_with_tenant(
         &app,
         "double-grantee@example.com",
-        "pw-pms1500-04",
-        "pms1500-double-grantee",
+        "pw-tkt1500-04",
+        "tkt1500-double-grantee",
     )
     .await;
 

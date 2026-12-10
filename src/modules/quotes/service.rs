@@ -1,4 +1,4 @@
-//! Quotes service (PMS-672).
+//! Quotes service.
 //!
 //! Every method takes `tenant_id` explicitly and opens its transaction
 //! with [`Database::begin_with_tenant`], so RLS scopes the statements.
@@ -48,7 +48,7 @@ impl QuotesService {
 
     /// Full constructor used by `create_api_router`: adds the notifications
     /// dispatcher (used both for the client sign-off mail via `quote.sent`
-    /// per PMS-1378, and for the staff-side decision notification) and the
+    /// per an earlier change, and for the staff-side decision notification) and the
     /// portal origin those links are built from.
     pub fn with_delivery(
         db: Database,
@@ -110,7 +110,7 @@ impl QuotesService {
     /// checks bypass RLS, so a caller passing another tenant's company id
     /// would otherwise get a row that silently links across tenants.
     /// Same guard, same reason, as
-    /// `BillingService::assert_payment_term_in_tenant` (PMS-333).
+    /// `BillingService::assert_payment_term_in_tenant`.
     async fn assert_company_in_tenant(
         tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
@@ -168,7 +168,7 @@ impl QuotesService {
     /// The single place totals are derived. Every mutating path funnels
     /// through here rather than trusting a caller-supplied figure, so a
     /// quote's stored total always equals the sum of its lines plus tax.
-    /// PMS-1038: settle which rate a quote derives its tax from. A given
+    /// settle which rate a quote derives its tax from. A given
     /// amount (`amount_given`) clears the rate so `recompute_totals` keeps
     /// the amount; a named rate is validated in the tenant and set; with
     /// neither, `default_when_unset` (create) takes the tenant's default and
@@ -220,7 +220,7 @@ impl QuotesService {
             r#"
             UPDATE quotes
             SET subtotal   = $3,
-                -- PMS-1038: a quote with a rate re-derives its tax on every
+                -- a quote with a rate re-derives its tax on every
                 -- line change; one with none keeps the amount it was given.
                 tax_amount = CASE
                     WHEN tax_rate IS NOT NULL THEN ROUND(
@@ -248,7 +248,7 @@ impl QuotesService {
     /// Load a quote's status, or 404. Used by the mutating paths to
     /// enforce the freeze rules before doing any work.
     ///
-    /// PMS-1661 F4: `SELECT ... FOR UPDATE` on the quote row, because
+    /// `SELECT ... FOR UPDATE` on the quote row, because
     /// every caller is a mutation path (update_quote, send_quote,
     /// decide_quote, add_line, update_line, delete_line) and the read
     /// drives a status-transition check. Without the lock, two
@@ -270,7 +270,7 @@ impl QuotesService {
         .fetch_optional(&mut *tx)
         .await?;
         let raw = raw.ok_or_else(|| AppError::NotFound("Quote".to_string()))?;
-        // PMS-1661 F2: an unknown stored status used to map to Draft
+        // an unknown stored status used to map to Draft
         // silently, and Draft is editable + settable, so a corrupt
         // status read as editable (SPEC-13.17 wants a loud error).
         // `status_of` is reached before every content check, so a fail
@@ -282,7 +282,7 @@ impl QuotesService {
                 "quotes.status is not one of the known values; refusing the operation"
             );
             AppError::Internal(format!(
-                "quote {quote_id} has an unknown stored status {raw:?}"
+                "quote {quote_id} has an unknown stored status {raw}"
             ))
         })
     }
@@ -398,7 +398,7 @@ impl QuotesService {
 
     // SPEC-13.1355, SPEC-13.1357, SPEC-13.1352
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
-    /// `today` is the caller's day (PMS-1027, `CallerContext::today`), the
+    /// `today` is the caller's day (`CallerContext::today`), the
     /// date read-time expiry compares `valid_until` against.
     pub async fn get_quote(
         &self,
@@ -461,7 +461,7 @@ impl QuotesService {
 
         // SPEC-13.1361
         Self::assert_company_in_tenant(&mut tx, tenant_id, request.company_id).await?;
-        // PMS-1000: a draft quote carries its recipient from the moment it
+        // a draft quote carries its recipient from the moment it
         // exists, the way an invoice does. An explicit contact is checked
         // against this company rather than merely against the tenant, because
         // "a contact somewhere in this tenant" is not a person this customer
@@ -519,7 +519,7 @@ impl QuotesService {
         for line in &request.lines {
             Self::insert_line(&mut tx, quote_id, line).await?;
         }
-        // PMS-1038: a given amount is kept with no rate; else the named rate,
+        // a given amount is kept with no rate; else the named rate,
         // else the tenant's default, and the tax is derived from it.
         Self::settle_tax_rate(
             &mut tx,
@@ -631,7 +631,7 @@ impl QuotesService {
                     next.as_str()
                 )));
             }
-            // PMS-1624: one authority at a time. A quote under a staff
+            // one authority at a time. A quote under a staff
             // approval chain is approved by that chain, so "Mark approved"
             // is refused while a decision is outstanding; otherwise the two
             // race and whichever landed second would be silently ignored.
@@ -656,7 +656,7 @@ impl QuotesService {
             }
         }
 
-        // PMS-1000: the same rule the create path applies. Validating against
+        // the same rule the create path applies. Validating against
         // the tenant alone let a quote be addressed to a contact of some other
         // customer, which is a disclosure rather than a typo.
         // SPEC-13.1371
@@ -721,7 +721,7 @@ impl QuotesService {
                 Self::insert_line(&mut tx, quote_id, line).await?;
             }
         }
-        // PMS-1038: a given amount clears the rate; a named rate sets it.
+        // a given amount clears the rate; a named rate sets it.
         Self::settle_tax_rate(
             &mut tx,
             tenant_id,
@@ -818,7 +818,7 @@ impl QuotesService {
     }
 
     // ========================================================================
-    // PMS-673: issue to the client, and the client's sign-off.
+    // issue to the client, and the client's sign-off.
     // ========================================================================
 
     // SPEC-13.1382
@@ -828,9 +828,9 @@ impl QuotesService {
     /// runs on the existing polymorphic approvals surface
     /// (`/quotes/{id}/approvals`), which this method deliberately does not
     /// touch. Moves the quote to `sent`, stamps `sent_at`, and records how
-    /// it was delivered (PMS-1462).
+    /// it was delivered.
     ///
-    /// PMS-1462: send takes a delivery choice.
+    /// send takes a delivery choice.
     ///
     /// `email` (the omitted default) resolves the recipient and refuses with
     /// a 409 when the company has no billing contact or the contact has no
@@ -893,9 +893,9 @@ impl QuotesService {
         .fetch_one(&mut *tx)
         .await?;
 
-        // PMS-1462: for `email`, resolve the recipient AND require an
+        // for `email`, resolve the recipient AND require an
         // address, the shape `resolve_invoice_recipient` has had since
-        // PMS-992. The pre-PMS-1462 path left `email`-less contacts
+        // An earlier change. The earlier path left `email`-less contacts
         // reaching `sent` with nobody mailed, which is the gap the new
         // sentence shape closes.
         // SPEC-13.1378
@@ -985,7 +985,7 @@ impl QuotesService {
             .await?;
         }
 
-        // PMS-1462: on `email`, send BEFORE commit so a relay refusal rolls
+        // on `email`, send BEFORE commit so a relay refusal rolls
         // the transition back.
         let quote_for_mail = if method == DeliveryMethod::Email {
             // Read the quote with the write visible to this transaction.
@@ -1020,7 +1020,7 @@ impl QuotesService {
                 return Err(mail_err);
             }
             // Record the delivery address and timestamp, the shape invoices
-            // have had since PMS-992.
+            // have had since an earlier change.
             sqlx::query(
                 "UPDATE quotes SET emailed_at = NOW(), emailed_to = $3 \
                  WHERE tenant_id = $1 AND id = $2",
@@ -1049,7 +1049,7 @@ impl QuotesService {
             after.clone(),
         )
         .await?;
-        // PMS-1462: a named event beside the whole-row diff, so an operator
+        // a named event beside the whole-row diff, so an operator
         // can filter the history by "the delivery happened" without
         // diffing two JSON blobs.
         audit_write(
@@ -1073,7 +1073,7 @@ impl QuotesService {
         self.get_quote(tenant_id, quote_id, today).await
     }
 
-    /// PMS-1462: load the quote inside the open transaction, so the writes
+    /// load the quote inside the open transaction, so the writes
     /// above are visible to the renderer / mailer.
     async fn load_quote_in_tx(
         tx: &mut crate::db::TenantTransaction<'_>,
@@ -1092,7 +1092,7 @@ impl QuotesService {
     }
 
     // SPEC-13.1383
-    /// PMS-1462: `GET /quotes/{id}/delivery-options`. Mirrors
+    /// `GET /quotes/{id}/delivery-options`. Mirrors
     /// `BillingService::invoice_delivery_options`.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id, quote_id = %quote_id))]
     pub async fn quote_delivery_options(
@@ -1158,7 +1158,7 @@ impl QuotesService {
         quote: &QuoteResponse,
     ) -> AppResult<crate::modules::billing::models::DeliveryOptionResponse> {
         use crate::modules::billing::models::DeliveryOptionResponse;
-        // PMS-1378: the dispatcher is the gate now; without it the service
+        // the dispatcher is the gate now; without it the service
         // cannot route quote mail at all.
         if self.notifications.is_none() {
             return Ok(DeliveryOptionResponse {
@@ -1217,7 +1217,7 @@ impl QuotesService {
     }
 
     // SPEC-13.1381
-    /// PMS-1462: record a failed quote email attempt in a NEW transaction,
+    /// record a failed quote email attempt in a NEW transaction,
     /// so the audit row survives the rollback of the one that just rolled
     /// the send back.
     async fn record_quote_send_failed(
@@ -1252,12 +1252,12 @@ impl QuotesService {
     }
 
     // SPEC-13.1380, SPEC-13.1381
-    /// PMS-1462: no longer swallowed, no longer best-effort. Returns the
+    /// no longer swallowed, no longer best-effort. Returns the
     /// mail error so the caller can roll the transition back and record a
     /// `quote.send_failed` audit row. The surrounding transaction stays
     /// open until the caller returns here.
     ///
-    /// PMS-1378: routes through `NotificationsService::dispatch` with the
+    /// routes through `NotificationsService::dispatch` with the
     /// `quote.sent` event type so the SPA preview button at
     /// `POST /notifications/preview` renders what the recipient will
     /// actually read, rather than taking the previous direct
@@ -1275,7 +1275,7 @@ impl QuotesService {
             ));
         };
 
-        // MAPPS-779: the company's portal handle names the link's login.
+        // the company's portal handle names the link's login.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let portal_id: Option<i64> = sqlx::query_scalar::<_, Option<i64>>(
             "SELECT portal_id FROM companies WHERE tenant_id = $1 AND id = $2",
@@ -1303,7 +1303,7 @@ impl QuotesService {
         let number = quote.quote_number.as_deref().unwrap_or("(unnumbered)");
         let valid_until = quote.valid_until.map(|d| d.to_string()).unwrap_or_default();
 
-        // PMS-761: the client is being asked to approve spend, so the message
+        // the client is being asked to approve spend, so the message
         // says who is asking. Not sending anonymously is still the rule, but
         // now the caller gets the failure instead of a swallowed log line.
         let org = crate::modules::tenants::OrgIdentity::load(&self.db, tenant_id)
@@ -1460,7 +1460,7 @@ impl QuotesService {
                 "quotes.status is not one of the known values on decide_quote"
             );
             AppError::Internal(format!(
-                "quote {quote_id} has an unknown stored status {raw_status:?}"
+                "quote {quote_id} has an unknown stored status {raw_status}"
             ))
         })?;
         if row_company != decision.company_id || !stored.is_client_visible() {
@@ -1469,7 +1469,7 @@ impl QuotesService {
 
         // Read-time expiry: a quote past `valid_until` is treated as
         // expired without a sweeper having to have run.
-        // PMS-1027: `today` is the customer's day, not UTC's.
+        // `today` is the customer's day, not UTC's.
         // SPEC-13.1386
         let effective = effective_status(stored, valid_until, today);
         if effective != QuoteStatus::Sent {
@@ -1570,7 +1570,7 @@ impl QuotesService {
     }
 
     // ========================================================================
-    // PMS-674: convert an accepted quote into a Project.
+    // convert an accepted quote into a Project.
     // ========================================================================
 
     // SPEC-13.1389, SPEC-13.1391
@@ -1626,7 +1626,7 @@ impl QuotesService {
         .fetch_optional(&mut *tx)
         .await?
         .ok_or_else(|| AppError::NotFound("Quote".to_string()))?;
-        // PMS-1661 F2: fail loud on an unknown stored status.
+        // fail loud on an unknown stored status.
         let status = QuoteStatus::from_str(&row.status).ok_or_else(|| {
             tracing::warn!(
                 quote_id = %quote_id,
@@ -1634,7 +1634,7 @@ impl QuotesService {
                 "quotes.status is not one of the known values on convert"
             );
             AppError::Internal(format!(
-                "quote {quote_id} has an unknown stored status {:?}",
+                "quote {quote_id} has an unknown stored status {}",
                 row.status
             ))
         })?;
@@ -1666,7 +1666,7 @@ impl QuotesService {
             ) VALUES (
                 $1, $2, $3, $4, $5,
                 'client',
-                -- Same lookup resolution `create_project` does (PMS-322);
+                -- Same lookup resolution `create_project` does;
                 -- NULL when the tenant has no matching type row.
                 (SELECT id FROM project_types WHERE tenant_id = $2 AND name = 'client'),
                 'planning', $6, $7, $8, $9, $10, $11, TRUE
@@ -1788,7 +1788,7 @@ impl QuotesService {
         // is what proves tenancy, so a line from another quote must not be
         // reachable through this path.
         //
-        // PMS-1661 F1: `is_taxable` from the request used to be ignored
+        // `is_taxable` from the request used to be ignored
         // here, so `PUT /quotes/{id}/lines/{line_id}` could not change
         // taxability even though `add_line` and the bulk update can.
         // Writing it closes the gap and keeps the three write paths in
@@ -1924,7 +1924,7 @@ impl TryFrom<QuoteLineRow> for QuoteLineResponse {
                 "quote_lines.line_type is not one of the known values; refusing the read"
             );
             AppError::Internal(format!(
-                "quote line {} has an unknown stored line_type {:?}",
+                "quote line {} has an unknown stored line_type {}",
                 r.id, r.line_type
             ))
         })?;
@@ -1967,7 +1967,7 @@ struct QuoteRow {
     converted_project_id: Option<Uuid>,
     created_at: chrono::DateTime<Utc>,
     updated_at: chrono::DateTime<Utc>,
-    /// PMS-1462: delivery record. NULL on sent rows the backfill could
+    /// delivery record. NULL on sent rows the backfill could
     /// not place.
     delivery_method: Option<String>,
     delivery_note: Option<String>,
@@ -1977,7 +1977,7 @@ struct QuoteRow {
 }
 
 impl QuoteRow {
-    /// `today` is the caller's day (PMS-1027): read-time expiry has to compare
+    /// `today` is the caller's day: read-time expiry has to compare
     /// `valid_until` with the day it is where the reader is, so this is not a
     /// `From` impl, which could only ask the UTC clock.
     fn into_response(self, today: NaiveDate) -> AppResult<QuoteResponse> {
@@ -1989,7 +1989,7 @@ impl QuoteRow {
                 "quotes.status is not one of the known values on row-to-response; refusing the read"
             );
             AppError::Internal(format!(
-                "quote {} has an unknown stored status {:?}",
+                "quote {} has an unknown stored status {}",
                 r.id, r.status
             ))
         })?;
@@ -2003,7 +2003,7 @@ impl QuoteRow {
             title: r.title,
             summary: r.summary,
             description: r.description,
-            // Read-time expiry (PMS-673): a `sent` quote past its
+            // Read-time expiry: a `sent` quote past its
             // `valid_until` reports as `expired` even though the stored
             // column still says `sent`. See `effective_status`.
             // SPEC-13.1357
@@ -2054,9 +2054,9 @@ mod tests {
         QuoteStatus::Cancelled,
     ];
 
-    /// PMS-1573: which route accepts each status, exhaustively.
+    /// which route accepts each status, exhaustively.
     ///
-    /// PMS-1624 added a second writer for the internal three that is not a
+    /// An earlier change added a second writer for the internal three that is not a
     /// route: a decision on a staff-addressed approval moves `submitted` /
     /// `approved` / `rejected` through `quotes::approval_sync`. This table
     /// stays about what `PUT /quotes/{id}` accepts, which is what
@@ -2081,13 +2081,13 @@ mod tests {
     enum Writer {
         /// `PUT /quotes/{id}`, filtered by `is_staff_settable`.
         StaffUpdate,
-        /// The PMS-673 send route.
+        /// The send route.
         SendRoute,
         /// The client, through the portal.
         Portal,
         /// Derived from `valid_until`; nothing writes it on request.
         Derived,
-        /// The PMS-674 conversion.
+        /// The conversion.
         ConvertRoute,
     }
 
@@ -2110,7 +2110,7 @@ mod tests {
     ///
     /// Two statements of one fact, which is the shape that drifts. The
     /// predicate is what the route enforces; the table is what a reader is
-    /// told, and a reader who is told the wrong thing files PMS-1573.
+    /// told, and a reader who is told the wrong thing files an earlier change.
     #[test]
     fn the_writer_table_agrees_with_the_route_predicate() {
         for status in ALL_STATUSES {
@@ -2128,7 +2128,7 @@ mod tests {
     /// Every status a precondition in this module requires is one something
     /// can actually write.
     ///
-    /// This is PMS-1573's stated goal. `send_quote` and
+    /// This is an earlier change's stated goal. `send_quote` and
     /// `quote_delivery_options` refuse anything but `Approved`, and
     /// `convert_quote` anything but `Accepted`. A rule that waits for a
     /// status nothing writes is a feature that cannot be used, and it fails
@@ -2330,6 +2330,46 @@ mod tests {
         };
         assert!(QuoteLineResponse::try_from(row("service")).is_ok());
         let err = QuoteLineResponse::try_from(row("nonsense")).unwrap_err();
-        assert!(err.to_string().contains("nonsense"));
+        // The client message carries the bare value, not a Debug-quoted one.
+        assert!(err.to_string().ends_with("line_type nonsense"));
+    }
+
+    #[test]
+    fn unknown_status_fails_the_read_with_the_bare_value() {
+        let now = Utc::now();
+        let row = QuoteRow {
+            id: Uuid::nil(),
+            tenant_id: Uuid::nil(),
+            quote_number: None,
+            company_id: Uuid::nil(),
+            billing_contact_id: None,
+            title: "t".into(),
+            summary: None,
+            description: None,
+            status: "nonsense".into(),
+            valid_until: None,
+            subtotal: Decimal::ZERO,
+            tax_amount: Decimal::ZERO,
+            tax_rate_id: None,
+            tax_rate: None,
+            total: Decimal::ZERO,
+            currency: None,
+            requested_by_id: None,
+            sent_at: None,
+            decided_at: None,
+            decided_by_contact_id: None,
+            decision_notes: None,
+            converted_project_id: None,
+            created_at: now,
+            updated_at: now,
+            delivery_method: None,
+            delivery_note: None,
+            delivered_by_id: None,
+            emailed_to: None,
+            emailed_at: None,
+        };
+        let err = row.into_response(now.date_naive()).unwrap_err();
+        assert!(matches!(err, AppError::Internal(_)));
+        assert!(err.to_string().ends_with("unknown stored status nonsense"));
     }
 }

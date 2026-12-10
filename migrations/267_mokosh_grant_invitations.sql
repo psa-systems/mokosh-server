@@ -1,6 +1,6 @@
--- PMS-1208: pending / accept / expire lifecycle for Mokosh grants.
+-- pending / accept / expire lifecycle for Mokosh grants.
 --
--- BUNYIP-673 + BUNYIP-674 shipped grants as active-on-create with no
+-- An earlier change shipped grants as active-on-create with no
 -- accept step. This table adds the pending-invitation state that
 -- Cloudflare's account-membership model uses: an owner invites, an
 -- email fires, the grantee clicks accept, and only THEN does the
@@ -22,7 +22,7 @@
 -- invite-creation time.
 --
 -- `accept_token_hash` is Argon2 (matching `portal_setup_tokens`,
--- PMS-136 shape); the plaintext token rides in the email link and
+-- shape); the plaintext token rides in the email link and
 -- is verified by the accept handler and then never touched again.
 --
 -- The partial UNIQUE index enforces one PENDING invite per
@@ -106,17 +106,17 @@ CREATE INDEX idx_grant_invitations_by_tenant
 -- scope). An RLS policy keyed on `app.current_tenant` would fail-closed
 -- on each of those to zero rows. The service pins scope in the WHERE
 -- clause instead; `grant_invitations_routes.rs` carries a
--- `// SAFETY (PMS-285)` note above every bare `.pool()` call naming
+-- `// SAFETY` note above every bare `.pool()` call naming
 -- which scope its SQL carries (tenant from `RequireAdminUser` on the
 -- owner arm, caller sub on the grantee arm, token on the by-token arm).
 --
--- PMS-1265: a table the app pool cannot see is a 500 on every read of
+-- a table the app pool cannot see is a 500 on every read of
 -- it on a deployment whose migrations run as an owner other than
 -- `mokosh_migrator`, which staging's do.
 GRANT SELECT, INSERT, UPDATE, DELETE ON mokosh_grant_invitations TO mokosh_app;
 
 COMMENT ON TABLE mokosh_grant_invitations IS
-    'PMS-1208: pending grant invitations. The `mokosh_bunyip_grants` mirror (BUNYIP-674) becomes authoritative only after acceptance; before that this row is the whole state.';
+    'pending grant invitations. The `mokosh_bunyip_grants` mirror becomes authoritative only after acceptance; before that this row is the whole state.';
 COMMENT ON COLUMN mokosh_grant_invitations.accept_token_hash IS
     'Argon2 hash of the accept token; the plaintext rides in the invitation email link and is verified by the accept handler.';
 COMMENT ON COLUMN mokosh_grant_invitations.status IS

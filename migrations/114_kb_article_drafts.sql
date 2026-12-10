@@ -1,4 +1,4 @@
--- PMS-922: per-user in-progress text for a KB article, which is NOT a revision.
+-- per-user in-progress text for a KB article, which is NOT a revision.
 --
 -- The editor wants autosave. It cannot have it against `PUT /kb/articles/{id}`,
 -- because `update_article` calls `snapshot_version` on every save and appends a

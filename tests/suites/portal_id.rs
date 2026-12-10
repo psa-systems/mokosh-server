@@ -1,4 +1,4 @@
-//! mokosh-contact-login prompt 011 (PMS-928): end-to-end tests for the
+//! mokosh-contact-login prompt 011: end-to-end tests for the
 //! Portal ID + IAM-style contact login pivot.
 //!
 //! Covers: crypto range/uniqueness, grant assigning a portal_id +

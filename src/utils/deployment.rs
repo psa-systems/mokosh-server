@@ -1,4 +1,4 @@
-//! How this instance is deployed, and what that changes (PMS-902).
+//! How this instance is deployed, and what that changes.
 //!
 //! Mokosh runs in two shapes. A **self-hosted** instance owns its platform
 //! identities: `users` rows with `password_hash`, the `/auth/*` local login,
@@ -11,24 +11,24 @@
 //!
 //! What this flag does NOT cover:
 //!
-//! - **Portal identity.** PMS-820 keeps `contacts.portal_password_hash` and
+//! - **Portal identity.** The portal plane keeps `contacts.portal_password_hash` and
 //!   `PortalAuthService` on a plane of their own, and that plane is not
 //!   federated through Bunyip in either mode, so portal mail is unaffected.
 //! - **Business notifications.** A quote, invoice, ticket, appointment or SLA
 //!   email is about work, not about an account, and sends in both modes.
 //! - **Whether the local endpoints still answer.** This gates dispatch only.
 //!   `/auth/login`'s password branch and `/auth/forgot-password` still exist
-//!   in `saas`; restricting them is PMS-905.
+//!   in `saas`; restricting them is tracked separately.
 //!
 //! Mail TRANSPORT (direct SMTP vs. Bunyip's shared mailer API) is a separate,
 //! already-answered question: `MAIL_PROVIDER` selects it independently, and
-//! `bunyip` (`ApiMailer`, PMS-1482) is a known selection alongside `log` and
+//! `bunyip` (`ApiMailer`) is a known selection alongside `log` and
 //! `smtp` (see [`ProviderKind::known_providers`] below). This module
 //! deliberately carries no transport knowledge of its own; see
 //! `docs/dev-docs/self-hosted-vs-saas-mail.md`, which documents the two-mode
 //! mail data flow in full.
 //!
-//! # The mode is also the hosting profile (PMS-1011)
+//! # The mode is also the hosting profile
 //!
 //! Each mode carries a default provider table: one row per [`ProviderKind`],
 //! naming the providers that kind starts with and the priority order they
@@ -40,8 +40,8 @@
 //! The profile supplies defaults and locks nothing. Explicit configuration
 //! wins per kind, and [`DeploymentMode::resolve_providers`] records which of
 //! the two decided each one ([`EnablementSource`]), so a provider left on by a
-//! default is visible in the boot log rather than assumed. PMS-989 reports the
-//! deviations from that record.
+//! default is visible in the boot log rather than assumed. The status
+//! collector reports the deviations from that record.
 //!
 //! ## The parse behaviour is split by consequence, deliberately
 //!
@@ -50,7 +50,7 @@
 //!
 //! - [`DeploymentMode::parse`] and [`DeploymentMode::from_env`] warn and fall
 //!   back to `self-hosted` on an unrecognised value. That protects **mail
-//!   dispatch**, and the argument PMS-902 made for it still holds: a typo must
+//!   dispatch**, and the argument the original design made for it still holds: a typo must
 //!   not silently stop a self-hosted deployment's password-reset mail, and the
 //!   opposite mistake costs a redundant email.
 //! - [`DeploymentMode::parse_for_providers`] and
@@ -145,7 +145,7 @@ impl DeploymentMode {
     fn recognise(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
             // An empty value is what a forwarded-but-unset compose key looks
-            // like (PMS-836), so it means "not configured", not "invalid".
+            // like, so it means "not configured", not "invalid".
             "" | "self-hosted" | "self_hosted" | "selfhosted" => Some(Self::SelfHosted),
             "saas" => Some(Self::Saas),
             _ => None,
@@ -172,7 +172,7 @@ impl DeploymentMode {
         }
     }
 
-    /// The profile's per-secret provider declarations (PMS-1537). Empty for
+    /// The profile's per-secret provider declarations. Empty for
     /// every profile that declares none, which is the common case.
     pub fn default_secret_providers(self) -> &'static [SecretProviderDefault] {
         match self {
@@ -194,7 +194,7 @@ impl DeploymentMode {
     ///
     /// This exists so a capability module never has to hold a `DeploymentMode`
     /// of its own: the startup wiring reads the profile once and hands each
-    /// module the NAME it defaults to. PMS-904's guard depends on that (only
+    /// module the NAME it defaults to. The deployment-mode guard depends on that (only
     /// the auth service and the startup wiring may ask which mode this is),
     /// and the layering is the better shape anyway, since `secrets` and
     /// `storage` care which provider they got, not which deployment shape
@@ -247,13 +247,13 @@ impl DeploymentMode {
 /// strict entry point so they cannot come to read different variables.
 ///
 /// An absent variable and a blank one collapse here on purpose: a
-/// forwarded-but-unset compose key arrives as `""` (PMS-836), and both mean
+/// forwarded-but-unset compose key arrives as `""`, and both mean
 /// "not configured".
 fn raw_from_env() -> String {
     std::env::var("MOKOSH_DEPLOYMENT_MODE").unwrap_or_default()
 }
 
-/// PMS-1160: the raw `MOKOSH_DEPLOYMENT_MODE` value, exposed for the fail-loud
+/// The raw `MOKOSH_DEPLOYMENT_MODE` value, exposed for the fail-loud
 /// boot check that refuses to start when an essential deployment-shape var is
 /// unset. `main.rs` is deliberately not in the config-provider `ENTRY_POINTS`,
 /// so the check reaches through this module (which IS an entry point, because
@@ -273,13 +273,13 @@ pub fn raw_deployment_mode() -> Option<String> {
 
 /// A capability with exactly one selected provider per deployment.
 ///
-/// One variant per capability named by PMS-1009. The kind is the trait, a
+/// One variant per capability named by the provider contract. The kind is the trait, a
 /// provider is an implementation of it, and a caller cannot tell which is
 /// serving it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ProviderKind {
-    /// Where configuration values come from. The provider seam itself is
-    /// PMS-982; today the only implementation is the process environment.
+    /// Where configuration values come from. Today the only implementation
+    /// of the seam is the process environment.
     Configuration,
     /// Where a tenant's secrets live (`crate::secrets`).
     Secrets,
@@ -320,9 +320,9 @@ impl ProviderKind {
             Self::Configuration => &[provider::ENVIRONMENT],
             Self::Secrets => &[provider::DATABASE, provider::INFISICAL],
             Self::Authentication => &[provider::LOCAL, provider::BUNYIP],
-            // PMS-1482: `bunyip` (ApiMailer) is a known selection for
+            // `bunyip` (ApiMailer) is a known selection for
             // `MAIL_PROVIDER` even though it is nobody's profile default yet
-            // (PMS-1018 confirmed `saas` already sends through `smtp`
+            // (the `saas` deployment already sends through `smtp`
             // directly); `known_providers` lists what MAY be named, not what
             // a profile row defaults to.
             Self::Email => &[provider::LOG, provider::SMTP, provider::BUNYIP],
@@ -432,14 +432,14 @@ pub const SELF_HOSTED_PROVIDER_DEFAULTS: [ProviderDefaults; 5] = [
 /// The `saas` defaults.
 ///
 /// Two rows differ from `self-hosted`, and both reflect what the deployed
-/// SaaS instance actually runs today (PMS-1018 read the deployment's
-/// configuration to confirm):
+/// SaaS instance actually runs today (confirmed against the deployment's
+/// configuration):
 ///
 /// - authentication: `bunyip` first, with the legacy local path still enabled
-///   behind it until PMS-981 deprecates it, which is what `create_api_router`
+///   behind it until the deprecation lands, which is what `create_api_router`
 ///   already mounts.
 /// - email: `smtp`, because the SaaS deployment sets `SMTP_HOST` explicitly
-///   (nc-01: `mail.psa.systems`), so `MailerConfig::from_env` selects
+///   (in production: `mail.example.net`), so `MailerConfig::from_env` selects
 ///   `SmtpMailer` in every real boot. The `log` default was correct only in
 ///   the sense that it was safe when the deployed value was unknown; with
 ///   the value confirmed, the profile now names the provider the deployment
@@ -477,14 +477,14 @@ pub const SAAS_PROVIDER_DEFAULTS: [ProviderDefaults; 5] = [
     },
 ];
 
-/// PMS-1537: the secrets a hosting profile declares to a provider OTHER than
+/// The secrets a hosting profile declares to a provider OTHER than
 /// the one its `ProviderKind::Secrets` row names, as `(secret name, provider
 /// name)`.
 ///
 /// A per-secret declaration, not a precedence chain: every secret still has
 /// exactly one provider, and this table says which when it is not the
 /// process's. It exists because bunyip holds the suite's Google OAuth client
-/// (BUNYIP-983) and nothing else of Mokosh's: declaring the whole tier to
+/// and nothing else of Mokosh's: declaring the whole tier to
 /// bunyip would leave `SMTP_PASSWORD` and the three invoicing client pairs
 /// resolving to nothing.
 ///
@@ -502,9 +502,9 @@ pub const SELF_HOSTED_SECRET_PROVIDERS: [SecretProviderDefault; 0] = [];
 
 // SPEC-2.242
 /// `saas` reads the Google OAuth client pair from bunyip, which is where an
-/// operator sets it once for the whole suite (BUNYIP-983, PMS-1537). Both
+/// operator sets it once for the whole suite. Both
 /// halves, because they are one key over there and a half-declared pair is
-/// the shape PMS-1430 made a boot error.
+/// a boot error.
 pub const SAAS_SECRET_PROVIDERS: [SecretProviderDefault; 2] = [
     SecretProviderDefault {
         secret: "GOOGLE_CONTACTS_CLIENT_ID",
@@ -619,8 +619,9 @@ impl ProviderSelection {
         self.get(kind).providers[0]
     }
 
-    /// The kinds an operator configured away from the profile. PMS-989 reports
-    /// these; a deployment that configured nothing yields an empty iterator.
+    /// The kinds an operator configured away from the profile. The status
+    /// collector reports these; a deployment that configured nothing yields
+    /// an empty iterator.
     pub fn deviations(&self) -> impl Iterator<Item = &ProviderChoice> {
         self.choices
             .iter()
@@ -666,10 +667,10 @@ mod tests {
         assert!(!DeploymentMode::default().is_saas());
     }
 
-    /// PMS-1537: `saas` reads the Google client pair from bunyip and nothing
+    /// `saas` reads the Google client pair from bunyip and nothing
     /// else, and `self-hosted` reads nothing from bunyip.
     ///
-    /// BOTH halves or neither: PMS-1430 made a half-configured pair a boot
+    /// BOTH halves or neither: a half-configured pair is a boot
     /// error, so a table that declared the id to bunyip and left the secret on
     /// the process provider would turn a working deployment into a refusing
     /// one the first time somebody rotated either half.
@@ -729,7 +730,7 @@ mod tests {
 
     #[test]
     fn an_empty_value_is_not_configured_rather_than_invalid() {
-        // PMS-836: compose forwards every declared key, so a variable the
+        // Compose forwards every declared key, so a variable the
         // operator left blank arrives as `""` rather than absent. Treating
         // that as a bad value would log a warning on every boot of a stack
         // that is simply not using the flag.
@@ -760,7 +761,7 @@ mod tests {
         }
     }
 
-    /// The lenient reader keeps PMS-902's fallback; the strict one refuses and
+    /// The lenient reader keeps the original fallback; the strict one refuses and
     /// says what it would have accepted. Both halves are asserted together so
     /// the split cannot be half-removed by a later edit.
     #[test]
@@ -846,7 +847,7 @@ mod tests {
 
     /// The `saas` profile reproduces current deployed behaviour, which is why
     /// its rows can be moved off `self-hosted` only after the deployed values
-    /// are confirmed. PMS-1018 confirmed them: the SaaS deployment mounts
+    /// are confirmed. They are: the SaaS deployment mounts
     /// bunyip alongside the legacy local path (already true through
     /// `create_api_router` when the mode is `saas`) AND sets `SMTP_HOST`
     /// explicitly, so `MailerConfig::from_env` selects `SmtpMailer` on every
@@ -965,7 +966,7 @@ mod tests {
     /// high. Put the check in `NotificationsService::dispatch`, in the
     /// dispatcher worker, or behind the `Mailer` trait, and a SaaS tenant
     /// silently stops sending its customers quotes and invoices - a far larger
-    /// failure than the one PMS-904 set out to fix, and one nothing would
+    /// failure than the one the mode gate set out to fix, and one nothing would
     /// report.
     ///
     /// A source scan rather than fifteen behavioural tests, because what is
@@ -994,32 +995,32 @@ mod tests {
             "src/api/router.rs",
             // Re-export only.
             "src/utils/mod.rs",
-            // PMS-982: names the variable in the stated reason for its entry
+            // Names the variable in the stated reason for its entry
             // in `config::guard::ENTRY_POINTS` (it locates the providers, so
             // it cannot be served by one). Prose, not a consultation: nothing
             // in `src/config/` asks which mode this is, which is why the
             // module takes a provider NAME rather than a `DeploymentMode`.
             "src/config/guard.rs",
-            // PMS-983: `FlagDefault::PerProfile` needs the hosting profile to
+            // `FlagDefault::PerProfile` needs the hosting profile to
             // resolve a flag default at read time. Not a mail gate, not a
             // duplicated auth decision: the profile IS one input to the
             // flag's default.
             "src/config/flags.rs",
-            // PMS-981: the authentication provider selection reads the
+            // The authentication provider selection reads the
             // profile's default set. Adjacent to `AuthService` but distinct:
             // this module OWNS the enable/available shape the profile drives.
             "src/modules/auth/providers/mod.rs",
-            // PMS-989: the status collector reports the hosting profile in
+            // The status collector reports the hosting profile in
             // the presence matrix, and names every per-kind deviation from
             // it. That reporting is what makes the profile visible to an
             // operator.
             "src/providers/status/mod.rs",
-            // PMS-1012: the operator CLI resolves the profile's default
+            // The operator CLI resolves the profile's default
             // provider per kind when the caller does not name one, so
             // `provider-status` and its siblings behave the same as the boot
             // record.
             "src/cli/providers.rs",
-            // PMS-1013 follow-up: `verify-providers` reproduces main's boot
+            // `verify-providers` reproduces main's boot
             // wiring per capability, so it takes the same profile default and
             // resolves it exactly as the startup wiring does. Not a
             // duplicated auth decision, not a mail gate: it is the startup
@@ -1055,7 +1056,7 @@ mod tests {
 
         assert!(
             offenders.is_empty(),
-            "PMS-904 gates mail for the LOCAL platform credential and nothing else. A module \
+            "The deployment mode gates mail for the LOCAL platform credential and nothing else. A module \
              that consults the deployment mode is either gating business, portal or diagnostic \
              mail (which must send in both modes), or duplicating a decision that belongs to \
              AuthService. Found in: {offenders:?}"

@@ -1,8 +1,8 @@
-//! Request-body text normalization (PMS-924).
+//! Request-body text normalization.
 //!
 //! [`sanitize_invisible`] is re-exported from `mokosh-types` so the server, the
 //! shared DTO validators and the WASM client all use one definition (the same
-//! shape as `validation::validate_slug`, PMS-898). The rest of this module is
+//! shape as `validation::validate_slug`). The rest of this module is
 //! the HTTP half: a middleware that applies it to every JSON request body
 //! before deserialization, so no handler has to opt in and a route added later
 //! cannot forget to.
@@ -27,11 +27,11 @@ pub use mokosh_types::text::sanitize_invisible;
 ///   `UpsertTenantSettingRequest::key`, a settings key the user types. The
 ///   `key` in `CreateApiKeyResponse` is response-only and never parsed here.
 /// - `value`: a configuration item's value is stored encrypted and compared
-///   byte for byte, so the generic field name is exempt (PMS-1238).
+///   byte for byte, so the generic field name is exempt.
 /// - `username`: the credential-vault and SMTP username are login identifiers a
 ///   person retypes, and a stray trailing space in one is the bug, not the data.
 ///
-/// `app_password` is here for the iCloud contact sync (PMS-1409): Apple prints an
+/// `app_password` is here for the iCloud contact sync: Apple prints an
 /// app-specific password in four hyphen-separated groups and a person pastes it,
 /// so it is exactly the "compared byte for byte somewhere else" case, and a
 /// rewritten one would come back as Apple refusing a password the admin can see
@@ -171,7 +171,7 @@ mod server_impl {
     ///
     /// Each authenticates itself with an HMAC computed over the raw request
     /// bytes, so rewriting a single byte turns a valid signature into a 401
-    /// (the same trap PMS-195 documents inside the RMM handler). The bodies are
+    /// (the same trap the RMM handler documents inline). The bodies are
     /// machine-generated payloads from Stripe, Bunyip and RMM agents, not text
     /// a person typed, so there is nothing here for the sanitizer to fix.
     const RAW_BODY_PATHS: &[&str] = &[
@@ -179,14 +179,14 @@ mod server_impl {
         "/api/v1/rmm/alerts",
         "/api/v1/rmm/status",
         "/api/v1/stripe/",
-        // PMS-969: not an HMAC, but the same bargain. PayPal verifies a
+        // Not an HMAC, but the same bargain. PayPal verifies a
         // delivery by being sent the body back and comparing it to what it
         // delivered, so a byte rewritten here is a FAILURE there.
         "/api/v1/paypal/",
-        // MAPPS-1136: both invoice-issuer receivers verify HMAC-SHA256 over
+        // Both invoice-issuer receivers verify HMAC-SHA256 over
         // the RAW body, so a byte the sanitizer rewrites is a signature that
         // does not verify and a delivery refused for the wrong reason.
-        // MAPPS-1141 moved them under one prefix, because there is one
+        // The move put them under one prefix, because there is one
         // subscription per provider and therefore one URL.
         "/api/v1/webhooks/",
     ];
@@ -239,7 +239,7 @@ mod server_impl {
     }
 
     /// Strip invisible characters from every string in a JSON request body
-    /// before any extractor sees it (PMS-924).
+    /// before any extractor sees it.
     ///
     /// Mounted once, innermost of the outer router's layers, so it sees the
     /// full un-nested path and covers the PSA, public, portal and webhook
@@ -253,7 +253,7 @@ mod server_impl {
     /// `Json` extractor owns that 400).
     ///
     /// A body that parses forwards the parsed (and, where needed, sanitized)
-    /// tree as a request extension instead (PMS-1243): the body itself is
+    /// tree as a request extension instead: the body itself is
     /// replaced with an empty one, since [`crate::utils::json::Json`] reads
     /// the extension rather than re-buffering and re-parsing the bytes,
     /// which removes the second `serde_json` parse every JSON request used
@@ -322,7 +322,7 @@ mod server_impl {
                 .await;
         };
 
-        // PMS-1243: `crate::utils::json::Json<T>` reads this parsed tree
+        // `crate::utils::json::Json<T>` reads this parsed tree
         // instead of re-buffering and re-parsing the body, which is the
         // second `serde_json` parse this removes. The body itself is no
         // longer needed downstream of this layer, so it is dropped here
@@ -362,7 +362,7 @@ mod server_impl {
     /// Parse, sanitize and re-serialize `bytes`, or hand them back unchanged.
     /// Split out from the middleware so the unit tests below can drive it
     /// without standing up a router. The middleware itself no longer calls
-    /// this (PMS-1243): it forwards the parsed tree instead of re-serialized
+    /// this: it forwards the parsed tree instead of re-serialized
     /// bytes, so this exists only to exercise [`parse_and_sanitize`] and
     /// [`sanitize_json_tree`] byte-for-byte in the tests below.
     #[cfg(test)]
@@ -398,7 +398,7 @@ mod server_impl {
 
         fn sanitize(json: &str) -> String {
             // `sanitize_bytes` calls `parse_and_sanitize`, which increments the
-            // PMS-1243 parse counters in `crate::utils::json::parse_counters`;
+            // Parse counters in `crate::utils::json::parse_counters`;
             // this shares that module's lock so those counts stay meaningful
             // against the tests that assert on them directly.
             let _guard = crate::utils::json::parse_counters::blocking_lock();
@@ -554,7 +554,7 @@ mod server_impl {
 /// is the SQL-standard escape char and does not collide with any
 /// Postgres-standard meta character inside the pattern.
 ///
-/// PMS-1664: typeahead endpoints that did `format!("%{needle}%")` on a
+/// Typeahead endpoints that did `format!("%{needle}%")` on a
 /// user-typed string matched `%` as "anything" and `_` as "any single
 /// character", so a user who searched for literal `100%` or `a_b` got
 /// the wrong rows and leaked some intent to the next read. This escapes

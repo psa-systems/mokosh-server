@@ -11,10 +11,11 @@ Mokosh Server: PSA (Professional Services Automation) REST API for MSPs. Rust + 
 
 ### Branch model
 
-Changes merge into `develop` by PR. Push to `develop` publishes
-`mokosh-server:latest`; push to `main` dry-runs the image. PRs run
-fmt + clippy only. See SPEC-10.49. Post-bump: `just install-hooks`
-and set `INTERNAL_NAMES_PROJECT_KEYS` in the dev shell (PSTD-1.2.8).
+Changes merge into `develop` by PR; PRs run fmt + clippy; a PR into
+`main` runs the full suite. Push to `main` only publishes
+`mokosh-server:latest`; `workflow_dispatch` dry-runs it. See
+SPEC-10.49. Post-bump: `just install-hooks` and set
+`INTERNAL_NAMES_PROJECT_KEYS` in the dev shell (PSTD-1.2.8).
 
 ## Common commands
 
@@ -27,7 +28,7 @@ just check-compile         # cargo check --all-targets
 just check-clippy          # cargo clippy --all-targets -- -D warnings (same as check.yml)
 just check-fmt             # cargo fmt --all --check
 just check-migration-immutability # fail if a migration already on main is modified or deleted
-just check-pool-safety     # fail if a serving `.pool()` call lacks its `// SAFETY (PMS-285` note
+just check-pool-safety     # fail if a serving `.pool()` call lacks its `// SAFETY` note
 just check-validate-parity # fail if a Create*Request and its Update*Request validate a field differently
 just check-workspace-deps  # [workspace.dependencies] matches what members inherit
 just check-unused-deps     # cargo-machete: fail on a dependency with no call site
@@ -36,9 +37,9 @@ just check-doc-recipes     # every `just <recipe>` in a doc listed in scripts/ch
 just check-config-doc-paths # every docs/ path named in .env.example / compose.dev.yml / justfile exists
 just check-config-docs     # docs/configuration.md matches the registry's since/required facts; `just config-docs` regenerates it
 just check-doc-links       # every relative Markdown link resolves to a path that exists
-just check-claude-md       # CLAUDE.md stays under 20,000 bytes and its docs/ links resolve (PMS-1437)
+just check-claude-md       # CLAUDE.md stays under 20,000 bytes and its docs/ links resolve
 just fmt                   # cargo fmt --all
-just test                  # unit tests (the Postgres suite is test-integration, nextest-only per PMS-1523)
+just test                  # unit tests (the Postgres suite is test-integration, nextest-only)
 just test-integration      # Postgres-backed tests/suites/*.rs suite (mirrors CI integration.yml)
 just install-hooks         # install the git pre-commit and pre-push hooks -> run `just pre-commit` and `just pre-push` (from common)
 just pre-commit            # fmt check plus check-tree-ownership only; the full suite moved to `just pre-push`
@@ -58,10 +59,10 @@ Single test: `cargo test -p <crate> <test_name>` (workspace), e.g. `cargo test -
 
 ### Dev stack
 
-A single Traefik-routed dev stack (PMS-511 folded the former SSO overlay into `compose.dev.yml`):
+A single dev stack, `compose.dev.yml`:
 
 ```
-just dev                   # Traefik-routed stack at https://${USER}-mokosh-api.a8n.run (mokosh-server + Postgres + mailpit)
+just dev                   # stack with the API on 127.0.0.1:8080 (mokosh-server + Postgres + mailpit)
 just dev-infisical         # opt-in: Infisical + its Postgres (compose profile: infisical)
 just dev-s3                # opt-in: MinIO, and fills the blank STORAGE_S3_* keys in .env (compose profile: s3)
 just down                  # stop the dev stack, remove orphans (volumes preserved)
@@ -69,9 +70,9 @@ just dev-clean             # stop + wipe volumes + remove .env (keeps .env.infis
 just infisical-bootstrap   # one-time after `just dev-infisical`, fills INFISICAL_* in .env
 ```
 
-The OIDC client-registration recipes went with mokosh-auth in PMS-295: bunyip is the sole OP and owns its client registry, so RPs register with bunyip.
+The OIDC client-registration recipes went with mokosh-auth: bunyip is the sole OP and owns its client registry, so RPs register with bunyip.
 
-`just dev` rewrites `USER` in `.env` each run, generates `.env` once per clone (PMS-490), needs the external `network-traefik-public`, and runs as project `dev-mokosh-${USER}` (PMS-1281). Details: [dev stack notes](docs/internal.md#dev-stack-notes).
+`just dev` rewrites `USER` in `.env` each run, generates `.env` once per clone, and runs as project `dev-mokosh-${USER}`. Details: [dev stack notes](docs/internal.md#dev-stack-notes).
 
 ## Architecture
 
@@ -82,41 +83,41 @@ src/
   main.rs               mokosh-server entrypoint: AppConfig::from_env, build router
   lib.rs                library crate root
   api/router.rs         create_api_router: every /api/v1 nest, middleware, CORS
-  app_secrets/          AppSecretProviderKind: application-tier secrets, chosen by APP_SECRET_BACKEND (PMS-988, PMS-1424)
+  app_secrets/          AppSecretProviderKind: application-tier secrets, chosen by APP_SECRET_BACKEND
   bin/mokosh-bootstrap.rs CLI: bootstrap-infisical, qa-seed/qa-teardown, normalize-company-industries
-  cli/                  Operator subcommands dispatched before binding a port (PMS-494), the provider four included (PMS-1012/1013)
-  config/               ConfigProvider: the declared key registry and the one configuration read path (PMS-982)
+  cli/                  Operator subcommands dispatched before binding a port, the provider four included
+  config/               ConfigProvider: the declared key registry and the one configuration read path
   db/                   Database wrapper around sqlx::PgPool
   infisical/            Infisical HTTP client + first-run bootstrap
   modules/<name>/       Feature modules (see "Modules" below)
-  pdf/                  Document model, and the one place it becomes PDF bytes (PMS-876)
-  providers/status/     ProviderStatusReport: which provider each kind is using; itself selected by no env var (PMS-989)
-  scheduler/            The interval background jobs (PMS-135); `one_shot` runs once per process start (PMS-1320)
-  secrets/              SecretProvider: database (default) or Infisical, chosen by SECRET_BACKEND (PMS-967)
-  storage/              File storage seam; the provider of record for STORAGE_ROOT (PMS-910)
+  pdf/                  Document model, and the one place it becomes PDF bytes
+  providers/status/     ProviderStatusReport: which provider each kind is using; itself selected by no env var
+  scheduler/            The interval background jobs; `one_shot` runs once per process start
+  secrets/              SecretProvider: database (default) or Infisical, chosen by SECRET_BACKEND
+  storage/              File storage seam; the provider of record for STORAGE_ROOT
   utils/                error, email (Mailer trait + SmtpMailer/LogMailer), crypto, validation, pagination
   version.rs            VersionInfo (build-time git hash/describe via build.rs)
-  version_check.rs      Opt-in self-hosted update check against MOKOSH_UPDATE_CHECK_URL (PMS-238)
+  version_check.rs      Opt-in self-hosted update check against MOKOSH_UPDATE_CHECK_URL
 
 crates/                 Workspace members: mokosh-types, build-metadata
 migrations/             SQLx migrations, embedded at compile time via sqlx::migrate!
 oci-build/Dockerfile    Production multi-stage Alpine + musl
 Dockerfile              Dev image (debug build, source-mounted)
-compose.dev.yml         Traefik-routed dev stack (per-developer *.a8n.run)
-.forgejo/workflows/     CI (Forgejo); `publish-docs.yml` pushes docs/public/ to docs.a8n.systems on main
-sarracenia.toml         Storefront push config; narrowed to docs/public/**/*.md only
-docs/                   Internal docs; only docs/public/ is published to docs.a8n.systems
+compose.dev.yml         Dev stack (loopback ports only)
+.forgejo/workflows/     CI (Forgejo); `publish-docs.yml` pushes docs/public/ to docs.example.com on main
+docs/                   Internal docs; only docs/public/ is published to docs.example.com
+  public/sarracenia.toml Storefront push config; narrowed to docs/public/**/*.md only
 ```
 
-### Auth: two independent mechanisms (PMS-295)
+### Auth: two independent mechanisms
 
-Two parallel paths: bunyip `at+jwt` Bearers against bunyip's JWKS, and legacy HS256 Bearers on `user_sessions`. Both run the PMS-698 principal gate; a caller's tenant comes from membership state, never a claim (PMS-244). [Full text](docs/architecture.md#auth-two-independent-mechanisms-pms-295).
+Two parallel paths: bunyip `at+jwt` Bearers against bunyip's JWKS, and legacy HS256 Bearers on `user_sessions`. Both run the principal gate; a caller's tenant comes from membership state, never a claim. [Full text](docs/architecture.md#auth-two-independent-mechanisms).
 
 ### The contact plane is a third, fully separate identity plane
 
-A contact (`contacts` row) owns its credential lifecycle on `/api/v1/contact/*` and never touches `users`: rotation-family sessions (PMS-1062), MFA on both login paths (PMS-1063), MSP-issued resets (PMS-1343). [Full text](docs/architecture.md#the-contact-plane-is-a-third-fully-separate-identity-plane).
+A contact (`contacts` row) owns its credential lifecycle on `/api/v1/contact/*` and never touches `users`: rotation-family sessions, MFA on both login paths, MSP-issued resets. [Full text](docs/architecture.md#the-contact-plane-is-a-third-fully-separate-identity-plane).
 
-### Providers (PMS-1009)
+### Providers
 
 [`docs/providers.md`](docs/providers.md) is the contract for every selectable-implementation seam. Read it before adding a seam or a second implementation of one. `src/config/`, `src/secrets/` and `src/storage/` follow it; application secrets, authentication and email do not yet ([`docs/ROADMAP.md`](docs/ROADMAP.md) sequences them).
 
@@ -124,7 +125,7 @@ Two of its rules bind any change here: provider enablement is bootstrap configur
 
 ### Routing model
 
-`create_api_router` nests `/api/v1/*` (session), `/api/v1/public/*` (no auth, by design), `/api/v1/contact/*` (contact Bearer) and the signed Bunyip, Stripe and PayPal receivers; JSON bodies pass `sanitize_json_body` (PMS-924). Keep the [full list](docs/architecture.md#routing-model) in step with the `.nest(...)` calls.
+`create_api_router` nests `/api/v1/*` (session), `/api/v1/public/*` (no auth, by design), `/api/v1/contact/*` (contact Bearer) and the signed Bunyip, Stripe and PayPal receivers; JSON bodies pass `sanitize_json_body`. Keep the [full list](docs/architecture.md#routing-model) in step with the `.nest(...)` calls.
 
 ### Multi-tenancy
 
@@ -132,118 +133,118 @@ No middleware-level tenant scoping: every service method takes a `TenantId` whos
 
 ### Migrations
 
-Embedded via `sqlx::migrate!`, run at startup. Committed migrations are immutable; guarded content UPDATEs assert row counts (PMS-1117); a GRANTed role must exist in tests (PMS-988); a new table is granted to `mokosh_app` (PMS-1265). [Full text](docs/architecture.md#migration-rules).
+Embedded via `sqlx::migrate!`, run at startup. Committed migrations are immutable; guarded content UPDATEs assert row counts; a GRANTed role must exist in tests; a new table is granted to `mokosh_app`. [Full text](docs/architecture.md#migration-rules).
 
 ### Module status
 
-Around thirty modules are mounted, the 501 placeholder mechanism is gone, and the schema is still ahead of the handler layer in places. `docs/dev-docs/codebase-state.md` is a frozen 2026-05-06 snapshot (PMS-849), not a status: read `src/api/router.rs` for what is mounted. [Full text](docs/architecture.md#module-status).
+Around thirty modules are mounted, the 501 placeholder mechanism is gone, and the schema is still ahead of the handler layer in places. `docs/dev-docs/codebase-state.md` is a frozen 2026-05-06 snapshot, not a status: read `src/api/router.rs` for what is mounted. [Full text](docs/architecture.md#module-status).
 
 ## Conventions specific to this repo
 
-One line per rule, or per group of rules answering one subject, linking its full text. A new convention adds its text under `docs/invariants/` and one line here, or a subsection under the group that already covers it (PMS-1437, PMS-1552).
+One line per rule, or per group of rules answering one subject, linking its full text. A new convention adds its text under `docs/invariants/` and one line here, or a subsection under the group that already covers it.
 
-- Observable behavior is normative in `docs/specification.md`'s numbered `SPEC-` requirements, cited at each implementing site (PMS-1592).
+- Observable behavior is normative in `docs/specification.md`'s numbered `SPEC-` requirements, cited at each implementing site.
 
 ### Billing
 
-- Billable time is armed at creation, not approval ([PMS-944](docs/invariants/billing.md#billable-time-pms-944))
-- Tax derives from the tenant rate, on invoices and quotes alike ([PMS-1029, PMS-1038](docs/invariants/billing.md#tax))
-- A money total has one writer, receivables and payables alike ([PMS-953, PMS-1536](docs/invariants/billing.md#single-writer))
-- What crosses to Xero or QuickBooks, in which direction and when ([PMS-1541, PMS-1543, PMS-1544, PMS-1545](docs/invariants/billing.md#delegated-issuing))
-- A sent invoice is replaced, and the replacement voids it ([PMS-1334](docs/invariants/billing.md#amendment-pms-1334))
-- Overdue is derived; reminders are a worker ([PMS-1037](docs/invariants/billing.md#overdue-pms-1037))
-- A write-off is not a credit ([PMS-1036](docs/invariants/billing.md#write-off-pms-1036))
-- Sending emails the invoice; `sent` means it went ([PMS-991, PMS-992](docs/invariants/billing.md#sending-pms-991-pms-992))
-- `net_days` derives the default due date ([PMS-990](docs/invariants/billing.md#net-terms-pms-990))
-- Lines copy prices; `billing_rule` decides billing ([PMS-955](docs/invariants/billing.md#products-pms-955))
-- A prepaid block draws down, overage bills at its rate, and unused hours roll at the period close ([PMS-951, PMS-1035, PMS-1572](docs/invariants/billing.md#prepaid-blocks))
-- A quote is approved by its chain, or by hand when none is open ([PMS-1624](docs/invariants/billing.md#quote-approval-pms-1624))
-- An invoice uses the tenant's currency ([PMS-1028](docs/invariants/billing.md#currency-pms-1028))
-- A billing read is gated by extractor, dual-plane routes in the body ([PMS-962, PMS-1041](docs/invariants/billing.md#financial-read-gates))
+- Billable time is armed at creation, not approval ([details](docs/invariants/billing.md#billable-time))
+- Tax derives from the tenant rate, on invoices and quotes alike ([details](docs/invariants/billing.md#tax))
+- A money total has one writer, receivables and payables alike ([details](docs/invariants/billing.md#single-writer))
+- What crosses to Xero or QuickBooks, in which direction and when ([details](docs/invariants/billing.md#delegated-issuing))
+- A sent invoice is replaced, and the replacement voids it ([details](docs/invariants/billing.md#amendment))
+- Overdue is derived; reminders are a worker ([details](docs/invariants/billing.md#overdue))
+- A write-off is not a credit ([details](docs/invariants/billing.md#write-off))
+- Sending emails the invoice; `sent` means it went ([details](docs/invariants/billing.md#sending))
+- `net_days` derives the default due date ([details](docs/invariants/billing.md#net-terms))
+- Lines copy prices; `billing_rule` decides billing ([details](docs/invariants/billing.md#products))
+- A prepaid block draws down, overage bills at its rate, and unused hours roll at the period close ([details](docs/invariants/billing.md#prepaid-blocks))
+- A quote is approved by its chain, or by hand when none is open ([details](docs/invariants/billing.md#quote-approval))
+- An invoice uses the tenant's currency ([details](docs/invariants/billing.md#currency))
+- A billing read is gated by extractor, dual-plane routes in the body ([details](docs/invariants/billing.md#financial-read-gates))
 
 ### Documents and PDF
 
-- An invoice freezes the MSP's identity at first send ([PMS-911](docs/invariants/documents.md#issuer-pms-911))
-- An issued document is kept, not reproduced ([PMS-959](docs/invariants/documents.md#issued-bytes-pms-959))
-- A line names the work; a document addresses the customer ([PMS-1004](docs/invariants/documents.md#bill-to-pms-1004))
-- A document names the person it was sent to ([PMS-1001](docs/invariants/documents.md#recipient-pms-1001))
-- PDFs embed Noto Sans ([PMS-1007](docs/invariants/documents.md#fonts-pms-1007))
-- A PDF embeds only the glyphs it drew ([PMS-1008](docs/invariants/documents.md#subsetting-pms-1008))
-- The document template is a tenant setting ([PMS-1006](docs/invariants/documents.md#templates-pms-1006))
+- An invoice freezes the MSP's identity at first send ([details](docs/invariants/documents.md#issuer))
+- An issued document is kept, not reproduced ([details](docs/invariants/documents.md#issued-bytes))
+- A line names the work; a document addresses the customer ([details](docs/invariants/documents.md#bill-to))
+- A document names the person it was sent to ([details](docs/invariants/documents.md#recipient))
+- PDFs embed Noto Sans ([details](docs/invariants/documents.md#fonts))
+- A PDF embeds only the glyphs it drew ([details](docs/invariants/documents.md#subsetting))
+- The document template is a tenant setting ([details](docs/invariants/documents.md#templates))
 
 ### Time and work days
 
-- `entry_kind` splits client work from the MSP's own time ([PMS-942](docs/invariants/time.md#entry-kind-pms-942))
-- Timesheets are a gated module ([PMS-943](docs/invariants/time.md#timesheets-gate-pms-943))
-- A work day is derived from its segments ([PMS-950](docs/invariants/time.md#work-day-pms-950))
-- "Today" is the person's zone, never UTC ([PMS-1027](docs/invariants/time.md#today-pms-1027))
-- A tenant-level job takes the tenant's day ([PMS-1030](docs/invariants/time.md#tenant-day-pms-1030))
-- A work-day segment can be corrected ([PMS-1145](docs/invariants/time.md#segment-edits-pms-1145))
+- `entry_kind` splits client work from the MSP's own time ([details](docs/invariants/time.md#entry-kind))
+- Timesheets are a gated module ([details](docs/invariants/time.md#timesheets-gate))
+- A work day is derived from its segments ([details](docs/invariants/time.md#work-day))
+- "Today" is the person's zone, never UTC ([details](docs/invariants/time.md#today))
+- A tenant-level job takes the tenant's day ([details](docs/invariants/time.md#tenant-day))
+- A work-day segment can be corrected ([details](docs/invariants/time.md#segment-edits))
 
 ### Identity and auth
 
 - `ENCRYPTION_KEY` must parse as 32 bytes ([details](docs/invariants/identity-auth.md#encryption_key))
 - `CORS_ORIGIN` must be a valid header value ([details](docs/invariants/identity-auth.md#cors_origin))
-- `LOGIN_APPROVAL_ENABLED` gates suspicious logins ([PMS-658](docs/invariants/identity-auth.md#login-approval-pms-658))
-- `users` mirrors to `identities` one way ([PMS-1120](docs/invariants/identity-auth.md#identity-mirror-pms-1120))
-- A TOTP secret is sealed on both planes ([PMS-1055](docs/invariants/identity-auth.md#totp-secret-pms-1055))
-- A grant invitation mirrors into Bunyip only on accept, and cancel never orphans it ([PMS-1208](docs/invariants/identity-auth.md#grant-invitations-pms-1208))
-- A setting's category, not its route, decides whether every user or only an admin reaches it ([PMS-1350](docs/invariants/identity-auth.md#settings-visibility-pms-1350))
+- `LOGIN_APPROVAL_ENABLED` gates suspicious logins ([details](docs/invariants/identity-auth.md#login-approval))
+- `users` mirrors to `identities` one way ([details](docs/invariants/identity-auth.md#identity-mirror))
+- A TOTP secret is sealed on both planes ([details](docs/invariants/identity-auth.md#totp-secret))
+- A grant invitation mirrors into Bunyip only on accept, and cancel never orphans it ([details](docs/invariants/identity-auth.md#grant-invitations))
+- A setting's category, not its route, decides whether every user or only an admin reaches it ([details](docs/invariants/identity-auth.md#settings-visibility))
 
 ### Configuration and providers
 
-- Stored files go through one seam, `crate::storage` ([PMS-910](docs/invariants/config-providers.md#storage-seam-pms-910))
-- The storage provider is chosen once per process ([PMS-958](docs/invariants/config-providers.md#storage-provider-pms-958))
-- Config has one read path over a declared registry ([PMS-982](docs/invariants/config-providers.md#config-registry-pms-982))
-- A secret may be declared to its own provider, which is not a fallback ([PMS-1537](docs/invariants/config-providers.md#per-secret-declaration-pms-1537))
-- A selectable implementation is a provider ([PMS-1010](docs/invariants/config-providers.md#provider-naming-pms-1010))
-- The deployment mode supplies default providers ([PMS-1011](docs/invariants/config-providers.md#deployment-mode-pms-1011))
-- The hosted deployments declare the database secret provider ([PMS-1440](docs/providers.md#what-the-hosted-deployments-actually-declare-pms-1440))
+- Stored files go through one seam, `crate::storage` ([details](docs/invariants/config-providers.md#storage-seam))
+- The storage provider is chosen once per process ([details](docs/invariants/config-providers.md#storage-provider))
+- Config has one read path over a declared registry ([details](docs/invariants/config-providers.md#config-registry))
+- A secret may be declared to its own provider, which is not a fallback ([details](docs/invariants/config-providers.md#per-secret-declaration))
+- A selectable implementation is a provider ([details](docs/invariants/config-providers.md#provider-naming))
+- The deployment mode supplies default providers ([details](docs/invariants/config-providers.md#deployment-mode))
+- The hosted deployments declare the database secret provider ([details](docs/providers.md#what-the-hosted-deployments-actually-declare))
 - SMTP when `SMTP_HOST` is set, else `LogMailer` ([details](docs/invariants/config-providers.md#email-backend))
-- Untrusted outbound URLs pass `guard_outbound_url` ([PMS-805, PMS-809](docs/invariants/config-providers.md#outbound-urls-pms-805-pms-809))
-- `integrations.status` has one writer ([PMS-1312](docs/invariants/config-providers.md#payment-status-pms-1312))
-- The Google OAuth client is the host's ([PMS-1430](docs/invariants/config-providers.md#google-client-pms-1340))
-- A one-time correction runs once per boot ([PMS-1320](docs/invariants/config-providers.md#one-shots-pms-1320))
-- Healing one DB role's password never rewrites the other's ([PMS-1469](docs/architecture.md#migration-rules))
-- A feature toggle is a registry entry, off unless a row says otherwise ([PMS-1414](docs/public/feature-toggles.md))
-- Every stored object puts its tenant first ([PMS-1318](docs/invariants/config-providers.md#tenant-first-pms-1318))
-- Storage settings are `STORAGE_`-prefixed ([PMS-1317](docs/invariants/config-providers.md#storage-names-pms-1317))
+- Untrusted outbound URLs pass `guard_outbound_url` ([details](docs/invariants/config-providers.md#outbound-urls))
+- `integrations.status` has one writer ([details](docs/invariants/config-providers.md#payment-status))
+- The Google OAuth client is the host's ([details](docs/invariants/config-providers.md#google-client))
+- A one-time correction runs once per boot ([details](docs/invariants/config-providers.md#one-shots))
+- Healing one DB role's password never rewrites the other's ([details](docs/architecture.md#migration-rules))
+- A feature toggle is a registry entry, off unless a row says otherwise ([details](docs/public/feature-toggles.md))
+- Every stored object puts its tenant first ([details](docs/invariants/config-providers.md#tenant-first))
+- Storage settings are `STORAGE_`-prefixed ([details](docs/invariants/config-providers.md#storage-names))
 
 ### Error handling
 
-- A lookup that found nothing is not a failed attempt ([PMS-1477](docs/invariants/error-visibility.md#2-a-lookup-that-found-nothing-is-not-a-failed-attempt-pms-1477))
+- A lookup that found nothing is not a failed attempt ([details](docs/invariants/error-visibility.md#2-a-lookup-that-found-nothing-is-not-a-failed-attempt))
 - A client-stated conflict is not a server fault ([details](docs/invariants/error-visibility.md#4-a-client-stated-conflict-is-not-a-server-fault))
 
 ### CI, release and repo hygiene
 
 - Branches are `fix/`, `feat/`, `chore/`; no `gh` ([details](docs/invariants/ci-release.md#branches))
-- A compiling CI job uses the dev runner label ([PMS-719, GOV-43](docs/invariants/ci-release.md#runner-labels-pms-719-gov-43))
-- OCI builds cache through `type=gha` only ([PMS-720, GOV-20](docs/invariants/ci-release.md#oci-cache-pms-720-gov-20))
-- The trigger alone picks the image tag ([PMS-733](docs/invariants/ci-release.md#publish-tags-pms-733))
-- Pull requests gate the merge; `cache-warm.yml` fills the shared build cache on `push: main` without re-running tests ([DEV-612, PMS-1252](docs/invariants/ci-release.md#single-build-dev-612-pms-1252))
-- `[workspace.dependencies]` lists only inherited crates ([PMS-785](docs/invariants/ci-release.md#workspace-deps-pms-785))
-- `cargo machete` fails an unused dependency ([PMS-780](docs/invariants/ci-release.md#unused-deps-pms-780))
-- Release image caches dependencies in their own layer ([PMS-781](docs/invariants/ci-release.md#image-layers-pms-781))
-- A config read needs registry, `.env.example` and compose entries ([PMS-836](docs/invariants/ci-release.md#env-parity-pms-836))
-- A config key states `since` and `required`; the config doc is generated ([PMS-1442](docs/invariants/ci-release.md#config-docs-pms-1442))
-- Two migrations cannot share a version ([PMS-965](docs/invariants/ci-release.md#migration-versions-pms-965))
-- A red integration run blocks the merge ([PMS-1426](docs/invariants/ci-release.md#integration-required-pms-1426))
+- A compiling CI job uses the dev runner label ([details](docs/invariants/ci-release.md#runner-labels))
+- OCI builds cache through `type=gha` only ([details](docs/invariants/ci-release.md#oci-cache))
+- The trigger alone picks the image tag ([details](docs/invariants/ci-release.md#publish-tags))
+- Pull requests gate the merge; `cache-warm.yml` fills the shared build cache on `push: main` without re-running tests ([details](docs/invariants/ci-release.md#single-build))
+- `[workspace.dependencies]` lists only inherited crates ([details](docs/invariants/ci-release.md#workspace-deps))
+- `cargo machete` fails an unused dependency ([details](docs/invariants/ci-release.md#unused-deps))
+- Release image caches dependencies in their own layer ([details](docs/invariants/ci-release.md#image-layers))
+- A config read needs registry, `.env.example` and compose entries ([details](docs/invariants/ci-release.md#env-parity))
+- A config key states `since` and `required`; the config doc is generated ([details](docs/invariants/ci-release.md#config-docs))
+- Two migrations cannot share a version ([details](docs/invariants/ci-release.md#migration-versions))
+- A red integration run blocks the merge ([details](docs/invariants/ci-release.md#integration-required))
 - `just create-release` opens the release PR ([details](docs/invariants/ci-release.md#releases))
-- A database test is `#[mokosh_test]` ([PMS-1254](docs/invariants/ci-release.md#test-databases-pms-1254))
-- The SPA repository is `mokosh-apps` ([PMS-856](docs/invariants/ci-release.md#client-repo-pms-856))
+- A database test is `#[mokosh_test]` ([details](docs/invariants/ci-release.md#test-databases))
+- The SPA repository is `mokosh-apps` ([details](docs/invariants/ci-release.md#client-repo))
 - Docker resources carry the app prefix ([details](docs/invariants/ci-release.md#docker-naming))
 - `docs/specification.md` is the normative requirement set; code cites it as `// SPEC-<section>.<n>` ([specification](docs/specification.md))
 
 ### Knowledge base
 
-- A KB version records who, what kind and why ([PMS-1126](docs/invariants/kb.md#versions-pms-1126))
-- KB comments are staff-only ([PMS-1128, PMS-1129, PMS-1130](docs/invariants/kb.md#comments-pms-1128-pms-1129-pms-1130))
-- Templated articles render dual-plane, validated server-side ([PMS-1450](docs/invariants/kb.md#template-rendering-pms-1450))
+- A KB version records who, what kind and why ([details](docs/invariants/kb.md#versions))
+- KB comments are staff-only ([details](docs/invariants/kb.md#comments))
+- Templated articles render dual-plane, validated server-side ([details](docs/invariants/kb.md#template-rendering))
 
 ### Contacts and mail
 
-- A contact's company mirror is written with its link ([PMS-1069](docs/invariants/contacts.md#company-mirror-pms-1069))
-- Ticket-note editing is a tenant policy ([PMS-974](docs/invariants/contacts.md#note-editing-pms-974))
-- A second mail audience is a second event ([PMS-1140](docs/invariants/contacts.md#mail-audiences-pms-1140))
-- The label selection is the import filter ([PSA-70 E, PMS-1358](docs/invariants/contacts.md#sync-labels-psa-70-e-pms-1358))
-- A contact source's connection and its cadence live in contact sync ([PMS-1315](docs/invariants/contacts.md#contact-syncs-own-home-pms-1315))
+- A contact's company mirror is written with its link ([details](docs/invariants/contacts.md#company-mirror))
+- Ticket-note editing is a tenant policy ([details](docs/invariants/contacts.md#note-editing))
+- A second mail audience is a second event ([details](docs/invariants/contacts.md#mail-audiences))
+- The label selection is the import filter ([details](docs/invariants/contacts.md#sync-labels))
+- A contact source's connection and its cadence live in contact sync ([details](docs/invariants/contacts.md#contact-syncs-own-home))

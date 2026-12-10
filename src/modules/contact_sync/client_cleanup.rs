@@ -1,4 +1,4 @@
-//! PMS-1430: remove the per-tenant Google OAuth client secrets, once.
+//! Remove the per-tenant Google OAuth client secrets, once.
 //!
 //! The Google client is the host's now, held as a pair of governed
 //! application-tier secrets (`src/app_secrets/`). Migration 258 deletes the
@@ -11,7 +11,7 @@
 //! [`SecretProvider`](crate::secrets::SecretProvider) the deployment declared,
 //! which on the hosted one is Infisical over the network, so no SQL file can
 //! reach them. That is the same reason `billing::credential_move` and the two
-//! storage movers are one-shots (PMS-1320), and the same ordering applies: this
+//! storage movers are one-shots, and the same ordering applies: this
 //! runs once per process start rather than on an interval, because it is a
 //! correction that completes.
 //!
@@ -69,7 +69,7 @@ impl ClientSecretCleanup {
     /// the cleanup of every other.
     // SPEC-15.675
     pub async fn run_tick(&self) -> AppResult<CleanupOutcome> {
-        // SAFETY (PMS-285): a cross-tenant sweep with no `app.current_tenant` to
+        // SAFETY: a cross-tenant sweep with no `app.current_tenant` to
         // set, the shape every mover and worker here uses. It reads ids only.
         let tenants: Vec<(Uuid,)> = sqlx::query_as("SELECT id FROM tenants")
             .fetch_all(self.db.migrator_pool())
@@ -95,7 +95,7 @@ impl ClientSecretCleanup {
             tracing::info!(
                 cleared = outcome.cleared,
                 failed = outcome.failed,
-                "contact sync: removed the per-tenant Google client secrets (PMS-1430)"
+                "contact sync: removed the per-tenant Google client secrets"
             );
         }
         Ok(outcome)

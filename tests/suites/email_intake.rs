@@ -1,4 +1,4 @@
-//! PMS-450 phase 1: integration test for email-to-ticket intake.
+//! integration test for email-to-ticket intake.
 //!
 //! Drives the real HTTP surface with a seeded tenant_intake_token and
 //! a seeded contact. Exercises:

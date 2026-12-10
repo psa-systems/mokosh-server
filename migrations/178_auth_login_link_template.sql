@@ -1,4 +1,4 @@
--- PMS-918 followup (mokosh-contact-login prompt 010): auth.login_link template.
+-- followup (mokosh-contact-login prompt 010): auth.login_link template.
 --
 -- Prompt 010's ContactAuthService::request_login_link mints a magic-link
 -- intent + dispatches an `auth.login_link` notification, but the

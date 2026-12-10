@@ -1,4 +1,4 @@
--- MAPPS-457: enforce case-insensitive uniqueness on non-personal tenant names.
+-- enforce case-insensitive uniqueness on non-personal tenant names.
 --
 -- Motivation: the super-admin create-tenant flow had no name-collision guard.
 -- Two rows with `name = 'Acme Corp'` and different slugs both succeeded, so the

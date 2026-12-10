@@ -1,6 +1,6 @@
-//! MAPPS-429: the tenant's logo, uploaded by an admin and served to anyone.
+//! The tenant's logo, uploaded by an admin and served to anyone.
 //!
-//! Storage follows PMS-483's ticket attachments: a file on local disk under a
+//! Storage follows the ticket-attachments shape: a file on local disk under a
 //! configured root, path-derived from the tenant id, with the row (here, the
 //! `tenants.branding` JSON) holding the metadata. It deliberately does NOT
 //! reuse `ticket_attachments`, which is scoped to a note on a ticket.
@@ -29,7 +29,7 @@ use crate::utils::upload_limits::oversized_upload_error;
 
 /// The on-disk suffix each allowed type is stored under. This table names
 /// extensions only: what is *allowed* is `utils::inline_image`, shared with the
-/// other two publicly-readable image routes (PMS-941), and a test below keeps
+/// other two publicly-readable image routes, and a test below keeps
 /// the two in step so a type can never be accepted with no extension to store
 /// it under.
 const EXTENSIONS: &[(&str, &str)] = &[
@@ -45,12 +45,12 @@ const EXTENSIONS: &[(&str, &str)] = &[
 // SPEC-5.377
 const DEFAULT_MAX_BYTES: u64 = 1024 * 1024;
 
-/// PMS-783 (F10): the box a rendered logo occupies, in CSS pixels. One pair of
+/// The box a rendered logo occupies, in CSS pixels. One pair of
 /// numbers for every renderer: [`super::identity::OrgIdentity::logo_html`] uses
 /// it for both the CSS box and the intrinsic `width` / `height` attributes, so
 /// a client can reserve the space before the bytes arrive instead of reflowing
 /// the message around it. If the box ever moves, a downscale-on-upload step
-/// (PMS-784) takes its target from here too.
+/// takes its target from here too.
 pub const LOGO_BOX_WIDTH: u32 = 220;
 pub const LOGO_BOX_HEIGHT: u32 = 56;
 
@@ -71,7 +71,7 @@ impl TenantLogoConfig {
 }
 
 impl Default for TenantLogoConfig {
-    /// PMS-1577: `from_env` now fails loud on a malformed / non-positive
+    /// `from_env` now fails loud on a malformed / non-positive
     /// `TENANT_LOGO_MAX_BYTES`, consistent with the other boot-time
     /// `.expect()` sites in this crate (there is no `Result`-returning
     /// `Default` to propagate it through instead).
@@ -101,7 +101,7 @@ fn extension_for(mime: &str) -> &'static str {
 
 /// Normalise and validate an uploaded content type.
 ///
-/// PMS-941: the decision itself lives in `utils::inline_image`, because the
+/// The decision itself lives in `utils::inline_image`, because the
 /// logo, the KB article image and the ticket inline image are the same bargain
 /// (an `<img>` that cannot authenticate, served from the API origin) and must
 /// answer this question identically. Kept as a named function here so the call
@@ -114,9 +114,9 @@ pub fn check_mime(raw: &str) -> AppResult<&'static str> {
 #[derive(Clone, Debug)]
 pub struct TenantLogoStore {
     config: TenantLogoConfig,
-    /// PMS-910: where the bytes go. This module no longer knows.
+    /// Where the bytes go. This module no longer knows.
     store: Arc<dyn ObjectProvider>,
-    /// PMS-957: one row per stored file. A logo is the one object written to
+    /// One row per stored file. A logo is the one object written to
     /// the same key over and over, so its row is upserted rather than added to,
     /// and a tenant's usage counts one logo however many times it is replaced.
     ledger: Option<FileLedger>,
@@ -131,7 +131,7 @@ impl TenantLogoStore {
         }
     }
 
-    /// PMS-957: give this store a database to record uploads in.
+    /// Give this store a database to record uploads in.
     ///
     /// Optional because the public read router builds one from configuration
     /// alone and has no pool, and recording is a property of STORING a logo
@@ -151,10 +151,10 @@ impl TenantLogoStore {
     /// The previous file is removed first, because a format change leaves the
     /// old extension behind and two files for one tenant is one file too many.
     ///
-    /// PMS-783 decision: the bytes are stored at whatever resolution was
+    /// Decision: the bytes are stored at whatever resolution was
     /// uploaded, because downscaling means an image decoder in this path and
     /// that dependency call is a person's, not this change's. Tracked in
-    /// PMS-784; until it lands, `max_bytes` is the only bound on a logo.
+    /// a follow-up; until it lands, `max_bytes` is the only bound on a logo.
     // SPEC-5.379, SPEC-5.380
     pub async fn store(
         &self,
@@ -170,7 +170,7 @@ impl TenantLogoStore {
             return Err(oversized_upload_error("logo", self.config.max_bytes));
         }
 
-        // PMS-1238: write first, then clear the other formats, so a failed
+        // Write first, then clear the other formats, so a failed
         // write leaves the old logo in place.
         let key = ObjectKey::tenant_logo(tenant_id, extension_for(mime));
         self.store.put(&key, bytes).await?;
@@ -211,7 +211,7 @@ impl TenantLogoStore {
     pub async fn read(&self, tenant_id: Uuid, mime: &str) -> AppResult<Vec<u8>> {
         let mime = check_mime(mime)?;
         let extension = extension_for(mime);
-        // PMS-1659 finding: the old `if let Ok(..)` + `.map_err(|_|
+        // Earlier finding: the old `if let Ok(..)` + `.map_err(|_|
         // NotFound)` collapsed every error from either shape into 404
         // "Logo", so a permission or backend fault read as missing.
         // Match on the error kind: only `NotFound` falls through to

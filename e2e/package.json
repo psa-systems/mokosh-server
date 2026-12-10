@@ -2,7 +2,7 @@
   "name": "mokosh-e2e",
   "version": "0.0.0",
   "private": true,
-  "description": "Playwright E2E suite for mokosh-server, run against the staging deployment (PMS-140).",
+  "description": "Playwright E2E suite for mokosh-server, run against the staging deployment.",
   "type": "module",
   "scripts": {
     "test": "playwright test",

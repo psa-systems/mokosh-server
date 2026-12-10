@@ -1,6 +1,6 @@
--- PMS-729 finalize: restore the ticket.note_added org-identity body.
+-- finalize: restore the ticket.note_added org-identity body.
 --
--- Migration 104 (main, PMS-761 / MAPPS-429) rewrote the ticket-note
+-- Migration 104 (main) rewrote the ticket-note
 -- body to use `{{org_name}}` + `{{contact_line}}` so a client-facing
 -- update names the MSP and offers a contact line. This branch's own
 -- migration 110 (`notification_templates_branding`) then rewrote the

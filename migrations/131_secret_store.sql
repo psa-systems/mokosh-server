@@ -1,11 +1,11 @@
--- PMS-967: a generic per-tenant secret store, so a credential's LOCATION is a
+-- a generic per-tenant secret store, so a credential's LOCATION is a
 -- deployment choice rather than something each feature decides for itself.
 --
 -- Today every secret a tenant supplies is AES-256-GCM ciphertext in a column on
 -- the feature's own table: `payment_gateway_configs.config_encrypted` is the
 -- one that matters, encrypted with the host `ENCRYPTION_KEY` and decrypted
--- strictly server-side (PMS-342). That works, and it is the wrong place for the
--- decision: PMS-912 wants MSP-supplied integration credentials in Infisical,
+-- strictly server-side. That works, and it is the wrong place for the
+-- decision: An earlier change wants MSP-supplied integration credentials in Infisical,
 -- and with the current shape that means teaching every feature about Infisical
 -- one at a time.
 --
@@ -13,10 +13,10 @@
 -- default deployment keeps storing secrets in Postgres under the same
 -- AES-256-GCM as before, and the Infisical backend is a configuration change
 -- rather than a code change at the call site. It is the same bargain
--- `crate::storage` (PMS-910) made for files, with local as the default and S3
--- (PMS-958) selectable.
+-- `crate::storage` made for files, with local as the default and S3
+-- selectable.
 --
--- Nothing writes here yet. PMS-968 moves the payment-gateway credentials over;
+-- Nothing writes here yet. An earlier change moves the payment-gateway credentials over;
 -- this issue builds the seam and both backends, so the move lands against
 -- something already tested.
 --

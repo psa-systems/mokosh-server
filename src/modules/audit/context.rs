@@ -1,4 +1,4 @@
-//! Request-derived audit context + in-transaction write helper (PMS-117).
+//! Request-derived audit context + in-transaction write helper.
 //!
 //! The middleware in [`super::middleware`] records a coarse, post-response
 //! row per mutating request but has no access to the entity's before/after
@@ -63,7 +63,7 @@ where
             .get::<AuthState>()
             .cloned()
             .unwrap_or_default();
-        // PMS-587: mokosh runs behind Traefik, so the socket peer is the proxy.
+        // mokosh runs behind Traefik, so the socket peer is the proxy.
         // Resolve the real client IP from the forwarded header, trusting it only
         // when the peer is a configured proxy so a spoofed header cannot poison
         // the recorded address.
@@ -129,7 +129,7 @@ impl AuditAction {
 /// tenant scope) so the NOT NULL column is always populated even when
 /// the actor is anonymous. Actor / ip / user-agent come from `ctx`.
 ///
-/// PMS-139: `tenant_id` is the typed [`TenantId`], so a swept service hands
+/// `tenant_id` is the typed [`TenantId`], so a swept service hands
 /// its scope straight through. Callers that still hold a bare `Uuid` - the
 /// `auth` and `tickets` modules (not yet swept), the `tenants` create path
 /// (a freshly minted id), and the `audit_auth_event` helper - bridge via
@@ -205,7 +205,7 @@ where
     };
     audit_write(
         exec,
-        // SAFETY (PMS-285): `tenant_id` is the caller's own authenticated tenant,
+        // SAFETY: `tenant_id` is the caller's own authenticated tenant,
         // threaded in by the auth flow recording this event; the audit row is
         // written under the same scope, so bridging the bare Uuid is sound.
         TenantId::from_trusted(tenant_id),
@@ -219,7 +219,7 @@ where
     .await
 }
 
-/// PMS-729 phase 2 H10: portal-side analogue of [`audit_auth_event`].
+/// portal-side analogue of [`audit_auth_event`].
 ///
 /// Records portal login / logout / password reset / password change
 /// against the `portal_contact` entity_type so audit queries can tell
@@ -252,7 +252,7 @@ where
     };
     audit_write(
         exec,
-        // SAFETY (PMS-285): `tenant_id` is the row the portal service
+        // SAFETY: `tenant_id` is the row the portal service
         // resolved from the login credential / refresh token; the audit
         // row is written under the same scope so bridging is sound.
         TenantId::from_trusted(tenant_id),

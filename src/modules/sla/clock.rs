@@ -1,4 +1,4 @@
-//! Business-hours-aware SLA clock (PMS-106).
+//! Business-hours-aware SLA clock.
 //!
 //! A pure, DB-free engine that computes when an SLA target comes due
 //! given a start instant, a budget in hours, a weekly business schedule,
@@ -149,7 +149,7 @@ impl BusinessSchedule {
     /// malformed schedule yields an all-closed schedule, which the engine
     /// degrades to 24x7 via [`BusinessSchedule::has_any_window`].
     // SPEC-7.115: an unparseable or unknown IANA timezone string maps
-    // to UTC rather than erroring. PMS-1667: write-time validation in
+    // to UTC rather than erroring. write-time validation in
     // `UpsertBusinessHoursRequest` now rejects the bad value as 422, so
     // reaching this fallback at read time means a row that predates the
     // validator or was written through SQL directly; log it loudly so an
@@ -192,7 +192,7 @@ impl BusinessSchedule {
 /// three-letter names (`"mon"`..`"sun"`). Returns `None` for anything
 /// else so unknown keys are skipped.
 ///
-/// Exposed to the module (PMS-604) so the write-time schedule validator
+/// Exposed to the module so the write-time schedule validator
 /// accepts exactly the key set this parser understands, keeping the two in
 /// lock-step rather than duplicating the mapping.
 // SPEC-7.116: accepts "0"-"6" (0=Sunday) or lowercase English weekday names, else None.
@@ -237,7 +237,7 @@ fn parse_window(value: &serde_json::Value) -> Option<Window> {
 
 /// Parse `"HH:MM"` or `"HH:MM:SS"` into a [`NaiveTime`].
 ///
-/// Exposed to the module (PMS-604) so the write-time schedule validator
+/// Exposed to the module so the write-time schedule validator
 /// accepts exactly the time formats this parser understands.
 // SPEC-7.117: accepts "HH:MM" or "HH:MM:SS".
 pub(crate) fn parse_hhmm(s: &str) -> Option<NaiveTime> {

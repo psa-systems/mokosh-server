@@ -1,4 +1,4 @@
-//! Integration tests for the calendar / dispatch story (PMS-58).
+//! Integration tests for the calendar / dispatch story.
 //!
 //! Covers the core working components the story adds on top of the
 //! existing appointment / availability / time-off / on-call CRUD:
@@ -48,7 +48,7 @@ async fn book_appointment_then_range_query_returns_it(pool: PgPool) {
         .expect("create appointment JSON");
     let appt_id = created["id"].as_str().expect("created appointment id");
     assert_eq!(created["title"].as_str(), Some("Onsite visit"));
-    // PMS-1481: the owning user's name rides on the response.
+    // the owning user's name rides on the response.
     assert_eq!(created["assigned_to_name"].as_str(), Some("Test Admin"));
 
     let list: serde_json::Value = app
@@ -238,7 +238,7 @@ async fn recurring_expansion_is_bounded_by_range(pool: PgPool) {
     );
 }
 
-/// PMS-374: a `recurrence_rule` that is not a parseable RFC 5545 RRULE is
+/// a `recurrence_rule` that is not a parseable RFC 5545 RRULE is
 /// rejected with 422 and nothing is persisted. The follow-up range query
 /// must surface no appointment at all (neither the master nor any expanded
 /// occurrence), proving the create was a no-op.
@@ -286,7 +286,7 @@ async fn create_appointment_rejects_invalid_recurrence_rule(pool: PgPool) {
     );
 }
 
-/// PMS-374: a valid RRULE is still accepted after the create-path guard is
+/// a valid RRULE is still accepted after the create-path guard is
 /// added, and it expands as before. Guards against the validation rejecting
 /// legitimate rules.
 #[mokosh_test]
@@ -511,10 +511,10 @@ async fn dispatch_view_aggregates_the_range(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-791 phase 3 / MAPPS-464: appointments carry team_id
+// phase 3 / an earlier change: appointments carry team_id
 // ============================================================================
 
-/// PMS-791 phase 3: an appointment created with `team_id` set persists the
+/// an appointment created with `team_id` set persists the
 /// column; readback + list response both surface it. Pre-phase-3 this
 /// column existed (migration 008) but no writer populated it.
 #[mokosh_test]
@@ -566,9 +566,9 @@ async fn create_appointment_with_team_id_persists(pool: PgPool) {
     );
 }
 
-/// PMS-791 phase 3 (F1 mirror): an appointment created with a `team_id`
+/// (F1 mirror): an appointment created with a `team_id`
 /// belonging to another tenant is rejected 400, mirroring the ticket-side
-/// PMS-406 pattern. The `validate_fk_opt(tenant_id, "teams", ...)` guard
+/// pattern. The `validate_fk_opt(tenant_id, "teams", ...)` guard
 /// in CalendarService::create_appointment is what catches it.
 #[mokosh_test]
 async fn create_appointment_with_wrong_tenant_team_id_returns_400(pool: PgPool) {
@@ -600,7 +600,7 @@ async fn create_appointment_with_wrong_tenant_team_id_returns_400(pool: PgPool) 
     );
 }
 
-/// PMS-791 phase 3: an update carrying `team_id` reassigns the
+/// an update carrying `team_id` reassigns the
 /// appointment to the new team. COALESCE semantics: omitting the field
 /// leaves the stored team unchanged; sending a value overwrites.
 #[mokosh_test]
@@ -650,7 +650,7 @@ async fn update_appointment_with_team_id_reassigns(pool: PgPool) {
     assert_eq!(stored, team_b, "team_id reassigned to team B");
 }
 
-/// PMS-791 phase 4 / MAPPS-465: list appointments filtered by team_id.
+/// phase 4 / an earlier change: list appointments filtered by team_id.
 /// Only rows whose team_id matches are returned; NULL-team rows are
 /// excluded when the filter is set.
 #[mokosh_test]
@@ -709,7 +709,7 @@ async fn list_appointments_filtered_by_team_id(pool: PgPool) {
     );
 }
 
-/// PMS-1066: the bounded-range path (`from` + `to`, which delegates to
+/// the bounded-range path (`from` + `to`, which delegates to
 /// `appointments_in_range` and expands recurrence) must apply `team_id`
 /// too. It took no team at all, so a dispatcher filtering the board to
 /// their own team was served every team's work with a 200. Both halves

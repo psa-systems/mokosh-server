@@ -3,12 +3,12 @@
 //! Wraps the `CORS_ORIGIN` env-derived list so [`create_api_router`] can
 //! feed a predicate into `AllowOrigin::predicate`. Two entry shapes:
 //!
-//! - **Exact origin** (`https://msp.a8n.systems`): matched byte-for-byte
+//! - **Exact origin** (`https://app.example.com`): matched byte-for-byte
 //!   against the request's `Origin` header. Same behaviour as the
 //!   `AllowOrigin::list(...)` this replaced.
-//! - **Scheme-locked wildcard** (`https://*.client.a8n.systems`): matches
+//! - **Scheme-locked wildcard** (`https://*.client.example.com`): matches
 //!   any `Origin` whose scheme matches and whose host ends with the
-//!   trailing suffix (dot included). Introduced by PMS-729 so per-tenant
+//!   trailing suffix (dot included). Supports per-tenant
 //!   portal origins do not each need an explicit CORS_ORIGIN entry.
 //!
 //! The wildcard is scheme-locked on purpose (`http://*.` and `https://*.`
@@ -26,7 +26,7 @@ use axum::http::HeaderValue;
 /// One CORS_ORIGIN entry after parsing.
 #[derive(Debug, Clone)]
 enum Rule {
-    /// Byte-identical origin match, e.g. `https://msp.a8n.systems`.
+    /// Byte-identical origin match, e.g. `https://app.example.com`.
     Exact(HeaderValue),
     /// Scheme-locked wildcard: `scheme` includes `://` and matches the
     /// origin's scheme+`://`; `suffix` starts with a dot and matches the
@@ -80,8 +80,8 @@ impl CorsOriginMatcher {
                 let Some(host) = origin_bytes.strip_prefix(scheme_bytes) else {
                     return false;
                 };
-                // Prevent `evil.com` bypassing `.client.a8n.systems`
-                // with `evilclient.a8n.systems`: the suffix must sit
+                // Prevent `evil.com` bypassing `.client.example.com`
+                // with `evilclient.example.com`: the suffix must sit
                 // exactly at the tail of the host, and the label to the
                 // left of the leading dot must be non-empty.
                 // rejects the bare apex and the empty-label host.
@@ -172,75 +172,75 @@ mod tests {
 
     #[test]
     fn exact_origin_matches_byte_for_byte() {
-        let m = matcher(&["https://msp.a8n.systems", "https://a8n.systems"]);
-        assert!(m.matches(b"https://msp.a8n.systems"));
-        assert!(m.matches(b"https://a8n.systems"));
+        let m = matcher(&["https://app.example.com", "https://example.com"]);
+        assert!(m.matches(b"https://app.example.com"));
+        assert!(m.matches(b"https://example.com"));
         assert!(!m.matches(b"https://other.example.com"));
     }
 
     #[test]
     fn wildcard_origin_matches_any_label_prefix() {
-        let m = matcher(&["https://*.client.a8n.systems"]);
-        assert!(m.matches(b"https://acme.client.a8n.systems"));
-        assert!(m.matches(b"https://beta.client.a8n.systems"));
-        assert!(m.matches(b"https://a.client.a8n.systems"));
+        let m = matcher(&["https://*.client.example.com"]);
+        assert!(m.matches(b"https://acme.client.example.com"));
+        assert!(m.matches(b"https://beta.client.example.com"));
+        assert!(m.matches(b"https://a.client.example.com"));
     }
 
     #[test]
     fn wildcard_rejects_scheme_mismatch() {
-        let m = matcher(&["https://*.client.a8n.systems"]);
-        assert!(!m.matches(b"http://acme.client.a8n.systems"));
+        let m = matcher(&["https://*.client.example.com"]);
+        assert!(!m.matches(b"http://acme.client.example.com"));
     }
 
     #[test]
     fn wildcard_rejects_multi_label_prefix_ok() {
-        // The predicate does allow `sub.acme.client.a8n.systems` because
+        // The predicate does allow `sub.acme.client.example.com` because
         // it only checks the tail; the SPA-side extractor is what rejects
         // multi-label prefixes at the HTTP layer. The CORS predicate is
         // one layer of defense; label validation is another. This test
         // pins that the CORS predicate is deliberately permissive on the
         // shape of the leftmost portion, matching browser CORS semantics.
-        let m = matcher(&["https://*.client.a8n.systems"]);
-        assert!(m.matches(b"https://sub.acme.client.a8n.systems"));
+        let m = matcher(&["https://*.client.example.com"]);
+        assert!(m.matches(b"https://sub.acme.client.example.com"));
     }
 
     #[test]
     fn wildcard_rejects_suffix_lookalike() {
-        // `evilclient.a8n.systems` must not match `.client.a8n.systems`:
+        // `evilclient.example.com` must not match `.client.example.com`:
         // the suffix comparison is anchored to the literal dot.
-        let m = matcher(&["https://*.client.a8n.systems"]);
-        assert!(!m.matches(b"https://evilclient.a8n.systems"));
+        let m = matcher(&["https://*.client.example.com"]);
+        assert!(!m.matches(b"https://evilclient.example.com"));
     }
 
     #[test]
     fn wildcard_rejects_empty_leftmost_label() {
-        // The host would be `.client.a8n.systems`, which is the same
-        // length as `.client.a8n.systems`. The `<=` guard rejects.
-        let m = matcher(&["https://*.client.a8n.systems"]);
-        assert!(!m.matches(b"https://.client.a8n.systems"));
+        // The host would be `.client.example.com`, which is the same
+        // length as `.client.example.com`. The `<=` guard rejects.
+        let m = matcher(&["https://*.client.example.com"]);
+        assert!(!m.matches(b"https://.client.example.com"));
     }
 
     #[test]
     fn wildcard_does_not_match_the_apex() {
-        // `client.a8n.systems` (no leading dot) shorter than the
-        // stored suffix `.client.a8n.systems`; rejected by length.
-        let m = matcher(&["https://*.client.a8n.systems"]);
-        assert!(!m.matches(b"https://client.a8n.systems"));
+        // `client.example.com` (no leading dot) shorter than the
+        // stored suffix `.client.example.com`; rejected by length.
+        let m = matcher(&["https://*.client.example.com"]);
+        assert!(!m.matches(b"https://client.example.com"));
     }
 
     #[test]
     fn matcher_composes_exact_and_wildcard_entries() {
         let m = matcher(&[
-            "https://msp.a8n.systems",
-            "https://*.client.a8n.systems",
+            "https://app.example.com",
+            "https://*.client.example.com",
             "http://*.client.localhost:4301",
         ]);
-        assert!(m.matches(b"https://msp.a8n.systems"));
-        assert!(m.matches(b"https://acme.client.a8n.systems"));
+        assert!(m.matches(b"https://app.example.com"));
+        assert!(m.matches(b"https://acme.client.example.com"));
         assert!(m.matches(b"http://acme.client.localhost:4301"));
-        assert!(!m.matches(b"http://acme.client.a8n.systems"));
+        assert!(!m.matches(b"http://acme.client.example.com"));
         assert!(!m.matches(b"https://acme.client.localhost:4301"));
-        assert!(!m.matches(b"https://msp.psa.systems"));
+        assert!(!m.matches(b"https://app.example.net"));
     }
 
     #[test]

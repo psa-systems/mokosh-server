@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Deploy-sync gate (PMS-140): block the E2E run until staging actually serves
+// Deploy-sync gate: block the E2E run until staging actually serves
 // a commit at-or-newer than the most recent one that would have produced an
 // OCI image.
 //
@@ -23,7 +23,7 @@
 // clear message so the job fails loudly instead of testing a stale deploy.
 //
 // The API lives at a separate host from the SPA on the canonical deploy
-// (`msp.a8n.systems` SPA -> `api.msp.a8n.systems` API). Prefer an explicit
+// (`app.example.com` SPA -> `api.app.example.com` API). Prefer an explicit
 // E2E_API_BASE_URL; otherwise prepend `api.` to E2E_BASE_URL; otherwise
 // fall back to the SPA host (same-origin deploys only).
 //
@@ -149,7 +149,7 @@ function resolveBuildSha(headSha) {
 }
 
 // Required: no domain is hardcoded as a fallback. Inject the per-environment
-// SPA host (staging `https://msp.a8n.systems`, prod `https://msp.psa.systems`).
+// SPA host (staging `https://app.example.com`, prod `https://app.example.net`).
 const spaBaseURL = pick(process.env.E2E_BASE_URL);
 if (!spaBaseURL) {
   console.error('E2E_BASE_URL is unset; set it to the SPA host (see e2e/README.md). Aborting.');
@@ -178,7 +178,7 @@ try {
   // All self-heal attempts failed (probably a runner clone we cannot fix
   // from inside the job). Falling back to GITHUB_SHA on a doc/test-only
   // commit re-creates the very problem this gate is meant to avoid -
-  // polling for 10m on a SHA staging never serves. Phase 1 of PMS-140 is
+  // polling for 10m on a SHA staging never serves. Phase 1 of an earlier change is
   // informational, not a merge gate, so skip the gate entirely with a
   // loud warning and let the suite run against whatever staging is
   // currently serving.

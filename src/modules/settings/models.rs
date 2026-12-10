@@ -26,7 +26,7 @@ pub struct UpsertTenantSettingRequest {
 /// Module configuration response.
 ///
 /// `id` is `None` when the row does not yet exist in `module_config`
-/// (PMS-113 AC4: missing rows return a soft default rather than 404).
+/// (missing rows return a soft default rather than 404).
 /// The persisted form always has an `id`; SPA consumers can treat
 /// `id.is_none()` as "this is the implicit default for an unconfigured
 /// module on this tenant".
@@ -42,7 +42,7 @@ impl ModuleConfigResponse {
     /// Soft default returned for a module that has no row yet. Both the
     /// settings-API and tenants-API surfaces use this so a tenant never
     /// sees a 404 for an unconfigured module - it sees a row-shaped
-    /// response with `is_enabled = false` (PMS-113 AC4).
+    /// response with `is_enabled = false`.
     pub fn default_for(module_name: &str) -> Self {
         Self {
             id: None,
@@ -69,7 +69,7 @@ pub struct PutSettingValueRequest {
     pub value: serde_json::Value,
 }
 
-/// PMS-1350: whether a tenant_settings category is reachable by every
+/// whether a tenant_settings category is reachable by every
 /// authenticated user (`Personal`) or by an admin only (`Administrative`).
 /// This is the single declaration site: adding a category to
 /// [`PERSONAL_CATEGORIES`] is what makes a setting reachable outside
@@ -81,7 +81,7 @@ pub enum SettingVisibility {
 }
 
 /// Every category whose settings are personal rather than
-/// administrative. Appearance is the first (PMS-1350); the rest of the
+/// administrative. Appearance is the first; the rest of the
 /// catalogue stays administrative until reviewed.
 pub const PERSONAL_CATEGORIES: &[&str] = &["appearance"];
 
@@ -97,7 +97,7 @@ pub fn setting_visibility(category: &str) -> SettingVisibility {
 }
 
 /// Validate a tenant_settings value against the known
-/// (category, key) shape table (PMS-113 AC1).
+/// (category, key) shape table.
 ///
 /// Unknown `(category, key)` pairs are accepted so the SPA can ship a
 /// new knob without a server-side change, but emit a `tracing::warn!`
@@ -118,23 +118,23 @@ pub fn validate_setting_value(
     }
 
     match (category, key) {
-        // PMS-943: whether a break is a thing this employer tracks. Tenant-level
+        // whether a break is a thing this employer tracks. Tenant-level
         // and not per company, because the employee taking the break is the
         // MSP's, and a client company has none of the MSP's staff. Default off,
-        // which is the absence of a row; PMS-950 reads it.
+        // which is the absence of a row; an earlier change reads it.
         //
-        // PMS-1241: `integrations/google_contacts_enabled` is the tenant-wide
-        // off switch for Google Contacts (PSA-70 K). Default ON, the absence
+        // `integrations/google_contacts_enabled` is the tenant-wide
+        // off switch for Google Contacts. Default ON, the absence
         // of a row, because turning it off is the deliberate act; the reader
         // is `read_google_contacts_enabled`.
         //
-        // PMS-1341: `integrations/icloud_contacts_enabled` is the same switch
+        // `integrations/icloud_contacts_enabled` is the same switch
         // for the iCloud CardDAV sync, with the same default. Its own key
         // rather than one shared switch, because an MSP that syncs its Google
         // Workspace directory and wants nobody's personal iCloud contacts in
         // the CRM is the ordinary case.
         //
-        // PMS-1512: `integrations/microsoft_contacts_enabled` is the same
+        // `integrations/microsoft_contacts_enabled` is the same
         // switch for the Microsoft 365 contact sync, for the same reason.
         ("timesheets", "track_breaks")
         | ("integrations", "google_contacts_enabled")
@@ -145,11 +145,11 @@ pub fn validate_setting_value(
             Value::Bool(_) => Ok(()),
             _ => Err(bad("value", "expected a boolean")),
         },
-        // PMS-974: who may edit a ticket note, on top of the row-state rules
+        // who may edit a ticket note, on top of the row-state rules
         // `TicketService::note_edit_block` applies regardless. Tenant-level,
         // because the tenant IS the MSP: the "organization default with an MSP
         // override" the ticket asked for collapses to one tier here. Unset is
-        // `author_or_admin`, the PMS-931 behaviour, so nothing moves for a
+        // `author_or_admin`, the behaviour, so nothing moves for a
         // tenant that configured nothing.
         ("tickets", "note_editing") => match value.as_str() {
             Some(s) if crate::modules::tickets::NoteEditPolicy::parse(s).is_some() => Ok(()),
@@ -158,7 +158,7 @@ pub fn validate_setting_value(
                 "expected one of \"off\", \"author_or_admin\", \"author_or_manager\"",
             )),
         },
-        // PMS-1145: who may correct a recorded work-day segment. The same
+        // who may correct a recorded work-day segment. The same
         // closed-set shape as `tickets/note_editing` above and for the same
         // reason: a value outside the set would be read as the default
         // silently, so it is refused at the write.
@@ -175,7 +175,7 @@ pub fn validate_setting_value(
             Some(s) if !s.is_empty() && s.len() <= 10 => Ok(()),
             _ => Err(bad("value", "expected a non-empty locale string (max 10)")),
         },
-        // PMS-776: one shape table for both writers of a branding value.
+        // one shape table for both writers of a branding value.
         // `PUT /api/v1/tenants/:id` merges the same keys into
         // `tenants.branding`, so the two endpoints share
         // `tenants::branding::validate_branding_value` rather than drifting.
@@ -191,7 +191,7 @@ pub fn validate_setting_value(
                 "expected a 3-letter uppercase ISO 4217 currency code",
             )),
         },
-        // PMS-979: which shape a new invoice's number takes. A closed set
+        // which shape a new invoice's number takes. A closed set
         // refused at the write, the `tickets/note_editing` rule, because a
         // value outside it would be read as the default in silence and the
         // tenant would think they had switched schemes when they had not.
@@ -204,7 +204,7 @@ pub fn validate_setting_value(
                 "expected one of \"tenant_sequence\", \"company_prefix\"",
             )),
         },
-        // PMS-1037: overdue invoice reminders. `schedule` is the list of days
+        // overdue invoice reminders. `schedule` is the list of days
         // past due a reminder goes out on, ascending and distinct so each
         // step is one send; `send_hour` is the tenant's local hour.
         ("billing_reminders", "enabled") => match value {
@@ -235,7 +235,7 @@ pub fn validate_setting_value(
             Some(n) if (1..=90).contains(&n) => Ok(()),
             _ => Err(bad("value", "expected an integer in 1..=90")),
         },
-        // PMS-345: standard due date offset in business days, applied to new
+        // standard due date offset in business days, applied to new
         // tasks (when no due date is given) and to tickets with no SLA-derived
         // due date. 0 disables it.
         ("scheduling", "default_due_business_days") => match value.as_u64() {
@@ -245,14 +245,14 @@ pub fn validate_setting_value(
                 "expected an integer in 0..=365 (0 disables the default due date)",
             )),
         },
-        // PMS-396: per-tenant cap on a user's total logged time for a single
+        // per-tenant cap on a user's total logged time for a single
         // calendar date, in whole hours. A day cannot exceed 24 real hours, so
         // the range is 1..=24; the cap defaults to 24 when unset.
         ("time_tracking", "max_hours_per_day") => match value.as_u64() {
             Some(n) if (1..=24).contains(&n) => Ok(()),
             _ => Err(bad("value", "expected an integer in 1..=24")),
         },
-        // PMS-469: company-id used to land a contact auto-created when an
+        // company-id used to land a contact auto-created when an
         // unknown-sender intake arrives. Unset (or NULL) preserves the
         // Phase 1 "unknown sender => 422" posture. The companies row
         // itself is validated by the email_intake service at use time;
@@ -264,7 +264,7 @@ pub fn validate_setting_value(
                 "expected a UUID string referencing companies.id",
             )),
         },
-        // PMS-475: per-tenant ceiling for the CI impact-graph
+        // per-tenant ceiling for the CI impact-graph
         // traversal. Hard server-side cap is 10; the validator
         // accepts the same range so a typo cannot blow the query
         // plan. Default is 5 when the row is absent.
@@ -272,7 +272,7 @@ pub fn validate_setting_value(
             Some(n) if (1..=10).contains(&n) => Ok(()),
             _ => Err(bad("value", "expected an integer in 1..=10")),
         },
-        // PMS-467: cycle cap for mutating workflow rules on transition
+        // cycle cap for mutating workflow rules on transition
         // triggers. 1 disables nested rule firing entirely; the upper
         // bound is 10 so a typo cannot let a tenant DOS itself with a
         // status-flipping rule. Default is 3 when unset.
@@ -280,7 +280,7 @@ pub fn validate_setting_value(
             Some(n) if (1..=10).contains(&n) => Ok(()),
             _ => Err(bad("value", "expected an integer in 1..=10")),
         },
-        // PMS-1350: the first personal setting. A closed set, same reasoning
+        // the first personal setting. A closed set, same reasoning
         // as `tickets/note_editing` above: a value outside it would be read
         // as the default in silence.
         ("appearance", "theme") => match value.as_str() {
@@ -369,7 +369,7 @@ fn loggable_setting_value(category: &str, key: &str, value: &serde_json::Value) 
     format!("{}...", &json[..cut])
 }
 
-/// The one hex-colour predicate in the tree (PMS-776). `pub(crate)` rather than
+/// The one hex-colour predicate in the tree. `pub(crate)` rather than
 /// duplicated in `tenants::branding`, which validates the same two keys on the
 /// other write path.
 pub(crate) fn is_hex_color(s: &str) -> bool {
@@ -382,8 +382,8 @@ mod tests {
     use crate::modules::tenants::branding::validate_branding_value;
     use serde_json::json;
 
-    /// PMS-776: the settings endpoint and the tenants endpoint write the same
-    /// branding keys to different stores (PMS-703 F18). They must not disagree
+    /// the settings endpoint and the tenants endpoint write the same
+    /// branding keys to different stores. They must not disagree
     /// about which values are legal, so this asserts one verdict per case
     /// rather than two tables.
     #[test]
@@ -428,7 +428,7 @@ mod tests {
         assert!(validate_setting_value("branding", "new_knob", &json!(1)).is_err());
     }
 
-    /// PMS-974: the policy is a closed set. A value outside it would be read
+    /// the policy is a closed set. A value outside it would be read
     /// as the default silently, so it is refused at the write instead.
     #[test]
     fn the_note_editing_policy_is_one_of_three_names() {

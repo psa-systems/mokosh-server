@@ -1,4 +1,4 @@
-//! PMS-730: client request forms delivered by magic link.
+//! Client request forms delivered by magic link.
 //!
 //! An MSP user issues a link scoped to one client and one form definition; the
 //! client fills it in without logging in; the submission becomes a ticket
@@ -26,12 +26,12 @@ use crate::utils::email::salutation;
 use crate::utils::error::{AppError, AppResult};
 use crate::utils::html::{html_escape, urlencoded};
 
-/// PMS-730 assumes a 7 day expiry, revisable once the flow has been used in
+/// Assumes a 7 day expiry, revisable once the flow has been used in
 /// anger. Long enough for a client to get to it after a weekend, short enough
 /// that a link forwarded onward goes stale.
 const REQUEST_LINK_TTL_DAYS: i64 = 7;
 
-/// PMS-737: the most people one request link may cover. A bulk intake is an
+/// The most people one request link may cover. A bulk intake is an
 /// acquisition or a hiring round, not an unbounded list, and the cap is what
 /// stops one leaked link from filing an unbounded number of tickets.
 const MAX_PEOPLE_PER_LINK: i32 = 50;
@@ -46,20 +46,20 @@ struct RequestLinkEmail<'a> {
     recipient_email: &'a str,
     display_name: &'a str,
     form_name: &'a str,
-    /// PMS-761: the MSP as the client sees them: name (MAPPS-425, without
+    /// The MSP as the client sees them: name (without
     /// which the client received a literal `{{tenant_name}}`), contact details
-    /// for when the form defines none (MAPPS-429), and the logo.
+    /// for when the form defines none, and the logo.
     org: &'a OrgIdentity,
-    /// PMS-748: the MSP user who issued this link. A client receiving a
+    /// The MSP user who issued this link. A client receiving a
     /// request for personal details is entitled to a person's name, not just
     /// an organisation's.
     sender_name: &'a str,
-    /// PMS-748: the client company the link was issued against, so the closing
+    /// The client company the link was issued against, so the closing
     /// line can say who the message was intended for. It replaces "if you were
     /// not expecting this, you can ignore this message", which gave a
     /// recipient nothing to check.
     company_name: &'a str,
-    /// PMS-748: the definition's optional contact details, which win over the
+    /// The definition's optional contact details, which win over the
     /// organisation's general ones when the form routes somewhere unusual.
     contact_info: Option<&'a str>,
     form_link: &'a str,
@@ -106,7 +106,7 @@ impl FormsService {
                 .await?;
         let company_name = company_name.ok_or_else(|| AppError::NotFound("Company".to_string()))?;
 
-        // MAPPS-425: the seeded subject is
+        // The seeded subject is
         // `{{form_name}} request form from {{tenant_name}}`, and the context
         // never carried `tenant_name`, so clients received a literal
         // `{{tenant_name}}`. Supplied here rather than fixed by a new
@@ -114,9 +114,9 @@ impl FormsService {
         // everywhere and immutable, so filling the value repairs every tenant
         // that already holds the seeded template. Read inside the tenant
         // transaction, matching `InvitationsService`.
-        // MAPPS-429: branding rides along with the name, in the same read, so
+        // Branding rides along with the name, in the same read, so
         // the contact line and the logo cannot describe a different tenant than
-        // the one the message says it is from. PMS-761 folds both into
+        // the one the message says it is from. The identity carrier folds both into
         // `OrgIdentity`; read here rather than through `OrgIdentity::load` so
         // it stays inside the transaction that already has the row.
         let (tenant_name, branding): (String, serde_json::Value) =
@@ -127,7 +127,7 @@ impl FormsService {
         let org = OrgIdentity::from_row(tenant_name, branding);
         let tenant_name = org.name().to_string();
 
-        // PMS-748: the person doing the asking. Read in the same transaction
+        // The person doing the asking. Read in the same transaction
         // as the tenant and the company, so the email is composed from one
         // consistent picture of who is sending what to whom.
         let sender: Option<(String, String, String)> = sqlx::query_as(
@@ -150,7 +150,7 @@ impl FormsService {
             .unwrap_or_else(|| tenant_name.clone());
 
         // Resolve the addressee. An explicit contact supplies the address and
-        // the name; otherwise the caller must give an email outright. PMS-774:
+        // the name; otherwise the caller must give an email outright.
         // an unknown or blank name stays blank here, and `salutation` decides
         // how the message opens.
         let (contact_id, recipient_email, display_name) = match req.contact_id {
@@ -185,7 +185,7 @@ impl FormsService {
 
         // SPEC-7.265: people defaults to 1, and must be within 1..=MAX_PEOPLE_PER_LINK (50),
         // checked again here as defense-in-depth beyond the DTO validator.
-        // PMS-737: a link for several people. One is the default and is the
+        // A link for several people. One is the default and is the
         // single-use link that has always existed.
         let people = req.people.unwrap_or(1);
         if !(1..=MAX_PEOPLE_PER_LINK).contains(&people) {
@@ -203,13 +203,13 @@ impl FormsService {
         // SPEC-7.269: expires_at is issue time plus REQUEST_LINK_TTL_DAYS (7 days).
         let expires_at = Utc::now() + Duration::days(REQUEST_LINK_TTL_DAYS);
 
-        // PMS-737: the parent exists from the moment the request is issued,
+        // The parent exists from the moment the request is issued,
         // not from the first submission. It is created here, in the request
         // the MSP is making, so there is no race between two clients
         // submitting at once over who creates it, and so the MSP can see and
         // chase a request nobody has filled in yet. It carries NO SLA, no
         // assignee and no time: every child carries its own, which is what
-        // keeps the PMS-732 measured duration an average over people.
+        // keeps the measured duration an average over people.
         // SPEC-7.266,7.267: a parent container ticket is created only when people > 1; the
         // default people == 1 leaves parent_ticket_id None.
         let parent = match people > 1 {
@@ -292,7 +292,7 @@ impl FormsService {
         })
     }
 
-    /// PMS-737: the container ticket a multi-person request hangs off.
+    /// The container ticket a multi-person request hangs off.
     ///
     /// Deliberately bare: no SLA, no assignee, no estimate, no time. It says
     /// what was asked for and how many people it covers, and the children
@@ -376,17 +376,17 @@ impl FormsService {
             abuse_notice(self.abuse_contact_email.as_deref(), form_name);
         let context = json!({
             "recipient_email": recipient_email,
-            // PMS-774: the greeting word comes from the template via
+            // The greeting word comes from the template via
             // `salutation`; `display_name` stays the bare name so a tenant
             // still holding a customised template that names it keeps
             // rendering rather than showing literal braces.
             "salutation": salutation(display_name),
             "display_name": display_name,
             "form_name": form_name,
-            // MAPPS-425: the seeded subject asks for this; without it the
+            // The seeded subject asks for this; without it the
             // client sees the placeholder itself.
             "tenant_name": org.name(),
-            // PMS-748: every key below is supplied unconditionally, including
+            // Every key below is supplied unconditionally, including
             // the two that can be empty. `render_template` leaves an
             // unresolved key as literal braces in the delivered message, so
             // "omit the key when there is nothing to say" is not available:
@@ -441,7 +441,7 @@ impl FormsService {
                  FROM form_request_tokens WHERE id = $1",
         )
         .bind(token_id)
-        // SAFETY (PMS-285 / PMS-730): pre-auth, single-use request-link
+        // SAFETY: pre-auth, single-use request-link
         // resolution. The tenant is what this lookup RESOLVES, so there is
         // no `app.current_tenant` GUC to set beforehand; the row is found by
         // its own primary key and its secret is verified below before
@@ -458,7 +458,7 @@ impl FormsService {
         if !verify_password(secret, &row.token_hash).await? {
             return Err(invalid());
         }
-        // PMS-737: a spent link is one with nothing left, whether it was
+        // A spent link is one with nothing left, whether it was
         // issued for one person or five. The wording stays what a single-use
         // link has always said, because that is what it means to the client.
         // SPEC-7.277: a token with nothing left (uses_remaining <= 0) resolves to Gone
@@ -512,7 +512,7 @@ impl FormsService {
         let definition = self
             .get(resolved.tenant_id, resolved.form_definition_id)
             .await?;
-        // PMS-838: refuse a retired definition at open time, same shape as the
+        // Refuse a retired definition at open time, same shape as the
         // already-submitted terminal state. Submitting also checks `is_active`
         // (below) as the race guard, but a GET-first refusal spares the client
         // the fill-in-everything-then-fail path. 410 (`Gone`) rather than 409
@@ -529,15 +529,15 @@ impl FormsService {
                     .to_string(),
             ));
         }
-        // PMS-748: who is asking. The page is reached from an email by someone
+        // Who is asking. The page is reached from an email by someone
         // with no account here, so it has to carry its own attribution rather
         // than relying on the message that linked to it still being open.
         let org = OrgIdentity::load(&self.db, resolved.tenant_id).await?;
-        // MAPPS-429: the form's own contact wins; the organisation's is the
+        // The form's own contact wins; the organisation's is the
         // fallback, so an MSP sets a service-desk number once instead of on
         // every definition.
         //
-        // PMS-776: framed either way. The form-supplied branch used to be
+        // Framed either way. The form-supplied branch used to be
         // returned raw, so only one of the two branches of this one field told
         // the client who was asking.
         // SPEC-7.1020: both branches are framed with the organisation name.
@@ -578,13 +578,12 @@ impl FormsService {
     /// store the submission, claim the token's use, create the ticket, and
     /// link the two together.
     ///
-    /// Ordering matters, and this is FOUR transactions, not one (PMS-1238,
-    /// PMS-1370): the submission commits, then the guarded token claim
+    /// Ordering matters, and this is FOUR transactions, not one: the submission commits, then the guarded token claim
     /// commits, then `TicketService::create_ticket` commits the ticket in its
     /// own transaction, then the submission is stamped with the ticket and
     /// token ids. The ticket service owns its transaction, so it cannot be
     /// merged into either neighbour. The claim moves AHEAD of ticket creation
-    /// (PMS-1370) so a single-use link cannot produce two tickets: two
+    /// so a single-use link cannot produce two tickets: two
     /// concurrent submissions both pass the earlier resolve check, but the
     /// claim's `uses_remaining > 0` guard lets only one of them proceed, and
     /// the loser returns `AppError::Gone` before `create_ticket` is ever
@@ -595,7 +594,7 @@ impl FormsService {
     /// visible to the MSP as an orphan `form_submissions` row with no
     /// `ticket_id`, the same as a failure after the first commit always was.
     // SPEC-7.286: four transactions in order: insert submission, claim the token's use
-    // (ahead of ticket creation, PMS-1370), create the ticket, then stamp the submission.
+    // (ahead of ticket creation), create the ticket, then stamp the submission.
     pub async fn submit_via_request_link(
         &self,
         resolved: &ResolvedRequestToken,
@@ -606,7 +605,7 @@ impl FormsService {
         // SPEC-7.284: retired-definition check is rechecked here (not just at open time) and
         // fails with Gone (410), guarding the race between GET and submit.
         if !definition.is_active {
-            // PMS-838: match the GET's shape and status. 410 instead of 409 so
+            // Match the GET's shape and status. 410 instead of 409 so
             // the client treats the two paths the same (terminal, stop trying);
             // complete the message so it does not stop mid-clause.
             return Err(AppError::Gone(
@@ -643,7 +642,7 @@ impl FormsService {
         .await?;
         tx.commit().await?;
 
-        // PMS-1370: claim the use BEFORE creating a ticket, so a link with
+        // Claim the use BEFORE creating a ticket, so a link with
         // nothing left never reaches `create_ticket` at all. Two submissions
         // arriving together both pass the earlier resolve check, but the row
         // is locked by the first, and a link with nothing left updates
@@ -699,7 +698,7 @@ impl FormsService {
             // SPEC-7.292: parent_ticket_id is the link's issued parent (None for a
             // single-person link); procedure_kb_article_id is the definition's own kb_article_id.
             parent_ticket_id: resolved.parent_ticket_id,
-            // PMS-730 AC: the ticket carries the article describing how to
+            // The ticket carries the article describing how to
             // perform this change, selected by the request type. The form
             // definition IS the request type, so the mapping is its column.
             procedure_kb_article_id: definition.kb_article_id,
@@ -742,7 +741,7 @@ impl FormsService {
     }
 }
 
-/// PMS-748: the name a client should see for the MSP user who sent this.
+/// The name a client should see for the MSP user who sent this.
 ///
 /// Falls back to the same email-derived name the JIT user insert uses, which
 /// already refuses to derive one from a UUID local part or mokosh's own
@@ -758,7 +757,7 @@ fn sender_display_name(first_name: &str, last_name: &str, email: &str) -> String
     format!("{first} {last}")
 }
 
-/// PMS-748: the report-abuse line, in text and HTML flavours, or two empty
+/// The report-abuse line, in text and HTML flavours, or two empty
 /// strings when the deployment has not configured an address.
 ///
 /// The HTML flavour carries its own `<p>` wrapper. `render_template` has no
@@ -807,7 +806,7 @@ pub(super) fn summarise(
 /// order and using its labels, so whoever works the ticket reads what the
 /// client saw rather than raw payload keys.
 ///
-/// PMS-747: emitted as a Markdown list, because the ticket description is
+/// Emitted as a Markdown list, because the ticket description is
 /// RENDERED as Markdown by the SPA. Separating the answers with plain newlines
 /// put every one of them in a single paragraph, so a three-field submission
 /// arrived as `First name: David Last name: Randall Phone number: 919...` on
@@ -817,7 +816,7 @@ pub(super) fn summarise(
 /// (two trailing spaces) and the continuation is indented into the list item,
 /// so the client's paragraphing survives instead of collapsing the same way.
 ///
-/// PMS-729 phase 2 §7 slice B / I8: `pub(super)` so the portal form-submit
+/// `pub(super)` so the portal form-submit
 /// handler in `super::service::submit_from_portal` can call this too - the
 /// portal path renders the same description shape as the request-link path.
 // SPEC-7.295: each answered field renders as a Markdown list item in field order by label;
@@ -889,7 +888,7 @@ struct TokenRow {
     token_hash: String,
     expires_at: chrono::DateTime<Utc>,
     created_by_id: Uuid,
-    // PMS-737: what is left decides whether the link is spent; `used_at` is
+    // What is left decides whether the link is spent; `used_at` is
     // the stamp on the last one and is not read here.
     uses_allowed: i32,
     uses_remaining: i32,
@@ -908,7 +907,7 @@ struct LinkRow {
     expires_at: chrono::DateTime<Utc>,
     used_at: Option<chrono::DateTime<Utc>>,
     submission_id: Option<Uuid>,
-    // PMS-737: how many people, how many left, and the parent they file under.
+    // How many people, how many left, and the parent they file under.
     uses_allowed: i32,
     uses_remaining: i32,
     parent_ticket_id: Option<Uuid>,
@@ -976,7 +975,7 @@ mod tests {
         }
     }
 
-    /// PMS-748: the MSP is always named. Only the channel is optional.
+    /// The MSP is always named. Only the channel is optional.
     #[test]
     fn an_unconfigured_abuse_contact_emits_no_line() {
         assert_eq!(
@@ -1007,7 +1006,7 @@ mod tests {
         );
     }
 
-    /// PMS-748: the sender is a person, and the fallback is the same
+    /// The sender is a person, and the fallback is the same
     /// email-derived name the JIT user insert uses rather than a second copy of
     /// those rules.
     #[test]
@@ -1023,7 +1022,7 @@ mod tests {
         );
     }
 
-    /// PMS-747: the SPA renders a ticket description as Markdown, where a plain
+    /// The SPA renders a ticket description as Markdown, where a plain
     /// newline is not a break. Joining answers with one meant a three-field
     /// submission arrived as a single run-on line.
     #[test]

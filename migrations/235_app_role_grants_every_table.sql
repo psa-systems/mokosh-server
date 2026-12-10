@@ -1,4 +1,4 @@
--- PMS-1265: give the app role every table, whoever created it.
+-- give the app role every table, whoever created it.
 --
 -- Staging answered 500 on every contact create and list: `permission denied
 -- for table contact_sync_links` (42501) on the app pool. There, migrations run

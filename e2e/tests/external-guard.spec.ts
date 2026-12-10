@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// PMS-608: canary + mechanical guard for the production external-service
+// canary + mechanical guard for the production external-service
 // exclusion.
 //
 // `@external` is the marker for any test that requires Stripe or another

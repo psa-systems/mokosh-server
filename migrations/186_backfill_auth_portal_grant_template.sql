@@ -5,7 +5,7 @@
 -- `auth.portal_grant` template + rule for the DEFAULT tenant
 -- (00000000-0000-0000-0000-000000000001) only. `178_auth_login_link_template.sql`
 -- did the same for `auth.login_link`. Every new tenant created after
--- MAPPS-501 (see `TenantService::seed_default_config`) gets both events copied
+-- (see `TenantService::seed_default_config`) gets both events copied
 -- from the default tenant automatically; tenants created BEFORE that seeding
 -- landed have no such rows.
 --
@@ -19,7 +19,7 @@
 -- Backfill the exact same rows the new-tenant path produces
 -- (`TenantService::seed_default_config`, the auth.portal_grant + auth.login_link
 -- entries in its INSERT list). Mirrors migration 030's backfill for the SLA /
--- appointment-reminder templates, one MAPPS-501 event at a time.
+-- appointment-reminder templates, one an earlier change event at a time.
 --
 -- Idempotency: both INSERTs are guarded with NOT EXISTS so a tenant that
 -- already has a matching template / rule is untouched and re-running the

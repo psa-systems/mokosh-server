@@ -1,4 +1,4 @@
--- PMS-128 split: channels + templates + user prefs + notifications + rules.
+-- channels + templates + user prefs + notifications + rules.
 
 -- ============================================================================
 -- NOTIFICATIONS

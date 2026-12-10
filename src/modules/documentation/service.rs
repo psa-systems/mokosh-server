@@ -1,4 +1,4 @@
-//! PMS-800: service composing the three documentation sources.
+//! Service composing the three documentation sources.
 //!
 //! The aggregate is a pure composition: it never touches `assets`,
 //! `credential_vault` or `kb_articles` directly, and reuses the
@@ -23,7 +23,7 @@ use crate::utils::pagination::PaginationParams;
 /// The one aggregate response. Three parallel lists, each already
 /// scoped to the one company at the service level.
 ///
-/// PMS-1664 finding: the totals used to be discarded (`_total_assets`,
+/// The totals used to be discarded (`_total_assets`,
 /// `_total_articles`), so a company with more than `PER_LIST_LIMIT`
 /// assets or articles was silently truncated. Surface each total
 /// alongside its list so the SPA can show a "showing N of M; see the
@@ -64,16 +64,15 @@ impl DocumentationService {
         tenant_id: TenantId,
         company_id: Uuid,
     ) -> AppResult<CompanyDocumentation> {
-        // PMS-1664 finding: mod.rs claimed "a request for a company
-        // that belongs to another tenant answers 404 via the shared
-        // company-scoping queries each child service enforces", but
-        // `list_assets` + `list_credentials_for_company` +
-        // `list_articles` each just filter by `(tenant_id, company_id)`
-        // and return empty lists for a company the caller's tenant
-        // does not own. That is a 200 with three empty lists, not the
-        // 404 the mod doc promises. Assert the company belongs to the
-        // caller's tenant here so the aggregate honours its own
-        // contract.
+        // mod.rs claimed "a request for a company that belongs to
+        // another tenant answers 404 via the shared company-scoping
+        // queries each child service enforces", but `list_assets` +
+        // `list_credentials_for_company` + `list_articles` each just
+        // filter by `(tenant_id, company_id)` and return empty lists
+        // for a company the caller's tenant does not own. That is a
+        // 200 with three empty lists, not the 404 the mod doc
+        // promises. Assert the company belongs to the caller's tenant
+        // here so the aggregate honours its own contract.
         let mut probe_tx = self.assets.db().begin_with_tenant(tenant_id).await?;
         let company_exists: bool = sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM companies WHERE tenant_id = $1 AND id = $2)",

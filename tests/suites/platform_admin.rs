@@ -1,4 +1,4 @@
-//! MAPPS-513 (MAPPS-474 stage A follow-up): platform super-admin
+//! (an earlier change stage A follow-up): platform super-admin
 //! login + change-password + isolation from the tenant identity
 //! plane.
 //!
@@ -9,8 +9,8 @@
 //! - `PUT /platform/me/password` writes ONLY platform_admins (not
 //!   users, not identities).
 //! - Cross-plane isolation: writing identities.password_hash (via
-//!   MAPPS-499 change_password) does NOT touch platform_admins.
-//! - PMS-1219: a stale identities.password_hash never authenticates
+//!   change_password) does NOT touch platform_admins.
+//! - An earlier change: a stale identities.password_hash never authenticates
 //!   the platform plane and never reverts a rotated platform hash.
 
 use crate::common;
@@ -204,7 +204,7 @@ async fn platform_change_password_isolates_from_identity_plane(pool: PgPool) {
     assert!(relog.status().is_success());
 }
 
-// PMS-1219: the MAPPS-550 identity-hash fallback is removed.
+// the identity-hash fallback is removed.
 // `platform_admins.password_hash` is authoritative since migration
 // 164 severed the mirror from `identities`, so a stale identity-plane
 // hash must never authenticate the platform plane, and it must
@@ -267,7 +267,7 @@ async fn platform_login_rejects_stale_identity_hash_after_rotation(pool: PgPool)
     assert_eq!(
         stale.status(),
         reqwest::StatusCode::UNAUTHORIZED,
-        "PMS-1219: a stale identities.password_hash must not authenticate the platform plane"
+        "a stale identities.password_hash must not authenticate the platform plane"
     );
 
     // And it must not have reverted the rotated hash.
@@ -279,7 +279,7 @@ async fn platform_login_rejects_stale_identity_hash_after_rotation(pool: PgPool)
             .expect("re-read platform_admin");
     assert_eq!(
         stored, hash_new,
-        "PMS-1219: a failed login must not change platform_admins.password_hash"
+        "a failed login must not change platform_admins.password_hash"
     );
 
     // The current, rotated platform password still works.
@@ -333,7 +333,7 @@ async fn platform_login_no_identity_row_still_works(pool: PgPool) {
         .expect("send login");
     assert!(
         ok.status().is_success(),
-        "MAPPS-550: no-identity-row path must still authenticate on match; got {}",
+        "no-identity-row path must still authenticate on match; got {}",
         ok.status()
     );
 

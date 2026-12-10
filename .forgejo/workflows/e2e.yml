@@ -1,9 +1,9 @@
 ---
 
-# Playwright E2E suite against a deployed instance (PMS-140 phase 1;
-# PMS-141 promotion to merge gate; PMS-271 staging/production secret split).
+# Playwright E2E suite against a deployed instance (an earlier change;
+# promotion to merge gate; an earlier change staging/production secret split).
 #
-# Environments (PMS-271): CI holds both staging and production config side by
+# Environments: CI holds both staging and production config side by
 # side as Forgejo Actions secrets, and the job env: block selects per var and
 # exposes the result on the plain `E2E_*` names, so env.ts and the gate scripts
 # never need to know which environment they target. Secret names follow the
@@ -30,7 +30,7 @@
 #     it runs the reachability check instead of the SHA-polling gate.
 #
 # To make this a real gate, add `e2e` to the required status checks on the
-# main branch in Forgejo branch protection. PMS-141 sets a stability bar
+# main branch in Forgejo branch protection. An earlier change sets a stability bar
 # (10 consecutive green post-merge runs) before flipping that switch.
 name: E2E
 
@@ -39,7 +39,7 @@ name: E2E
 # develop to a separate "pre-staging" environment, distinct from main's staging
 # route, is a follow-up not in scope here.
 on:
-  # PMS-1730: push to develop only. The develop -> main merge promotes commits
+  # push to develop only. The develop -> main merge promotes commits
   # that already passed this e2e on develop's push, so re-running on main is
   # duplication. A manual dispatch is still available for a main-side re-run.
   push:
@@ -74,13 +74,13 @@ concurrency:
 jobs:
   e2e:
     name: Playwright against staging
-    # Dev label, deliberate (PMS-423): the dev image pre-bakes bun, nodejs24 and
+    # Dev label, deliberate: the dev image pre-bakes bun, nodejs24 and
     # the Playwright browser binaries plus their system libraries. Nothing here
     # compiles, but base carries none of that toolchain.
     # SPEC-10.30: heavy label, 20 minute bound, e2e working directory
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
 
-    # Backstop, not a target (PMS-829): 42 green runs over the same window took
+    # Backstop, not a target: 42 green runs over the same window took
     # 1.2-4.2 minutes, median 2.0. The bound is generous against that because
     # what it catches is a browser or a staging request that never returns, not
     # a slow suite; Playwright's own per-test timeouts handle the slow case.
@@ -90,22 +90,20 @@ jobs:
       run:
         working-directory: e2e
 
-    # PMS-271: select the staging vs production secret per var and expose it on
+    # select the staging vs production secret per var and expose it on
     # the plain E2E_* name that env.ts and the gate scripts read. On push /
     # pull_request the `inputs` context is empty, so `inputs.environment ==
     # 'production'` is false and every var resolves to its staging secret; a
     # manual dispatch lets the operator pick.
     #
-    # Secret names follow the deployment's own variable names where one exists
-    # (verified against the mokosh infra repo, server/{c-01 staging, nc-01
-    # production}):
+    # Secret names follow the deployment's own variable names where one exists:
     #   - E2E_OIDC_CLIENT_ID  -> MOKOSH_OIDC_CLIENT_ID. The mokosh-apps public
     #     PKCE client, seeded by bunyip-api with the SAME id in both envs, so a
     #     single shared secret (no _STAGING/_PRODUCTION split).
     #   - E2E_OIDC_REDIRECT_URI -> MOKOSH_APPS_REDIRECT_URIS (bunyip-api),
-    #     per-env (msp.a8n.systems vs msp.psa.systems).
+    #     per-env (app.example.com vs app.example.net).
     #   - E2E_OP_BASE_URL     -> OIDC_ISSUER (mokosh-server), the bunyip OP apex
-    #     (api.a8n.systems vs api.psa.systems), per-env.
+    #     (api.example.com vs api.example.net), per-env.
     # The rest are test-only (no deployment equivalent) and keep the E2E_* name.
     # Forgejo must hold both env values at once, so per-env secrets carry a
     # _STAGING/_PRODUCTION suffix on the deployment base name.
@@ -121,7 +119,7 @@ jobs:
       E2E_OP_BASE_URL: ${{ inputs.environment == 'production' && secrets.OIDC_ISSUER_PRODUCTION || secrets.OIDC_ISSUER_STAGING }}
       E2E_TOTP_SECRET: ${{ inputs.environment == 'production' && secrets.E2E_PRODUCTION_TOTP_SECRET || secrets.E2E_STAGING_TOTP_SECRET }}
       E2E_FOREIGN_COMPANY_ID: ${{ inputs.environment == 'production' && secrets.E2E_PRODUCTION_FOREIGN_COMPANY_ID || secrets.E2E_STAGING_FOREIGN_COMPANY_ID }}
-      # PMS-608: name the target environment for the suite so the external-service
+      # name the target environment for the suite so the external-service
       # guard (tests/external-guard.spec.ts) can assert it never runs against
       # production. push / pull_request always resolve to staging (empty
       # `inputs` context); a manual dispatch selects.
@@ -132,7 +130,7 @@ jobs:
       - name: Clone the repository
         uses: https://code.forgejo.org/actions/checkout@v5
         with:
-          # PMS-1636: full history only on the paths that actually need it.
+          # full history only on the paths that actually need it.
           # `wait-for-deploy.mjs` (push + staging dispatch) walks `git log`
           # from GITHUB_SHA back to the most recent commit touching a
           # build-trigger path; a shallow clone would stop at depth 1 and
@@ -143,7 +141,7 @@ jobs:
           # below.
           fetch-depth: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging')) && 0 || 1 }}
 
-      # No Node setup step: the opensuse-dev runner image (PMS-423) ships
+      # No Node setup step: the opensuse-dev runner image ships
       # nodejs24 and bun, so the runtime is already on disk. Using the
       # preinstalled toolchain avoids a redundant Node download and the
       # /tmp/toolcache workaround that actions/setup-node needed on this image.
@@ -167,7 +165,7 @@ jobs:
 
       # SPEC-10.34: warnings only, never fails the job
       - name: Report the runner's shared memory and fonts
-        # PMS-1408: the two runner facts the chromium quarantine turned on, in
+        # the two runner facts the chromium quarantine turned on, in
         # the log, because neither is knowable from any repository. The image and
         # the container options come from `vars.RUNS_ON_OPENSUSE_HEAVY` and
         # the forgejo-runner config on the host, so a job log is the only place
@@ -176,8 +174,8 @@ jobs:
         # Both facts are PRINTED and neither fails the job, which is a change
         # from how this step was first written and the run that changed it is
         # worth recording: on its first real run (run 47331) it reported
-        # `/dev/shm` at 2.0G and `fc-list` at 0 fonts. So DEV-396 IS deployed on
-        # the E2E runner and DEV-756 is NOT, which is exactly the state that
+        # `/dev/shm` at 2.0G and `fc-list` at 0 fonts. So an earlier change IS deployed on
+        # the E2E runner and an earlier change is NOT, which is exactly the state that
         # makes headless chromium abort inside font fallback and report the same
         # "Target page, context or browser has been closed" a resource crash
         # gives.
@@ -192,7 +190,7 @@ jobs:
         #
         # When `fc-list` reports a non-zero count, the chromium skip in
         # `e2e/tests/form-validation.spec.ts` can come off and this can go back
-        # to being a gate (PMS-1408).
+        # to being a gate.
         run: |
           echo "--- /dev/shm"
           df --human-readable /dev/shm || echo "(no /dev/shm)"
@@ -200,12 +198,12 @@ jobs:
           fonts=$(fc-list 2>/dev/null | wc --lines)
           echo "fc-list reports ${fonts} font(s)"
           if [ "${fonts}" -eq 0 ]; then
-            echo "WARNING: the runner image has no fonts; headless Chromium aborts on font fallback (DEV-756)."
-            echo "WARNING: the chromium project's form-validation coverage stays skipped until this runner takes the fonted dev image (PMS-1408)."
+            echo "WARNING: the runner image has no fonts; headless Chromium aborts on font fallback."
+            echo "WARNING: the chromium project's form-validation coverage stays skipped until this runner takes the fonted dev image."
           fi
 
       # SPEC-10.35: deploy-sync on push or staging dispatch, reachability check otherwise
-      # PMS-271: a production dispatch must NOT run the SHA-polling gate - the
+      # a production dispatch must NOT run the SHA-polling gate - the
       # dispatched commit is unlikely to be what prod currently serves, so the
       # version-sync poll would time out. Version-sync runs on push and on a
       # staging dispatch; reachability runs on pull_request and on a production
@@ -218,14 +216,14 @@ jobs:
         if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'production')
         run: node24 scripts/health-check.mjs
 
-      # PMS-608: production must not run anything that requires Stripe or another
+      # production must not run anything that requires Stripe or another
       # external service (real Stripe customers/subscriptions, outbound mail,
       # etc.). Such tests are tagged `@external`; exclude that set from the
       # production run with `--grep-invert`. push / pull_request / staging
       # dispatch run the full suite (empty arg). Any need to exercise an
       # `@external` flow on prod requires David's sign-off and a manual run
       # without this flag - see e2e/README.md "Production-safe subset".
-      # PMS-656: skip (do not fail) when staging is not E2E-seeded. After a data
+      # skip (do not fail) when staging is not E2E-seeded. After a data
       # wipe the shared bunyip E2E account can be gone, making every login fail
       # and the suite hard-fail opaquely. This probes bunyip's GET /e2e-bootstrapped
       # and, ONLY on an explicit {bootstrapped:false}, sets skip=true so the suite

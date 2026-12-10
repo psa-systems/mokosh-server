@@ -1,16 +1,16 @@
-//! PMS-1436: the scoped probe still catches a worker that really holds a
+//! the scoped probe still catches a worker that really holds a
 //! transaction across a send.
 //!
 //! This is the half that makes the narrowing safe. `notification_worker_transactions`
 //! used to measure every backend on the database, which failed a pull request
-//! about PDF export on a 188ms transaction nobody owned; PMS-1436 scopes it to
+//! about PDF export on a 188ms transaction nobody owned; an earlier change scopes it to
 //! the worker's `application_name`. The obvious risk in narrowing a predicate is
 //! narrowing it to nothing: a filter that matched no rows would pass forever and
 //! look exactly like a fix.
 //!
 //! So this holds a transaction open on a worker-tagged connection for a whole
 //! tick and requires the probe to see it. That is the shape of the regression
-//! PMS-782 and PMS-1122 guard against, a worker keeping a transaction open
+//! guard against, a worker keeping a transaction open
 //! across an SMTP round trip so every send holds row locks for the relay's
 //! latency.
 //!
@@ -180,7 +180,7 @@ async fn a_transaction_held_across_a_send_is_still_caught(pool: PgPool) {
     assert!(
         worst.detail.contains("pid ") && worst.detail.contains("idle in transaction"),
         "the observation has to name the backend and its state, which is the other half of \
-         PMS-1436: {}",
+         {}",
         worst.detail,
     );
 

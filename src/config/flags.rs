@@ -1,9 +1,9 @@
-//! Typed feature flags on top of the configuration provider (PMS-983).
+//! Typed feature flags on top of the configuration provider.
 //!
 //! Mokosh gates behaviour three ways: cargo features (`multi-tenant`,
 //! `server`) at compile time, `ModuleGate` for per-tenant module
 //! entitlement, and a handful of process-wide switches read from
-//! configuration. PMS-983 gives that third kind a shape.
+//! configuration. This module gives that third kind a shape.
 //!
 //! A **flag** is a declared application-tier registry key with an
 //! explicit default, read through [`crate::config::get`] and thus
@@ -23,7 +23,7 @@
 //! not compile: the flag and its registry entry come from one
 //! declaration and cannot drift apart.
 //!
-//! # Scope constraint (PMS-983 vs PMS-1012)
+//! # Scope constraint (process-cached vs admin-mutable)
 //!
 //! This module introduces the read helper. It does NOT rewire an
 //! existing consumer that caches a flag value at construction time.
@@ -34,7 +34,7 @@
 //! restart there, not on the next [`crate::config::refresh`], even
 //! though the flag helper itself is refresh-aware. Making the auth
 //! service re-read per check is a separate wiring change that
-//! belongs with the admin endpoint work in PMS-1012, because that is
+//! belongs with the admin endpoint work, because that is
 //! the surface that changes a flag at runtime.
 
 use crate::config::{self, registry, ConfigKey};
@@ -64,7 +64,7 @@ impl FlagValue for bool {
     /// which lets the flag's default stand.
     ///
     /// The true set is exactly what `AppConfig::from_env` matched
-    /// against for `LOGIN_APPROVAL_ENABLED` before PMS-983, so the
+    /// against for `LOGIN_APPROVAL_ENABLED` before this module, so the
     /// migration onto [`Flag`] preserves the shipping behaviour.
     fn parse(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
@@ -149,7 +149,7 @@ impl<T: FlagValue> Flag<T> {
     /// is exactly what this helper keeps in one place. A blank
     /// value (trimmed length zero) is treated as unset for the same
     /// reason [`AppConfig::from_env`] treats blanks as unset: a
-    /// compose key forwarded but unset arrives as `""` (PMS-836).
+    /// compose key forwarded but unset arrives as `""`.
     // the one read path for a flag; a blank or unparsable raw
     // value falls back to the flag's default rather than failing the read.
     // SPEC-6.30: a set value that does not parse warns and serves the default.
@@ -159,7 +159,7 @@ impl<T: FlagValue> Flag<T> {
             Some(raw) if !raw.trim().is_empty() => match T::parse(&raw) {
                 Some(value) => value,
                 None => {
-                    // PMS-1577: the boot-time pass (`check_boot`) is supposed to
+                    // The boot-time pass (`check_boot`) is supposed to
                     // have already refused a set-but-unparseable flag, but a
                     // refresh after boot can still land one; warn so a value
                     // that silently reverted to the default is visible.
@@ -203,7 +203,7 @@ impl<T: FlagValue> Flag<T> {
     /// Uses the LENIENT [`DeploymentMode::from_env`] rather than the
     /// strict `from_env_for_providers` reader. A flag is never
     /// security-critical enough for a fatal boot on a typo in
-    /// `MOKOSH_DEPLOYMENT_MODE`, and PMS-902 already argued the case
+    /// `MOKOSH_DEPLOYMENT_MODE`, and the deployment-mode rules already argued the case
     /// for the lenient reader when the answer only gates behaviour
     /// with a safe default.
     // FlagDefault::PerProfile resolves against the current
@@ -226,7 +226,7 @@ impl<T: FlagValue> Flag<T> {
     /// generation, or `None` when no provider did.
     ///
     /// Mirror of [`crate::config::served_by`], scoped to this flag
-    /// so the future provider-status report (PMS-1012) can render
+    /// so the future provider-status report can render
     /// one line per flag naming its source.
     pub fn served_by(&self) -> Option<&'static str> {
         config::served_by(self.key)
@@ -250,18 +250,25 @@ impl<T: FlagValue> std::fmt::Debug for Flag<T> {
 
 // SPEC-6.31
 // SPEC-2.218
-/// PMS-658 / PMS-983: opt-in gate on the suspicious-login
+/// Opt-in gate on the suspicious-login
 /// notify-and-approve flow.
 ///
 /// Off by default in both hosting profiles because turning it on
-/// can withhold a login (PMS-658), so it is enabled per deployment
+/// can withhold a login, so it is enabled per deployment
 /// for a staged rollout. Migrated from an inline `config::get`
 /// parse at `AppConfig::from_env` onto [`Flag`] without changing
 /// the shipping default or the [`crate::modules::auth::AuthService`]
-/// plumbing it feeds (PMS-1012 is what makes the stored bool
+/// plumbing it feeds (the admin-mutable path is what makes the stored bool
 /// refresh-aware).
 pub static LOGIN_APPROVAL_ENABLED: Flag<bool> = Flag::new(
     &registry::LOGIN_APPROVAL_ENABLED,
+    FlagDefault::Constant(false),
+);
+
+/// Logs the composed subject and bodies of each email after a successful SMTP send.
+/// Off by default so message content never reaches production logs unasked.
+pub static MAIL_LOG_BODY_ON_DISPATCH: Flag<bool> = Flag::new(
+    &registry::MAIL_LOG_BODY_ON_DISPATCH,
     FlagDefault::Constant(false),
 );
 
@@ -298,7 +305,11 @@ impl<T: FlagValue + Sync> FlagCheck for Flag<T> {
 /// not be covered by [`check_boot`], so a typo in it would go back to
 /// reading silently as the default; there is no other enforcement that this
 /// list stays complete.
-static ALL_FLAGS: &[&dyn FlagCheck] = &[&LOGIN_APPROVAL_ENABLED, &ALLOW_UNINVITED_BUNYIP_SIGNUP];
+static ALL_FLAGS: &[&dyn FlagCheck] = &[
+    &LOGIN_APPROVAL_ENABLED,
+    &ALLOW_UNINVITED_BUNYIP_SIGNUP,
+    &MAIL_LOG_BODY_ON_DISPATCH,
+];
 
 /// Flags that were declared but never read; setting one refuses boot so an
 /// operator learns the setting does nothing instead of trusting it.
@@ -447,7 +458,7 @@ mod tests {
     }
 
     /// A `PerProfile` default resolves against the current
-    /// deployment mode. Unset means self-hosted (PMS-902), which
+    /// deployment mode. Unset means self-hosted, which
     /// takes the `self_hosted` arm; `saas` takes the `saas` arm.
     #[test]
     fn a_per_profile_default_resolves_against_the_deployment_mode() {
@@ -468,7 +479,7 @@ mod tests {
 
     /// Every truthy raw value that the current inline read matched
     /// on still resolves true; every falsy one still resolves
-    /// false. This preserves the pre-PMS-983 shipping behaviour.
+    /// false. This preserves the earlier shipping behaviour.
     #[test]
     fn an_explicit_raw_value_beats_the_default_for_true_and_for_false() {
         let _serial = refresh_test_lock();
@@ -489,7 +500,7 @@ mod tests {
     /// A bogus value falls back to the flag's default (rather than
     /// a boot failure or a silent flip), and a whitespace-only
     /// value is treated as unset: the read trims before parsing,
-    /// so a compose key forwarded but unset (PMS-836) resolves
+    /// so a compose key forwarded but unset resolves
     /// exactly as a truly-absent one.
     #[test]
     fn a_bogus_or_blank_value_falls_back_to_the_flag_default() {
@@ -509,7 +520,7 @@ mod tests {
     /// read. Nothing else has to happen for a flag change to be
     /// seen by [`Flag::read`]; a consumer that caches the value at
     /// construction (`AuthService`) still takes a restart, which is
-    /// PMS-1012.
+    /// the admin-mutable path.
     #[test]
     fn a_refresh_makes_a_new_value_visible_to_flag_read() {
         let _serial = refresh_test_lock();

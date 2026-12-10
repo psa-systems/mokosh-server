@@ -1,38 +1,38 @@
 # Mokosh E2E suite (Playwright)
 
 End-to-end tests that run against a **deployed** mokosh-server instance (staging
-by default), not a CI-built artifact. Phase 1 (PMS-140): stand up the harness,
+by default), not a CI-built artifact. Phase 1: stand up the harness,
 shake out flakiness. The CI run is **post-merge and informational**, not a merge
-gate (that is PMS-141).
+gate (that is an earlier change).
 
 ## What it covers
 
 | Area | File | How |
 | --- | --- | --- |
-| Auth login / session / logout | `tests/auth.spec.ts` | real browser drives the SPA login form (TOTP-aware), opens the avatar menu, clicks Logout, asserts URL returns to the hub's `/login` (**quarantined - `test.fixme`**; PMS-148: after the PMS-142 v2 un-fixme merged, post-merge CI exposed a separate failure mode where the browser projects' login deterministically stalls when run after `setup` finishes - form submit click no-op's, URL stays on the hub `/login`. Bunyip's `/logout` fix from BUNYIP-53 IS deployed; this is a different problem) |
-| OIDC token flow | `tests/oidc.spec.ts` | request context with replayed OP session cookies (from `e2e/.auth/op-state.json`, written by setup): `/oauth2/authorize` -> code -> `/oauth2/token` -> `/oauth2/userinfo` -> refresh (PKCE). Asserts the full OP contract; mokosh-server's RS path is exercised indirectly by every other api test (**quarantined - `test.fixme`**; PMS-435: the PMS-434 diagnostic run #2098 proved `bunyip_op_session` is captured, persisted on the right domain, and replayed by the fixture, yet `/oauth2/authorize` still 302s to `/login` with no `state`. Root cause is bunyip's COOKIE_DOMAIN / `bunyip_op_session` scoping (BUNYIP-146), not an e2e forwarding defect; un-fixme when BUNYIP-146 ships) |
-| Form validation (PMS-518 / AC7) | `tests/form-validation.spec.ts` | real browser drives the SPA create forms (new-ticket, new-contact): an empty submit must flag EVERY missing required field at once (per-field inline errors; company in the form-level banner) and not navigate, and correcting a field clears only its error. DOM-only, like `auth.spec.ts` (the FormGuard validation is client-side and never reaches an API). Runs in the `chromium` / `firefox` / `webkit` projects (**quarantined - `test.fixme`**; un-fixme once the target's mokosh-apps SPA includes the PMS-518 `FormGuard` migration AND the browser-login path is green - it shares `loginViaSpa`, currently blocked by the PMS-148 stall) |
+| Auth login / session / logout | `tests/auth.spec.ts` | real browser drives the SPA login form (TOTP-aware), opens the avatar menu, clicks Logout, asserts URL returns to the hub's `/login` (**quarantined - `test.fixme`**; an earlier change: after the un-fixme merged, post-merge CI exposed a separate failure mode where the browser projects' login deterministically stalls when run after `setup` finishes - form submit click no-op's, URL stays on the hub `/login`. Bunyip's `/logout` fix from an earlier change IS deployed; this is a different problem) |
+| OIDC token flow | `tests/oidc.spec.ts` | request context with replayed OP session cookies (from `e2e/.auth/op-state.json`, written by setup): `/oauth2/authorize` -> code -> `/oauth2/token` -> `/oauth2/userinfo` -> refresh (PKCE). Asserts the full OP contract; mokosh-server's RS path is exercised indirectly by every other api test (**quarantined - `test.fixme`**; an earlier change: the diagnostic run #2098 proved `bunyip_op_session` is captured, persisted on the right domain, and replayed by the fixture, yet `/oauth2/authorize` still 302s to `/login` with no `state`. Root cause is bunyip's COOKIE_DOMAIN / `bunyip_op_session` scoping, not an e2e forwarding defect; un-fixme when an earlier change ships) |
+| Form validation (an earlier change / AC7) | `tests/form-validation.spec.ts` | real browser drives the SPA create forms (new-ticket, new-contact): an empty submit must flag EVERY missing required field at once (per-field inline errors; company in the form-level banner) and not navigate, and correcting a field clears only its error. DOM-only, like `auth.spec.ts` (the FormGuard validation is client-side and never reaches an API). Runs in the `chromium` / `firefox` / `webkit` projects (**quarantined - `test.fixme`**; un-fixme once the target's mokosh-apps SPA includes the `FormGuard` migration AND the browser-login path is green - it shares `loginViaSpa`, currently blocked by the stall) |
 | Tickets CRUD | `tests/tickets.spec.ts` | request context against `/api/v1/tickets` |
 | Contacts + tenants + cross-tenant canary | `tests/contacts.spec.ts` | request context, tenant-scoped smoke + leak check |
-| Time-tracking CRUD | `tests/time-tracking.spec.ts` | work types + time entries + rounding rules (PMS-155); enables the `time_tracking` module first |
-| Projects CRUD | `tests/projects.spec.ts` | project + phase + task + task-status (PMS-155); enables the `projects` module first |
-| Billing CRUD | `tests/billing.spec.ts` | tax-rate + payment full lifecycle, invoices read-only (no DELETE route) (PMS-155); enables the `billing` module first |
-| Contracts CRUD | `tests/contracts.spec.ts` | contract + item + rate card + hour-balance (PMS-155); enables the `contracts` module first |
-| Calendar CRUD | `tests/calendar.spec.ts` | appointment + time-off + on-call schedule (PMS-155); enables the `calendar` module first |
-| SLA CRUD | `tests/sla.spec.ts` | policy + business hours + holiday calendar (PMS-155); SLA is not module-gated, writes are admin-only |
-| Assets CRUD | `tests/assets.spec.ts` | asset type + asset + encrypted configuration item (PMS-155); enables the `assets` module first |
-| Knowledge-base CRUD | `tests/knowledge-base.spec.ts` | category + article + version history (PMS-155); enables the `knowledge_base` module first |
-| Notifications CRUD | `tests/notifications.spec.ts` | template + channel create/list/delete (PMS-155); not module-gated, writes admin-only |
-| Settings CRUD | `tests/settings.spec.ts` | tenant setting upsert/read/update/delete keyed by category+key (PMS-155); throwaway `e2e` category |
-| Audit log | `tests/audit.spec.ts` | read-only; creates a company and asserts the audit log surfaces its `create` entry (PMS-155) |
-| Reports read smoke | `tests/reports.spec.ts` | dashboard/tickets/time/billing + CSV export return 200 (PMS-155); enables the `reports` module first |
-| RMM CRUD | `tests/rmm.spec.ts` | connection (fake credentials) + alert rule + device mapping (PMS-155); enables the `rmm_integration` module first |
-| Dispatch board | `tests/dispatch.spec.ts` | aggregated board read smoke for a date range (PMS-155); enables the `calendar` module first, requires `from`+`to` |
-| UI reference-list selectors (PMS-1461) | `tests/ui-selectors.spec.ts` | real browser (Firefox only): Log time's work-type select, a rate card's work-type select, an appointment's technician select plus the dispatch-board name rendering, and a project task's status select are all populated; fails on any 4xx/5xx the page's own API calls see. Catches what the request-context specs above cannot: MAPPS-1001 was a UI regression that left these selectors empty while the underlying endpoints kept working |
+| Time-tracking CRUD | `tests/time-tracking.spec.ts` | work types + time entries + rounding rules; enables the `time_tracking` module first |
+| Projects CRUD | `tests/projects.spec.ts` | project + phase + task + task-status; enables the `projects` module first |
+| Billing CRUD | `tests/billing.spec.ts` | tax-rate + payment full lifecycle, invoices read-only (no DELETE route); enables the `billing` module first |
+| Contracts CRUD | `tests/contracts.spec.ts` | contract + item + rate card + hour-balance; enables the `contracts` module first |
+| Calendar CRUD | `tests/calendar.spec.ts` | appointment + time-off + on-call schedule; enables the `calendar` module first |
+| SLA CRUD | `tests/sla.spec.ts` | policy + business hours + holiday calendar; SLA is not module-gated, writes are admin-only |
+| Assets CRUD | `tests/assets.spec.ts` | asset type + asset + encrypted configuration item; enables the `assets` module first |
+| Knowledge-base CRUD | `tests/knowledge-base.spec.ts` | category + article + version history; enables the `knowledge_base` module first |
+| Notifications CRUD | `tests/notifications.spec.ts` | template + channel create/list/delete; not module-gated, writes admin-only |
+| Settings CRUD | `tests/settings.spec.ts` | tenant setting upsert/read/update/delete keyed by category+key; throwaway `e2e` category |
+| Audit log | `tests/audit.spec.ts` | read-only; creates a company and asserts the audit log surfaces its `create` entry |
+| Reports read smoke | `tests/reports.spec.ts` | dashboard/tickets/time/billing + CSV export return 200; enables the `reports` module first |
+| RMM CRUD | `tests/rmm.spec.ts` | connection (fake credentials) + alert rule + device mapping; enables the `rmm_integration` module first |
+| Dispatch board | `tests/dispatch.spec.ts` | aggregated board read smoke for a date range; enables the `calendar` module first, requires `from`+`to` |
+| UI reference-list selectors | `tests/ui-selectors.spec.ts` | real browser (Firefox only): Log time's work-type select, a rate card's work-type select, an appointment's technician select plus the dispatch-board name rendering, and a project task's status select are all populated; fails on any 4xx/5xx the page's own API calls see. Catches what the request-context specs above cannot: An earlier change was a UI regression that left these selectors empty while the underlying endpoints kept working |
 
 **Module gating.** Most feature modules (time_tracking, projects, billing, contracts, calendar, assets, knowledge_base, reports, rmm_integration) are tenant-gated and default to DISABLED (`is_module_enabled` treats a missing `module_config` row as `false`). Each spec for a gated module enables it up front via `PUT /api/v1/settings/modules/{module}` (admin-only, idempotent) so it runs regardless of the staging tenant's current config; see `lib/factories.ts::enableModule`. The enable persists on the E2E tenant - this is configuration, not swept residue. SLA is NOT gated; its writes are simply admin-only.
 
-**Invoices.** Billing has no `DELETE /api/v1/invoices/{id}` route, so an invoice created by the suite would be permanent residue (the leak PMS-149/PMS-155 set out to avoid). The billing spec therefore smoke-reads the invoice list only; a follow-up should add a delete/void-and-purge route and the matching invoice lifecycle.
+**Invoices.** Billing has no `DELETE /api/v1/invoices/{id}` route, so an invoice created by the suite would be permanent residue (the leak an earlier change set out to avoid). The billing spec therefore smoke-reads the invoice list only; a follow-up should add a delete/void-and-purge route and the matching invoice lifecycle.
 
 **Project model.** The Playwright projects are defined in
 [`playwright.config.ts`](playwright.config.ts) and described one by one in
@@ -68,7 +68,7 @@ exist in mokosh's local `users` table):
   login/logout never invalidates the shared API token. Both capture a URL
   trail, a main-frame response log and a request log via
   `lib/page-diagnostics.ts` and fold them into the thrown error on failure.
-  Both are currently `test.fixme` pending PMS-148 (see "What it covers" above).
+  Both are currently `test.fixme` pending an earlier change (see "What it covers" above).
 
 ## Diagnosing a failed browser login
 
@@ -80,10 +80,10 @@ channel a CI log has. Two helpers make a browser failure self-diagnosing:
   `mainFrameResponses` (every main-frame document response as `status url`,
   with the first 500 chars of the body for non-2xx), and `requests`. The
   response block is what separates "the hub 5xxed" from "the redirect was never
-  followed" from "the form selector drifted" (PMS-721: a webkit run parked on
+  followed" from "the form selector drifted" (a webkit run parked on
   `/oauth2/authorize` and the log showed only a locator timeout). Each
   cross-origin hop is its own entry, e.g. `302 .../oauth2/authorize` followed by
-  `200 https://a8n.systems/login?...&checked=1`.
+  `200 https://example.com/login?...&checked=1`.
 - `lib/login.ts` - the credential step returns a classified outcome rather than
   throwing a raw locator timeout. When the hub's credential form never renders,
   the outcome carries the location, the last main-frame response and any error
@@ -95,20 +95,18 @@ channel a CI log has. Two helpers make a browser failure self-diagnosing:
 Set via `e2e/.env` locally (copy from `.env.example`) or Forgejo Actions secrets
 in CI. Required unless noted.
 
-**Local vs CI naming (PMS-271).** Locally these are the plain `E2E_*` names
+**Local vs CI naming.** Locally these are the plain `E2E_*` names
 below, holding one environment at a time. In CI the Forgejo Actions secrets hold
 both environments at once, and `.forgejo/workflows/e2e.yml` selects per var and
 exposes the result on the plain `E2E_*` names per run, so `env.ts` and the gate
 scripts only ever read the plain names and stay environment-agnostic. The CI
-secret names follow the **deployment's own variable names** where one exists
-(verified against the mokosh infra repo, `server/{c-01 staging, nc-01
-production}`):
+secret names follow the **deployment's own variable names** where one exists:
 
 | `E2E_*` var | CI secret(s) | Deployment source |
 | --- | --- | --- |
 | `E2E_OIDC_CLIENT_ID` | `MOKOSH_OIDC_CLIENT_ID` (single, shared) | the mokosh-apps public PKCE client, seeded by `bunyip-api` with the **same id in both envs**, read by the SPA as `MOKOSH_OIDC_CLIENT_ID` |
-| `E2E_OIDC_REDIRECT_URI` | `MOKOSH_APPS_REDIRECT_URIS_STAGING` / `_PRODUCTION` | `bunyip-api` `MOKOSH_APPS_REDIRECT_URIS` (per env: `https://msp.a8n.systems/auth/callback` vs `https://msp.psa.systems/auth/callback`) |
-| `E2E_OP_BASE_URL` | `OIDC_ISSUER_STAGING` / `OIDC_ISSUER_PRODUCTION` | `mokosh-server` `OIDC_ISSUER` (the bunyip OP apex: `https://api.a8n.systems` vs `https://api.psa.systems`) |
+| `E2E_OIDC_REDIRECT_URI` | `MOKOSH_APPS_REDIRECT_URIS_STAGING` / `_PRODUCTION` | `bunyip-api` `MOKOSH_APPS_REDIRECT_URIS` (per env: `https://app.example.com/auth/callback` vs `https://app.example.net/auth/callback`) |
+| `E2E_OP_BASE_URL` | `OIDC_ISSUER_STAGING` / `OIDC_ISSUER_PRODUCTION` | `mokosh-server` `OIDC_ISSUER` (the bunyip OP apex: `https://api.example.com` vs `https://api.example.net`) |
 | everything else (`BASE_URL`, `EMAIL`, `PASSWORD`, `TENANT_ID`, `TOTP_SECRET`, `FOREIGN_COMPANY_ID`) | `E2E_STAGING_<NAME>` / `E2E_PRODUCTION_<NAME>` | test-only; no deployment variable to match |
 
 Forgejo must hold both env values at once, so per-env secrets keep a
@@ -118,9 +116,9 @@ is manual-dispatch only (see [CI](#ci)).
 
 | Var | Purpose |
 | --- | --- |
-| `E2E_BASE_URL` | **required** - SPA host the browser projects (`setup`, `chromium`, `firefox`, `webkit`) navigate to. No default; set per environment (staging `https://msp.a8n.systems`, prod `https://msp.psa.systems`) |
-| `E2E_API_BASE_URL` | *optional* - API host for `/api/v1`. Defaults to prepending `api.` to `E2E_BASE_URL` (e.g. `msp.a8n.systems` -> `api.msp.a8n.systems`). Set when the deployment uses a different naming scheme |
-| `E2E_OP_BASE_URL` | *recommended* - OIDC OP host for `/oauth2/*` + `/.well-known/openid-configuration`. bunyip is the only OP and runs on the apex `api.<tld>`, NOT the mokosh API host, so set this explicitly (e.g. `https://api.a8n.systems`). It falls back to `E2E_API_BASE_URL`, which points at mokosh; mokosh serves no `/oauth2/*` (PMS-295), so the fallback only 404s |
+| `E2E_BASE_URL` | **required** - SPA host the browser projects (`setup`, `chromium`, `firefox`, `webkit`) navigate to. No default; set per environment (staging `https://app.example.com`, prod `https://app.example.net`) |
+| `E2E_API_BASE_URL` | *optional* - API host for `/api/v1`. Defaults to prepending `api.` to `E2E_BASE_URL` (e.g. `app.example.com` -> `api.app.example.com`). Set when the deployment uses a different naming scheme |
+| `E2E_OP_BASE_URL` | *recommended* - OIDC OP host for `/oauth2/*` + `/.well-known/openid-configuration`. bunyip is the only OP and runs on the apex `api.<tld>`, NOT the mokosh API host, so set this explicitly (e.g. `https://api.example.com`). It falls back to `E2E_API_BASE_URL`, which points at mokosh; mokosh serves no `/oauth2/*`, so the fallback only 404s |
 | `E2E_EMAIL` | dedicated E2E account login |
 | `E2E_PASSWORD` | E2E account password |
 | `E2E_TENANT_ID` | UUID of the dedicated E2E tenant |
@@ -128,7 +126,7 @@ is manual-dispatch only (see [CI](#ci)).
 | `E2E_OIDC_REDIRECT_URI` | redirect_uri registered for that client (no default; must match exactly or the OP returns `invalid_redirect_uri`). Only the `code` is captured, the URL is never loaded |
 | `E2E_TOTP_SECRET` | base32 TOTP secret for the E2E account. Setup generates the second-factor code at runtime; same string you pasted into your authenticator when enrolling 2FA on the account |
 | `E2E_FOREIGN_COMPANY_ID` | *optional*, and genuinely so - a company id in **another** tenant. The cross-tenant company canary always runs and is never skipped; setting this strengthens it (an existing, foreign-owned company must still 403/404). When unset, `global.setup.ts` falls back to a random, well-formed UUID the E2E tenant cannot own, so the canary then only proves a non-existent company is unreadable |
-| `E2E_ENVIRONMENT` | *optional* - target environment name, `staging` or `production`, default `staging` (`e2e/.env.example`). CI sets it from the dispatch input; `tests/external-guard.spec.ts` reads it to assert `@external`-tagged tests never run against production ([Production-safe subset](#production-safe-subset-pms-608)). Leave unset locally (treated as non-production) |
+| `E2E_ENVIRONMENT` | *optional* - target environment name, `staging` or `production`, default `staging` (`e2e/.env.example`). CI sets it from the dispatch input; `tests/external-guard.spec.ts` reads it to assert `@external`-tagged tests never run against production ([Production-safe subset](#production-safe-subset)). Leave unset locally (treated as non-production) |
 
 ## One-time staging provisioning (manual)
 
@@ -143,7 +141,7 @@ Done once by a human before the suite can pass against a deployment:
 2. **E2E tenant** - do NOT pre-create one. On the account's first mokosh SSO
    login, `place_bunyip_user` (`src/modules/auth/middleware.rs`) JIT-creates the
    mokosh `users` row in an auto-provisioned **personal tenant** and sets its role
-   to **`admin`** automatically: MAPPS-330 floors every Mokosh user to admin of
+   to **`admin`** automatically: An earlier change floors every Mokosh user to admin of
    its own instance (`effective_role_from_bunyip`), so there is NO manual
    elevation step. Admin is required by the suite (it enables tenant-gated modules
    via the admin-only `PUT /api/v1/settings/modules/{module}` route, and many
@@ -171,7 +169,7 @@ Done once by a human before the suite can pass against a deployment:
    canary runs either way: when unset, `global.setup.ts` uses a random,
    well-formed UUID the E2E tenant cannot own.
 5. Store all of the above as Forgejo Actions secrets for
-   `.forgejo/workflows/e2e.yml` (PMS-271). The secret names follow the table in
+   `.forgejo/workflows/e2e.yml`. The secret names follow the table in
    [Required configuration](#required-configuration): three vars use the
    deployment's own variable names (`MOKOSH_OIDC_CLIENT_ID`, a single shared
    value; `MOKOSH_APPS_REDIRECT_URIS_STAGING` / `_PRODUCTION`;
@@ -219,21 +217,21 @@ delete failure across the full sweep and throws once it is done, so a
 teardown that cannot clean up fails the run instead of silently reporting
 nothing to sweep.
 
-**Demo seeding (PMS-157):** the server seeds a demo company + contacts + tickets into a tenant on its first authenticated visit. Those rows are NOT `e2e-`-tagged, so the teardown sweep will not remove them, and they would otherwise appear in list assertions against the shared E2E tenant. The staging/E2E deployment must set `MOKOSH_DEMO_SEED=false` to disable first-visit seeding. (The server also skips seeding any tenant that already has companies, so an E2E tenant with residual data is protected even if the flag is left on, but set it explicitly to be safe.)
+**Demo seeding:** the server seeds a demo company + contacts + tickets into a tenant on its first authenticated visit. Those rows are NOT `e2e-`-tagged, so the teardown sweep will not remove them, and they would otherwise appear in list assertions against the shared E2E tenant. The staging/E2E deployment must set `MOKOSH_DEMO_SEED=false` to disable first-visit seeding. (The server also skips seeding any tenant that already has companies, so an E2E tenant with residual data is protected even if the flag is left on, but set it explicitly to be safe.)
 
 Tickets are hard-deletable via `DELETE /api/v1/tickets/{id}`
-(`src/modules/tickets/routes.rs`, added in PMS-149); deleting a ticket cascades
+(`src/modules/tickets/routes.rs`, added in an earlier change); deleting a ticket cascades
 its notes/status-history. They carry run-tagged titles and are swept before
 their parent companies.
 
-## Production-safe subset (PMS-608)
+## Production-safe subset
 
 Production E2E runs must **not** touch Stripe or any other external service.
 Real Stripe signups create real customers/subscriptions even on a free trial
-(this is how bunyip accumulated ~400 junk accounts, BUNYIP-273), and any
+(this is how bunyip accumulated ~400 junk accounts), and any
 outbound mail/SMS or live-gateway call is genuine traffic against a third party
-from the sensitive prod system. PMS-271 split the E2E secrets into staging vs
-production with prod opt-in; PMS-608 adds the behavioural gate on top of that
+from the sensitive prod system. An earlier change split the E2E secrets into staging vs
+production with prod opt-in; an earlier change adds the behavioural gate on top of that
 wiring: on production, do not run anything that requires an external service.
 
 **Definition.** The production-safe subset is *every test that does not require
@@ -265,7 +263,7 @@ If the `--grep-invert @external` filter is ever removed from the production
 dispatch, the canary runs against prod, sees `E2E_ENVIRONMENT=production`, and
 fails the run - so the exclusion cannot silently regress.
 
-**Current audit.** As of PMS-608, no product spec requires an external service:
+**Current audit.** As of an earlier change, no product spec requires an external service:
 `billing.spec.ts` uses `check` payments and read-only invoices (no gateway
 call), `notifications.spec.ts` creates an email *template* and an `in_app`
 channel but sends nothing, and the payment-gateway config path is not exercised
@@ -284,7 +282,7 @@ temporarily narrowing the grep). Do not add an automatic path that runs
 Out of scope this phase. No signup-token or mailbox-dependent flow is tested;
 auth uses the pre-seeded account. If a future mail-dependent spec is added, it
 sends real mail and is therefore an external-service flow: tag it `@external`
-(see [Production-safe subset](#production-safe-subset-pms-608)) so it is excluded
+(see [Production-safe subset](#production-safe-subset)) so it is excluded
 from production runs.
 
 ## Run locally
@@ -318,11 +316,11 @@ login rate limit is 5/min, so parallel runs would collide):
 
 | Trigger | Environment | Purpose | Pre-flight gate | Notes |
 | --- | --- | --- | --- | --- |
-| `push` to `main` | staging | Post-merge validation: assert the deployed commit is actually serving on staging | `scripts/wait-for-deploy.mjs` polls `GET /api/v1/version` until staging reports the pushed commit's git hash (poll 15s, 10-min timeout). Walks back to the last build-relevant commit when the merged commit is doc/CI-only | Originally PMS-140 |
-| `pull_request` targeting `main` (incl. `release/*` PRs) | staging | Merge gate: every PR must pass the suite against staging before merge | `scripts/health-check.mjs` GETs `/api/v1/health` (one-shot, 30s timeout). A PR's SHA never deploys to staging so a version-SHA gate would always time out; this checks staging is up and the suite has something to talk to | PMS-141. Add `e2e` to required status checks on main branch protection to make the gate enforceable |
-| `workflow_dispatch` | `environment` input (`staging` default / `production`) | Manual ad-hoc runs | `staging`: deploy-sync gate (`wait-for-deploy.mjs`), like `push`. `production`: reachability check (`health-check.mjs`) - the dispatched SHA is unlikely to be what prod serves, so the SHA-polling gate would time out | Production runs ONLY here (PMS-271). The write-heavy suite is never run against prod automatically; a human dispatches and selects it. The production run also excludes `@external` tests via `--grep-invert @external` (PMS-608) - see [Production-safe subset](#production-safe-subset-pms-608) |
+| `push` to `main` | staging | Post-merge validation: assert the deployed commit is actually serving on staging | `scripts/wait-for-deploy.mjs` polls `GET /api/v1/version` until staging reports the pushed commit's git hash (poll 15s, 10-min timeout). Walks back to the last build-relevant commit when the merged commit is doc/CI-only | Originally an earlier change |
+| `pull_request` targeting `main` (incl. `release/*` PRs) | staging | Merge gate: every PR must pass the suite against staging before merge | `scripts/health-check.mjs` GETs `/api/v1/health` (one-shot, 30s timeout). A PR's SHA never deploys to staging so a version-SHA gate would always time out; this checks staging is up and the suite has something to talk to | an earlier change. Add `e2e` to required status checks on main branch protection to make the gate enforceable |
+| `workflow_dispatch` | `environment` input (`staging` default / `production`) | Manual ad-hoc runs | `staging`: deploy-sync gate (`wait-for-deploy.mjs`), like `push`. `production`: reachability check (`health-check.mjs`) - the dispatched SHA is unlikely to be what prod serves, so the SHA-polling gate would time out | Production runs ONLY here. The write-heavy suite is never run against prod automatically; a human dispatches and selects it. The production run also excludes `@external` tests via `--grep-invert @external` - see [Production-safe subset](#production-safe-subset) |
 
-**Environment secrets (PMS-271).** CI holds staging and production config side
+**Environment secrets.** CI holds staging and production config side
 by side as Forgejo Actions secrets. The job `env:` block selects per var and
 exposes the result on the plain `E2E_*` names via a Forgejo expression
 (`${{ inputs.environment == 'production' && secrets.<PRODUCTION> || secrets.<STAGING> }}`),

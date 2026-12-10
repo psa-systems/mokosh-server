@@ -1,4 +1,4 @@
-//! PMS-478: integration test for scheduled report delivery.
+//! integration test for scheduled report delivery.
 //!
 //! Pins three guarantees:
 //!   - Creating a schedule via POST returns a row with next_run_at
@@ -287,7 +287,7 @@ async fn get_schedule_by_id_hides_another_users_schedule(pool: PgPool) {
     let (_uid_b, email_b, password_b) = common::seed_user(
         &pool,
         common::DEFAULT_TENANT_ID,
-        "b@pms1665.example",
+        "b@tkt1665.example",
         "admin",
     )
     .await;

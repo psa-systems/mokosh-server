@@ -4,7 +4,7 @@
 //! returns a `TestApp` with a reqwest client and (after `login`) a Bearer
 //! access token. The SSO subsystem is intentionally NOT mounted by `boot`:
 //! tests cover the legacy HS256 path that 99% of PSA endpoints still go
-//! through. `boot_with_bunyip` (PMS-698) mounts the bunyip Resource-Server
+//! through. `boot_with_bunyip` mounts the bunyip Resource-Server
 //! verifier for the suites that need the bunyip branch instead.
 //! The legacy `AuthMiddleware` reads `Authorization: Bearer <token>`
 //! (`src/modules/auth/middleware.rs:123-126`), so tests authenticate by
@@ -51,14 +51,14 @@ pub struct TestApp {
     /// than drop the field.
     #[allow(dead_code)]
     pub pool: PgPool,
-    /// PMS-285: the unprivileged (`NOBYPASSRLS`) request-serving pool when the
+    /// the unprivileged (`NOBYPASSRLS`) request-serving pool when the
     /// app was booted via [`boot_rls`]; `None` for the default superuser
     /// [`boot`]. RLS-exercising suites read this to prove fail-closed behaviour
     /// through the actual application role (e.g. a no-GUC read returns zero
     /// rows). `#[allow(dead_code)]` for the same per-binary reason as `pool`.
     #[allow(dead_code)]
     pub app_pool: Option<PgPool>,
-    /// PMS-991: the swappable mailer the router was built with, so a suite
+    /// the swappable mailer the router was built with, so a suite
     /// can `swap` in a capturing one and assert on what the API sent.
     /// `#[allow(dead_code)]` for the same per-binary reason as `pool`.
     #[allow(dead_code)]
@@ -84,7 +84,7 @@ pub async fn seed_company(pool: &PgPool) -> Uuid {
     seed_company_named(pool, "Acme Co").await
 }
 
-/// PMS-1312: record that a seeded payment gateway is connected.
+/// record that a seeded payment gateway is connected.
 ///
 /// Whether a payment provider is connected for a tenant is `integrations.status`
 /// and not `payment_gateway_configs.is_active` any more, so a suite that inserts
@@ -150,7 +150,7 @@ pub async fn seed_company_named(pool: &PgPool, name: &str) -> Uuid {
     id
 }
 
-/// PMS-993: seed a contact of `company_id` and make it the company's billing
+/// seed a contact of `company_id` and make it the company's billing
 /// contact. An invoice cannot reach `sent` without one, so every fixture that
 /// sends has to point its company at somebody. Returns the contact id.
 ///
@@ -189,7 +189,7 @@ pub async fn seed_billing_contact(pool: &PgPool, company_id: Uuid) -> Uuid {
 /// `(ticket_id, note_id)`.
 ///
 /// Shared by the two attachment binaries (`ticket_note_attachments.rs` and
-/// `attachment_download_streaming.rs`, split apart in PMS-822) so the fixture
+/// `attachment_download_streaming.rs`, split apart in an earlier change) so the fixture
 /// cannot drift between them. `#[allow(dead_code)]` for the same per-binary
 /// reason as the other helpers.
 #[allow(dead_code)]
@@ -258,7 +258,7 @@ pub fn dec(s: &str) -> Decimal {
 /// A storage root private to this test binary's run, exported as
 /// `STORAGE_ROOT`.
 ///
-/// Nine suites used to name a fixed path under `/tmp` (`/tmp/mokosh-pms923-test`
+/// Nine suites used to name a fixed path under `/tmp` (`/tmp/mokosh-tkt923-test`
 /// and friends). `/tmp` is world-writable with the sticky bit, so whichever OS
 /// user ran the suite FIRST on a host owned that directory, and `LocalProvider`
 /// created it with that process's umask. A second user on the same host then
@@ -301,7 +301,7 @@ pub fn storage_root() -> &'static std::path::Path {
 /// Route the server's tracing events to libtest's per-test capture so a
 /// panicking Postgres-backed test prints the real cause (e.g. the sqlx error
 /// `AppError::Database` collapses to "Database operation failed" for the
-/// client, per `src/utils/error.rs`) instead of nothing. PMS-1258: every
+/// client, per `src/utils/error.rs`) instead of nothing. every
 /// helper below that a non-booting suite (one that drives a service directly
 /// against `Database::from_pool` rather than over HTTP) is known to call
 /// invokes this as its first statement, so such a suite gets a subscriber
@@ -338,7 +338,7 @@ pub async fn boot(pool: PgPool) -> TestApp {
     boot_with_db(pool, db, None, None, None).await
 }
 
-/// PMS-1430: bring up the API on a deployment whose HOST has a Google OAuth
+/// bring up the API on a deployment whose HOST has a Google OAuth
 /// client configured.
 ///
 /// The client is no longer a tenant setting a suite can write through the API,
@@ -355,7 +355,7 @@ pub async fn boot_with_google_client(
     boot_with_db(pool, db, None, None, Some(client)).await
 }
 
-/// PMS-698: bring up the API with the bunyip Resource-Server verifier mounted,
+/// bring up the API with the bunyip Resource-Server verifier mounted,
 /// so a suite can exercise the bunyip auth branch end-to-end against a stub OP.
 #[allow(dead_code)]
 pub async fn boot_with_bunyip(
@@ -366,7 +366,7 @@ pub async fn boot_with_bunyip(
     boot_with_db(pool, db, None, Some(verifier), None).await
 }
 
-/// PMS-285: bring up the API with the request-serving connection running as an
+/// bring up the API with the request-serving connection running as an
 /// unprivileged `NOBYPASSRLS` role, so the HTTP suite exercises Row Level
 /// Security rather than only the app-layer `WHERE tenant_id` filters.
 ///
@@ -440,13 +440,13 @@ async fn boot_with_db(
     bunyip: Option<mokosh_server::modules::auth::oidc_rs::Verifier>,
     google_client: Option<mokosh_server::modules::contact_sync::OauthClient>,
 ) -> TestApp {
-    // PMS-958: the object provider is process-wide and built on first use, so
+    // the object provider is process-wide and built on first use, so
     // the root has to be chosen before anything in this binary can ask for
     // it. Every suite that stores bytes already calls this itself; doing it
     // here as well means a suite that never touches storage cannot pin the
     // compiled-in `./attachments` root for a neighbour that does.
     storage_root();
-    // PMS-982: configuration resolves into a generation that is held, so a
+    // configuration resolves into a generation that is held, so a
     // suite's `set_var` (STORAGE_ROOT above, ATTACHMENT_MAX_BYTES and
     // INFISICAL_ADDRESS in the suites that set them before booting) is not
     // visible until the generation is rebuilt. Refreshing here rather than in
@@ -455,12 +455,12 @@ async fn boot_with_db(
     mokosh_server::config::refresh();
     init_tracing();
 
-    // create_api_router now takes the swappable handle (PMS-638); wrap the
+    // create_api_router now takes the swappable handle; wrap the
     // test LogMailer so the signature matches. Tests never swap it.
     let mailer = Arc::new(SharedMailer::new(Arc::new(LogMailer)));
     let mailer_handle = mailer.clone();
     let encryption_key = [0u8; 32];
-    // PMS-968: the database provider under the same zero key the router is
+    // the database provider under the same zero key the router is
     // given, so a suite that stores a gateway credential can read it back.
     // Deliberately not `provider_from_env`: process env is shared across the cases
     // in a binary, so reading SECRET_BACKEND here would let one suite's
@@ -474,45 +474,45 @@ async fn boot_with_db(
         db,
         "test-jwt-secret-that-is-clearly-not-for-prod".into(),
         "http://localhost".into(),
-        // MAPPS-425 spa_base_url: deliberately different from client_origin so
+        // spa_base_url: deliberately different from client_origin so
         // a test asserting an emailed link's host cannot pass by accident.
         "http://spa.localhost".into(),
         vec!["http://localhost".into()],
         bunyip, // bunyip RS verifier: None unless the suite booted via `boot_with_bunyip`
         mailer,
         encryption_key,
-        // PMS-591: no Bunyip webhook path exercised in these tests, but the
+        // no Bunyip webhook path exercised in these tests, but the
         // constructor now requires a shared secret. Any non-empty value works
         // for the constructor; specs that hit the webhook build their own
         // signature against the same secret.
         b"test-bunyip-webhook-secret".to_vec(),
-        None,  // PMS-657: no geoip DB in tests; login-location alerts disabled
-        None,  // BUNYIP-475: no IP2Proxy DB in tests; enrichment lookup reports nothing
-        false, // PMS-658: login-approval gate off in the default test router
-        // PMS-748: an abuse address IS configured here, so the request-form
+        None,  // no geoip DB in tests; login-location alerts disabled
+        None,  // no IP2Proxy DB in tests; enrichment lookup reports nothing
+        false, // login-approval gate off in the default test router
+        // an abuse address IS configured here, so the request-form
         // suite can assert the notice appears; the unconfigured case is a unit
         // test on the composition itself.
         Some("abuse@test.invalid".to_string()),
-        // MAPPS-429: a public API base IS configured here, so the request-form
+        // a public API base IS configured here, so the request-form
         // suite can assert an emailed logo resolves absolutely.
         Some("http://api.localhost".to_string()),
-        // MAPPS-457: default test router has no tenant cap so integration
+        // default test router has no tenant cap so integration
         // suites that spin up dozens of tenants stay unblocked. Cap-behavior
         // specs override this by building their own router.
         None,
-        // PMS-904: self-hosted, so the integration suite exercises the mode
+        // self-hosted, so the integration suite exercises the mode
         // that sends everything. The suppression is a unit test on
         // `AuthService`, which can hold both modes in one binary; flipping the
         // shared router here would silently change what every other suite is
         // testing.
         mokosh_server::utils::deployment::DeploymentMode::SelfHosted,
         secrets,
-        // PMS-1429: no scheduler runs in the harness, so there is nothing to
+        // no scheduler runs in the harness, so there is nothing to
         // wake. A suite that wants an import to happen calls the runner
         // directly (`execute_run`), which is what it did before the wake
         // existed.
         None,
-        // PMS-1430: the host's Google client, behind the handle PMS-1444 made
+        // the host's Google client, behind the handle an earlier change made
         // swappable. `None` for every suite that does not care, which reads as
         // a deployment that cannot connect Google Contacts;
         // `boot_with_google_client` supplies one. Built here rather than taken
@@ -521,13 +521,13 @@ async fn boot_with_db(
         std::sync::Arc::new(
             mokosh_server::modules::contact_sync::SharedGoogleClient::new(google_client),
         ),
-        // MAPPS-1101: the host's Microsoft 365 Entra client, same posture as
+        // the host's Microsoft 365 Entra client, same posture as
         // the Google handle above. `None` for every suite that does not care,
         // which reads as a deployment that cannot connect Microsoft 365.
         std::sync::Arc::new(
             mokosh_server::modules::contact_sync::microsoft_oauth::SharedMicrosoftClient::default(),
         ),
-        // PMS-1444: application-tier secrets over THIS suite's database, which
+        // application-tier secrets over THIS suite's database, which
         // is what lets the deployment-wide Google client handler be exercised
         // per test. `app_secrets::current()` would be the wrong answer here: it
         // is a process-global `OnceLock`, so every test in a binary would share
@@ -558,7 +558,7 @@ async fn boot_with_db(
                 }
             }
         },
-        // MAPPS-1139: no Xero or Intuit application on the booted app, which
+        // no Xero or Intuit application on the booted app, which
         // reads as a deployment that cannot connect either. A suite that
         // exercises the delegated path builds its own dispatcher with fixture
         // applications, because what it is testing is the issuing, not how a
@@ -566,7 +566,7 @@ async fn boot_with_db(
         std::sync::Arc::new(
             mokosh_server::modules::billing::invoice_issuer_app::IssuerApps::default(),
         ),
-        // PMS-1414: a fresh feature-toggle snapshot per booted app, every
+        // a fresh feature-toggle snapshot per booted app, every
         // feature off. Off is what a database with no rows means, so a suite
         // that does not care about toggles sees the state a new deployment has.
         // A suite that DOES care flips a row and reads the public probe, which
@@ -637,7 +637,7 @@ pub async fn seed_admin(pool: &PgPool) -> (Uuid, String, String) {
     .await
     .expect("insert seeded admin");
 
-    // MAPPS-518 (MAPPS-513 stage B): also seed a `platform_admins` row
+    // (an earlier change stage B): also seed a `platform_admins` row
     // for the same email + password so tests that hit endpoints gated
     // by `RequirePlatformAdmin` (post stage B: list/create/suspend/
     // activate/resend_welcome tenants, get/update tenant admin) can
@@ -660,7 +660,7 @@ pub async fn seed_admin(pool: &PgPool) -> (Uuid, String, String) {
 /// Seed a non-admin user under `tenant_id`. Returns
 /// `(user_id, email, plaintext_password)`. Caller picks the tenant,
 /// email + role so a single test can stand up several distinct seeded
-/// users (including the same email under two tenants, for the PMS-138
+/// users (including the same email under two tenants, for the earlier change
 /// colliding-email scenarios). Password is uniform across seeds; tests
 /// run against an ephemeral DB. Pass [`DEFAULT_TENANT_ID`] for the
 /// common single-tenant case.
@@ -702,7 +702,7 @@ pub async fn seed_user(
 /// Seed a user with a caller-chosen `id` and `tenant_id`. Used by the
 /// Bunyip placement tests, where the `users.id` must equal the OIDC `sub`
 /// and the row must start in a specific tenant (e.g. the default tenant)
-/// to exercise the PMS-245 backfill.
+/// to exercise the backfill.
 #[allow(dead_code)]
 pub async fn seed_user_in_tenant(
     pool: &PgPool,
@@ -796,7 +796,7 @@ pub async fn seed_tenant_with_admin(
 #[allow(dead_code)]
 pub async fn login(app: &TestApp, email: &str, password: &str) -> String {
     init_tracing();
-    // PMS-728 AC1: the local password path rejects a credential presented
+    // the local password path rejects a credential presented
     // without an explicit tenant identifier. This helper backs the whole
     // suite's default-admin login path (which uses `seed_admin`, populating
     // the default tenant, slug `default`, seeded by migration 002), so
@@ -858,7 +858,7 @@ pub async fn login_with_tenant(
         .to_string()
 }
 
-/// MAPPS-518 (MAPPS-513 stage B): drive `POST /api/v1/platform/login`
+/// (an earlier change stage B): drive `POST /api/v1/platform/login`
 /// and return the platform bearer. `seed_admin` seeds a matching
 /// `platform_admins` row so this works with the same email/password
 /// pair. Use this for tests that hit endpoints gated by
@@ -887,7 +887,7 @@ pub async fn platform_login(app: &TestApp, email: &str, password: &str) -> Strin
         .to_string()
 }
 
-/// PMS-791 / MAPPS-461: seed a team owned by the given tenant. Returns the
+/// seed a team owned by the given tenant. Returns the
 /// team id. `manager_id` is optional; when set, the caller has typically
 /// just `seed_user`-ed that user in the same tenant.
 #[allow(dead_code)]
@@ -915,7 +915,7 @@ pub async fn seed_team(
     team_id
 }
 
-/// PMS-791 / MAPPS-461: add a user to a team with the given role
+/// add a user to a team with the given role
 /// (`"leader"` or `"member"`). Bypass the production service so tests
 /// can set up invalid states on purpose (e.g. wrong-tenant user_id).
 #[allow(dead_code)]
@@ -942,7 +942,7 @@ pub async fn seed_team_member(
     .expect("seed_team_member");
 }
 
-/// PMS-1039: seed a ticket optionally attached to a team. `tickets` has
+/// seed a ticket optionally attached to a team. `tickets` has
 /// `status_id` / `priority_id` / `queue_id` FKs to the seeded lookup
 /// tables, never the `status` / `priority` text columns the teams suite
 /// had been inserting, and `created_by_id` is NOT NULL. Resolves the
@@ -998,7 +998,7 @@ pub async fn seed_ticket_for_team(
     ticket_id
 }
 
-/// PMS-791 / MAPPS-461: shorthand for the common test setup — an admin
+/// shorthand for the common test setup - an admin
 /// (via `seed_admin`) + a team + the admin as leader. Returns
 /// `(admin_id, admin_email, admin_password, team_id)`.
 #[allow(dead_code)]
@@ -1009,7 +1009,7 @@ pub async fn seed_admin_and_team(pool: &PgPool, team_name: &str) -> (Uuid, Strin
     (admin_id, email, password, team_id)
 }
 
-/// PMS-1031: a portal identity on the contact plane (PMS-1025). The plane
+/// a portal identity on the contact plane. The plane
 /// replaced `/api/v1/portal`: a contact signs in at
 /// `POST /api/v1/contact/auth/login` addressing its company by
 /// `companies.portal_slug` (or `portal_id`), and what it may then do on the

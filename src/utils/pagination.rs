@@ -1,6 +1,6 @@
 //! Pagination utilities for API responses.
 //!
-//! Handler convention (PMS-127): every paginated `list_*` handler
+//! Handler convention: every paginated `list_*` handler
 //! takes `Query<PaginationParams>`, calls the service with
 //! `&PaginationParams`, and wraps the result in
 //! `PaginatedResponse::from_params(items, &pagination, total)`. When
@@ -25,7 +25,7 @@ pub struct PaginationParams {
     /// Page number (1-indexed)
     #[serde(default = "default_page")]
     pub page: u32,
-    /// Items per page. MAPPS-542: rejected at parse time when the request
+    /// Items per page. Rejected at parse time when the request
     /// asks for more than [`PaginationParams::MAX_PER_PAGE`], so the
     /// caller sees a bounded-request error instead of a silent clamp to
     /// the cap on a page the server calls complete.
@@ -41,7 +41,7 @@ pub struct PaginationParams {
     pub sort_dir: String,
 }
 
-/// MAPPS-542: reject `per_page > MAX_PER_PAGE` at parse time so the
+/// Reject `per_page > MAX_PER_PAGE` at parse time so the
 /// silent clamp cannot make truncation look like completion. Below-1
 /// values are still allowed through and get [`PaginationParams::per_page`]'s
 /// clamp to 1: zero rows is not the same class of mistake as an
@@ -74,7 +74,7 @@ fn default_sort_dir() -> String {
     "desc".to_string()
 }
 
-/// MAPPS-533: the 422 both `order_by` helpers return.
+/// The 422 both `order_by` helpers return.
 ///
 /// Names the parameter and lists what it accepts, because a rejection that does
 /// not say what would have worked just moves the guessing to the client.
@@ -91,7 +91,7 @@ fn unknown_sort(requested: &str, allowed: &[&str]) -> AppError {
 }
 
 impl PaginationParams {
-    /// PMS-1238: `sort_dir` other than asc/desc is a 422, not a silent DESC.
+    /// `sort_dir` other than asc/desc is a 422, not a silent DESC.
     /// An empty value (the `Default` shape) stays the descending default.
     // SPEC-4.50: asc->ASC, ""/desc->DESC, else 422 naming sort_dir.
     fn direction(&self) -> AppResult<&'static str> {
@@ -110,7 +110,7 @@ impl PaginationParams {
 
     /// Calculate the offset for database queries.
     ///
-    /// PMS-1657: `page` is an unbounded `u32`, and the old
+    /// `page` is an unbounded `u32`, and the old
     /// `(page - 1) * per_page` would overflow for a large `page` - panic
     /// in dev, wrap in release (overflow-checks are off in
     /// `[profile.release]`) - and serve the wrong rows. `per_page` is
@@ -144,8 +144,9 @@ impl PaginationParams {
     /// `default_field` MUST be a bare column name: this appends the direction,
     /// so `"created_at DESC"` would yield `"created_at DESC DESC"` and a SQL
     /// syntax error. To keep that footgun non-fatal (it bit four call sites -
-    /// PMS-145) we defensively keep only the first whitespace token.
-    /// PMS-894: `order_by` for a query whose sortable columns are joined, so
+    /// four call sites in the past) we defensively keep only the first
+    /// whitespace token.
+    /// `order_by` for a query whose sortable columns are joined, so
     /// the name a client sends is not the SQL that sorts by it.
     ///
     /// Takes `(public key, SQL expression)` pairs and matches on the key, so
@@ -155,7 +156,7 @@ impl PaginationParams {
     /// straight in, which is safe only while the sortable columns and the
     /// public names are the same word.
     ///
-    /// MAPPS-533: rejects an unknown key exactly as [`Self::order_by`] does.
+    /// Rejects an unknown key exactly as [`Self::order_by`] does.
     /// The 422 names the public keys, never the SQL they map to.
     // SPEC-4.51: reject an unlisted sort key; resolve a listed key to its SQL expression.
     pub fn order_by_mapped(
@@ -201,7 +202,7 @@ impl PaginationParams {
         Ok(())
     }
 
-    /// MAPPS-533: an unrecognised `sort` is a 422, not a silent fallback.
+    /// An unrecognised `sort` is a 422, not a silent fallback.
     ///
     /// This used to drop the value and sort by the default, answering 200 with
     /// rows in an order the caller never asked for. That silence is what let a
@@ -235,11 +236,11 @@ impl PaginationParams {
         Ok(format!("{} {}", field, direction))
     }
 
-    /// PMS-1194: for a handler that has not been wired to an allow-list,
+    /// For a handler that has not been wired to an allow-list,
     /// this is the whole contract. A `sort` param used to be accepted and
     /// silently dropped there, so a 200 gave no signal about whether the
-    /// order the client asked for was the order it got; MAPPS-527 shipped a
-    /// client built on that false assumption. Call this before using
+    /// order the client asked for was the order it got; a past SPA release
+    /// shipped a client built on that false assumption. Call this before using
     /// `pagination` in any handler whose service call does not itself go
     /// through `order_by` / `order_by_mapped`, so the caller gets a 422
     /// naming `sort` instead of a 200 in the default order. A `sort` that is
@@ -326,7 +327,7 @@ impl<T> PaginatedResponse<T> {
 }
 
 #[cfg(test)]
-mod pms894_tests {
+mod sort_mapping_tests {
     use super::*;
 
     fn params(sort: Option<&str>, dir: &str) -> PaginationParams {
@@ -341,7 +342,7 @@ mod pms894_tests {
     const TICKET_SORTS: &[(&str, &str)] =
         &[("company_name", "co.name"), ("priority", "tp.sort_order")];
 
-    /// PMS-894: the public key is what a client sends; the SQL is what sorts.
+    /// The public key is what a client sends; the SQL is what sorts.
     /// The API never admits a column name, which is the point of the mapped
     /// variant: `order_by` splices the client's own string in, so it can only
     /// ever offer columns whose public name IS their SQL name.
@@ -377,9 +378,9 @@ mod pms894_tests {
         }
     }
 
-    /// MAPPS-533: an unknown key is rejected, not quietly swapped for the
-    /// default. PMS-894 wrote this test the other way round and left the
-    /// question open; this is the answer.
+    /// An unknown key is rejected, not quietly swapped for the
+    /// default. An earlier version of this test ran the other way round
+    /// and left the question open; this is the answer.
     ///
     /// The rejection still keeps arbitrary text out of the SQL - that never
     /// depended on the fallback - and it now also tells the caller, which the
@@ -490,7 +491,7 @@ mod tests {
         assert_eq!(zero.per_page(), 1);
     }
 
-    /// MAPPS-542: a query string asking for more rows than the cap is
+    /// A query string asking for more rows than the cap is
     /// rejected at parse time so the caller sees a bounded-request error
     /// instead of a full page they read as a truncated one.
     #[test]
@@ -644,7 +645,7 @@ mod tests {
         let allowed = &["name", "created_at", "updated_at"];
         assert_eq!(params.order_by("created_at", allowed).unwrap(), "name ASC");
 
-        // MAPPS-533: this asserted `"created_at DESC"` - the silent fallback.
+        // This used to assert `"created_at DESC"` - the silent fallback.
         // An unknown field is now the caller's error, which is the whole change.
         let invalid_sort = PaginationParams {
             sort: Some("invalid_field".to_string()),
@@ -704,14 +705,14 @@ mod tests {
     }
 }
 
-/// PMS-1194: every handler that extracts `Query<PaginationParams>` either
+/// Every handler that extracts `Query<PaginationParams>` either
 /// honours `sort` through an allow-list or refuses it, never both accepting
 /// and silently ignoring it. This scans the actual route source rather than
 /// trusting a comment, the `finance_gate` / `repo_hygiene` shape this
 /// codebase already uses for a rule that has to stay true as new handlers
 /// are added.
 #[cfg(test)]
-mod pms1194_sort_guard {
+mod sort_guard {
     /// `(module, source)` for every `routes.rs` that extracts
     /// `Query<PaginationParams>`. Adding a tenth module means adding its
     /// file here too, or this scan silently stops covering it.
@@ -874,11 +875,11 @@ mod pms1194_sort_guard {
         );
     }
 
-    /// PMS-1416: `ROUTE_FILES` is what reopened the gap PMS-1194 closed - the
-    /// `teams` module shipped a `routes.rs` that extracts
-    /// `Query<PaginationParams>` and was never added to this hand-maintained
-    /// list, so `every_pagination_handler_honours_or_rejects_sort` never saw
-    /// its handler at all and stayed green regardless of whether it honoured
+    /// `ROUTE_FILES` is a hand-maintained compile-time list, and a past
+    /// `teams` module shipped a `routes.rs` that extracted
+    /// `Query<PaginationParams>` and was never added to it, so
+    /// `every_pagination_handler_honours_or_rejects_sort` never saw its
+    /// handler at all and stayed green regardless of whether it honoured
     /// `sort`. This scans `src/modules/*/routes.rs` on disk at test time (the
     /// one thing `include_str!` above cannot do, since it is a compile-time
     /// list) and fails the build the moment a module gains a `routes.rs` that
@@ -911,7 +912,7 @@ mod pms1194_sort_guard {
         missing.sort();
         assert!(
             missing.is_empty(),
-            "these modules have a routes.rs that the PMS-1194 sort scan does \
+            "these modules have a routes.rs that the sort scan does \
              not cover: {missing:?}. Add each to ROUTE_FILES above so its \
              handlers are checked by \
              `every_pagination_handler_honours_or_rejects_sort`."
@@ -920,14 +921,15 @@ mod pms1194_sort_guard {
 }
 
 #[cfg(test)]
-mod pms1427_e2e_page_size {
+mod e2e_page_size {
     use super::*;
 
-    /// PMS-1427: no test in `e2e/` asks for a page bigger than the API serves.
+    /// No test in `e2e/` asks for a page bigger than the API serves.
     ///
-    /// MAPPS-542 made a `per_page` above [`PaginationParams::MAX_PER_PAGE`] a
-    /// parse-time rejection rather than a silent clamp, because a clamp makes
-    /// truncation look like completion. The e2e suite had `?per_page=200` at
+    /// Making a `per_page` above [`PaginationParams::MAX_PER_PAGE`] a
+    /// parse-time rejection rather than a silent clamp caught truncation
+    /// that would otherwise have looked like completion. The e2e suite
+    /// had `?per_page=200` at
     /// fifteen call sites, every one of them a list-and-assert-the-row-is-there
     /// step, so the change turned ten specs red at once against staging. Nothing
     /// connected the two numbers, and the suite found out from a required check
@@ -979,8 +981,8 @@ mod pms1427_e2e_page_size {
     }
 
     /// A local constant interpolated into `per_page=` is exactly the shape
-    /// that let MAPPS-542's cap drift from `e2e/global.teardown.ts`'s own
-    /// `PER_PAGE = 200`: the pre-PMS-1464 scan only matched digit runs, so
+    /// that let the cap drift from `e2e/global.teardown.ts`'s own
+    /// `PER_PAGE = 200`: an earlier scan only matched digit runs, so
     /// `per_page=${PER_PAGE}` passed silently no matter what `PER_PAGE` held.
     #[test]
     fn an_interpolated_identifier_other_than_max_per_page_is_an_offender() {

@@ -1,11 +1,11 @@
-//! MAPPS-1142: connecting a tenant's Xero organisation or QuickBooks
+//! connecting a tenant's Xero organisation or QuickBooks
 //! company file.
 //!
-//! The round trip everything else in MAPPS-1099 was waiting on. The
+//! The round trip everything else in an earlier change was waiting on. The
 //! clients issue, the dispatcher routes and the receivers listen, and
 //! until this existed nothing wrote the credential blob all three read.
 //!
-//! The shape is contact sync's, twice over (PSA-70 for Google, MAPPS-1101
+//! The shape is contact sync's, twice over (an earlier change for Google, an earlier change
 //! for Microsoft 365), deliberately: a second shape for one problem is a
 //! second thing to reason about. Mint a single-use state, send the admin
 //! to the provider, verify and CONSUME the state when they come back,
@@ -51,8 +51,8 @@ const STATE_TTL_MINUTES: i64 = 10;
 // SPEC-13.1022
 /// The two consent endpoints.
 ///
-/// Assembled from parts until MAPPS-1153, for the reason the clients'
-/// hosts were: `built_providers_have_something_behind_them` (MAPPS-1121)
+/// Assembled from parts until an earlier change, for the reason the clients'
+/// hosts were: `built_providers_have_something_behind_them`
 /// scans `src/modules` for a provider's real host and fails when it finds
 /// one behind a descriptor still marked `Planned`. Both descriptors are
 /// `Built` now - the page that drives this flow exists, and
@@ -82,7 +82,7 @@ pub struct InvoiceIssuerConnectService {
     db: Database,
     secrets: Arc<dyn SecretProvider>,
     apps: Arc<IssuerApps>,
-    /// The deployment's feature toggles (MAPPS-1154).
+    /// The deployment's feature toggles.
     ///
     /// Held so the settings card can say whether delegated issuing is
     /// switched ON for this deployment. The connect flow itself does not
@@ -193,7 +193,7 @@ impl InvoiceIssuerConnectService {
     // SPEC-13.1027, SPEC-13.1030
     /// Finish a connection.
     ///
-    /// SAFETY (PMS-285): runs with no session, so the tenant comes from the
+    /// SAFETY: runs with no session, so the tenant comes from the
     /// state row the caller proved possession of, and every write after
     /// that is scoped to it. `realm_id` is Intuit's and is ignored for
     /// Xero, whose organisation is asked for instead.
@@ -313,26 +313,27 @@ impl InvoiceIssuerConnectService {
             return Err(e);
         }
 
-        Ok(format!(
-            "{}/settings/integrations",
-            self.app_base.trim_end_matches('/')
+        Ok(settings_destination(
+            &self.app_base,
+            Some(provider),
+            ConnectOutcome::Connected,
         ))
     }
 
     // SPEC-13.1033: credential goes first; capabilities stay
     /// Stop delegating to a provider, and forget how to reach it
-    /// (MAPPS-1145).
+    ///.
     ///
     /// The credential goes, because the blob is what every delegated call
     /// reads and a disconnect that left it behind would leave a working
     /// connection the UI says is off.
     ///
     /// The capability set stays. That is the house rule for `disconnected`
-    /// (PMS-1312, and the reason the four statuses are not a boolean):
+    /// (and the reason the four statuses are not a boolean):
     /// what a tenant delegated is their answer, and reconnecting should not
     /// start from an empty page. It is safe to keep only because
     /// `IssuerDispatcher::plan` requires a LIVE connection as well as the
-    /// capability; before MAPPS-1145 it read the capability alone, and a
+    /// capability; before an earlier change it read the capability alone, and a
     /// row in this state would have sent every new invoice down a
     /// delegated path whose credential had just been deleted.
     pub async fn disconnect(
@@ -360,7 +361,7 @@ impl InvoiceIssuerConnectService {
 
     // SPEC-13.1034
     /// Delegate, or stop delegating, this tenant's bills to the provider
-    /// (MAPPS-1155).
+    ///.
     ///
     /// `record_connection` writes `{invoicing}` because connecting through
     /// that flow IS the invoice delegation. Bills are a second decision in
@@ -369,7 +370,7 @@ impl InvoiceIssuerConnectService {
     /// consenting, and nothing else can set the capability: without this
     /// the dispatcher's bill half would be unreachable on every
     /// deployment, which is the "advertises what the build cannot deliver"
-    /// defect MAPPS-1155 exists to close.
+    /// defect an earlier change exists to close.
     ///
     /// Refused unless the row is connected: a capability on a provider
     /// with no credentials is an arrangement nothing can honour.
@@ -419,7 +420,7 @@ impl InvoiceIssuerConnectService {
     }
 
     // SPEC-13.1035
-    /// Set the provider account a reimbursement is paid from (PMS-1541).
+    /// Set the provider account a reimbursement is paid from.
     ///
     /// One value per tenant per provider, so it sits on the integration
     /// row beside the organisation id rather than in a mapping table that
@@ -471,11 +472,11 @@ impl InvoiceIssuerConnectService {
     }
 
     // SPEC-13.1036
-    /// What a settings page for one provider reads (MAPPS-1143).
+    /// What a settings page for one provider reads.
     ///
     /// Four facts, and three of them the integrations catalog cannot
     /// express. `configured` is the deployment's, not the tenant's, and is
-    /// the whole answer a tenant gets about the application (PMS-1430: the
+    /// the whole answer a tenant gets about the application (the
     /// client is the host's and there is nothing for a tenant to edit).
     /// `organisation_id` is how an admin with two Xero organisations tells
     /// a right connection from a wrong one. `delegated` is whether
@@ -583,7 +584,7 @@ impl InvoiceIssuerConnectService {
         )
         .bind(state_id)
         .bind(provider.as_str())
-        // SAFETY (PMS-285): the state row is what names the tenant, so
+        // SAFETY: the state row is what names the tenant, so
         // this read cannot be tenant-scoped. It returns one row by
         // primary key and everything after it is scoped to the tenant
         // that row names.
@@ -595,7 +596,7 @@ impl InvoiceIssuerConnectService {
         };
         let not_consumed_and_fresh = row.consumed_at.is_none() && row.expires_at > Utc::now();
         // SPEC-13.1025
-        // PMS-1577: a verification error (corrupt stored hash, Argon2
+        // a verification error (corrupt stored hash, Argon2
         // failure) is not the same answer as a genuine wrong secret, so it
         // is logged distinctly before falling through to the same refusal.
         let usable = not_consumed_and_fresh
@@ -616,7 +617,7 @@ impl InvoiceIssuerConnectService {
              WHERE id = $1 AND consumed_at IS NULL",
         )
         .bind(state_id)
-        // SAFETY (PMS-285): same row, named by primary key, in the window
+        // SAFETY: same row, named by primary key, in the window
         // between proving possession and spending it. Two callbacks racing
         // the same state leave exactly one with a row affected.
         .execute(self.db.migrator_pool())
@@ -637,7 +638,7 @@ impl InvoiceIssuerConnectService {
     /// invoices asked for exactly that, and a connected provider delegated
     /// nothing would read on the panel as connected with nothing delegated.
     ///
-    /// `idx_integrations_provider_external_org` (PMS-1533) is a second,
+    /// `idx_integrations_provider_external_org` is a second,
     /// cross-tenant unique constraint on `(provider, external_organisation_id)`.
     /// The `ON CONFLICT` target below only ever arms for THIS tenant's own
     /// `(tenant_id, provider)` row, so a `23505` reaching this call is always
@@ -695,12 +696,12 @@ impl InvoiceIssuerConnectService {
 }
 
 // SPEC-13.1036
-/// What a per-provider settings page renders (MAPPS-1143).
+/// What a per-provider settings page renders.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct InvoiceIssuerOverview {
     pub provider: String,
     /// Whether this DEPLOYMENT holds an application for the provider.
-    /// PMS-1430: the whole answer a tenant gets, because the application is
+    /// the whole answer a tenant gets, because the application is
     /// the host's and there is nothing for a tenant to edit.
     pub configured: bool,
     pub status: IntegrationStatus,
@@ -711,7 +712,7 @@ pub struct InvoiceIssuerOverview {
     /// through the provider rather than through Mokosh.
     pub delegated: bool,
     /// Whether delegated issuing is switched on for this DEPLOYMENT
-    /// (MAPPS-1154).
+    ///.
     ///
     /// The fourth gate, and the one that is off everywhere by default. A
     /// tenant can be configured, connected and delegated and still have
@@ -719,15 +720,15 @@ pub struct InvoiceIssuerOverview {
     /// answers `Local` while this is false. The card has to say so, or it
     /// claims an arrangement the deployment has switched off.
     pub delegation_enabled: bool,
-    /// Whether this tenant delegated BILLS to the provider (MAPPS-1155),
+    /// Whether this tenant delegated BILLS to the provider,
     /// which is a second decision in the other direction and not implied
     /// by having delegated invoicing.
     pub bills_delegated: bool,
     /// Whether delegated BILLS are switched on for this DEPLOYMENT
-    /// (MAPPS-1155). Its own switch, so a card that reports the invoice
+    ///. Its own switch, so a card that reports the invoice
     /// one would be answering a different question.
     pub bills_delegation_enabled: bool,
-    /// The provider account a reimbursement is paid from (PMS-1541).
+    /// The provider account a reimbursement is paid from.
     ///
     /// Read back as well as written, because a settings field that cannot
     /// show its current value is a write-only form: an admin would have no
@@ -794,6 +795,31 @@ fn authorization_url(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn redirect_targets_land_on_the_provider_page_with_the_flag() {
+        let base = "https://app.example/";
+        assert_eq!(
+            settings_destination(
+                base,
+                Some(InvoiceProviderKind::Xero),
+                ConnectOutcome::Connected
+            ),
+            "https://app.example/settings/integrations/xero?invoice_issuer=connected"
+        );
+        assert_eq!(
+            settings_destination(
+                base,
+                Some(InvoiceProviderKind::Quickbooks),
+                ConnectOutcome::Failed
+            ),
+            "https://app.example/settings/integrations/quickbooks?invoice_issuer=failed"
+        );
+        assert_eq!(
+            settings_destination(base, None, ConnectOutcome::Failed),
+            "https://app.example/settings/integrations?invoice_issuer=failed"
+        );
+    }
 
     /// The consent URL carries the host's client id, the exact redirect,
     /// the state and a PKCE challenge, and never the verifier.
@@ -871,7 +897,7 @@ pub struct InvoiceIssuerConnectRouterState {
 /// Where to send the admin's browser.
 ///
 /// The SPA navigates to it rather than the server redirecting, the shape
-/// contact sync uses (PSA-70 K): the page can warn first, and this is the
+/// contact sync uses: the page can warn first, and this is the
 /// moment a customer's invoicing starts moving into a shared system.
 #[derive(Debug, serde::Serialize)]
 struct AuthorizeResponse {
@@ -921,6 +947,35 @@ pub fn invoice_issuer_public_routes(service: Arc<InvoiceIssuerConnectService>) -
     Router::new()
         .route("/invoice-issuer/{provider}/callback", get(callback))
         .with_state(InvoiceIssuerConnectRouterState { service })
+}
+
+/// What the SPA is told about a connect round trip.
+#[derive(Clone, Copy)]
+enum ConnectOutcome {
+    Connected,
+    Failed,
+}
+
+// SPEC-13.1041
+/// The provider's own page when there is one; the generic panel is only the
+/// landing for a segment that names no provider.
+fn settings_destination(
+    app_base: &str,
+    provider: Option<InvoiceProviderKind>,
+    outcome: ConnectOutcome,
+) -> String {
+    let flag = match outcome {
+        ConnectOutcome::Connected => "connected",
+        ConnectOutcome::Failed => "failed",
+    };
+    let base = app_base.trim_end_matches('/');
+    match provider {
+        Some(p) => format!(
+            "{base}/settings/integrations/{}?invoice_issuer={flag}",
+            p.as_str()
+        ),
+        None => format!("{base}/settings/integrations?invoice_issuer={flag}"),
+    }
 }
 
 // SPEC-13.1040
@@ -975,7 +1030,7 @@ struct SetBillsDelegationRequest {
     enabled: bool,
 }
 
-/// The body of the payment-account setter (PMS-1541). `null` or blank
+/// The body of the payment-account setter. `null` or blank
 /// clears it.
 #[derive(Debug, serde::Deserialize)]
 struct SetPaymentAccountRequest {
@@ -1024,11 +1079,8 @@ async fn callback(
     Path(provider): Path<String>,
     Query(query): Query<CallbackQuery>,
 ) -> impl IntoResponse {
-    let failure = format!(
-        "{}/settings/integrations?connect=failed",
-        state.service.app_base.trim_end_matches('/')
-    );
-    // PMS-1660 F7: an unknown provider segment used to redirect to
+    let app_base = state.service.app_base.clone();
+    // an unknown provider segment used to redirect to
     // the failure URL with no log; an operator seeing "connect failed"
     // in the browser could not find out why. Log the offending
     // segment at warn before falling through.
@@ -1039,9 +1091,14 @@ async fn callback(
                 provider_segment = %provider,
                 "invoice-issuer callback: unknown provider segment; redirecting to failure"
             );
-            return Redirect::to(&failure);
+            return Redirect::to(&settings_destination(
+                &app_base,
+                None,
+                ConnectOutcome::Failed,
+            ));
         }
     };
+    let failure = settings_destination(&app_base, Some(provider), ConnectOutcome::Failed);
     if let Some(reason) = query.error.as_deref() {
         tracing::info!(
             provider = provider.as_str(),
@@ -1050,8 +1107,8 @@ async fn callback(
         );
         return Redirect::to(&failure);
     }
-    // PMS-1660 F7: a missing `code` or `state` used to redirect to
-    // failure with no log; the operator sees `connect=failed` and
+    // a missing `code` or `state` used to redirect to
+    // failure with no log; the operator sees the failed flag and
     // nothing explains why. Log which parameter was missing (never
     // log the values themselves: they can be the single-use state
     // secret) before redirecting.

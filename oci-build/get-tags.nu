@@ -6,17 +6,17 @@
 # describe`) and passed in via --mode:
 # - release: an exact `v*` tag push. Publishes ONLY the immutable <version> artifact.
 # - latest:  a push to `main`. Publishes ONLY the rolling `latest` artifact.
-#            Under the develop branch model (SPEC-10.49, PMS-1730), `main` is
+#            Under the develop branch model (SPEC-10.49), `main` is
 #            the single owner of `:latest`; `develop` runs the heavy test
 #            gate but owns no registry tag.
 # - branch:  a push to an allow-listed secondary staging branch. Publishes
-#            ONLY that branch's own tag, never `latest` (PMS-733).
+#            ONLY that branch's own tag, never `latest`.
 # - dry-run: a workflow_dispatch. The caller builds and prints but mutates
 #            nothing. The dry-run resolves to the SAME train the equivalent
 #            push would, so an operator can rehearse any publish path.
 #
 # Deriving the mode from the trigger is what removes the twin-publish race
-# (governance GOV-13 / claude-run CLAUDE-122). A release commit fires BOTH
+# (governance an earlier change / claude-run an earlier change). A release commit fires BOTH
 # the main-push and the tag-push events; the main push publishes `:latest`
 # and the tag push publishes `:vX.Y.Z`, so the two resolve to disjoint tags
 # and never race on the same name.
@@ -28,7 +28,7 @@
 # - --ref-name <allow-listed branch> -> resolve the `branch` train. A manual run
 #                             from a secondary staging branch must never resolve
 #                             `latest`, or `--dry-run false` would publish that
-#                             branch to the latest tag (PMS-733).
+#                             branch to the latest tag.
 # - otherwise -> resolve the `latest` train (what a push to `main` would write).
 #
 # Returns a record { mode, train, tag, describe }:
@@ -79,7 +79,7 @@ export def main [
     } else if $mode == "branch" {
         { train: "branch", version: $ref_name }
     } else if $mode == "dry-run" {
-        # SPEC-10.49.7a (PMS-1730): main is the only long-lived publishing
+        # SPEC-10.49.7a: main is the only long-lived publishing
         # branch. A dry-run off main exercises the latest train; a dry-run
         # off develop falls through to the branch train and fails on
         # BRANCH_ALLOW_LIST, which is the correct signal that develop is

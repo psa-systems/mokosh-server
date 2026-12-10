@@ -1,4 +1,4 @@
--- PMS-258: bring the tables that the dynamic RLS loops never touched under
+-- bring the tables that the dynamic RLS loops never touched under
 -- fail-closed row level security.
 --
 -- The 024 and 038 policy loops select tables `WHERE column_name = 'tenant_id'`,

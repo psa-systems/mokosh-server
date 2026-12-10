@@ -1,4 +1,4 @@
--- PMS-128 split: time tracking (work types, time entries, rounding rules, active timers).
+-- time tracking (work types, time entries, rounding rules, active timers).
 
 -- ============================================================================
 -- TIME TRACKING

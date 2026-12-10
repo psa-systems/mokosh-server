@@ -1,10 +1,10 @@
--- PMS-999 (fixing PMS-979): the per-customer invoice counter had no RLS.
+-- (fixing an earlier change): the per-customer invoice counter had no RLS.
 --
 -- Migration 243 created `invoice_company_sequences` and granted it to
--- `mokosh_app` (PMS-1265) but did not attach the fail-closed
+-- `mokosh_app` but did not attach the fail-closed
 -- `tenant_isolation` policy every tenant-scoped table carries. The 024/038
 -- policy loops had already run, so a table created afterwards does not
--- inherit one; it has to be attached explicitly, which is the PMS-257
+-- inherit one; it has to be attached explicitly, which is the earlier change
 -- posture. `tests/rls_coverage.rs` is what caught it, and it is the reason
 -- that test exists: the table is written on the request-serving pool, which
 -- is NOBYPASSRLS, so without a policy the only thing keeping one tenant's

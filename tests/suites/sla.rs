@@ -1,4 +1,4 @@
-//! Integration test: business-hours-aware SLA clock (PMS-106).
+//! Integration test: business-hours-aware SLA clock.
 //!
 //! Two layers of coverage:
 //!
@@ -134,7 +134,7 @@ async fn evaluate_for_ticket_uses_business_hours(pool: PgPool) {
     let holiday_cal_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO holiday_calendars (id, tenant_id, name, holidays)
-           VALUES ($1, $2, 'PMS-106 Test Holidays',
+           VALUES ($1, $2, 'An earlier change Test Holidays',
                    '[{"date": "2026-06-08", "name": "Test Holiday"}]'::jsonb)"#,
     )
     .bind(holiday_cal_id)
@@ -148,7 +148,7 @@ async fn evaluate_for_ticket_uses_business_hours(pool: PgPool) {
     let bh_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO business_hours (id, tenant_id, name, timezone, schedule, holidays, is_default)
-           VALUES ($1, $2, 'PMS-106 Test Hours', 'America/New_York',
+           VALUES ($1, $2, 'An earlier change Test Hours', 'America/New_York',
                    '{
                        "0": null,
                        "1": {"start": "09:00", "end": "17:00"},
@@ -173,7 +173,7 @@ async fn evaluate_for_ticket_uses_business_hours(pool: PgPool) {
     let policy_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO sla_policies (id, tenant_id, name, business_hours_id, is_default)
-           VALUES ($1, $2, 'PMS-106 Test SLA', $3, FALSE)"#,
+           VALUES ($1, $2, 'An earlier change Test SLA', $3, FALSE)"#,
     )
     .bind(policy_id)
     .bind(tenant_id)
@@ -201,7 +201,7 @@ async fn evaluate_for_ticket_uses_business_hours(pool: PgPool) {
         r#"INSERT INTO tickets
            (id, tenant_id, ticket_number, title, status_id, priority_id, queue_id,
             company_id, sla_id, created_by_id, created_at)
-           VALUES ($1, $2, 'PMS-106-1', 'Friday late ticket', $3, $4, $5, $6, $7, $8,
+           VALUES ($1, $2, 'An earlier change-1', 'Friday late ticket', $3, $4, $5, $6, $7, $8,
                    '2026-06-05T20:00:00Z')"#,
     )
     .bind(ticket_id)
@@ -249,7 +249,7 @@ async fn evaluate_for_ticket_uses_business_hours(pool: PgPool) {
     );
 }
 
-/// PMS-1564: `TicketService::create_ticket` and `::update_ticket` must call
+/// `TicketService::create_ticket` and `::update_ticket` must call
 /// `SlaService::evaluate_for_ticket` (via `TicketService::with_sla`,
 /// `create_api_router`'s wiring) rather than leave due dates on wall-clock
 /// time. Two assertions:
@@ -294,19 +294,21 @@ async fn ticket_create_and_status_change_evaluate_sla(pool: PgPool) {
     .expect("seeded In Progress status");
 
     let company_id = Uuid::new_v4();
-    sqlx::query("INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, 'PMS-1564 Co')")
-        .bind(company_id)
-        .bind(tenant_id)
-        .execute(&pool)
-        .await
-        .expect("seed company");
+    sqlx::query(
+        "INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, 'An earlier change Co')",
+    )
+    .bind(company_id)
+    .bind(tenant_id)
+    .execute(&pool)
+    .await
+    .expect("seed company");
 
     // Business hours Mon-Fri 09:00-17:00 America/New_York, no holidays,
     // NOT default (the seed owns default).
     let bh_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO business_hours (id, tenant_id, name, timezone, schedule, is_default)
-           VALUES ($1, $2, 'PMS-1564 Test Hours', 'America/New_York',
+           VALUES ($1, $2, 'An earlier change Test Hours', 'America/New_York',
                    '{
                        "0": null,
                        "1": {"start": "09:00", "end": "17:00"},
@@ -326,7 +328,7 @@ async fn ticket_create_and_status_change_evaluate_sla(pool: PgPool) {
     let policy_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO sla_policies (id, tenant_id, name, business_hours_id, is_default)
-           VALUES ($1, $2, 'PMS-1564 Test SLA', $3, FALSE)"#,
+           VALUES ($1, $2, 'An earlier change Test SLA', $3, FALSE)"#,
     )
     .bind(policy_id)
     .bind(tenant_id)
@@ -353,7 +355,7 @@ async fn ticket_create_and_status_change_evaluate_sla(pool: PgPool) {
     // 1. Create: due dates must already match a direct evaluate_for_ticket
     // call (the manual route's own code path) for the same ticket.
     let request = CreateTicketRequest {
-        title: "PMS-1564 create probe".to_string(),
+        title: "create probe".to_string(),
         description: None,
         priority_id: None,
         type_id: None,
@@ -504,7 +506,7 @@ async fn ticket_create_and_status_change_evaluate_sla(pool: PgPool) {
     );
 }
 
-/// PMS-1564: `TicketService::reopen_portal_ticket` flips a closed ticket's
+/// `TicketService::reopen_portal_ticket` flips a closed ticket's
 /// `status_id` back to the tenant's default status, which is a real status
 /// change and must re-evaluate SLA exactly like `update_ticket`'s own
 /// status-change path does. Seeds the same non-default business-hours
@@ -542,7 +544,7 @@ async fn reopen_portal_ticket_evaluates_sla(pool: PgPool) {
 
     let company_id = Uuid::new_v4();
     sqlx::query(
-        "INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, 'PMS-1564 Reopen Co')",
+        "INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, 'An earlier change Reopen Co')",
     )
     .bind(company_id)
     .bind(tenant_id)
@@ -553,7 +555,7 @@ async fn reopen_portal_ticket_evaluates_sla(pool: PgPool) {
     let bh_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO business_hours (id, tenant_id, name, timezone, schedule, is_default)
-           VALUES ($1, $2, 'PMS-1564 Reopen Hours', 'America/New_York',
+           VALUES ($1, $2, 'An earlier change Reopen Hours', 'America/New_York',
                    '{
                        "0": null,
                        "1": {"start": "09:00", "end": "17:00"},
@@ -573,7 +575,7 @@ async fn reopen_portal_ticket_evaluates_sla(pool: PgPool) {
     let policy_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO sla_policies (id, tenant_id, name, business_hours_id, is_default)
-           VALUES ($1, $2, 'PMS-1564 Reopen SLA', $3, FALSE)"#,
+           VALUES ($1, $2, 'An earlier change Reopen SLA', $3, FALSE)"#,
     )
     .bind(policy_id)
     .bind(tenant_id)
@@ -598,7 +600,7 @@ async fn reopen_portal_ticket_evaluates_sla(pool: PgPool) {
     let ticket_service = TicketService::new(db.clone()).with_sla(Arc::new(sla_service));
 
     let request = CreateTicketRequest {
-        title: "PMS-1564 reopen probe".to_string(),
+        title: "reopen probe".to_string(),
         description: None,
         priority_id: None,
         type_id: None,
@@ -653,7 +655,7 @@ async fn reopen_portal_ticket_evaluates_sla(pool: PgPool) {
         .await
         .expect("reopen ticket");
 
-    // PMS-1667: when reopen is driven by a staff caller (contact_id None),
+    // when reopen is driven by a staff caller (contact_id None),
     // the appended public note must say "staff", not the pre-fix
     // "Ticket reopened by customer." that was hard-coded for every path.
     let note_content: String = sqlx::query_scalar(
@@ -712,5 +714,185 @@ async fn reopen_portal_ticket_evaluates_sla(pool: PgPool) {
         res_due,
         Some(expected_res),
         "reopen must re-evaluate resolution_due via business hours"
+    );
+}
+
+/// A ticket evaluated through `SlaService::evaluate_for_ticket` has its
+/// `sla_id` column reflect the policy that produced its due dates. For a
+/// ticket created with no explicit `sla_id` under a tenant whose default
+/// SLA policy resolves, `sla_id` must be written back to that default
+/// policy's id instead of staying NULL.
+#[mokosh_test]
+async fn evaluate_persists_resolved_default_sla_id(pool: PgPool) {
+    let tenant_id = common::DEFAULT_TENANT_ID;
+    let tenant = TenantId::from_trusted(tenant_id);
+    let (admin_id, _email, _password) = common::seed_admin(&pool).await;
+
+    let company_id = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, 'An earlier change Co')",
+    )
+    .bind(company_id)
+    .bind(tenant_id)
+    .execute(&pool)
+    .await
+    .expect("seed company");
+
+    let queue_id: Uuid =
+        sqlx::query_scalar("SELECT id FROM ticket_queues WHERE tenant_id = $1 LIMIT 1")
+            .bind(tenant_id)
+            .fetch_one(&pool)
+            .await
+            .expect("seeded queue");
+
+    let default_policy_id: Uuid = sqlx::query_scalar(
+        "SELECT id FROM sla_policies WHERE tenant_id = $1 AND is_default = TRUE LIMIT 1",
+    )
+    .bind(tenant_id)
+    .fetch_one(&pool)
+    .await
+    .expect("seeded default sla policy");
+
+    let db = Database::from_pool(pool.clone());
+    let sla_service = SlaService::new(db.clone());
+    let ticket_service = TicketService::new(db.clone()).with_sla(Arc::new(sla_service.clone()));
+
+    let request = CreateTicketRequest {
+        title: "default sla probe".to_string(),
+        description: None,
+        priority_id: None,
+        type_id: None,
+        category_id: None,
+        queue_id: Some(queue_id),
+        source: TicketSource::Api,
+        company_id,
+        contact_id: None,
+        site_id: None,
+        assigned_to_id: None,
+        team_id: None,
+        parent_ticket_id: None,
+        contract_id: None,
+        sla_id: None,
+        scheduled_start: None,
+        scheduled_end: None,
+        estimated_hours: None,
+        is_billable: true,
+        asset_id: None,
+        custom_fields: serde_json::json!({}),
+        tags: vec![],
+        source_kb_article_id: None,
+        procedure_kb_article_id: None,
+        email_message_id: None,
+        email_thread_id: None,
+    };
+    let created = ticket_service
+        .create_ticket(tenant, admin_id, &request, &AuditCtx::system(tenant_id))
+        .await
+        .expect("create ticket");
+    let ticket_id = created.id;
+
+    let persisted_sla: Option<Uuid> =
+        sqlx::query_scalar("SELECT sla_id FROM tickets WHERE id = $1")
+            .bind(ticket_id)
+            .fetch_one(&pool)
+            .await
+            .expect("read back sla_id after create");
+    assert_eq!(
+        persisted_sla,
+        Some(default_policy_id),
+        "ticket created with sla_id=None must have the default policy id persisted after evaluate"
+    );
+    assert_eq!(
+        created.sla_id,
+        Some(default_policy_id),
+        "api response must also carry the resolved sla_id"
+    );
+
+    // Status-change path: the tenant's default moves to a new policy, then a
+    // status change re-evaluates. The persisted policy stays the one in force.
+    let due_before: (Option<DateTime<Utc>>, Option<DateTime<Utc>>) =
+        sqlx::query_as("SELECT first_response_due, resolution_due FROM tickets WHERE id = $1")
+            .bind(ticket_id)
+            .fetch_one(&pool)
+            .await
+            .expect("read due dates after create");
+    let new_default_id = Uuid::new_v4();
+    sqlx::query("UPDATE sla_policies SET is_default = FALSE WHERE tenant_id = $1")
+        .bind(tenant_id)
+        .execute(&pool)
+        .await
+        .expect("clear old default");
+    sqlx::query(
+        r#"INSERT INTO sla_policies (id, tenant_id, name, is_default)
+           VALUES ($1, $2, 'Replacement Default', TRUE)"#,
+    )
+    .bind(new_default_id)
+    .bind(tenant_id)
+    .execute(&pool)
+    .await
+    .expect("seed new default policy");
+
+    let in_progress_status_id: Uuid = sqlx::query_scalar(
+        "SELECT id FROM ticket_statuses WHERE tenant_id = $1 AND name = 'In Progress'",
+    )
+    .bind(tenant_id)
+    .fetch_one(&pool)
+    .await
+    .expect("seeded In Progress status");
+    let update = UpdateTicketRequest {
+        title: None,
+        description: None,
+        status_id: Some(in_progress_status_id),
+        priority_id: None,
+        type_id: None,
+        category_id: None,
+        queue_id: None,
+        contact_id: None,
+        site_id: None,
+        assigned_to_id: None,
+        team_id: None,
+        contract_id: None,
+        sla_id: None,
+        scheduled_start: None,
+        scheduled_end: None,
+        estimated_hours: None,
+        is_billable: None,
+        billing_status: None,
+        asset_id: None,
+        custom_fields: None,
+        tags: None,
+    };
+    let updated = ticket_service
+        .update_ticket(
+            tenant,
+            ticket_id,
+            admin_id,
+            &update,
+            &AuditCtx::system(tenant_id),
+        )
+        .await
+        .expect("status change");
+
+    let (sla_after, fr_after, res_after): (
+        Option<Uuid>,
+        Option<DateTime<Utc>>,
+        Option<DateTime<Utc>>,
+    ) = sqlx::query_as(
+        "SELECT sla_id, first_response_due, resolution_due FROM tickets WHERE id = $1",
+    )
+    .bind(ticket_id)
+    .fetch_one(&pool)
+    .await
+    .expect("read back after status change");
+    assert_eq!(
+        sla_after,
+        Some(default_policy_id),
+        "status change must keep the policy resolved at create, not drift to the new default"
+    );
+    assert_eq!(updated.sla_id, Some(default_policy_id));
+    assert_eq!(
+        (fr_after, res_after),
+        due_before,
+        "due dates must still come from the persisted policy"
     );
 }

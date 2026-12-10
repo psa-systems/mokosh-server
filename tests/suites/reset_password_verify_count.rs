@@ -1,4 +1,4 @@
-//! PMS-1244: `reset_password` must run Argon2 `verify_password` exactly
+//! `reset_password` must run Argon2 `verify_password` exactly
 //! once per redemption attempt, by looking the row up via its
 //! equality-matchable `lookup_hash` instead of scanning every non-expired
 //! candidate row for the user and verifying each in turn.
@@ -18,7 +18,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 /// Insert a redeemable `password_reset_tokens` row for `user_id` with a
-/// known secret, both hashes PMS-1244 needs.
+/// known secret, both hashes an earlier change needs.
 async fn seed_candidate(pool: &PgPool, tenant_id: Uuid, user_id: Uuid, secret: &str) {
     let token_hash = hash_password(secret).await.expect("hash secret");
     let lookup_hash = sha256_hex(secret);
@@ -82,7 +82,7 @@ async fn reset_password_verifies_exactly_once_with_multiple_candidates(pool: PgP
 
     // Failure case: seed a fresh candidate set (the one above is now used)
     // and submit a token whose lookup hash matches nothing. Still exactly
-    // one verify (against the PMS-1244 dummy hash), not zero and not N.
+    // one verify (against the dummy hash), not zero and not N.
     for i in 0..5 {
         seed_candidate(
             &app.pool,

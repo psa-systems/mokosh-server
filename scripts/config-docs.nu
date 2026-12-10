@@ -1,6 +1,6 @@
 #!/usr/bin/env nu
 
-# Renders and checks docs/configuration.md from src/config/registry.rs and src/config/variables.toml (PMS-1442).
+# Renders and checks docs/configuration.md from src/config/registry.rs and src/config/variables.toml.
 # Subcommands: generate | check | since <version> | release-notes <version> [--ref] | self-test.
 
 const REGISTRY_FILE = "src/config/registry.rs"
@@ -34,6 +34,9 @@ const NOT_SERVER_CONFIG = {
     INFISICAL_ADMIN_LAST_NAME: "host-side bootstrap CLI"
     INFISICAL_IDENTITY_NAME: "host-side bootstrap CLI"
     INFISICAL_PROJECT_NAME: "host-side bootstrap CLI"
+    NEXTEST_RUN_ID: "nextest sets this on every test process it spawns; read by the MOKOSH_TEST_POOL_DIAG hook to tag pool-exhaustion log lines. Not server configuration."
+    NEXTEST_TEST_GROUP: "nextest sets this when a test group is configured; read by the MOKOSH_TEST_POOL_DIAG hook to tag pool-exhaustion log lines. Not server configuration."
+    MOKOSH_TEST_POOL_DIAG: "opt-in flag the mokosh-test pool-exhaustion diagnostic reads. The diagnostic fires inside the test harness. Not server configuration."
 }
 
 # -- Versions -------------------------------------------------------------------
@@ -50,7 +53,7 @@ def is-version [v: any] {
 
 def release-tags [] {
     # Best-effort: an offline clone or one with no `origin` keeps whatever
-    # tags it already has rather than failing the whole run (PMS-1675).
+    # tags it already has rather than failing the whole run.
     # check.yml's "nu guards + migrations + routes" job, which runs this,
     # already clones with fetch-depth: 0 and no fetch-tags override, so it
     # already has every tag; this fetch is for a developer's local clone.
@@ -116,7 +119,7 @@ def build-catalog [registry: list, meta: record] {
             required_since: null
             source: "removed"
             deprecated: null
-            removed: { release: $v.removed, issue: ($v.issue? | default ""), action: ($v.action? | default ""), level: ($v.breaking? | default "") }
+            removed: { release: $v.removed, action: ($v.action? | default ""), level: ($v.breaking? | default "") }
         }
     })
     $registry | append $vars | append $removed
@@ -158,17 +161,17 @@ def build-entries [catalog: list, meta: record] {
     for v in $catalog {
         let at_add = ($v.required and $v.required_since == null)
         let level = if $at_add and $v.since != $BASELINE { "wont-start" } else { "" }
-        $auto = ($auto | append { release: $v.since, group: "Added", var: $v.name, required: $at_add, level: $level, feature: "", issue: "", action: "" })
+        $auto = ($auto | append { release: $v.since, group: "Added", var: $v.name, required: $at_add, level: $level, feature: "", action: "" })
         if $v.required_since != null {
-            $auto = ($auto | append { release: $v.required_since, group: "Changed", var: $v.name, required: true, level: "wont-start", feature: "", issue: "", action: "" })
+            $auto = ($auto | append { release: $v.required_since, group: "Changed", var: $v.name, required: true, level: "wont-start", feature: "", action: "" })
         }
         if $v.deprecated != null {
             let d = $v.deprecated
-            $auto = ($auto | append { release: $d.release, group: "Deprecated", var: $v.name, required: false, level: "", feature: "", issue: ($d.issue? | default ""), action: $"Renamed to `($d.replacement)`. The old name no longer works: the server refuses to boot when it is set \(PMS-1443); rename it in your compose file." })
+            $auto = ($auto | append { release: $d.release, group: "Deprecated", var: $v.name, required: false, level: "", feature: "", action: $"Renamed to `($d.replacement)`. The old name no longer works: the server refuses to boot when it is set; rename it in your compose file." })
         }
         if $v.removed != null {
             let r = $v.removed
-            $auto = ($auto | append { release: $r.release, group: "Removed", var: $v.name, required: false, level: $r.level, feature: "", issue: $r.issue, action: $r.action })
+            $auto = ($auto | append { release: $r.release, group: "Removed", var: $v.name, required: false, level: $r.level, feature: "", action: $r.action })
         }
     }
 
@@ -198,12 +201,11 @@ def build-entries [catalog: list, meta: record] {
                 }
                 let v = ($catalog | where name == $var | first)
                 let req = ($v.required and ($v.required_since == null or (vnum $v.required_since) <= (vnum $c.release)))
-                $explicit = ($explicit | append { release: $c.release, group: "Changed", var: $var, required: $req, level: $level, feature: ($c.feature? | default ""), issue: ($c.issue? | default ""), action: ($c.action? | default "") })
+                $explicit = ($explicit | append { release: $c.release, group: "Changed", var: $var, required: $req, level: $level, feature: ($c.feature? | default ""), action: ($c.action? | default "") })
             } else {
                 let i = $hit.0.index
                 let e = $hit.0.item
                 $auto = ($auto | update $i ($e | merge {
-                    issue: ($c.issue? | default $e.issue)
                     action: ($c.action? | default $e.action)
                     level: (if ($level | is-empty) { $e.level } else { $level })
                     feature: ($c.feature? | default $e.feature)
@@ -213,19 +215,16 @@ def build-entries [catalog: list, meta: record] {
     }
 
     let all = ($auto | append $explicit | each {|e|
-        if ($e.action | is-empty) { $e | update action (default-action $e) } else { $e }
+        if ($e.action | is-empty) and ($e.level | is-empty) { $e | update action (default-action $e) } else { $e }
     })
     # SPEC-10.188: a required-at-add entry (other than v0.1.0) needs a [[change]]
-    # naming an issue and action; feature-off needs a non-empty feature.
+    # giving the operator action; feature-off needs a non-empty feature.
     for e in $all {
-        if ($e.level | is-not-empty) and (($e.action | is-empty) or not ($e.issue =~ '^[A-Z]+-\d+$')) {
-            $errors = ($errors | append $"($LEVELS | get $e.level) ($e.group) ($e.var) in ($e.release) needs a [[change]] record in ($VARIABLES_FILE) with the operator action and the issue that introduced it")
+        if ($e.level | is-not-empty) and ($e.action | is-empty) {
+            $errors = ($errors | append $"($LEVELS | get $e.level) ($e.group) ($e.var) in ($e.release) needs a [[change]] record in ($VARIABLES_FILE) with the operator action")
         }
         if $e.level == "feature-off" and ($e.feature | str trim | is-empty) {
             $errors = ($errors | append $"Breaking: feature off ($e.group) ($e.var) in ($e.release) needs `feature` naming what stops working")
-        }
-        if ($e.issue | is-not-empty) and not ($e.issue =~ '^[A-Z]+-\d+$') {
-            $errors = ($errors | append $"($e.var) in ($e.release): issue '($e.issue)' is not an issue id")
         }
     }
     { entries: $all, errors: $errors }
@@ -252,8 +251,7 @@ def render-entry [e: record] {
     let mark = if ($e.level | is-empty) { "" } else { $"**($LEVELS | get $e.level):** " }
     let req = if $e.required { "yes" } else { "no" }
     let feature = if $e.level == "feature-off" { $"Feature: ($e.feature). " } else { "" }
-    let issue = if ($e.issue | is-empty) { "" } else { $" \(($e.issue))" }
-    $"- ($mark)[`($e.var)`]\(#(slug $e.var)) \(Required: ($req)) - ($feature)($e.action)($issue)"
+    $"- ($mark)[`($e.var)`]\(#(slug $e.var)) \(Required: ($req)) - ($feature)($e.action)"
 }
 
 # SPEC-10.380: release window and ordering
@@ -400,9 +398,6 @@ def check-recent [lines: list, entries: list, tags: list] {
         let want = if ($e.level | is-empty) { "" } else { $LEVELS | get $e.level | str replace "Breaking: " "" }
         if ($d.b | default "") != $want {
             $errors = ($errors | append $"($DOC_FILE): ($release) ($group) ($d.var) mark is '($d.b | default "none")', the facts say '(if ($want | is-empty) { "none" } else { $want })'")
-        }
-        if ($e.level | is-not-empty) and not ($d.text | str contains $e.issue) {
-            $errors = ($errors | append $"($DOC_FILE): ($release) Breaking ($d.var) does not name its issue ($e.issue)")
         }
         if $e.level == "feature-off" and not ($d.text | str starts-with $"Feature: ($e.feature). ") {
             $errors = ($errors | append $"($DOC_FILE): ($release) feature-off ($d.var) does not name its feature '($e.feature)'")
@@ -579,7 +574,7 @@ def "main check" [] {
         | append (check-list $lines $repo.catalog)
         | append (check-recent $lines $repo.entries $repo.tags)
     )
-    fail-on $errors "docs/configuration.md disagrees with the configuration facts (PMS-1442)"
+    fail-on $errors "docs/configuration.md disagrees with the configuration facts"
     print $"config docs OK: ($repo.catalog | length) variables, ($repo.entries | length) changelog entries"
 }
 
@@ -596,7 +591,7 @@ def "main since" [
     let after = ($repo.entries | where {|e| (vnum $e.release) > (vnum $version) })
     let sorted = ($after | sort-by {|e| $"((vnum $e.release) + 1000000000)(level-rank $e.level)($e.var)" })
     if $json {
-        print ($sorted | each {|e| { release: $e.release, group: $e.group, variable: $e.var, required: $e.required, level: (if ($e.level | is-empty) { "none" } else { $e.level }), feature: $e.feature, issue: $e.issue, action: $e.action } } | to json)
+        print ($sorted | each {|e| { release: $e.release, group: $e.group, variable: $e.var, required: $e.required, level: (if ($e.level | is-empty) { "none" } else { $e.level }), feature: $e.feature, action: $e.action } } | to json)
         return
     }
     if ($after | is-empty) { print $"No configuration changes after ($version)."; return }
@@ -607,7 +602,6 @@ def "main since" [
             variable: $e.var
             required: (if $e.required { "REQUIRED" } else { "no" })
             level: (match $e.level { "wont-start" => "WON'T START", "feature-off" => $"FEATURE OFF: ($e.feature)", _ => "" })
-            issue: $e.issue
             action: $e.action
         }
     })
@@ -641,7 +635,7 @@ def "main release-notes" [
         print ""
         for e in $breaking {
             let feature = if $e.level == "feature-off" { $"Feature: ($e.feature). " } else { "" }
-            print $"- **($LEVELS | get $e.level):** `($e.var)` - ($feature)($e.action) \(($e.issue))"
+            print $"- **($LEVELS | get $e.level):** `($e.var)` - ($feature)($e.action)"
         }
     }
 }
@@ -656,10 +650,10 @@ def fixture [] {
 '
     let meta = {
         variable: [{ name: "BOOT_KEY", since: "v9.1.0", required: false, reader: "src/x.rs" }]
-        removed: [{ name: "GONE_KEY", since: "v9.0.0", removed: "v9.1.0", issue: "PMS-2", action: "Delete it." }]
+        removed: [{ name: "GONE_KEY", since: "v9.0.0", removed: "v9.1.0", action: "Delete it." }]
         change: [
-            { release: "v9.1.0", group: "Changed", variables: ["LATE_REQ"], issue: "PMS-1", breaking: "wont-start", action: "Set it." }
-            { release: "v9.1.0", group: "Changed", variables: ["OLD_KEY"], issue: "PMS-4", breaking: "feature-off", feature: "Widget export", action: "Move it." }
+            { release: "v9.1.0", group: "Changed", variables: ["LATE_REQ"], breaking: "wont-start", action: "Set it." }
+            { release: "v9.1.0", group: "Changed", variables: ["OLD_KEY"], breaking: "feature-off", feature: "Widget export", action: "Move it." }
         ]
     }
     { registry_text: $registry_text, meta: $meta, tags: ["v0.1.0" "v9.0.0" "v9.1.0"] }
@@ -706,7 +700,7 @@ def "main self-test" [] {
     let f = (fixture)
     let good = (generated $f)
     let new_req = ($f.registry_text + '    Application NEW_REQ = "NEW_REQ", since "v9.1.0", required;' + "\n")
-    let new_req_meta = ($f.meta | update change ($f.meta.change | append { release: "v9.1.0", group: "Added", variables: ["NEW_REQ"], issue: "PMS-3", action: "Set it first." }))
+    let new_req_meta = ($f.meta | update change ($f.meta.change | append { release: "v9.1.0", group: "Added", variables: ["NEW_REQ"], action: "Set it first." }))
     let new_req_doc = (generated { registry_text: $new_req, meta: $new_req_meta, tags: $f.tags })
     let cases = [
         [name, errors, expect];
@@ -731,7 +725,7 @@ def "main self-test" [] {
         ["a feature-off entry shown unmarked fails", (all-errors $f.registry_text $f.meta $f.tags ($good | str replace "- **Breaking: feature off:** [`OLD_KEY`]" '- [`OLD_KEY`]')), 1]
         ["an unknown breaking level fails", (build-entries (build-catalog (parse-registry $f.registry_text) $f.meta) ($f.meta | update change ($f.meta.change | update 0 {|c| $c | update breaking "maybe" })) | get errors), 1]
         ["an ignored removal is unmarked", (do { let c = (build-catalog (parse-registry $f.registry_text) $f.meta); build-entries $c $f.meta | get entries | where {|e| $e.group == "Removed" and ($e.level | is-not-empty) } }), 0]
-        ["a Breaking change without an issue and action fails", (build-entries (build-catalog (parse-registry $new_req) $f.meta) $f.meta | get errors), 1]
+        ["a Breaking change without an action fails", (build-entries (build-catalog (parse-registry $new_req) $f.meta) $f.meta | get errors), 1]
         ["a wrong Required flag in the changelog fails", (all-errors $f.registry_text $f.meta $f.tags ($good | str replace '[`OPT_KEY`](#var-opt-key) (Required: no)' '[`OPT_KEY`](#var-opt-key) (Required: yes)')), 1]
         ["an entry linking to a missing anchor fails", (all-errors $f.registry_text $f.meta $f.tags ($good | str replace '[`OPT_KEY`](#var-opt-key)' '[`OPT_KEY`](#var-nope)')), 1]
         ["a stale 'Unreleased' heading on an already-tagged release fails", (all-errors $f.registry_text $f.meta $f.tags ($good | str replace '### v9.1.0' '### Unreleased (v9.1.0)')), 1]

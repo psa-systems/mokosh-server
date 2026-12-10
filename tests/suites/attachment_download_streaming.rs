@@ -1,4 +1,4 @@
-//! PMS-783 F6: the ticket-note attachment download streams the blob instead of
+//! the ticket-note attachment download streams the blob instead of
 //! buffering it.
 //!
 //! This lives in its own test binary on purpose. The probe is a
@@ -6,7 +6,7 @@
 //! has made, and `cargo test` runs four cases per binary concurrently
 //! (`--test-threads=4` in `just test-integration` and integration.yml), so any
 //! sibling case here would have its allocations charged to the download. That
-//! is exactly how PMS-822 failed CI: argon2's 19 MiB hash buffer, allocated by
+//! is exactly how an earlier change failed CI: argon2's 19 MiB hash buffer, allocated by
 //! another case's `seed_admin` / `login`, tripped a probe watching a handler
 //! that streams correctly. Keep this binary at one test; the test asserts it.
 
@@ -67,7 +67,7 @@ fn install_test_attachment_env() -> PathBuf {
     common::storage_root().to_path_buf()
 }
 
-/// PMS-783 F6: ten concurrent 25 MiB downloads used to mean 250 MiB of
+/// ten concurrent 25 MiB downloads used to mean 250 MiB of
 /// transient heap. Seeds the blob and the row directly rather than uploading,
 /// because the cap is 1 KiB and the upload path is not what is under test.
 #[mokosh_test]
@@ -77,7 +77,7 @@ async fn a_large_download_never_allocates_the_whole_blob(pool: PgPool) {
     /// far below the blob, so the assertion only fires on a buffered body.
     const ALLOC_CEILING: usize = 4 * 1024 * 1024;
 
-    // PMS-822: the probe is process-global, so a second case in this binary
+    // the probe is process-global, so a second case in this binary
     // would run concurrently and be measured as this one.
     let test_attributes = include_str!("attachment_download_streaming.rs")
         .lines()
@@ -90,7 +90,7 @@ async fn a_large_download_never_allocates_the_whole_blob(pool: PgPool) {
         test_attributes, 1,
         "this binary must hold exactly one test: the allocation probe below \
          measures the whole process, so a concurrent sibling case is charged \
-         to the download under test (PMS-822)"
+         to the download under test"
     );
 
     let dir = install_test_attachment_env();
@@ -99,7 +99,7 @@ async fn a_large_download_never_allocates_the_whole_blob(pool: PgPool) {
     let (ticket_id, note_id) = common::seed_ticket_and_note(&pool, admin_id, company_id).await;
 
     let attachment_id = Uuid::new_v4();
-    // PMS-910: the blob goes where the store looks for it, which is
+    // the blob goes where the store looks for it, which is
     // `{root}/{tenant_id}/{attachment_id}`. The download no longer opens
     // whatever path the row happens to carry - it derives one from the tenant
     // and the id - so a fixture that invents a path is testing a contract that

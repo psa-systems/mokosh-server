@@ -1,4 +1,4 @@
--- PMS-591: soft-delete timestamp for users tombstoned via the Bunyip
+-- soft-delete timestamp for users tombstoned via the Bunyip
 -- `account_deleted` webhook. NULL when the user is live; a non-NULL value
 -- tombstones the row without cascading through FK-owned history
 -- (time_entries, audit_log, contracts, ...), which the compliance posture

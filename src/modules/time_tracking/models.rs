@@ -1,9 +1,9 @@
 //! Re-export of the shared time-tracking DTOs from `mokosh-types`.
-//! See [`mokosh_types`] and PMS-129.
+//! See [`mokosh_types`] and an earlier change.
 
 pub use mokosh_types::time_tracking::*;
 
-/// PMS-1145: who may correct a recorded work-day segment
+/// who may correct a recorded work-day segment
 /// (`timesheets/segment_editing`).
 ///
 /// Deliberately the [`NoteEditPolicy`](crate::modules::tickets::NoteEditPolicy)
@@ -89,7 +89,7 @@ mod segment_edit_policy_tests {
         assert_eq!(SegmentEditPolicy::parse("OWNER_OR_ADMIN"), None);
     }
 
-    /// Unset is the permissive-enough default, not `off`: before PMS-1145
+    /// Unset is the permissive-enough default, not `off`: before an earlier change
     /// nobody could correct a segment at all, so a tenant that configures
     /// nothing gets the capability rather than a locked door it never chose.
     #[test]

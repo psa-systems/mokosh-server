@@ -1,4 +1,4 @@
--- MAPPS-1102: drop the `point_of_sale` capability.
+-- drop the `point_of_sale` capability.
 --
 -- The variant was removed from `Capability` in mokosh-types and from
 -- Stripe's `supported_capabilities` in the integrations registry. Any
@@ -16,7 +16,7 @@
 -- delegating is no longer a thing this build serves.
 --
 -- No rollback path: re-adding POS means a scoped ticket (own subsystem +
--- Stripe Terminal / Square client, per MAPPS-1102's acceptance criteria),
+-- Stripe Terminal / Square client, per an earlier change's acceptance criteria),
 -- not re-inserting the string.
 
 UPDATE integrations

@@ -1,4 +1,4 @@
-//! PMS-729 phase 2 §6 slice 5: branded outbound emails.
+//! branded outbound emails.
 //!
 //! Verifies the dispatcher enriches every render context with the
 //! tenant's identity (`msp_name`, `msp_logo_url`, `msp_primary_color`,
@@ -11,7 +11,7 @@
 //! Each seeds a branded tenant and a template of its own carrying the four
 //! placeholders, then asserts what the dispatcher rendered.
 //!
-//! PMS-1139: the first test used to borrow the migrated `auth.password_reset`
+//! the first test used to borrow the migrated `auth.password_reset`
 //! copy and assert what that copy SAYS before dispatching it. That is a
 //! different question from whether the dispatcher injects branding, and it is
 //! the question migration 139 lost, so it stood red on `main` and reddened
@@ -19,7 +19,7 @@
 //! `a_seeded_template_carries_the_branding_placeholders` below keeps the half
 //! that is worth pinning, pointed at a template of its own.
 //!
-//! PMS-1140 settled the other half, and PMS-1119 confirmed it: a mail serves
+//! An earlier change settled the other half, and an earlier change confirmed it: a mail serves
 //! ONE audience, so `auth.password_reset` and `auth.welcome` are staff mails
 //! that name the deployment through `{{app_name}}` and carry no MSP branding,
 //! while the client-facing `auth.portal_password_reset` names the MSP and
@@ -34,7 +34,7 @@ use mokosh_test::mokosh_test;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-/// PMS-1139: at least one template the migrations seed really does carry the
+/// at least one template the migrations seed really does carry the
 /// branding placeholders, so the four values the dispatcher injects are not
 /// merely available to a template somebody writes by hand.
 ///
@@ -42,7 +42,7 @@ use uuid::Uuid;
 /// 139 rebranded four seeded templates and landed on two of them; this is one
 /// of the two, and no later migration contests it. The other two are
 /// `auth.password_reset` and `auth.welcome`, whose copy is the open question
-/// in PMS-1140, so asserting on either would make this test the place a
+/// in an earlier change, so asserting on either would make this test the place a
 /// product decision is enforced.
 #[mokosh_test]
 async fn a_seeded_template_carries_the_branding_placeholders(pool: PgPool) {
@@ -88,7 +88,7 @@ async fn dispatch_injects_tenant_branding_into_render_context(pool: PgPool) {
     .await
     .expect("seed branded tenant");
 
-    // PMS-1139: the template is this test's own, carrying all four
+    // the template is this test's own, carrying all four
     // placeholders, the way the two tests below already seed theirs. It used
     // to be a copy of the migrated `auth.password_reset` row, which tied a
     // dispatcher test to what that row's copy happens to say; see the module
@@ -289,7 +289,7 @@ async fn dispatch_renders_cleanly_when_branding_absent(pool: PgPool) {
     let subject = subject.expect("subject rendered");
     assert_eq!(subject, "Bare MSP says hi", "unexpected: {subject}");
     // Body renders `""` for every unset branding key except the colour
-    // (PMS-1172: the colour lands inside CSS, so it is always a real
+    // (the colour lands inside CSS, so it is always a real
     // colour, never an empty string); no `{{...}}` leaks through.
     assert_eq!(
         body, "name=Bare MSP, logo=, color=#111827, help=",

@@ -34,12 +34,12 @@ pub struct ContractResponse {
 }
 
 // SPEC-13.1303
-/// PMS-1061: what a contact receives for a contract, on the dual-plane
+/// What a contact receives for a contract, on the dual-plane
 /// reads. The MSP's `notes` are agent scratch and never reach the customer;
 /// `sla_id`, `signed_by_contact_id`, `auto_renew` and the timestamps are
 /// the MSP's own bookkeeping. The billing cycle and amount stay: the
 /// customer signed them. This is the shape the retired portal router
-/// served (`PortalContract`), which PMS-1025's sweep replaced with the
+/// served (`PortalContract`), which an earlier sweep replaced with the
 /// staff type by accident. Every key is always present (`null` when
 /// unset) so the customer-facing shape is stable.
 #[derive(Debug, Clone, Serialize)]
@@ -119,7 +119,7 @@ fn default_monthly() -> String {
     "monthly".into()
 }
 
-/// PMS-1661 F8: the contract_items CHECK accepts five item_type values
+/// The contract_items CHECK accepts five item_type values
 /// (migration 009); reject anything outside the set at the API boundary
 /// so a mistake surfaces as 422 with the allowed set, not a 500 from
 /// the database.
@@ -138,7 +138,7 @@ fn validate_contract_item_type(v: &str) -> Result<(), validator::ValidationError
     }
 }
 
-/// PMS-1661 F8: contract_items `billing_frequency` is the recurring
+/// `contract_items.billing_frequency` is the recurring
 /// generator's period set (see src/modules/billing/recurring.rs).
 fn validate_billing_frequency(v: &str) -> Result<(), validator::ValidationError> {
     const ALLOWED: &[&str] = &["monthly", "quarterly", "semi_annual", "annual", "weekly"];
@@ -149,7 +149,7 @@ fn validate_billing_frequency(v: &str) -> Result<(), validator::ValidationError>
     }
 }
 
-/// PMS-1661 F8: a non-negative Decimal, for `quantity` and
+/// A non-negative Decimal, for `quantity` and
 /// `unit_price` on a contract item.
 fn validate_non_negative_decimal(v: &Decimal) -> Result<(), validator::ValidationError> {
     if v.is_sign_negative() {
@@ -160,7 +160,7 @@ fn validate_non_negative_decimal(v: &Decimal) -> Result<(), validator::Validatio
 }
 
 // SPEC-13.1308
-/// Cross-field check: a contract may not end before it starts (PMS-306). An
+/// Cross-field check: a contract may not end before it starts. An
 /// inverted range (`end_date < start_date`) was previously accepted and
 /// persisted; reject it with a 422 at the request layer. A `None` `end_date`
 /// (open-ended contract) is always valid.
@@ -170,7 +170,7 @@ fn validate_contract_date_range(
     if let Some(end) = req.end_date {
         if end < req.start_date {
             // Re-key onto `end_date` so the form shows the message inline
-            // rather than as a generic banner (PMS-364).
+            // rather than as a generic banner.
             return Err(crate::utils::validation::cross_field_error(
                 "invalid_date_range",
                 "end_date",
@@ -217,17 +217,17 @@ pub struct ContractItemResponse {
     pub rollover_enabled: bool,
     pub max_rollover_hours: Option<Decimal>,
     pub sort_order: i32,
-    /// PMS-955: the catalog product this item sells, when it names one. The
+    /// The catalog product this item sells, when it names one. The
     /// PRICE stays on the item: `unit_price` is what the contract agreed, and
     /// the invoice line the recurring worker writes copies it from here, not
     /// from the catalog, so editing the price list cannot re-price a signed
     /// contract.
     pub product_id: Option<Uuid>,
-    /// PMS-956: what the recurring generator does with this item. `item_type`
+    /// What the recurring generator does with this item. `item_type`
     /// says what the item IS; this says whether it bills, and the two used to
     /// be one field, which is how a `product` item came to bill never.
     pub billing_rule: BillingRule,
-    /// PMS-956: when a `once` item was billed, and `None` until it is. This is
+    /// When a `once` item was billed, and `None` until it is. This is
     /// the per-item idempotency the period ledger cannot provide, since that is
     /// keyed on the period rather than the item.
     pub billed_at: Option<DateTime<Utc>>,
@@ -239,7 +239,7 @@ pub struct UpsertContractItemRequest {
     #[validate(length(min = 1, max = 255))]
     pub name: String,
     pub description: Option<String>,
-    /// PMS-1661 F8: reject at 422 before the DB CHECK fires. The
+    /// Reject at 422 before the DB CHECK fires. The
     /// CHECK is in migration 009 (item_type IN 'recurring_service',
     /// 'block_hours', 'retainer', 'product', 'one_time').
     #[validate(custom(function = "validate_contract_item_type"))]
@@ -248,7 +248,7 @@ pub struct UpsertContractItemRequest {
     pub quantity: Decimal,
     #[validate(custom(function = "validate_non_negative_decimal"))]
     pub unit_price: Decimal,
-    /// PMS-1661 F8: reject at 422 before the DB CHECK fires. Accepted
+    /// Reject at 422 before the DB CHECK fires. Accepted
     /// values mirror the recurring generator's period set.
     #[serde(default = "default_monthly")]
     #[validate(custom(function = "validate_billing_frequency"))]
@@ -261,10 +261,10 @@ pub struct UpsertContractItemRequest {
     pub max_rollover_hours: Option<Decimal>,
     #[serde(default)]
     pub sort_order: i32,
-    /// PMS-955: optional link to the catalog. It does not fill in the price.
+    /// Optional link to the catalog. It does not fill in the price.
     #[serde(default)]
     pub product_id: Option<Uuid>,
-    /// PMS-956: omitted, it is derived from `item_type` by
+    /// Omitted, it is derived from `item_type` by
     /// [`BillingRule::derive`], which reproduces today's behaviour for the two
     /// types that already bill. State it to say something else: a licence sold
     /// on a contract is a `product` that should bill `every_period`.
@@ -272,7 +272,7 @@ pub struct UpsertContractItemRequest {
     pub billing_rule: Option<BillingRule>,
 }
 
-/// PMS-956: what the recurring generator does with a contract item.
+/// What the recurring generator does with a contract item.
 ///
 /// Three values, and none of them is a frequency. The period comes from the
 /// contract's `billing_cycle`; this says only whether an item takes part.
@@ -350,7 +350,7 @@ pub struct RateCardResponse {
     pub name: String,
     pub description: Option<String>,
     pub is_default: bool,
-    /// PMS-315: default per-mile reimbursement rate. A mileage entry with no
+    /// Default per-mile reimbursement rate. A mileage entry with no
     /// explicit `rate_per_mile` inherits this from the tenant's default card.
     pub default_per_mile_rate: Option<Decimal>,
 }
@@ -363,7 +363,7 @@ pub struct UpsertRateCardRequest {
     pub description: Option<String>,
     #[serde(default)]
     pub is_default: bool,
-    /// PMS-315: default per-mile reimbursement rate (NULL = unset).
+    /// Default per-mile reimbursement rate (NULL = unset).
     pub default_per_mile_rate: Option<Decimal>,
 }
 
@@ -372,7 +372,7 @@ pub struct RateCardItemResponse {
     pub id: Uuid,
     pub rate_card_id: Uuid,
     pub work_type_id: Uuid,
-    /// PMS-1481: work type display name, resolved via a tenant-scoped LEFT
+    /// Work type display name, resolved via a tenant-scoped LEFT
     /// JOIN on `work_types`. `None` when the join misses; the SPA renders
     /// the row without a second `/work-types/{id}` fetch.
     pub work_type_name: Option<String>,
@@ -415,7 +415,7 @@ mod tests {
 
     #[test]
     fn rejects_inverted_contract_date_range() {
-        // PMS-306: end before start must fail validation.
+        // End before start must fail validation.
         let req = base_request(
             NaiveDate::from_ymd_opt(2026, 12, 31).unwrap(),
             Some(NaiveDate::from_ymd_opt(2026, 1, 1).unwrap()),
@@ -443,7 +443,7 @@ mod tests {
 
     #[test]
     fn create_rejects_out_of_set_status_and_billing_cycle() {
-        // PMS-337: an out-of-set value must be a 422 at the request layer,
+        // An out-of-set value must be a 422 at the request layer,
         // not a 500 from the DB CHECK constraint.
         let mut bad_status = base_request(NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(), None);
         bad_status.status = "pending".into();
@@ -461,7 +461,7 @@ mod tests {
         req.billing_cycle = "quarterly".into();
         assert!(req.validate().is_ok());
 
-        // PMS-404: sub-month cycles are now accepted.
+        // Sub-month cycles are accepted.
         let mut weekly = base_request(NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(), None);
         weekly.billing_cycle = "weekly".into();
         assert!(weekly.validate().is_ok());
@@ -489,7 +489,7 @@ mod tests {
 
     #[test]
     fn update_validates_optional_status_and_billing_cycle() {
-        // PMS-337: None skips the check; an out-of-set Some is rejected.
+        // None skips the check; an out-of-set Some is rejected.
         assert!(base_update().validate().is_ok());
 
         let mut bad_status = base_update();
@@ -501,11 +501,11 @@ mod tests {
         assert!(bad_cycle.validate().is_err());
 
         let mut ok = base_update();
-        ok.status = Some("renewed".into());
+        ok.status = Some("expired".into());
         ok.billing_cycle = Some("annually".into());
         assert!(ok.validate().is_ok());
 
-        // PMS-404: sub-month cycles are now accepted.
+        // Sub-month cycles are accepted.
         let mut weekly = base_update();
         weekly.billing_cycle = Some("weekly".into());
         assert!(weekly.validate().is_ok());
@@ -533,7 +533,7 @@ pub struct ConsumeOutcome {
     pub overage_hours: Decimal,
     /// `overage_hours * overage_rate` (zero when no overage / no rate).
     pub overage_amount: Decimal,
-    /// PMS-1035: the contract item's `overage_rate` at the moment of the
+    /// The contract item's `overage_rate` at the moment of the
     /// draw, `None` when the item names none. Carried separately from the
     /// amount because a missing rate is "bill the overage at the entry's
     /// own hourly rate", not "bill it at zero".
@@ -543,7 +543,7 @@ pub struct ConsumeOutcome {
 }
 
 #[cfg(test)]
-mod pms956_billing_rule_tests {
+mod billing_rule_tests {
     use super::*;
 
     /// The compatibility rule, and the reason `derive` is one function rather

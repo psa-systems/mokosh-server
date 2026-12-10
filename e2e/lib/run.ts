@@ -1,6 +1,6 @@
 // Run-scoped identifiers and naming for test-created records.
 //
-// Test data policy (PMS-140): every record a test creates carries a unique
+// Test data policy: every record a test creates carries a unique
 // suffix tied to this run and an embedded creation timestamp. Global teardown
 // deletes everything THIS run created, then sweeps any e2e-prefixed residue
 // older than STALE_MS left behind by earlier failed runs.

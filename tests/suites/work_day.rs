@@ -1,4 +1,4 @@
-//! PMS-950: a day of an employee's time, from clock-in to clock-out.
+//! a day of an employee's time, from clock-in to clock-out.
 //!
 //! What these pin is the day as a thing the server holds: the open state lives
 //! in `work_day_segments` and not in the client, a second clock-in is refused
@@ -27,7 +27,7 @@ async fn set_flag(pool: &PgPool, enabled: bool) {
     .expect("set the timesheets flag");
 }
 
-/// The PMS-943 setting the break routes read. Absent means off.
+/// The setting the break routes read. Absent means off.
 async fn track_breaks(pool: &PgPool) {
     sqlx::query(
         "INSERT INTO tenant_settings (tenant_id, category, key, value) \
@@ -159,7 +159,7 @@ async fn a_full_day_with_a_break_is_work_break_work(pool: PgPool) {
 
 /// The guard the ticket asks for by name: a second clock-in is refused the way
 /// a second active timer is, and a clock-out with nothing open is refused too.
-/// PMS-1146: the refusal a forgotten clock-out produces says which day is in
+/// the refusal a forgotten clock-out produces says which day is in
 /// the way and how long it has been running, and `GET /workday` says that the
 /// day it answered with is the open segment's rather than today.
 ///
@@ -346,7 +346,7 @@ async fn a_break_is_not_offered_when_tracking_is_off(pool: PgPool) {
 
 /// The day's entries read by what they are attached to. Non-ticket,
 /// non-project time is Administrative and carries `entry_kind = 'employee'`
-/// (PMS-942); the gap between clocked and logged is reported, not resolved.
+///; the gap between clocked and logged is reported, not resolved.
 #[mokosh_test]
 async fn the_day_breaks_down_by_ticket_project_and_administrative(pool: PgPool) {
     let (admin_id, email, password) = common::seed_admin(&pool).await;
@@ -462,7 +462,7 @@ async fn every_work_day_route_is_gone_when_the_flag_is_off(pool: PgPool) {
             "POST {path} must read as a route that does not exist"
         );
     }
-    // PMS-1145: the correction routes carry the same gate. A route added to
+    // the correction routes carry the same gate. A route added to
     // this file and not to this list is a feature the module flag does not
     // actually turn off.
     let id = Uuid::new_v4();

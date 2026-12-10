@@ -1,4 +1,4 @@
-//! Self-hosted update check (PMS-238).
+//! Self-hosted update check.
 //!
 //! Self-hosted operators can opt in to an update check by setting
 //! `MOKOSH_UPDATE_CHECK_URL` to a JSON manifest endpoint that publishes the

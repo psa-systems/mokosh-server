@@ -1,4 +1,4 @@
-//! PMS-469 / PMS-450 phase-2 follow-ups: integration tests for
+//! phase-2 follow-ups: integration tests for
 //! auto-create-contact, reply-as-comment, and the intake-log audit
 //! surface.
 //!

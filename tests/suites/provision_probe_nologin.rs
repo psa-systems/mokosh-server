@@ -1,7 +1,7 @@
-//! PMS-1163: `roles_probe` widens its `mokosh_app` predicate from
+//! `roles_probe` widens its `mokosh_app` predicate from
 //! "row exists" to "row exists AND rolcanlogin = TRUE". The staging state
 //! that surfaced this (a hand-created `NOLOGIN` mokosh_app row per
-//! PMS-1152) tripped the fast path on the pre-1163 predicate, so the
+//! An earlier change) tripped the fast path on the pre-1163 predicate, so the
 //! `ALTER ROLE ... LOGIN ... PASSWORD` at line 133 of provision.rs never
 //! ran and the app pool failed authentication on the next boot step.
 //!
@@ -31,7 +31,7 @@ async fn probe_can_login(pool: &PgPool, role_name: &str) -> bool {
 
 #[mokosh_test]
 async fn nologin_role_returns_false_and_login_role_returns_true(pool: PgPool) {
-    // PMS-1163 core assertion. Same shape mokosh_app would take on staging:
+    // core assertion. Same shape mokosh_app would take on staging:
     // NOLOGIN row exists → predicate is false → fast path falls through →
     // full provision runs its ALTER ROLE ... LOGIN ... PASSWORD → role
     // heals.
@@ -40,14 +40,14 @@ async fn nologin_role_returns_false_and_login_role_returns_true(pool: PgPool) {
         &Uuid::new_v4().simple().to_string()[..12]
     );
 
-    // Simulate PMS-1152: role hand-created without LOGIN.
+    // Simulate an earlier change: role hand-created without LOGIN.
     sqlx::query(&format!("CREATE ROLE \"{role}\" NOLOGIN"))
         .execute(&pool)
         .await
         .expect("create nologin");
     assert!(
         !probe_can_login(&pool, &role).await,
-        "PMS-1163: a NOLOGIN existing role must fail the probe so the fast path skips it"
+        "a NOLOGIN existing role must fail the probe so the fast path skips it"
     );
 
     // Simulate the full-provision path's ALTER ROLE at line 133 of
@@ -60,7 +60,7 @@ async fn nologin_role_returns_false_and_login_role_returns_true(pool: PgPool) {
     .expect("alter to login");
     assert!(
         probe_can_login(&pool, &role).await,
-        "PMS-1163: the same ALTER that provision.rs runs must flip the probe to true"
+        "the same ALTER that provision.rs runs must flip the probe to true"
     );
 
     // Cleanup so the cluster-level state does not leak across tests.
@@ -73,7 +73,7 @@ async fn nologin_role_returns_false_and_login_role_returns_true(pool: PgPool) {
 #[mokosh_test]
 async fn missing_role_returns_false_from_probe(pool: PgPool) {
     // The other MigratorConnectsAppMissing arm: the row does not exist at
-    // all. PMS-1163 collapses "row missing" and "row NOLOGIN" into one
+    // all. An earlier change collapses "row missing" and "row NOLOGIN" into one
     // fast-path-falls-through result on purpose, because the downstream
     // full-provision path repairs both states identically.
     let role = format!(
@@ -82,7 +82,7 @@ async fn missing_role_returns_false_from_probe(pool: PgPool) {
     );
     assert!(
         !probe_can_login(&pool, &role).await,
-        "PMS-1163: an absent role must also read as cannot-log-in"
+        "an absent role must also read as cannot-log-in"
     );
     // No cleanup needed; nothing was created.
     let _ = common::DEFAULT_TENANT_ID; // Silence unused-mod warning when common has nothing to seed.

@@ -1,6 +1,6 @@
-//! PMS-944: billable client work reaches an invoice because it was logged.
+//! billable client work reaches an invoice because it was logged.
 //!
-//! PMS-144 made weekly timesheet approval the billing gate, and it was the only
+//! An earlier change made weekly timesheet approval the billing gate, and it was the only
 //! thing in the codebase that ever armed a time entry. David's objection is
 //! that approval was being applied where it has no meaning: the rate and the
 //! estimate were agreed before the work started, so the client has already
@@ -90,7 +90,7 @@ fn id_of(entry: &Value) -> Uuid {
     Uuid::parse_str(entry["id"].as_str().expect("entry id")).expect("entry uuid")
 }
 
-/// A billable entry is invoiceable the moment it exists. Before PMS-944 this
+/// A billable entry is invoiceable the moment it exists. Before an earlier change this
 /// row sat at the `not_billed` default until somebody countersigned the week.
 #[mokosh_test]
 async fn a_billable_entry_is_armed_at_creation(pool: PgPool) {
@@ -259,7 +259,7 @@ async fn a_tenant_with_timesheets_off_can_still_invoice(pool: PgPool) {
 
     log_time(&app, &token, admin_id, company_id, work_type_id, true).await;
 
-    // Submitting is not merely unnecessary, it is unreachable (PMS-943).
+    // Submitting is not merely unnecessary, it is unreachable.
     let submit = app
         .client
         .post(app.url(&format!("/api/v1/timesheets/{admin_id}/2026-06-15/submit")))
@@ -327,7 +327,7 @@ async fn approval_still_runs_and_no_longer_touches_billing(pool: PgPool) {
         .await
         .expect("entry json");
     assert_eq!(approved["approval_status"], "approved", "{approved}");
-    // The gate PMS-144 built: this used to become `ready_to_bill` here, which
+    // The gate an earlier change built: this used to become `ready_to_bill` here, which
     // would have made a non-billable entry invoiceable had `is_billable` been
     // true, and made approval the only route to an invoice regardless.
     assert_eq!(
@@ -454,7 +454,7 @@ async fn the_migration_releases_held_client_time(pool: PgPool) {
     }
 
     // An employee entry, which must stay unbillable however it is stored: this
-    // is the PMS-942 line the migration is not allowed to cross.
+    // is the line the migration is not allowed to cross.
     let employee_id = Uuid::new_v4();
     sqlx::query(
         r#"

@@ -1,5 +1,5 @@
-//! PMS-673: integration tests for issuing a quote and the client's
-//! sign-off, on the contact plane since PMS-1025 (ported in PMS-1031):
+//! integration tests for issuing a quote and the client's
+//! sign-off, on the contact plane since an earlier change (ported in an earlier change):
 //! the contact reads and decides at `/api/v1/quotes/*`, which takes a
 //! contact bearer through `RequireCallerContext`.
 //!
@@ -9,7 +9,7 @@
 //!   - A contact sees only quotes for their own company AND their own
 //!     tenant.
 //!   - An un-issued quote is 404 (not 403) to a contact who guesses its
-//!     id, so the portal never confirms it exists (PMS-1060 restored this
+//!     id, so the portal never confirms it exists (an earlier change restored this
 //!     on the dual-plane routes).
 //!   - Accept / decline record the deciding contact, timestamp, and
 //!     notes, and 409 from any state other than `sent`.
@@ -178,7 +178,7 @@ async fn portal_sees_only_issued_quotes_for_its_own_company(pool: PgPool) {
     let issued_b = create_quote(
         &app,
         &token,
-        // PMS-1000: as above, for B's issued quote.
+        // as above, for B's issued quote.
         serde_json::json!({
             "company_id": company_b,
             "billing_contact_id": contact_b.id,
@@ -491,7 +491,7 @@ async fn staff_token_cannot_drive_the_portal_signoff(pool: PgPool) {
 
 /// An un-issued quote is the MSP's own: invisible to the contact in the
 /// list and 404 (not 403) by direct id, so the portal never confirms it
-/// exists. PMS-1060: the dual-plane `list_quotes` and `get_quote` scoped
+/// exists. the dual-plane `list_quotes` and `get_quote` scoped
 /// to the company only and handed a contact its company's drafts; the
 /// contact arms now go through the issued-only company reads.
 #[mokosh_test]
@@ -505,7 +505,7 @@ async fn a_contact_never_sees_an_unissued_quote(pool: PgPool) {
     let issued = create_quote(
         &app,
         &token,
-        // PMS-1000: a send needs a recipient, so name the contact this test
+        // a send needs a recipient, so name the contact this test
         // already seeds rather than leaving the company with nobody.
         serde_json::json!({
             "company_id": company,
@@ -555,18 +555,18 @@ async fn a_contact_never_sees_an_unissued_quote(pool: PgPool) {
     assert_eq!(hidden.status(), StatusCode::NOT_FOUND);
 }
 
-// PMS-1378 moved the quote send onto the notifications dispatcher, so the
+// An earlier change moved the quote send onto the notifications dispatcher, so the
 // test below reads the rendered notification row from the queue rather than
 // capturing the mailer. The local `CapturingMailer` struct that used to live
 // here is gone with it; `tests/notifications_branding.rs` is the pattern.
 
-/// MAPPS-779: the link in the quote email opens.
+/// the link in the quote email opens.
 ///
 /// It was `{origin}/portal/quotes/{id}`, a route mokosh-apps retired with the
 /// rest of `/portal/*`, so every quote email pointed at the SPA's 404 page -
-/// PMS-1168's defect, fixed for invoices and missed for quotes because the
+/// An earlier change's defect, fixed for invoices and missed for quotes because the
 /// quote link was its own `format!`. It is now the company's portal login,
-/// carrying the quote through sign-in. PMS-1378 moved the send onto the
+/// carrying the quote through sign-in. An earlier change moved the send onto the
 /// notifications dispatcher, so this reads the rendered row from the queue
 /// rather than the direct mailer capture: the dispatch writes the final
 /// subject + body to `notifications` with `status = 'pending'`, which is the
@@ -634,7 +634,7 @@ async fn the_quote_email_links_to_the_portal_login_returning_to_the_quote(pool: 
     );
 }
 
-/// PMS-1661 finding 11: `QuoteDecisionBody.notes` was an unbounded free-
+/// `QuoteDecisionBody.notes` was an unbounded free-
 /// text field on an auth-gated route. A contact could amplify a request
 /// into a megabyte-sized stored note. Validate max 2000, same bound the
 /// (previously unused) `PortalQuoteDecisionRequest` had carried.

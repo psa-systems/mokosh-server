@@ -103,7 +103,7 @@ impl OpportunitiesService {
             .as_deref()
             .unwrap_or("USD")
             .to_ascii_uppercase();
-        // PMS-1662 F14: the old `len() != 3` counts bytes, so a 3-byte
+        // the old `len() != 3` counts bytes, so a 3-byte
         // multi-byte string ("Ⅲ"-shaped) could pass or a 3-character
         // non-ASCII string could fail. ISO 4217 codes are three ASCII
         // letters; check that explicitly.
@@ -113,7 +113,7 @@ impl OpportunitiesService {
                 "currency must be a 3-letter ISO 4217 code (three ASCII letters)",
             ));
         }
-        // PMS-1662 F14: value_amount is permitted to be absent but,
+        // value_amount is permitted to be absent but,
         // when present, must be non-negative and fit DECIMAL(15, 2).
         // The schema keeps a CHECK as the ultimate guard; this gives
         // a 422 at the API boundary.
@@ -251,7 +251,7 @@ impl OpportunitiesService {
             }
         }
 
-        // PMS-1662 F12: the create path verifies `contact_id` against
+        // the create path verifies `contact_id` against
         // the caller's tenant, but the update path used to accept any
         // id. Mirror the create-time check: a Some(Some(cid)) must
         // resolve to a tenant-owned contacts row; None means "unset",
@@ -301,7 +301,7 @@ impl OpportunitiesService {
             q = q.bind(v);
         }
         if let Some(v) = request.value_amount {
-            // PMS-1662 F14: validate on update too, matching create.
+            // validate on update too, matching create.
             // Some(None) is the "clear it" shape, no bounds to check.
             if let Some(amount) = v {
                 validate_value_amount(amount)?;
@@ -428,7 +428,7 @@ impl OpportunitiesService {
         Ok(())
     }
 
-    /// PMS-1662: filter by `tenant_id` explicitly rather than relying on
+    /// filter by `tenant_id` explicitly rather than relying on
     /// the `app.current_tenant` GUC + the RLS USING policy. Every other
     /// query in this module is explicit; the one read that rested on RLS
     /// alone was a single flipped flag away from silently reading a row
@@ -461,7 +461,7 @@ fn is_iso4217_code(s: &str) -> bool {
     s.len() == 3 && s.chars().all(|c| c.is_ascii_alphabetic())
 }
 
-/// PMS-1662 F14: value_amount is stored in `DECIMAL(15, 2)`. Reject
+/// value_amount is stored in `DECIMAL(15, 2)`. Reject
 /// negative amounts and anything with more than two fractional digits
 /// at the API boundary (the schema CHECK keeps its job as the ultimate
 /// guard).

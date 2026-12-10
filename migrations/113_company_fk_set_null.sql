@@ -1,4 +1,4 @@
--- PMS-919: deleting a company unlinks the rows that were already allowed to
+-- deleting a company unlinks the rows that were already allowed to
 -- have no company, instead of blocking on them.
 --
 -- Every FK to `companies` was declared with no `ON DELETE` clause, so they all
@@ -11,18 +11,18 @@
 -- For the columns below it was an omission. Each is nullable, so a row with no
 -- company is ALREADY a valid state that the application produces on its own;
 -- the FK blocked the delete anyway and forced the user to hand-clear rows the
--- schema was happy to leave company-less. MAPPS-574 is the report: a company
+-- schema was happy to leave company-less. An earlier change is the report: a company
 -- was undeletable because of a single project.
 --
 -- This is migration 110's argument, applied to the columns it did not cover:
 --
 --     SET NULL, not RESTRICT: a company-less contact has been a valid state
---     since PMS-402, and RESTRICT would make deleting a company impossible
+--     since an earlier change, and RESTRICT would make deleting a company impossible
 --     until every contact was hand-moved.
 --
 -- Unlike 110 this is the primary path, not a backstop. `contacts` needed
 -- service-side work first because `contacts.company_name` mirrors the link
--- (PMS-806/PMS-812). None of the five columns here carries a mirror -
+--. None of the five columns here carries a mirror -
 -- `contacts.company_name` is the only such column in the schema - so the FK
 -- action is the whole mechanism and `delete_company` does not pre-null them.
 --
@@ -34,7 +34,7 @@
 --     every company- and asset-scoped view, never rotated and never deleted.
 --     Cascading destroys secrets silently. Both are worse than making the
 --     operator decide, so it keeps blocking.
---   * `tenants.own_company_id`. PMS-413 makes this the anchor every general /
+--   * `tenants.own_company_id`. An earlier change makes this the anchor every general /
 --     overhead time entry is attributed to. Nulling it would not fail here, it
 --     would fail later as a NOT NULL violation on `time_entries` the next time
 --     someone logged overhead time. `delete_company` refuses it explicitly
@@ -81,7 +81,7 @@ BEGIN
 
         EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I', target.tbl, fk_name);
 
-        -- DEFERRABLE INITIALLY IMMEDIATE preserves the PMS-648 property that
+        -- DEFERRABLE INITIALLY IMMEDIATE preserves the property that
         -- the tenant-data import can `SET CONSTRAINTS ALL DEFERRED`; a
         -- constraint added by a migration after 088 defaults to NOT DEFERRABLE
         -- and would break that import.

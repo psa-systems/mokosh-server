@@ -1,4 +1,4 @@
-//! MAPPS-475 (MAPPS-474 phase 1): backfill + dual-write trigger coverage
+//! backfill + dual-write trigger coverage
 //! for `identities` and `tenant_memberships`.
 //!
 //! Phase 1 is scaffolding: the two tables exist, are populated from every
@@ -184,8 +184,8 @@ async fn update_users_status_propagates_to_membership(pool: PgPool) {
     assert_eq!(membership.status, "inactive");
 }
 
-// MAPPS-551 (rewrite of the pre-551 mirror pin): a UPDATE users
-// password_hash write must NOT propagate to identities. The MAPPS-498
+// (rewrite of the pre-551 mirror pin): a UPDATE users
+// password_hash write must NOT propagate to identities. The earlier change
 // mirror still fires for every OTHER per-human column (see
 // `update_identity_propagates_to_users` below), but password_hash is
 // authoritative per-tenant on `users`. Two portals sharing an email
@@ -220,7 +220,7 @@ async fn update_users_password_hash_does_not_propagate_to_identity(pool: PgPool)
         .expect("exists");
     assert_eq!(
         identity_after.password_hash, identity_hash_before,
-        "MAPPS-551: users password_hash UPDATE must NOT touch identities.password_hash"
+        "users password_hash UPDATE must NOT touch identities.password_hash"
     );
     // And the users row DID change (sanity check we actually ran the
     // update).
@@ -233,13 +233,13 @@ async fn update_users_password_hash_does_not_propagate_to_identity(pool: PgPool)
     assert_eq!(users_hash_after.as_deref(), Some("new-hash-post-551"));
 }
 
-/// PMS-1120: a write to `identities` does NOT reach `users`.
+/// a write to `identities` does NOT reach `users`.
 ///
-/// MAPPS-498 installed that direction and this test pinned it. It was half of
+/// An earlier change installed that direction and this test pinned it. It was half of
 /// a lock-order cycle (`tests/identity_mirror_lock_order.rs` has the shape),
 /// and the fan-out it promised never worked outside a superuser test anyway:
 /// the trigger carried no `SECURITY DEFINER`, so its `UPDATE users` ran under
-/// the caller's tenant GUC and RLS filtered it to one tenant. PMS-1223 found
+/// the caller's tenant GUC and RLS filtered it to one tenant. An earlier change found
 /// the same gap for `mfa_enabled` and stopped relying on the mirror; this
 /// removes the direction rather than leaving a half-working one.
 ///
@@ -266,10 +266,10 @@ async fn a_write_to_identities_does_not_reach_users(pool: PgPool) {
     );
 }
 
-/// PMS-1120: a profile edit reaches the OTHER tenant's seat by being written
+/// a profile edit reaches the OTHER tenant's seat by being written
 /// there, not by a mirror carrying it.
 ///
-/// MAPPS-498 had one `UPDATE identities` fan out to every `users` row at that
+/// An earlier change had one `UPDATE identities` fan out to every `users` row at that
 /// email. That direction is gone, so the same two-tenant shape is pinned from
 /// the side that remains: each seat is its own row, and editing one leaves the
 /// other alone. A caller that genuinely means "every seat this human holds"
@@ -310,7 +310,7 @@ async fn a_second_tenants_seat_is_its_own_row(pool: PgPool) {
     assert_eq!(other, "First", "the other seat is untouched");
 }
 
-/// MAPPS-498: a plain UPDATE on users still round-trips via the
+/// a plain UPDATE on users still round-trips via the
 /// users -> identity mirror WITHOUT the identity -> users mirror
 /// re-firing (would cause infinite recursion). The pg_trigger_depth()
 /// guard on sync_identity_to_users breaks the cycle.
@@ -333,8 +333,8 @@ async fn mirror_does_not_recurse(pool: PgPool) {
     assert_eq!(identity_mobile.as_deref(), Some("+15550002222"));
 }
 
-/// MAPPS-500 (MAPPS-496 stage 2b): a successful login writes
-/// `identities.last_login_at`; the MAPPS-498 mirror propagates it
+/// (an earlier change stage 2b): a successful login writes
+/// `identities.last_login_at`; the mirror propagates it
 /// back to `users.last_login_at` for every membership.
 #[mokosh_test]
 async fn login_stamps_last_login_at_on_identity(pool: PgPool) {
@@ -361,9 +361,9 @@ async fn login_stamps_last_login_at_on_identity(pool: PgPool) {
     );
 }
 
-/// PMS-1120: a login through one tenant stamps THAT seat, and the identity.
+/// a login through one tenant stamps THAT seat, and the identity.
 ///
-/// MAPPS-500 wanted the stamp on every `users` row the identity backs, and
+/// An earlier change wanted the stamp on every `users` row the identity backs, and
 /// pinned it here. It never worked that way outside this test: the back-mirror
 /// that carried it had no `SECURITY DEFINER`, so RLS filtered its `UPDATE
 /// users` to the caller's tenant on the serving pool, and only a superuser
@@ -378,7 +378,7 @@ async fn a_login_stamps_the_seat_it_signed_into_and_the_identity(pool: PgPool) {
     // Manually insert so the password_hash matches the seeded admin's
     // real hash (otherwise the users -> identity trigger from
     // migration 128 would clobber the identity's password_hash with
-    // this row's bogus 'hash' literal, and the MAPPS-498 back-mirror
+    // this row's bogus 'hash' literal, and the back-mirror
     // would then propagate that bogus hash BACK to every users row -
     // breaking the login step below).
     let tenant_b = insert_tenant(&pool, "Beta Co", "beta-500").await;

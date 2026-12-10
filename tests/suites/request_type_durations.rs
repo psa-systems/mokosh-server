@@ -1,9 +1,9 @@
-//! Integration test: PMS-732 measured duration per client-request type.
+//! Integration test: An earlier change measured duration per client-request type.
 //!
 //! The chain under test is time_entries -> tickets -> form_submissions ->
 //! form_definitions -> kb_articles, which only exists for a ticket that came
 //! from a client request. These tests therefore build the ticket the real way,
-//! through the PMS-730 magic link, rather than inserting a submission row
+//! through the magic link, rather than inserting a submission row
 //! directly: a ticket that never went through a request form is exactly the
 //! case the report has to exclude, so faking the link would test the wrong
 //! thing.
@@ -68,7 +68,7 @@ async fn seed_form(
     )
 }
 
-/// Drive the real PMS-730 flow: issue a link, recover the token from the
+/// Drive the real an earlier change flow: issue a link, recover the token from the
 /// queued email, submit it, and return the created ticket's id.
 async fn request_ticket(
     app: &common::TestApp,
@@ -316,7 +316,7 @@ async fn the_article_surfaces_the_measured_duration_and_excludes_ad_hoc_tickets(
 
     // An ad-hoc ticket of the same shape, created directly rather than from a
     // request form, with a lot of time on it. It has no submission row, so it
-    // must not skew the measurement (PMS-732's "report only over tickets that
+    // must not skew the measurement (an earlier change's "report only over tickets that
     // came from a client request submission").
     let adhoc: serde_json::Value = app
         .client
@@ -381,7 +381,7 @@ async fn the_article_surfaces_the_measured_duration_and_excludes_ad_hoc_tickets(
     assert_eq!(missing.status(), reqwest::StatusCode::NOT_FOUND);
 }
 
-/// PMS-772: the report is discoverable in the registry and exportable through
+/// the report is discoverable in the registry and exportable through
 /// the shared exporter, and the registry names the one key that is not.
 #[mokosh_test]
 async fn the_report_is_registered_and_exports_csv(pool: PgPool) {

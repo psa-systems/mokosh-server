@@ -1,4 +1,4 @@
-//! SLA sweep worker (PMS-106 follow-up).
+//! SLA sweep worker (an earlier change follow-up).
 //!
 //! Periodically scans open tickets that have SLA due times set
 //! (`first_response_due` / `resolution_due`) and dispatches an at-risk
@@ -45,7 +45,7 @@ use crate::utils::error::AppResult;
 
 use super::service::SlaService;
 
-// PMS-893: the at-risk lead and its clamps now live in `mokosh-types`, beside
+// the at-risk lead and its clamps now live in `mokosh-types`, beside
 // `compute_sla_status`, because the badge the SPA renders and the alert this
 // worker sends must answer the same question the same way. They did not: the
 // badge warned under a flat two hours, which on a 30-day target is a day after
@@ -89,7 +89,7 @@ impl SlaSweepWorker {
         let Some(notifications) = self.service.notifications() else {
             return Ok(0);
         };
-        // SAFETY (PMS-285 / PMS-692): the SLA sweep is a cross-tenant background
+        // SAFETY: the SLA sweep is a cross-tenant background
         // worker - it projects open tickets across EVERY tenant, so it cannot set
         // a single `app.current_tenant` GUC and runs on the BYPASSRLS migrator
         // pool. Per-ticket alert-ledger writes that follow are tenant-scoped via
@@ -104,14 +104,14 @@ impl SlaSweepWorker {
         // closed status. first_response_at is read so a ticket that
         // already got its first response skips that milestone.
         //
-        // PMS-261: this is the worker's deliberate cross-tenant enumeration -
+        // this is the worker's deliberate cross-tenant enumeration -
         // it projects `tenant_id` off every tenant's open `tickets` to build
         // the per-tenant work list, so it runs on the bare pool with NO
         // `app.current_tenant` GUC by design. Sound only because the worker
         // connects as the BYPASSRLS (migration) role; the per-tenant work below
         // (`claim_sla_notification`, `dispatch`) each sets the GUC via
         // `begin_with_tenant`. When the app moves to an unprivileged
-        // NOBYPASSRLS role (parent PMS-255), this scan must move to a
+        // NOBYPASSRLS role (parent an earlier change), this scan must move to a
         // BYPASSRLS-scoped path.
         // SPEC-7.133: selects only open tickets (resolved_at/closed_at NULL, status not
         // closed) that have at least one due field set.
@@ -211,7 +211,7 @@ impl SlaSweepWorker {
                     "entity_type": "ticket",
                     "entity_id": t.id.to_string(),
                 });
-                // SAFETY (PMS-261): `t.tenant_id` is projected off the
+                // SAFETY: `t.tenant_id` is projected off the
                 // `tickets` row by the cross-tenant scan above (a real tenant
                 // id, not user input). `claim_sla_notification` and the
                 // `dispatch` below each open their own
@@ -282,7 +282,7 @@ struct TicketRow {
 mod tests {
     use super::*;
     use chrono::Duration;
-    // PMS-893: the clamps moved to `mokosh-types` with the arithmetic. These
+    // the clamps moved to `mokosh-types` with the arithmetic. These
     // tests still assert them here, unchanged, which is what shows the move was
     // a move and not a rewrite.
     use mokosh_types::tickets::{

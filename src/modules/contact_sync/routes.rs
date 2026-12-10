@@ -1,4 +1,4 @@
-//! PMS-1212 (PSA-70 phase 2): the connect, status and disconnect routes.
+//! The connect, status and disconnect routes.
 //!
 //! Two planes, deliberately:
 //!
@@ -6,24 +6,24 @@
 //!   labels and starting or cancelling an import are admin-gated, the gate the
 //!   RMM connection routes carry. There is no standalone label-listing route:
 //!   the picker gets the Google labels from the `preview` response it already
-//!   calls (PMS-1262), which carries everything a dedicated `GET .../groups`
+//!   calls, which carries everything a dedicated `GET .../groups`
 //!   would have. Reading status and run progress, and reading and answering
-//!   the review queue, carry `RequireAuth` (PMS-1215).
+//!   the review queue, carry `RequireAuth`.
 //! * `/api/v1/contacts/contacts/{contact_id}/sync*` is one contact's
 //!   provenance, its locks, unlinking it, and removing its imported data
-//!   (PMS-1214). The doubled segment is the contacts module's own `/contacts`
+//!   The doubled segment is the contacts module's own `/contacts`
 //!   nest, so these sit beside the contact they describe. Reading, releasing a
 //!   lock and unlinking carry `RequireAuth`, the gate editing the contact
 //!   itself carries, since each is a smaller act than an edit. Removing
 //!   imported data deletes a person and is admin-only.
 //! * `/api/v1/integrations/contact-sync/vcard/uploads*` is an uploaded `.vcf`
-//!   file (PMS-1290): upload and preview, preview again for a choice of
+//!   file: upload and preview, preview again for a choice of
 //!   categories, import, and the list of recent uploads. All admin-gated like
 //!   the Google import they mirror. The upload raises axum's body limit to
-//!   the reader's own cap (PMS-1233), so an oversized file reaches the shared
+//!   the reader's own cap, so an oversized file reaches the shared
 //!   413 rather than a framework 400.
 //! * `/api/v1/integrations/contact-sync/icloud/*` is the iCloud half
-//!   (PMS-1409). `connect` takes an Apple ID and an app-specific password in one
+//!   half. `connect` takes an Apple ID and an app-specific password in one
 //!   authenticated request, because Apple publishes no OAuth scope for contacts
 //!   and there is no consent screen to redirect to; `disconnect` mirrors
 //!   Google's. Which provider a SHARED route acts on (the selection, the preview,
@@ -84,7 +84,7 @@ pub fn contact_sync_routes(service: Arc<ContactSyncService>) -> Router {
             "/integrations/contact-sync/icloud/disconnect",
             post(disconnect_icloud),
         )
-        // MAPPS-1101: Microsoft 365 Connect flow. `authorize` writes the
+        // Microsoft 365 Connect flow. `authorize` writes the
         // state row and returns the Entra consent URL; `disconnect` reuses
         // the shared disconnect path (same shape as the Google pair above).
         .route(
@@ -144,7 +144,7 @@ pub fn contact_sync_public_routes(service: Arc<ContactSyncService>) -> Router {
     let state = ContactSyncRouterState { service };
     Router::new()
         .route("/contact-sync/google/callback", get(callback))
-        // MAPPS-1101: the Microsoft 365 Entra redirect lands here. Thin
+        // The Microsoft 365 Entra redirect lands here. Thin
         // wrapper around `complete_microsoft_connect`, always a redirect
         // back to the SPA, never a JSON body, same reasoning as the Google
         // callback.
@@ -152,7 +152,7 @@ pub fn contact_sync_public_routes(service: Arc<ContactSyncService>) -> Router {
         .with_state(state)
 }
 
-/// What the Settings card reads (PMS-1241): whether the integration is
+/// What the Settings card reads: whether the integration is
 /// allowed, whether this deployment can connect, and the connection or `null`.
 /// Never connected is an offer, not an error.
 // SPEC-15.500
@@ -160,7 +160,7 @@ async fn get_connection(
     State(state): State<ContactSyncRouterState>,
     RequireAuth(user): RequireAuth,
 ) -> AppResult<Json<ContactSyncOverview>> {
-    // PMS-1430: no companion "you may configure the client" flag. The Google
+    // No companion "you may configure the client" flag. The Google
     // client is the host's, so `configured` is the whole answer a tenant gets
     // and there is nothing for them to edit.
     Ok(Json(state.service.overview(user.tenant()).await?))
@@ -170,7 +170,7 @@ async fn get_connection(
 struct AuthorizeResponse {
     /// Where to send the admin's browser. The SPA navigates to it rather than
     /// the server redirecting, so the page can warn first: this is the moment
-    /// a customer's personal data starts moving into a shared system (PSA-70 K).
+    /// a customer's personal data starts moving into a shared system.
     authorize_url: String,
 }
 
@@ -200,7 +200,7 @@ async fn disconnect(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Which provider a shared route acts on (PMS-1409).
+/// Which provider a shared route acts on.
 ///
 /// A query parameter defaulting to `google`, not a path segment: every existing
 /// client call is `/integrations/contact-sync/selection` with no provider in it,
@@ -245,11 +245,11 @@ struct IcloudConnectRequest {
     app_password: String,
 }
 
-/// Connect an iCloud account (PMS-1409). Admin, like Google's authorize.
+/// Connect an iCloud account. Admin, like Google's authorize.
 ///
 /// The credential is in the body of an authenticated request rather than behind a
 /// redirect, because Apple has no consent screen for contacts. `app_password` is
-/// in `SECRET_FIELD_NAMES`' company by name, so the PMS-924 body sanitizer leaves
+/// in `SECRET_FIELD_NAMES`' company by name, so the body sanitizer leaves
 /// it byte-identical: an app-specific password is compared elsewhere and a
 /// rewritten one is a refusal nobody can place.
 // SPEC-15.505
@@ -341,7 +341,7 @@ struct ScheduleRequest {
     sync_interval_minutes: i32,
 }
 
-/// How often this connection is polled (PMS-1315). `RequireAdmin` like the
+/// How often this connection is polled. `RequireAdmin` like the
 /// selection it sits beside: how hard an MSP leans on a customer's address
 /// book is the same kind of decision as which labels it reads.
 // SPEC-15.508
@@ -654,7 +654,7 @@ async fn callback(
     }
 }
 
-/// MAPPS-1101: POST, not GET, same reasoning as `begin_connect` (writes a
+/// POST, not GET, same reasoning as `begin_connect` (writes a
 /// state row; a GET that mutates is a GET a browser can be made to
 /// perform). Admin-gated.
 // SPEC-15.502
@@ -670,7 +670,7 @@ async fn begin_microsoft_connect(
     Ok(Json(AuthorizeResponse { authorize_url }))
 }
 
-/// MAPPS-1101: thin wrapper around the shared disconnect path with
+/// Thin wrapper around the shared disconnect path with
 /// provider = "microsoft". Admin-gated.
 // SPEC-15.503
 async fn disconnect_microsoft(
@@ -686,7 +686,7 @@ async fn disconnect_microsoft(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// MAPPS-1101: Microsoft Entra lands here after the consent screen. Same
+/// Microsoft Entra lands here after the consent screen. Same
 /// shape as `callback` for Google: always a redirect back to the SPA, the
 /// reason is a flag in the query (never Microsoft's text, because the URL
 /// ends up in a browser history).

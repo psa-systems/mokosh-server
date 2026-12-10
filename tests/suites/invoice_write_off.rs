@@ -1,4 +1,4 @@
-//! PMS-1036: write off an invoice that will not be paid, distinct from
+//! write off an invoice that will not be paid, distinct from
 //! crediting it.
 //!
 //! `written_off` was a status the model knew and nothing wrote. A credit note
@@ -130,7 +130,7 @@ async fn a_sent_invoice_with_a_balance_is_written_off_with_a_reason(pool: PgPool
     assert_eq!(dec(&body["write_off_amount"]), Decimal::from(400));
     assert_eq!(body["write_off_reason"], "Customer ceased trading");
     assert_eq!(body["written_off_by_id"], admin_id.to_string());
-    // MAPPS-727: the detail names the actor for the page.
+    // the detail names the actor for the page.
     assert_eq!(body["written_off_by_name"], "Test Admin");
     assert!(body["written_off_at"].is_string());
     assert_eq!(
@@ -173,7 +173,7 @@ async fn the_wrong_states_and_a_missing_reason_are_refused(pool: PgPool) {
     let paid = invoice_on(&app, &token, company, "2026-03-01", "100").await;
     send(&app, &token, &paid).await;
     pay(&app, &token, company, &paid, "100").await;
-    // PMS-1333: `void` is reached by voiding, not by crediting in full, which
+    // `void` is reached by voiding, not by crediting in full, which
     // now leaves the invoice `paid`. A draft is the only shape that can be
     // voided, which is also why this one is never sent.
     let void = invoice_on(&app, &token, company, "2026-03-01", "100").await;
@@ -312,7 +312,7 @@ async fn the_statement_shows_the_write_off_and_settles_it(pool: PgPool) {
     assert_eq!(pdf.status(), StatusCode::OK);
 }
 
-/// PMS-1235: a write-off already says the debt is gone (a bad-debt expense);
+/// a write-off already says the debt is gone (a bad-debt expense);
 /// a credit note says the customer never owed it. Issuing both would take the
 /// same debt out of the account twice with no path back, since write-offs
 /// have no reversal in v1. The invoice's frozen `write_off_amount` and status

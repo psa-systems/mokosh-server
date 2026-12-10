@@ -1,4 +1,4 @@
--- PMS-456: ITIL CI classification.
+-- ITIL CI classification.
 --
 -- The CMDB already has per-tenant `asset_types` (free-text taxonomy
 -- with hierarchy + per-type custom-fields schema). This migration
@@ -16,7 +16,7 @@
 --     positions all the time (a retired Dell R740 and an in-service
 --     Dell R740 both have the same asset_type).
 --
--- Phase 2 of PMS-456 (CI relationships graph + impact analysis) is
+-- Phase 2 of an earlier change (CI relationships graph + impact analysis) is
 -- intentionally not in this PR. The existing `asset_relationships` table
 -- already gives the parent-child shape; the impact-analysis traversal +
 -- the SPA's CI map visualisation are tracked as a follow-up.

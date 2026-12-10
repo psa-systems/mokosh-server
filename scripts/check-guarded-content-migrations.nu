@@ -1,7 +1,7 @@
 #!/usr/bin/env nu
 
 # A guarded content UPDATE that matches zero rows must not be indistinguishable
-# from one that worked (PMS-1117).
+# from one that worked.
 #
 # `notification_templates` rows are rewritten by UPDATEs guarded on the exact
 # text a previous migration left, so a tenant who customised a row through the
@@ -24,7 +24,7 @@
 # author declared and checked one at all.
 #
 # Migrations already committed are exempt: the convention "applies only to
-# migrations written after it" (PMS-1117's own stated cost), and migrations are
+# migrations written after it" (an earlier change's own stated cost), and migrations are
 # immutable, so 139/152/203/204 cannot be retrofitted. `CUTOFF_PREFIX` is
 # migration 209, the last migration that predates this check.
 
@@ -76,7 +76,7 @@ def main [] {
     if ($violations | is-empty) {
         print $"guarded-content-migration OK: ($files | length) migration\(s\) checked above prefix ($CUTOFF_PREFIX)"
     } else {
-        print --stderr "ERROR: guarded content UPDATE(s) with no zero-row assertion (PMS-1117)."
+        print --stderr "ERROR: guarded content UPDATE(s) with no zero-row assertion."
         print --stderr "A WHERE clause that matches an UPDATE's SET against previous content is"
         print --stderr "how a guarded content migration avoids clobbering a customised row - and"
         print --stderr "how it silently no-ops when a prior migration already rewrote that text."

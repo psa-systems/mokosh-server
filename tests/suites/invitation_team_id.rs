@@ -1,4 +1,4 @@
-//! PMS-1161: `tenant_invitations.team_id` and accept-time team enrolment.
+//! `tenant_invitations.team_id` and accept-time team enrolment.
 //!
 //! Four shapes pinned end-to-end:
 //!
@@ -8,7 +8,7 @@
 //!    `team_id` field error.
 //! 3. Soft-delete the team between create and accept → invite still
 //!    accepts cleanly, no team_members row.
-//! 4. Create invite with team_id = None (the pre-PMS-1161 shape) →
+//! 4. Create invite with team_id = None (the earlier shape) →
 //!    behaviour unchanged, no team_members row.
 
 use crate::common;
@@ -70,11 +70,7 @@ async fn accept_adds_user_to_the_teams_named_by_the_invite(pool: PgPool) {
         )
         .await
         .expect("create invite");
-    assert_eq!(
-        inv.team_id,
-        Some(team_id),
-        "PMS-1161: response echoes team_id"
-    );
+    assert_eq!(inv.team_id, Some(team_id), "response echoes team_id");
 
     // Seed the invitee as a user of the tenant so the accept can enrol them.
     let (user_id, _email, _password) = common::seed_user(
@@ -97,7 +93,7 @@ async fn accept_adds_user_to_the_teams_named_by_the_invite(pool: PgPool) {
 
     assert!(
         membership_exists(&pool, team_id, user_id).await,
-        "PMS-1161: accept must add the invitee to the invite's team"
+        "accept must add the invitee to the invite's team"
     );
 }
 
@@ -120,13 +116,13 @@ async fn create_refuses_a_foreign_tenant_team(pool: PgPool) {
             &ctx(),
         )
         .await
-        .expect_err("PMS-1161: foreign-tenant team must refuse");
+        .expect_err("foreign-tenant team must refuse");
 
     match err {
         AppError::Validation { errors, .. } => {
             assert!(
                 errors.iter().any(|e| e.field == "team_id"),
-                "PMS-1161: the error must name the team_id field: {errors:?}"
+                "the error must name the team_id field: {errors:?}"
             );
         }
         other => panic!("expected AppError::Validation, got {other:?}"),
@@ -175,12 +171,12 @@ async fn accept_still_succeeds_after_team_soft_delete(pool: PgPool) {
 
     assert!(
         !membership_exists(&pool, team_id, user_id).await,
-        "PMS-1161: a soft-deleted team gets no membership row, but the invite still accepts"
+        "a soft-deleted team gets no membership row, but the invite still accepts"
     );
 }
 
 #[mokosh_test]
-async fn create_without_team_id_is_unchanged_pre_pms_1161_behaviour(pool: PgPool) {
+async fn create_without_team_id_is_unchanged_pre_behaviour(pool: PgPool) {
     let (admin_id, _email, _password) = common::seed_admin(&pool).await;
     let s = svc(pool.clone());
 
@@ -193,7 +189,7 @@ async fn create_without_team_id_is_unchanged_pre_pms_1161_behaviour(pool: PgPool
         )
         .await
         .expect("create invite (no team)");
-    assert_eq!(inv.team_id, None, "PMS-1161: None round-trips as None");
+    assert_eq!(inv.team_id, None, "None round-trips as None");
 
     let (user_id, _email, _password) = common::seed_user(
         &pool,
@@ -222,6 +218,6 @@ async fn create_without_team_id_is_unchanged_pre_pms_1161_behaviour(pool: PgPool
     .expect("count memberships");
     assert_eq!(
         count, 0,
-        "PMS-1161: a None invite must not enrol the user in any team"
+        "a None invite must not enrol the user in any team"
     );
 }

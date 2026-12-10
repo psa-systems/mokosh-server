@@ -1,4 +1,4 @@
--- PMS-729 phase 2 §5 H3: portal self-service password reset.
+-- portal self-service password reset.
 --
 -- The customer clicks "forgot password?" on `/portal/login`, the SPA
 -- POSTs `POST /portal/auth/forgot-password { email }`. Server-side
@@ -8,7 +8,7 @@
 -- `{portal_origin}/portal/reset-password?token={id}.{secret}`.
 --
 -- Redeem via `POST /portal/auth/reset-password { token, password }`.
--- Same status contract as the setup-password token (PMS-136):
+-- Same status contract as the setup-password token:
 --   - valid, unused, unexpired -> sets `portal_password_hash`, marks
 --     the token used, returns 204.
 --   - already redeemed -> 410 Gone.
@@ -56,4 +56,4 @@ CREATE POLICY tenant_isolation ON portal_password_reset_tokens
     USING (tenant_id::text = current_setting('app.current_tenant', TRUE));
 
 COMMENT ON TABLE portal_password_reset_tokens IS
-    'PMS-729 phase 2 H3: single-use reset tokens for the client portal. See docs/mokosh-client-login/phase-2-plan.md §5.';
+    'single-use reset tokens for the client portal. See docs/mokosh-client-login/phase-2-plan.md §5.';

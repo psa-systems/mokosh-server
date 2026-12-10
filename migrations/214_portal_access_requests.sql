@@ -1,9 +1,9 @@
--- PMS-1187: a portal contact can ask for access, and the MSP is told.
+-- a portal contact can ask for access, and the MSP is told.
 --
 -- A contact who lacks a capability sees an empty screen and has no way to say
 -- so. Their options are to guess which person at the MSP to email, or to give
 -- up; the MSP hears nothing either way, because nothing anywhere records that
--- a customer tried to reach something and could not. PMS-1186 closes the one
+-- a customer tried to reach something and could not. An earlier change closes the one
 -- case where the MSP had already designated a billing contact. It cannot close
 -- the general one: a colleague who needs invoices, a new hire who needs
 -- tickets, a contact whose access was never set up for what they now do.
@@ -19,7 +19,7 @@ CREATE TABLE portal_access_requests (
     contact_id UUID NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
     -- Denormalised from the contact so a request survives the contact being
     -- re-homed, and so the staff list can be read per company without a join
-    -- through a mirror that PMS-1069 already warns about.
+    -- through a mirror that earlier change already warns about.
     company_id UUID REFERENCES companies(id) ON DELETE SET NULL,
     area VARCHAR(32) NOT NULL,
     note TEXT,

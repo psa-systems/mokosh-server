@@ -1,4 +1,4 @@
-//! PMS-1186: being made the billing contact lets you see the invoice you were
+//! being made the billing contact lets you see the invoice you were
 //! sent.
 //!
 //! Two unrelated things were both called "the billing contact" and nothing

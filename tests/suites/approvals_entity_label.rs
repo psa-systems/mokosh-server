@@ -1,4 +1,4 @@
-//! PMS-940: the approvals payload names its subject.
+//! the approvals payload names its subject.
 //!
 //! Before this, `ApprovalResponse` resolved a display name for all
 //! three people on the row (requester, approver, decider) and carried

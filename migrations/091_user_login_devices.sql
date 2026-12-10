@@ -1,4 +1,4 @@
--- PMS-658: per-user set of known login devices, for the suspicious-login
+-- per-user set of known login devices, for the suspicious-login
 -- notify-and-approve gate.
 --
 -- A device is identified by a client-supplied stable `device_id` (generated and

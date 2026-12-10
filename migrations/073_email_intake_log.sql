@@ -1,4 +1,4 @@
--- PMS-469 / PMS-450 phase 2: email-intake audit log + fallback company key.
+-- email-intake audit log + fallback company key.
 --
 -- Two surfaces:
 --

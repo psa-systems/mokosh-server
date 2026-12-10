@@ -11,7 +11,7 @@ use uuid::Uuid;
 use validator::{Validate, ValidationError};
 
 // ============================================================================
-// REQUEST-LAYER VALIDATORS (PMS-297)
+// REQUEST-LAYER VALIDATORS
 // ============================================================================
 //
 // Bad input that passes the application layer used to reach Postgres, fail
@@ -54,7 +54,7 @@ fn validate_company_name(value: &str) -> Result<(), ValidationError> {
     Ok(())
 }
 
-/// Validate a freeform company name (PMS-402). Applied to the inner value of
+/// Validate a freeform company name. Applied to the inner value of
 /// an `Option<String>` field (validator skips it when the field is `None`). An
 /// empty string is accepted: on the update path `Some("")` means "clear the
 /// stored freeform name". Any other value must satisfy the same not-blank /
@@ -68,7 +68,7 @@ fn validate_company_name_opt(value: &str) -> Result<(), ValidationError> {
 }
 
 /// Reject supplying BOTH a `company_id` and a non-empty freeform
-/// `company_name` at once (PMS-402). The two are mutually exclusive: a contact
+/// `company_name` at once. The two are mutually exclusive: a contact
 /// either links to a CRM company or carries a typed-in label, never both. An
 /// empty `company_name` string counts as "not supplied" here.
 // SPEC-4.92: company_id and a non-empty freeform company_name are mutually exclusive.
@@ -83,7 +83,7 @@ fn validate_company_link_exclusive(
     Ok(())
 }
 
-/// PMS-806: the multi-company list obeys the same exclusion as the single FK.
+/// The multi-company list obeys the same exclusion as the single FK.
 /// A non-empty `companies` array alongside a non-empty freeform `company_name`
 /// is rejected, exactly as `company_id` plus `company_name` is.
 // SPEC-4.92: the same exclusion extended to the companies list.
@@ -99,7 +99,7 @@ fn validate_companies_name_exclusive(
     Ok(())
 }
 
-/// PMS-806: at most one entry in a child list may carry `is_primary`. A list
+/// At most one entry in a child list may carry `is_primary`. A list
 /// with none flagged is fine (the service promotes the first entry); two is a
 /// contradiction the caller has to resolve, so it is a 422.
 // SPEC-4.93: rejects more than one entry flagged primary; zero is fine.
@@ -117,7 +117,7 @@ fn validate_single_primary<T>(
     Ok(())
 }
 
-/// PMS-806: reject a `companies` list that names the same company twice. The
+/// Reject a `companies` list that names the same company twice. The
 /// `UNIQUE (contact_id, company_id)` constraint would otherwise reject it at
 /// the DB layer, which surfaces as a 500 instead of a field error.
 // SPEC-4.94: rejects a companies list naming the same company_id twice.
@@ -134,7 +134,7 @@ fn validate_companies_distinct(
     Ok(())
 }
 
-/// The child-list rules shared by the create and update paths (PMS-806).
+/// The child-list rules shared by the create and update paths.
 fn validate_child_lists(
     phones: &Option<Vec<ContactPhoneInput>>,
     companies: &Option<Vec<ContactCompanyLinkInput>>,
@@ -148,16 +148,16 @@ fn validate_child_lists(
 
 /// Struct-level guard for `CreateContactRequest`. Covers three shape rules:
 ///
-/// - PMS-402: a contact may link a CRM `company_id` OR carry a freeform
+/// - A contact may link a CRM `company_id` OR carry a freeform
 ///   `company_name`, never both.
-/// - PMS-806: the same rule extended to the `companies` list, plus the
+/// - The same rule extended to the `companies` list, plus the
 ///   primary-flag and duplicate-link checks.
-/// - PMS-1329: a contact must be created with an email address. Without one
+/// - A contact must be created with an email address. Without one
 ///   there is nothing to invite, invoice or notify, and the earlier
 ///   `Option<String>` shape let the SPA silently create an unreachable row.
 ///   Kept on the create path only: an `UpdateContactRequest` with no email
 ///   is "leave the field alone", and rewriting existing rows created before
-///   this rule is out of scope (see the ticket description).
+///   this rule is out of scope.
 fn validate_create_contact_request(req: &CreateContactRequest) -> Result<(), ValidationError> {
     validate_company_link_exclusive(req.company_id, &req.company_name)?;
     validate_child_lists(&req.phones, &req.companies, &req.company_name)?;
@@ -180,10 +180,10 @@ fn require_email_on_create(email: Option<&str>) -> Result<(), ValidationError> {
     }
 }
 
-/// Struct-level guard for `UpdateContactRequest` (PMS-402): same mutual
+/// Struct-level guard for `UpdateContactRequest`: same mutual
 /// exclusion as create. Setting a `company_id` while also passing a non-empty
-/// `company_name` in the same request is rejected. PMS-806 adds the same
-/// child-list rules as the create path.
+/// `company_name` in the same request is rejected. The same
+/// child-list rules apply as on the create path.
 fn validate_update_company_link(req: &UpdateContactRequest) -> Result<(), ValidationError> {
     validate_company_link_exclusive(req.company_id, &req.company_name)?;
     validate_child_lists(&req.phones, &req.companies, &req.company_name)
@@ -192,9 +192,9 @@ fn validate_update_company_link(req: &UpdateContactRequest) -> Result<(), Valida
 /// Validate a website as an http(s) URL. An empty string is treated as "no
 /// value" and accepted; any other value must use an `http`/`https` scheme and
 /// carry a host. The scheme allowlist blocks `javascript:`/`data:` URLs that
-/// would otherwise drive stored XSS in the SPA (MAPPS-149).
+/// would otherwise drive stored XSS in the SPA.
 ///
-/// Public since PMS-896: the organisation's own website
+/// Public so the organisation's own website
 /// (`tenants.branding.website`) is rendered as a link by the same SPA, so it is
 /// held to this rule rather than to a second copy of it.
 // SPEC-4.96: empty or http(s) with a non-empty host; every other scheme is rejected.
@@ -210,7 +210,7 @@ pub fn validate_website(value: &str) -> Result<(), ValidationError> {
         Some(rest) if !rest.is_empty() && !rest.starts_with('/') => Ok(()),
         _ => {
             // Carry an explicit message so the field surfaces inline like the
-            // phone field does (PMS-351), instead of a bare error code. The SPA
+            // phone field does, instead of a bare error code. The SPA
             // prefixes the field label, yielding "Website must be a valid URL ...".
             let mut error = ValidationError::new("invalid_url");
             error.message = Some("must be a valid URL (e.g. https://example.com)".into());
@@ -219,7 +219,7 @@ pub fn validate_website(value: &str) -> Result<(), ValidationError> {
     }
 }
 
-/// Normalize a website for storage (PMS-805): a user who types
+/// Normalize a website for storage: a user who types
 /// `DentalArtsPractice.com` gets `https://dentalartspractice.com`, so no caller
 /// has to supply the scheme. A value that already carries ANY `scheme:` prefix
 /// is returned untouched, which is what keeps [`validate_website`] the
@@ -282,7 +282,7 @@ fn looks_like_host(value: &str) -> bool {
 }
 
 /// Deserialize an optional website field, adding a missing scheme and mapping a
-/// blank value to `None` (PMS-805). Pairs with `#[validate(custom = ...)]` on
+/// blank value to `None`. Pairs with `#[validate(custom = ...)]` on
 /// the same field, exactly as [`de_phone_opt`] pairs with `validate_phone_e164`.
 fn de_website_opt<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
 where
@@ -292,7 +292,7 @@ where
     Ok(raw.and_then(|s| normalize_website(&s)))
 }
 
-/// PMS-1392: the `Option<Option<T>>` ("double option") twin of
+/// The `Option<Option<T>>` ("double option") twin of
 /// [`de_website_opt`], for a PATCH-style field where absent must mean "leave
 /// unchanged" and an explicit `null` must mean "clear to SQL NULL" - two
 /// states `de_website_opt` alone cannot distinguish, since it collapses both
@@ -312,7 +312,7 @@ where
     Ok(Some(raw.and_then(|s| normalize_website(&s))))
 }
 
-/// Normalize a phone number for storage (PMS-325): keep a single leading `+`
+/// Normalize a phone number for storage: keep a single leading `+`
 /// and drop common formatting characters (spaces, dashes, parentheses, dots),
 /// so `+1 (415) 555-1234` becomes `+14155551234`. Returns the digits-only
 /// (optionally `+`-prefixed) form; validation of the result is left to
@@ -320,9 +320,9 @@ where
 // SPEC-4.97: strips invisible characters, then only common formatting chars,
 // not arbitrary non-digits.
 fn normalize_phone(raw: &str) -> String {
-    // PMS-924: drop invisible characters first. `\u{00A0}` was already handled
+    // Drop invisible characters first. `\u{00A0}` was already handled
     // below, but a trailing U+200B survived and made `validate_phone_e164`
-    // reject a number that looked exactly right (MAPPS-581).
+    // reject a number that looked exactly right.
     let raw = crate::text::sanitize_invisible(raw);
     // Strip only common formatting characters, NOT arbitrary non-digits: a value
     // like "not-a-phone" must survive normalization (minus its dashes) so the
@@ -334,7 +334,7 @@ fn normalize_phone(raw: &str) -> String {
 }
 
 /// Deserialize an optional phone field, normalizing formatting and mapping a
-/// blank value to `None` (PMS-325). Pairs with `#[validate(custom = ...)]` on
+/// blank value to `None`. Pairs with `#[validate(custom = ...)]` on
 /// the same field so the stored value is clean and E.164-valid.
 fn de_phone_opt<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
 where
@@ -344,7 +344,7 @@ where
     Ok(raw.map(|s| normalize_phone(&s)).filter(|s| !s.is_empty()))
 }
 
-/// PMS-1392: the `Option<Option<T>>` twin of [`de_phone_opt`]; see
+/// The `Option<Option<T>>` twin of [`de_phone_opt`]; see
 /// [`de_website_opt_double`] for why the extra level of `Option` is needed on
 /// a PATCH-style field.
 fn de_phone_opt_double<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
@@ -384,7 +384,7 @@ fn validate_phone_e164(value: &str) -> Result<(), ValidationError> {
     }
 }
 
-/// Validate an IANA time zone name (PMS-325) using the tz database. Rejects
+/// Validate an IANA time zone name using the tz database. Rejects
 /// values such as `America/New York` (a space instead of an underscore) that
 /// would otherwise be stored and later fail to resolve to an offset. Empty is
 /// accepted as "no value".
@@ -402,7 +402,7 @@ fn validate_timezone(value: &str) -> Result<(), ValidationError> {
     }
 }
 
-/// Validate an ISO 3166-1 alpha-2 country code (PMS-325): exactly two ASCII
+/// Validate an ISO 3166-1 alpha-2 country code: exactly two ASCII
 /// letters present in the official set. Empty is accepted as "no value".
 // SPEC-4.99: empty or one of the 249 ISO 3166-1 alpha-2 codes, case-insensitive.
 fn validate_country(value: &str) -> Result<(), ValidationError> {
@@ -419,7 +419,7 @@ fn validate_country(value: &str) -> Result<(), ValidationError> {
     }
 }
 
-/// Validate a postal code (PMS-325) with a permissive, country-agnostic rule:
+/// Validate a postal code with a permissive, country-agnostic rule:
 /// 2-12 characters of letters, digits, spaces, or hyphens. Empty is accepted.
 // SPEC-4.100: empty or 2-12 chars of ASCII letters, digits, spaces or hyphens.
 fn validate_postal_code(value: &str) -> Result<(), ValidationError> {
@@ -474,7 +474,7 @@ pub enum CompanyType {
     Prospect,
     Vendor,
     Partner,
-    /// The tenant's own company (PMS-413). Auto-created on tenant
+    /// The tenant's own company. Auto-created on tenant
     /// provisioning and pointed at by `tenants.own_company_id`. Used to
     /// attribute general / overhead time entries that have no customer.
     /// Excluded from the default customer-facing company list.
@@ -617,15 +617,15 @@ pub struct Company {
     pub notes: Option<String>,
     pub logo_url: Option<String>,
     pub portal_enabled: bool,
-    /// MAPPS-635 B: the 9-digit numeric Portal ID (`companies.portal_id`,
-    /// MAPPS-589 / PMS-928) if one has been assigned. `None` until a
+    /// The 9-digit numeric Portal ID (`companies.portal_id`)
+    /// if one has been assigned. `None` until a
     /// portal-access grant lands.
     pub portal_id: Option<i64>,
-    /// MAPPS-635 B: the legacy 16-char Crockford portal slug. Kept
+    /// The legacy 16-char Crockford portal slug. Kept
     /// during the Portal-ID transition (see prompt 011). `None` until
     /// a grant assigns one.
     pub portal_slug: Option<String>,
-    /// MAPPS-617: per-Company branding overrides. See
+    /// Per-Company branding overrides. See
     /// [`crate::tenants::TenantBranding`] and
     /// [`crate::tenants::EffectiveBranding`]: the resolver merges the
     /// tenant's brand with these overrides field-by-field, Company keys
@@ -748,8 +748,8 @@ pub struct UpdateCompanyRequest {
     #[validate(custom(function = "validate_text_no_nul"))]
     pub notes: Option<String>,
     pub portal_enabled: Option<bool>,
-    /// MAPPS-618: per-Company branding overrides. Same wire shape as
-    /// `UpdateTenantRequest.branding` (PMS-758): a JSONB object of the
+    /// Per-Company branding overrides. Same wire shape as
+    /// `UpdateTenantRequest.branding`: a JSONB object of the
     /// subset the caller owns. `None` leaves the row's branding
     /// untouched; a present object is JSONB-merged into the existing
     /// row via `||`, so a caller clears a specific key by sending it
@@ -774,7 +774,7 @@ pub struct CompanyResponse {
     pub address: Address,
     pub account_manager_id: Option<Uuid>,
     pub account_manager_name: Option<String>,
-    /// PMS-993: who this company's invoices are addressed to. `Company` has
+    /// Who this company's invoices are addressed to. `Company` has
     /// carried it since the table was created and no response exposed it, so a
     /// client could not tell a company that has no billing contact (and so
     /// cannot have an invoice sent) from one it simply had not read.
@@ -785,12 +785,12 @@ pub struct CompanyResponse {
     pub site_count: Option<i64>,
     pub open_ticket_count: Option<i64>,
     pub tags: Vec<String>,
-    /// PMS-952: the staff-authored note on the record. Present on the write
+    /// The staff-authored note on the record. Present on the write
     /// requests since the table was created, and on no response until now, so
     /// a value could be stored and never read back.
     pub notes: Option<String>,
     pub portal_enabled: bool,
-    /// MAPPS-635 B: the Company's 9-digit numeric Portal ID (PMS-928)
+    /// The Company's 9-digit numeric Portal ID
     /// and its legacy Crockford slug. Both sit on the `companies` row
     /// but were dropped from this DTO, so staff had no way to look up
     /// a Company's portal URL after the original grant email was
@@ -802,7 +802,7 @@ pub struct CompanyResponse {
     /// write it and the slug is written from the same code path.
     pub portal_id: Option<i64>,
     pub portal_slug: Option<String>,
-    /// MAPPS-618 read-side fix: the per-Company branding overrides
+    /// Read-side fix: the per-Company branding overrides
     /// need to round-trip on both GET and the PUT-response so the
     /// SPA's editor initialises with the current values (instead of
     /// re-showing an empty form after every save). Previously the DB
@@ -978,7 +978,7 @@ impl ContactStatus {
     }
 }
 
-/// Phone-number classification for a `contact_phones` row (PMS-806). Mirrors
+/// Phone-number classification for a `contact_phones` row. Mirrors
 /// the table's CHECK constraint one-for-one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -1014,7 +1014,7 @@ impl PhoneType {
     }
 }
 
-/// One typed phone number belonging to a contact (PMS-806). The ordered list
+/// One typed phone number belonging to a contact. The ordered list
 /// on `Contact` is authoritative; `contacts.phone` / `mobile` / `fax` are
 /// mirrors recomputed from it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1027,7 +1027,7 @@ pub struct ContactPhone {
     pub sort_order: i32,
 }
 
-/// One link between a contact and a CRM company (PMS-806). The list on
+/// One link between a contact and a CRM company. The list on
 /// `Contact` is authoritative; `contacts.company_id` mirrors the primary link.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ContactCompanyLink {
@@ -1039,7 +1039,7 @@ pub struct ContactCompanyLink {
     pub is_primary: bool,
 }
 
-/// Request-side phone entry (PMS-806). `number` carries the same
+/// Request-side phone entry. `number` carries the same
 /// [`de_phone_opt`] normalization and `validate_phone_e164` rule as
 /// `contacts.phone`, so an invalid entry fails at `phones[i].number` and names
 /// the offending entry in the 422.
@@ -1056,7 +1056,7 @@ pub struct ContactPhoneInput {
     pub is_primary: bool,
 }
 
-/// Request-side company link (PMS-806). The array order is the link order; the
+/// Request-side company link. The array order is the link order; the
 /// service promotes the first entry when none is flagged primary.
 #[derive(Debug, Clone, Deserialize, Validate)]
 pub struct ContactCompanyLinkInput {
@@ -1072,14 +1072,14 @@ pub struct ContactCompanyLinkInput {
 pub struct Contact {
     pub id: Uuid,
     pub tenant_id: Uuid,
-    /// Optional link to a CRM `companies` row (PMS-402). `None` when the
+    /// Optional link to a CRM `companies` row. `None` when the
     /// contact carries a freeform `company_name` instead, or no company at
     /// all (a bare name plus phone).
     pub company_id: Option<Uuid>,
     /// The contact's company name for display. Holds EITHER the joined CRM
     /// name (when `company_id` is set, resolved via a LEFT JOIN in the read
-    /// queries, PMS-334) OR the stored freeform value (when `company_id` is
-    /// `None`, PMS-402). Surfaced through `COALESCE(co.name, c.company_name)`
+    /// queries) OR the stored freeform value (when `company_id` is
+    /// `None`). Surfaced through `COALESCE(co.name, c.company_name)`
     /// so a single authoritative string reaches every consumer.
     #[serde(default)]
     pub company_name: Option<String>,
@@ -1102,19 +1102,19 @@ pub struct Contact {
     pub notes: Option<String>,
     pub avatar_url: Option<String>,
     pub status: ContactStatus,
-    /// PMS-806: the authoritative ordered phone list. `phone` / `mobile` /
+    /// The authoritative ordered phone list. `phone` / `mobile` /
     /// `fax` above are mirrors recomputed from it on every write.
     #[serde(default)]
     pub phones: Vec<ContactPhone>,
-    /// PMS-806: every company this contact is linked to. `company_id` above
+    /// Every company this contact is linked to. `company_id` above
     /// mirrors the primary link (`None` when there are no links).
     #[serde(default)]
     pub companies: Vec<ContactCompanyLink>,
-    /// PMS-1260: where an imported contact came from, `None` for one nobody
+    /// Where an imported contact came from, `None` for one nobody
     /// imported. Filled by the same batched hydration as `phones`.
     #[serde(default)]
     pub imported_from: Option<ContactOrigin>,
-    /// PMS-1481: portal roles granted to this contact, by display name.
+    /// Portal roles granted to this contact, by display name.
     /// Filled by the same batched hydration pass as `phones`, so the SPA
     /// renders the Portal Roles column from the list response alone
     /// instead of a per-row `GET /contacts/{id}/portal-roles`.
@@ -1134,11 +1134,11 @@ impl Contact {
 #[derive(Debug, Clone, Deserialize, Validate)]
 #[validate(schema(function = validate_create_contact_request))]
 pub struct CreateContactRequest {
-    /// Optional link to an existing CRM company (PMS-402). Mutually exclusive
+    /// Optional link to an existing CRM company. Mutually exclusive
     /// with a non-empty `company_name`; supplying both is rejected (422).
     #[serde(default)]
     pub company_id: Option<Uuid>,
-    /// Optional freeform company label typed by the user (PMS-402). Used when
+    /// Optional freeform company label typed by the user. Used when
     /// the contact's company is not (yet) a CRM `companies` row.
     #[serde(default)]
     #[validate(length(max = 255), custom(function = "validate_company_name_opt"))]
@@ -1174,14 +1174,14 @@ pub struct CreateContactRequest {
     /// Create portal access for this contact
     #[serde(default)]
     pub create_portal_access: bool,
-    /// PMS-806: the authoritative typed phone list. Absent (`None`) keeps the
-    /// pre-PMS-806 behaviour exactly: the scalar `phone` / `mobile` / `fax`
+    /// The authoritative typed phone list. Absent (`None`) keeps the
+    /// legacy behaviour exactly: the scalar `phone` / `mobile` / `fax`
     /// drive the write and the service materializes the matching child rows.
     /// Present: the scalars in the same request are ignored and recomputed.
     #[serde(default)]
     #[validate(nested)]
     pub phones: Option<Vec<ContactPhoneInput>>,
-    /// PMS-806: the authoritative company-link list. Absent keeps the
+    /// The authoritative company-link list. Absent keeps the
     /// single-`company_id` behaviour; `[]` means no links at all.
     #[serde(default)]
     #[validate(nested)]
@@ -1193,7 +1193,7 @@ pub struct CreateContactRequest {
 #[validate(schema(function = validate_update_company_link))]
 pub struct UpdateContactRequest {
     pub company_id: Option<Uuid>,
-    /// Freeform company label (PMS-402). `Some("")` clears the stored
+    /// Freeform company label. `Some("")` clears the stored
     /// freeform name; a non-empty value sets it. Setting `company_id` in the
     /// same (or any later) request clears the stored freeform name, since the
     /// CRM name then becomes authoritative. `None` leaves it unchanged.
@@ -1227,19 +1227,19 @@ pub struct UpdateContactRequest {
     pub status: Option<ContactStatus>,
     /// Grant (or revoke) customer-portal access. Transitioning `false ->
     /// true` mints a single-use setup token and emails the contact a
-    /// `/portal/set-password` link (PMS-136). Setting `false` revokes
-    /// access (PMS-17 flag transition). `None` leaves the flag untouched.
+    /// `/portal/set-password` link. Setting `false` revokes
+    /// access. `None` leaves the flag untouched.
     pub is_portal_user: Option<bool>,
-    /// PMS-806: replaces the contact's phone list wholesale when present. When
+    /// Replaces the contact's phone list wholesale when present. When
     /// absent, a request that sets any of the scalar `phone` / `mobile` / `fax`
     /// fields rebuilds the list from the resulting scalars; a request that
     /// touches none of them leaves the list alone.
     #[serde(default)]
     #[validate(nested)]
     pub phones: Option<Vec<ContactPhoneInput>>,
-    /// PMS-806: replaces the contact's company links wholesale when present
+    /// Replaces the contact's company links wholesale when present
     /// (`[]` unlinks every company). When absent, setting `company_id` keeps
-    /// the pre-PMS-806 single-company semantics and makes that company the
+    /// the legacy single-company semantics and makes that company the
     /// contact's only link.
     #[serde(default)]
     #[validate(nested)]
@@ -1272,7 +1272,7 @@ impl From<Contact> for ContactSummary {
 #[derive(Debug, Clone, Serialize)]
 pub struct ContactResponse {
     pub id: Uuid,
-    /// Optional CRM company link (PMS-402); `None` for a freeform or
+    /// Optional CRM company link; `None` for a freeform or
     /// company-less contact.
     pub company_id: Option<Uuid>,
     pub company_name: Option<String>,
@@ -1289,21 +1289,21 @@ pub struct ContactResponse {
     pub preferred_contact_method: PreferredContactMethod,
     pub timezone: String,
     pub tags: Vec<String>,
-    /// PMS-952: see `CompanyResponse::notes`. Staff-authored and staff-only:
+    /// See `CompanyResponse::notes`. Staff-authored and staff-only:
     /// this DTO is served from `/api/v1/contacts/*` and from nowhere in the
     /// portal, which is what keeps a note ABOUT a contact away from that
     /// contact.
     pub notes: Option<String>,
     pub avatar_url: Option<String>,
     pub status: ContactStatus,
-    /// PMS-806: the full typed phone list and every company link, alongside
+    /// The full typed phone list and every company link, alongside
     /// the `phone` / `mobile` / `company_id` mirrors above.
     pub phones: Vec<ContactPhone>,
     pub companies: Vec<ContactCompanyLink>,
-    /// PMS-1260 (PSA-70 C): where this contact was imported from, `null` for
+    ///: where this contact was imported from, `null` for
     /// one entered by hand. The list's provenance badge reads it.
     pub imported_from: Option<ContactOrigin>,
-    /// PMS-1481: portal roles granted to this contact, by display name.
+    /// Portal roles granted to this contact, by display name.
     #[serde(default)]
     pub portal_role_names: Vec<String>,
     pub created_at: DateTime<Utc>,
@@ -1446,11 +1446,11 @@ pub struct CompanyFilter {
     pub tags: Option<String>,
 }
 
-/// PMS-1260: an imported contact's provenance, from its most relevant
+/// An imported contact's provenance, from its most relevant
 /// `contact_sync_links` row (a live one, else the most recent).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContactOrigin {
-    /// `google`, or `vcard` for an uploaded `.vcf` file (PMS-1290).
+    /// `google`, or `vcard` for an uploaded `.vcf` file.
     pub provider: String,
     /// Where it was imported from, kept after a disconnect: the Google
     /// account, or for a `vcard` import the uploaded file's name.
@@ -1462,7 +1462,7 @@ pub struct ContactOrigin {
     pub deleted_in_source: bool,
 }
 
-/// PMS-1260: the list's origin filter.
+/// The list's origin filter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ContactOriginFilter {
@@ -1470,7 +1470,7 @@ pub enum ContactOriginFilter {
     Manual,
     /// Imported from Google, linked or not.
     Google,
-    /// PMS-1290: imported from an uploaded `.vcf` file.
+    /// Imported from an uploaded `.vcf` file.
     Vcard,
 }
 
@@ -1485,11 +1485,11 @@ pub struct ContactFilter {
     pub is_portal_user: Option<bool>,
     #[validate(length(max = 500))]
     pub tags: Option<String>,
-    /// PMS-1260: `manual` or a provider (`google`, `vcard`).
+    /// `manual` or a provider (`google`, `vcard`).
     pub origin: Option<ContactOriginFilter>,
 }
 
-/// PMS-583: which free-text contact field to pull distinct values for.
+/// Which free-text contact field to pull distinct values for.
 /// A closed enum so the column name interpolated into the suggestion query
 /// is never user-controlled (the `q` term is always bound, never formatted).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1510,7 +1510,7 @@ impl ContactSuggestField {
     }
 }
 
-/// PMS-583: query for `GET /contacts/field-values`. Returns the tenant's
+/// Query for `GET /contacts/field-values`. Returns the tenant's
 /// existing distinct values of `field` for the free-text autocomplete on the
 /// contact form (Title / Department). `q` is an optional substring filter.
 #[derive(Debug, Clone, Deserialize, validator::Validate)]
@@ -1520,7 +1520,7 @@ pub struct ContactFieldValuesQuery {
     pub q: Option<String>,
 }
 
-/// PMS-601: a row in the tenant-scoped company-industry lookup that backs the
+/// A row in the tenant-scoped company-industry lookup that backs the
 /// company Industry combobox's suggestions.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CompanyIndustryResponse {
@@ -1529,7 +1529,7 @@ pub struct CompanyIndustryResponse {
     pub is_active: bool,
 }
 
-/// PMS-601: create/update payload for a company-industry lookup row. One DTO
+/// Create/update payload for a company-industry lookup row. One DTO
 /// for both, matching the asset-types `Upsert*` convention.
 #[derive(Debug, Clone, Deserialize, validator::Validate)]
 pub struct UpsertCompanyIndustryRequest {
@@ -1582,7 +1582,7 @@ pub struct GrantPortalAccessRequest {
 mod tests {
     use super::*;
 
-    /// PMS-583: the suggestion field enum maps only to whitelisted columns and
+    /// The suggestion field enum maps only to whitelisted columns and
     /// deserializes from the snake_case query value. This is the SQL-injection
     /// guard for the `field-values` endpoint (the column is interpolated, so it
     /// must never be user-controlled beyond these two variants).
@@ -1679,9 +1679,9 @@ mod tests {
         assert!(req.validate().is_err());
     }
 
-    // PMS-351 acceptance criteria: the exact strings the external reviewer
+    // Acceptance criteria: the exact strings the external reviewer
     // entered on the New Company form must be rejected, and a scheme-bearing
-    // https URL accepted. PMS-805 moved `example.com` out of this list: a bare
+    // https URL accepted. A later change moved `example.com` out of this list: a bare
     // host is now normalized to `https://example.com` before validation.
     #[test]
     fn website_acceptance_cases() {
@@ -1728,7 +1728,7 @@ mod tests {
         assert!(req.validate().is_err());
     }
 
-    // ---- PMS-805: the website normalizing deserializer ----
+    // ---- the website normalizing deserializer ----
 
     /// A scheme-less host gains `https://` and is lower-cased, which is the
     /// reporter's case: typing `DentalArtsPractice.com` now saves.
@@ -1802,10 +1802,10 @@ mod tests {
         assert!(req.validate().is_ok());
     }
 
-    // ---- PMS-325: phone / timezone / country / postal validation ----
+    // ---- phone / timezone / country / postal validation ----
 
     /// Build a minimal valid `CreateContactRequest`, merging overrides.
-    /// A valid `email` is seeded by default (PMS-1329 makes it required on
+    /// A valid `email` is seeded by default (it is required on
     /// create); an override may set it to `null` or omit the seeded value
     /// when a test specifically exercises the required-email rule.
     fn contact_req(overrides: serde_json::Value) -> CreateContactRequest {
@@ -1851,7 +1851,7 @@ mod tests {
                 .validate()
                 .is_ok()
         );
-        // The space variant must be rejected (PMS-325 example).
+        // The space variant must be rejected.
         assert!(
             contact_req(serde_json::json!({ "timezone": "America/New York" }))
                 .validate()
@@ -1909,7 +1909,7 @@ mod tests {
     }
 
     // ========================================================================
-    // PMS-402: freeform company on contacts
+    // Freeform company on contacts
     // ========================================================================
 
     /// Build a `CreateContactRequest` from a body that omits `company_id`,
@@ -1965,7 +1965,7 @@ mod tests {
     }
 
     // ========================================================================
-    // PMS-1329: a contact create must carry an email address
+    // A contact create must carry an email address
     // ========================================================================
 
     /// A create with no `email` field at all is rejected. The unreachable
@@ -2065,7 +2065,7 @@ mod tests {
     }
 
     // ========================================================================
-    // PMS-806: typed phone list + multiple company links
+    // Typed phone list + multiple company links
     // ========================================================================
 
     #[test]
@@ -2228,7 +2228,7 @@ mod tests {
         assert!(req.validate().is_ok());
     }
 
-    /// PMS-924: the MAPPS-581 report. A trailing zero width space made an
+    /// A trailing zero width space made an
     /// otherwise valid number fail `validate_phone_e164`, because normalization
     /// dropped the dashes but left three bytes that are not ASCII digits.
     #[test]

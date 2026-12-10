@@ -1,4 +1,4 @@
-//! PMS-761: who the MSP is, as a client sees them.
+//! who the MSP is, as a client sees them.
 //!
 //! An organisation's name, the person a client should ask for, the ways to
 //! reach them, and the logo. Collected at onboarding (`/onboarding/profile`),
@@ -6,8 +6,8 @@
 //! name in `tenants.name`, the rest in `tenants.branding`.
 //!
 //! This lives here, shared, rather than beside any one email. It started as
-//! private helpers in `modules::forms::request_links` (MAPPS-429, PMS-748,
-//! PMS-755), which is why every other client-facing message mokosh sends was
+//! private helpers in `modules::forms::request_links` (an earlier change,
+//! An earlier change), which is why every other client-facing message mokosh sends was
 //! anonymous: the quote, the invoice and the ticket-note emails could not
 //! reach the wording, so they said nothing. One loader and one set of
 //! sentences is the difference between "used across the system" and "used
@@ -34,7 +34,7 @@ pub struct OrgIdentity {
     name: String,
     contact_name: Option<String>,
     phone: Option<String>,
-    /// PMS-755: the channel most clients reach for first. Optional even at
+    /// the channel most clients reach for first. Optional even at
     /// onboarding, where the phone is required: demanding two channels before
     /// an MSP can finish setting up is a tax on the common case.
     email: Option<String>,
@@ -68,7 +68,7 @@ impl OrgIdentity {
     /// is exactly where this feature started.
     // SPEC-5.373
     pub fn from_row(name: String, branding: serde_json::Value) -> Self {
-        // PMS-1659 finding: the fallback used to be silent, so a
+        // the fallback used to be silent, so a
         // malformed `branding` on a tenant lost the invoice contact
         // line with no log. Keep the fallback (the doc above says
         // the invoice must still go out) but WARN with the raw error
@@ -128,7 +128,7 @@ impl OrgIdentity {
         self.logo_path.as_deref()
     }
 
-    /// PMS-755: how to reach them, as a phrase that slots after a name.
+    /// how to reach them, as a phrase that slots after a name.
     ///
     /// The preposition belongs to the channel, not to the sentence: "on" reads
     /// right before a number and wrong before an address. Built here rather
@@ -160,7 +160,7 @@ impl OrgIdentity {
         }
     }
 
-    /// PMS-776: the phrase with a per-message contact standing in for the
+    /// the phrase with a per-message contact standing in for the
     /// organisation's own channels, as the request-form page needs.
     ///
     /// The same two branches as [`OrgIdentity::contact_line`], which is the
@@ -178,7 +178,7 @@ impl OrgIdentity {
         }
     }
 
-    /// PMS-748: the "how do I ask about this?" line, which is never empty.
+    /// the "how do I ask about this?" line, which is never empty.
     ///
     /// The organisation's NAME is not optional: a client asked to hand over
     /// details, approve a quote or pay an invoice is always told who is
@@ -207,7 +207,7 @@ impl OrgIdentity {
         }
     }
 
-    /// MAPPS-429: the logo block for an HTML email, or an empty string.
+    /// the logo block for an HTML email, or an empty string.
     ///
     /// Empty whenever the deployment has not been told its own public base URL
     /// or the tenant has no logo. The template renderer has no conditionals, so
@@ -220,7 +220,7 @@ impl OrgIdentity {
     /// or `SPA_BASE_URL`: on every deployed environment those are the apex and
     /// the SPA, and the logo is served by the API on a third host.
     ///
-    /// PMS-783: the `width` / `height` attributes carry the same box as the
+    /// the `width` / `height` attributes carry the same box as the
     /// CSS, from [`LOGO_BOX_WIDTH`] / [`LOGO_BOX_HEIGHT`]. Without them a
     /// client cannot size the image before it arrives, so the message reflows,
     /// and it cannot pick a smaller decode for an oversized source.
@@ -369,7 +369,7 @@ mod tests {
         );
     }
 
-    /// PMS-783 F10: a client that knows the box before the bytes arrive can
+    /// a client that knows the box before the bytes arrive can
     /// reserve the space and pick a smaller decode. The attributes and the CSS
     /// must agree, so both come from the one pair of constants.
     #[test]

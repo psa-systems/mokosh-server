@@ -1,4 +1,4 @@
-//! PMS-958: the S3 provider against a real object store.
+//! the S3 provider against a real object store.
 //!
 //! Runs when `STORAGE_S3_ENDPOINT` is set and skips, saying so, when it is not. CI
 //! starts a MinIO in the job and sets the `S3_*` variables for the whole run;
@@ -101,7 +101,7 @@ async fn every_operation_round_trips() {
         .expect("deleting what is already gone is not an error");
 }
 
-/// The PMS-960 mover's contract: a move carries the bytes and leaves nothing
+/// The mover's contract: a move carries the bytes and leaves nothing
 /// behind, and moving something that is not there is an error rather than a
 /// silent success that would mark an object migrated when nothing moved.
 #[tokio::test]

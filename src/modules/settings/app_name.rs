@@ -1,15 +1,15 @@
-//! DB-backed product name (PMS-789).
+//! DB-backed product name.
 //!
-//! Scope follows the PMS-636 decision the email settings already took: one
-//! SYSTEM value stored on the default tenant (`Uuid::from_u128(1)`), not one
-//! per tenant. "This deployment is psa.systems" is a property of the box, and
-//! the loudest consumer - the catch-all 404 page - is unauthenticated and has
-//! no tenant to scope a lookup to.
+//! Scope follows the decision the email settings already took: one SYSTEM
+//! value stored on the default tenant (`Uuid::from_u128(1)`), not one per
+//! tenant. "This deployment is example.net" is a property of the box, and
+//! the loudest consumer - the catch-all 404 page - is unauthenticated and
+//! has no tenant to scope a lookup to.
 //!
 //! `tenant_settings` is fail-closed RLS (migration 038), so every access goes
 //! through `begin_with_tenant(SYSTEM_TENANT)`; a raw pool query would be
 //! filtered to nothing. That is also why this needs no migration of its own -
-//! the row lives in the table PMS-638 already writes.
+//! the row lives in the table the email-settings module already writes.
 //!
 //! Reads at use time come from [`crate::utils::app_name::app_name`], not from
 //! here. This module owns the store and keeps that cache current.

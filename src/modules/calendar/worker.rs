@@ -1,4 +1,4 @@
-//! Appointment-reminder worker (PMS-58 follow-up).
+//! Appointment-reminder worker.
 //!
 //! Each tick enumerates appointment occurrences whose reminder fire-time
 //! has arrived (see [`CalendarService::due_reminders`]) and, for each
@@ -85,7 +85,7 @@ impl CalendarReminderWorker {
                 "start": c.occurrence_start,
                 "reminder_minutes": c.reminder_minutes,
             });
-            // SAFETY (PMS-261): cross-tenant worker. `c.tenant_id` is projected
+            // SAFETY: cross-tenant worker. `c.tenant_id` is projected
             // straight off the `appointments` row by `due_reminders` (a real
             // tenant id, not user input), and every per-tenant unit of work
             // below - `claim_reminder` and `dispatch` - opens its own

@@ -1,4 +1,4 @@
-//! PMS-1298: every `delete` route takes a role extractor, or is listed here.
+//! every `delete` route takes a role extractor, or is listed here.
 //!
 //! Reads each `src/modules/*/routes.rs`, finds the handler named in every
 //! `delete(handler)` registration and checks its arguments for a `Require*`
@@ -6,7 +6,7 @@
 //! fails this test.
 
 /// Handlers reachable by any authenticated role, each with the reason. These
-/// predate PMS-1298 and were not reviewed by it; PMS-1298's follow-up issue
+/// predate an earlier change and were not reviewed by it; an earlier change's follow-up issue
 /// tracks auditing the ones that are not an ownership check.
 const EXEMPT: &[(&str, &str)] = &[
     ("cancel", "approvals: requester-owned check in the service"),
@@ -28,7 +28,7 @@ const EXEMPT: &[(&str, &str)] = &[
     ),
     (
         "delete_setting_by_key",
-        "require_visible: admin-gated for an administrative category, open to any authenticated user for a personal category (PMS-1350)",
+        "require_visible: admin-gated for an administrative category, open to any authenticated user for a personal category",
     ),
 ];
 

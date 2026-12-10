@@ -1,4 +1,4 @@
-//! BUNYIP-674 [BUNYIP-626 child 3]: local mirror of Bunyip's mokosh grants.
+//! Local mirror of Bunyip's mokosh grants.
 //!
 //! Bunyip is the authoritative source of grants; this module holds the
 //! Mokosh-side mirror that lets a revoked grant take effect on the next
@@ -21,9 +21,9 @@
 //! cross-tenant - a grantee's row names an owner's tenant they do not
 //! otherwise belong to (see `tests/suites/rls_coverage.rs`'s
 //! `ALLOWED_WITHOUT_RLS` note). Cached process-wide with a 30-second
-//! TTL: the parent BUNYIP-674 ticket names 30s as the stale window, so
-//! a miss triggers a single query, populates the cache, and the next
-//! request in that process reads through it.
+//! TTL (the stale window documented for this mirror), so a miss
+//! triggers a single query, populates the cache, and the next request
+//! in that process reads through it.
 
 use std::collections::HashMap;
 use std::sync::RwLock;
@@ -32,21 +32,20 @@ use std::time::{Duration, Instant};
 use mokosh_types::auth::UserRole;
 
 // SPEC-5.217
-/// BUNYIP-674 option B: project a grant role from Bunyip's PMS-1162
-/// vocabulary (`admin` / `manager` / `technician` / `finance` /
-/// `read_only`) onto Mokosh's [`UserRole`]. `None` on an unknown
-/// value so the middleware refuses to place the caller rather than
-/// silently granting one of the seven mokosh roles by accident.
+/// Project a grant role from Bunyip's shared role vocabulary
+/// (`admin` / `manager` / `technician` / `finance` / `read_only`) onto
+/// Mokosh's [`UserRole`]. `None` on an unknown value so the middleware
+/// refuses to place the caller rather than silently granting one of
+/// the seven mokosh roles by accident.
 ///
-/// MAPPS-877 (2026-09-18): `read_only` now projects onto the
-/// first-class [`UserRole::ReadOnly`] variant that landed alongside
-/// migration 297. Before this it deliberately mapped to
-/// [`UserRole::Technician`] because mokosh had no read-only tier;
-/// that gave every `read_only` grantee technician-level WRITE access
-/// on the granted workspace, so a viewer could create companies,
-/// invoices and tickets. `ReadOnly::can_write` returns false and
-/// every mutating handler that carries the `RequireWriteAccess`
-/// extractor refuses that role at the router boundary.
+/// `read_only` projects onto the first-class [`UserRole::ReadOnly`]
+/// variant. It deliberately mapped to [`UserRole::Technician`] when
+/// mokosh had no read-only tier; that gave every `read_only` grantee
+/// technician-level WRITE access on the granted workspace, so a viewer
+/// could create companies, invoices and tickets. `ReadOnly::can_write`
+/// returns false and every mutating handler that carries the
+/// `RequireWriteAccess` extractor refuses that role at the router
+/// boundary.
 pub fn map_grant_role(vocab: &str) -> Option<UserRole> {
     match vocab {
         "admin" => Some(UserRole::Admin),
@@ -65,9 +64,9 @@ use uuid::Uuid;
 use crate::utils::error::AppResult;
 
 /// How long a resolved `is_grant_active` answer stays cached. Matches the
-/// stale-window budget the parent BUNYIP-674 ticket documents. A shorter
-/// TTL is fine and self-defeating (the webhook is the primary
-/// invalidation path); a longer TTL widens the parent's contract.
+/// stale-window budget documented for this mirror. A shorter TTL is fine
+/// and self-defeating (the webhook is the primary invalidation path); a
+/// longer TTL widens that contract.
 const GRANT_CACHE_TTL: Duration = Duration::from_secs(30);
 
 /// A cache key: one Bunyip user, one Mokosh tenant slug.
@@ -141,7 +140,7 @@ impl MokoshBunyipGrantService {
             }
         }
 
-        // SAFETY (PMS-285 / PMS-692 shape): the table is cross-tenant
+        // SAFETY (shape): the table is cross-tenant
         // and RLS-exempt (see `tests/suites/rls_coverage.rs`'s
         // `ALLOWED_WITHOUT_RLS`), so this read runs on the raw
         // NOBYPASSRLS pool without a GUC. `mokosh_app` holds SELECT on
@@ -177,8 +176,8 @@ impl MokoshBunyipGrantService {
     }
 
     // SPEC-5.219, SPEC-5.220
-    /// BUNYIP-674 option B (phase 2): the ROLE the grant carries when
-    /// it is active, `None` otherwise. Consults the same 30s cache
+    /// The ROLE the grant carries when it is active, `None`
+    /// otherwise. Consults the same 30s cache
     /// [`Self::is_grant_active`] populates and never re-queries when
     /// that cache is warm - so the grant-scoped auth path, which asks
     /// both "is it active" and "which role" per request, pays for the
@@ -239,15 +238,15 @@ impl MokoshBunyipGrantService {
     ///
     /// `granted_at` is the event's `at`. It is stored as `event_at` and an
     /// event only applies when it is strictly newer than the stored one, so
-    /// a late, duplicate or replayed event changes nothing (PMS-1295).
+    /// a late, duplicate or replayed event changes nothing.
     /// Returns `true` when a row was inserted or changed; only then is the
     /// cache entry for the (grantee, account) pair invalidated.
     ///
-    /// PMS-1210: on a revoked event the receiver stamps `revoked_by =
-    /// 'owner'` so the audit line can tell an owner-side revoke apart
-    /// from a grantee's "Leave account" gesture. A granted event clears
-    /// the initiator back to `NULL`, so a re-grant does not carry the
-    /// stale initiator of a previous revoke.
+    /// On a revoked event the receiver stamps `revoked_by = 'owner'` so
+    /// the audit line can tell an owner-side revoke apart from a
+    /// grantee's "Leave account" gesture. A granted event clears the
+    /// initiator back to `NULL`, so a re-grant does not carry the stale
+    /// initiator of a previous revoke.
     #[allow(clippy::too_many_arguments)]
     pub async fn upsert(
         pool: &PgPool,
@@ -274,10 +273,10 @@ impl MokoshBunyipGrantService {
     }
 
     // SPEC-5.221, SPEC-5.222, SPEC-5.223
-    /// PMS-1208 finding 3: 9-arg variant that also records the grantee's
-    /// `grantee_email` (case-insensitively indexed on the mirror in
-    /// migration 269). The accept path and the webhook receiver's granted
-    /// branch use this; the plain [`Self::upsert`] forwards here with
+    /// 9-arg variant that also records the grantee's `grantee_email`
+    /// (case-insensitively indexed on the mirror in migration 269).
+    /// The accept path and the webhook receiver's granted branch use
+    /// this; the plain [`Self::upsert`] forwards here with
     /// `grantee_email = None` and stays the stable surface every test
     /// caller reads.
     ///
@@ -394,7 +393,7 @@ pub enum GranteeLeaveOutcome {
 
 impl MokoshBunyipGrantService {
     // SPEC-5.224, SPEC-5.225
-    /// PMS-1210: the caller leaves an account they were granted access to.
+    /// The caller leaves an account they were granted access to.
     ///
     /// Identifies the row by the mokosh-side `id` AND the caller's
     /// `bunyip_user_id` in one predicate, so a foreign id is

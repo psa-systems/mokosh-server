@@ -1,5 +1,5 @@
-//! PMS-1012: `provider-status`, `provider-migrate` and `provider-purge`,
-//! the three operator subcommands the Bunyip incident named, and PMS-1441's
+//! `provider-status`, `provider-migrate` and `provider-purge`,
+//! the three operator subcommands the Bunyip incident named, and an earlier change's
 //! `provider-set` beside them.
 //!
 //! Bunyip had three failures that combined to keep a partial migration
@@ -14,7 +14,7 @@
 //! being purged is disabled AND the key is live in the provider serving
 //! it now.
 //!
-//! `provider-set` (PMS-1441) is the fourth verb, for a value with no previous
+//! `provider-set` is the fourth verb, for a value with no previous
 //! home rather than one being moved. It writes to the DECLARED provider only,
 //! takes the value by the name of an environment variable rather than as an
 //! argument, and reads back from a freshly built provider.
@@ -380,7 +380,7 @@ fn purge_help() -> String {
 /// Build the per-provider instance table plus the set of provider kinds
 /// that were enabled by config but failed to build.
 ///
-/// PMS-1657: the status report's `unreachable` column was previously
+/// the status report's `unreachable` column was previously
 /// dead (`let _ = &mut unreachable;`), so a failed Infisical / bunyip /
 /// DB provider only showed up under `absent` / "not enabled" and an
 /// operator could not tell a legitimate unconfigured provider apart
@@ -443,7 +443,7 @@ async fn build_secret_providers(
         }
     }
 
-    // PMS-1537: bunyip, when the deployment named one. A failure is reported
+    // bunyip, when the deployment named one. A failure is reported
     // as unreachable rather than fatal, like the two above: this CLI exists to
     // SHOW an operator what is wrong, so it must still render a report when a
     // provider is down. The serving path refuses to boot on the same failure.
@@ -599,7 +599,7 @@ fn build_status_report(
                     }
                 }
                 None if secret_unreachable.contains(&kind) => {
-                    // PMS-1657: a provider enabled by config but whose
+                    // a provider enabled by config but whose
                     // build failed now surfaces here instead of under
                     // `absent`, so an operator can tell a legitimate
                     // unconfigured provider apart from a broken one.
@@ -979,7 +979,7 @@ async fn move_one_config(
 // provider-set
 // -----------------------------------------------------------------------------
 
-/// PMS-1441: put one governed secret in the declared provider.
+/// put one governed secret in the declared provider.
 ///
 /// Before this existed, landing a value on a deployment meant creating a
 /// directory of plaintext files, mounting it into a one-off container, running
@@ -1545,7 +1545,7 @@ async fn boot_shared_state() -> AppResult<(Database, [u8; 32])> {
     Ok((db, encryption_key))
 }
 
-/// PMS-1537: the provider declared for ONE secret, which is the process's
+/// the provider declared for ONE secret, which is the process's
 /// unless the hosting profile gave that secret its own.
 ///
 /// `provider-set` needs this and not the process-wide selection: on a
@@ -1711,7 +1711,7 @@ mod tests {
         }
     }
 
-    /// PMS-1441: the parser demands both arguments and resolves the secret
+    /// the parser demands both arguments and resolves the secret
     /// NAME, so a typo is refused before a pool is opened rather than after a
     /// write went somewhere.
     #[test]
@@ -1764,16 +1764,16 @@ mod tests {
     ///
     /// The empty case is the one worth pinning: every provider treats a
     /// present-but-empty value as absent, so writing one would report success
-    /// and leave the feature off, which is the exact silence PMS-988 exists to
+    /// and leave the feature off, which is the exact silence an earlier change exists to
     /// remove.
     #[test]
     fn a_missing_or_empty_variable_is_refused_by_name() {
-        let absent = read_secret_from_env("PMS1441_A_VARIABLE_NOTHING_SETS")
+        let absent = read_secret_from_env("TKT1441_A_VARIABLE_NOTHING_SETS")
             .expect_err("an unset variable is refused");
         assert!(
             absent
                 .to_string()
-                .contains("PMS1441_A_VARIABLE_NOTHING_SETS"),
+                .contains("TKT1441_A_VARIABLE_NOTHING_SETS"),
             "{absent}"
         );
         assert!(absent.to_string().contains("not set"), "{absent}");
@@ -2564,7 +2564,7 @@ mod tests {
     /// `provider-migrate`'s config walk must skip a bootstrap-tier key with
     /// a named "skipped" outcome and never call the target's `set` for it,
     /// even though the source holds it: this is the CLI-layer half of
-    /// PMS-1228 (`set`/`delete` themselves refuse it too, in `database.rs`
+    /// (`set`/`delete` themselves refuse it too, in `database.rs`
     /// and `file.rs`).
     #[tokio::test]
     async fn migrate_config_skips_a_bootstrap_tier_key_and_reports_it() {

@@ -1,19 +1,19 @@
--- PMS-957: make the `files` ledger writable, and fill in what is already known.
+-- make the `files` ledger writable, and fill in what is already known.
 --
--- `files` was created by the PMS-128 split and never written to. Its only
+-- `files` was created by the and never written to. Its only
 -- reference in the whole codebase is `SELECT COALESCE(SUM(file_size), 0) FROM
 -- files WHERE tenant_id = $1`, which feeds `TenantUsage.storage_bytes` on the
 -- tenants API, so every tenant's reported storage usage has always been a
 -- constant zero and stayed zero however much they uploaded.
 --
 -- It is worth filling rather than removing. The columns are exactly what a
--- storage subsystem needs and PMS-910 has just given them one place to be
+-- storage subsystem needs and an earlier change has just given them one place to be
 -- written from; summing three feature tables plus a filesystem stat instead
 -- would be three places to remember when a fourth kind of upload appears.
 
 -- An upload does not always have a `users` row behind it. A ticket attachment
 -- can come from the customer portal, where the actor is a `contacts` row, or
--- from inbound email (PMS-450), where there is no actor at all;
+-- from inbound email, where there is no actor at all;
 -- `ticket_attachments` already models this with a nullable `uploaded_by_id`
 -- beside `created_by_contact_id`. The ledger could not record either, so the
 -- column that was going to refuse the row loses its NOT NULL.
@@ -23,11 +23,11 @@ ALTER TABLE files ALTER COLUMN uploaded_by_id DROP NOT NULL;
 -- The root is runtime configuration that differs between a dev container and a
 -- production volume, so an absolute path baked into a row goes stale the first
 -- time a deployment moves it - which is the lesson `ticket_attachments` taught,
--- whose absolute `storage_path` PMS-910 stopped reading. It is also what makes
+-- whose absolute `storage_path` an earlier change stopped reading. It is also what makes
 -- the backfill below possible at all: a relative path is derivable in SQL from
 -- ids the feature tables already hold.
 COMMENT ON COLUMN files.storage_path IS
-    'Path below the storage root (crate::storage), never absolute: the root is deployment configuration. PMS-957.';
+    'Path below the storage root (crate::storage), never absolute: the root is deployment configuration. An earlier change.';
 
 -- The rollup this table exists to answer.
 CREATE INDEX IF NOT EXISTS idx_files_tenant_size ON files (tenant_id, file_size);

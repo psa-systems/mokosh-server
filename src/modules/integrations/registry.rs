@@ -1,4 +1,4 @@
-//! PMS-1310: what each provider can do, and who owns its connection today.
+//! What each provider can do, and who owns its connection today.
 //!
 //! The registry is the answer to "who does the invoicing". A tenant delegates
 //! capabilities one at a time, and it may only delegate what the provider's
@@ -21,10 +21,10 @@
 //! `connect`, `disconnect` and a capability change for a provider whose home is
 //! still elsewhere, naming where it is configured instead.
 //! No `integrations` row exists for such a provider at all, so the two tables
-//! cannot diverge in the meantime. PMS-1315 flips the remaining entry (Google)
+//! cannot diverge in the meantime. The follow-up flips the remaining entry (Google)
 //! and backfills its rows in the same change.
 //!
-//! PMS-1312 did that for Stripe and PayPal: `integrations.status` is now the
+//! The Stripe/PayPal split did that for Stripe and PayPal: `integrations.status` is now the
 //! home of whether a payment provider is connected for a tenant, migration 256
 //! backfilled a row per gateway, and `payment_gateway_configs.is_active` is a
 //! one-way mirror written by one function and read by nothing (see
@@ -61,7 +61,7 @@ pub enum ConnectionHome {
     /// Another table, with its own settings surface. `table` is the table and
     /// `configured_at` is the page that owns the lifecycle.
     ///
-    /// PMS-1315 carried a third field naming the issue that would bring the
+    /// Earlier work carried a third field naming the issue that would bring the
     /// connection under this subsystem. The three contact-sync providers were
     /// the only entries that used it, and for them the answer turned out to be
     /// "it does not move": connecting one is an OAuth round trip plus a label
@@ -78,7 +78,7 @@ pub enum ConnectionHome {
 /// Which secret address holds an installation's credential, and therefore which
 /// surface the operator enters it on.
 ///
-/// Separate from [`ConnectionHome`] because PMS-1312 separated them: a payment
+/// Separate from [`ConnectionHome`] because the payment-vs-identity split separated them: a payment
 /// provider's connected fact moved into `integrations` while its credential
 /// stayed where the payments surface already writes it. Collapsing the two into
 /// one flag would make the next payment provider either grow a second credential
@@ -108,11 +108,11 @@ pub enum CredentialHome {
     /// is refused before the credential home is consulted. It is stated rather
     /// than left as `Integration` because that key is keyed by the CONNECTION id
     /// as well as the provider (a reconnect must not resolve the old token), so
-    /// PMS-1315 has one more question to answer than PMS-1312 did and the
+    /// The Google-connection work has one more question to answer than the payment-split had and the
     /// difference belongs in the registry rather than in whoever reads it next.
     ContactSync,
     /// `SecretKind::Integration`, written by the invoice-issuer OAuth round
-    /// trip on the provider's own settings page (MAPPS-1142).
+    /// trip on the provider's own settings page.
     ///
     /// The same storage as [`Self::Integration`] and a different home,
     /// because what matters here is not where the bytes live but whether
@@ -121,7 +121,7 @@ pub enum CredentialHome {
     /// Connect button on Connected Services to send. That is why
     /// `entered_at` answers `None` and [`ProviderDescriptor::setup_surface`]
     /// names the page instead, per provider - Xero and QuickBooks have
-    /// different ones, which is the same reason MAPPS-1122 made the surface
+    /// different ones, which is the same reason the client-side split made the surface
     /// per provider rather than per credential home.
     InvoiceIssuer,
 }
@@ -145,7 +145,7 @@ impl CredentialHome {
     /// the home: two payment providers do not get to disagree about where the
     /// payments surface is. The strings match the SPA's own page titles, since
     /// their only job is to be read by somebody looking for that screen
-    /// (PMS-1447).
+    ///.
     pub fn entered_at(self) -> Option<&'static str> {
         match self {
             // The credential arrives with the connect request, so there is no
@@ -164,7 +164,7 @@ impl CredentialHome {
 
 /// How often a provider is polled, for one that is polled at all.
 ///
-/// PMS-1310 set the default at fifteen minutes and said to revise it if
+/// The initial scoping set the default at fifteen minutes and said to revise it if
 /// validation shows otherwise, so it is one number in one place rather than a
 /// literal at each call site. The floor matches
 /// `integrations.poll_interval_minutes`'s CHECK and
@@ -177,14 +177,14 @@ pub struct PollingSpec {
 }
 
 // SPEC-15.1509: poll default 15 and minimum 5 minutes
-/// The default poll interval PMS-1310 settled on.
+/// The default poll interval initial scoping settled on.
 pub const DEFAULT_POLL_INTERVAL_MINUTES: i32 = 15;
 /// The floor, mirroring the CHECK on `integrations.poll_interval_minutes`.
 pub const MIN_POLL_INTERVAL_MINUTES: i32 = 5;
 
-/// Whether there is anything behind a registry entry (MAPPS-1121).
+/// Whether there is anything behind a registry entry.
 ///
-/// PMS-1310 built the capability model before the providers, which is a
+/// The initial design built the capability model before the providers, which is a
 /// reasonable order to build in and left a gap nothing stated: a provider is
 /// listed here whether or not a line of code can act on it. The page therefore
 /// offered QuickBooks, Xero and Microsoft 365 a credential field, and
@@ -200,11 +200,7 @@ pub enum ProviderBuild {
     /// A client exists and something acts on the capabilities.
     Built,
     /// Declared so the capability model can name it; nothing behind it yet.
-    ///
-    /// `tracked_by` is the issue that builds it, kept here rather than in the
-    /// client so the two cannot disagree, and NOT rendered to a tenant: an MSP
-    /// reading their own settings has no use for our issue keys.
-    Planned { tracked_by: &'static str },
+    Planned,
 }
 
 impl ProviderBuild {
@@ -222,7 +218,7 @@ pub struct ProviderDescriptor {
     pub display_name: &'static str,
     /// What installing it does, in the terms of the capabilities below. This is
     /// the "each entry describes what it does" half of the reference page
-    /// PMS-1310 was written against.
+    /// the initial design was written against.
     pub description: &'static str,
     /// What this build can actually hand to the provider.
     /// `enabled_capabilities` must be a subset of it.
@@ -232,7 +228,7 @@ pub struct ProviderDescriptor {
     pub connection_home: ConnectionHome,
     pub credential_home: CredentialHome,
     /// Whether this build can actually do anything with the provider
-    /// (MAPPS-1121).
+    ///.
     pub build: ProviderBuild,
 }
 
@@ -247,15 +243,15 @@ impl ProviderDescriptor {
     ///
     /// A payment provider's credential, test/live mode and active toggle live
     /// entirely on `Settings > Payment Gateways`, and a second connect button
-    /// here on top of that is the redundancy MAPPS-1098 removed.
+    /// here on top of that is the redundancy the client-side cleanup removed.
     ///
-    /// PMS-1571: it now answers `false` for every entry, and the four
+    /// It now answers `false` for every entry, and the four
     /// per-provider routes it gated are gone rather than refusing. What the
     /// predicate still does is tell a client not to draw a control, and
     /// decide whether those routes have to come back - see
     /// [`tests::an_integration_home_provider_needs_the_per_provider_routes_back`].
     ///
-    /// MAPPS-1122 split this from being LISTED. MAPPS-1098 used one predicate
+    /// A later client-side change split this from being LISTED. An earlier cleanup used one predicate
     /// for both and dropped the payment providers out of `GET /integrations`
     /// as well, which left the page unable to answer the question it exists
     /// for: an operator looking at "what is this organization connected to"
@@ -263,7 +259,7 @@ impl ProviderDescriptor {
     /// missing from it. Listing a provider costs nothing and says something;
     /// offering a second place to change it was the problem.
     pub fn is_writable_on_integrations_page(&self) -> bool {
-        // A whitelist since MAPPS-1153, and the inversion is the point. It
+        // A whitelist since the switch to allow-list semantics, and the inversion is the point. It
         // used to answer "anything that is not a payment gateway", so a
         // credential home added later became writable here by default and
         // nobody had to decide that. `Integration` is the only home whose
@@ -274,17 +270,17 @@ impl ProviderDescriptor {
 
     // SPEC-15.1506: per-provider setup surface
     /// The settings surface that owns this provider's setup, for the panel's
-    /// one action (MAPPS-1122).
+    /// one action.
     ///
     /// Served rather than derived from the provider name by the client, the
-    /// reason `credential_elsewhere` is served (PMS-1447): the client cannot
+    /// reason `credential_elsewhere` is served: the client cannot
     /// know that Google's credential page and iCloud's are different pages,
     /// and `CredentialHome::ContactSync` alone cannot say so because it names
     /// one surface for three providers.
     ///
     /// `None` for a provider that has no setup surface yet, which is the two
     /// planned ones: there is nowhere to send an operator until their clients
-    /// exist (MAPPS-1121).
+    /// exist.
     pub fn setup_surface(&self) -> Option<SetupSurface> {
         match (self.provider, self.credential_home) {
             (_, CredentialHome::PaymentGateway) => Some(SetupSurface {
@@ -303,7 +299,7 @@ impl ProviderDescriptor {
                 kind: "contact_sync_microsoft",
                 label: "Settings > Microsoft 365 Contacts",
             }),
-            // MAPPS-1153: each issuer has its own page, which is where the
+            // Each issuer has its own page, which is where the
             // consent round trip starts and where the mappings live.
             (IntegrationProvider::Xero, _) => Some(SetupSurface {
                 kind: "invoice_issuer_xero",
@@ -318,7 +314,7 @@ impl ProviderDescriptor {
     }
 }
 
-/// Where a provider is set up, as the panel renders it (MAPPS-1122).
+/// Where a provider is set up, as the panel renders it.
 ///
 /// `kind` is the contract the client routes on; `label` is the prose a reader
 /// sees. Two fields because the string an operator reads has already changed
@@ -342,7 +338,7 @@ pub const REGISTRY: &[ProviderDescriptor] = &[
         display_name: "Stripe",
         description: "Collect card payments on a hosted page, with a pay-now link on every \
                       invoice. Mokosh stays the system of record for the document.",
-        // PMS-1525: `Invoicing` was declared here and no issuer could receive
+        // `Invoicing` was declared here and no issuer could receive
         // it. `ExternalInvoicingProvider` has two variants, Xero and
         // QuickBooks, `invoice_issuer_dispatch` reads the capability for those
         // two and for nothing else, and `issuer_delegation`'s own comment says
@@ -414,8 +410,8 @@ pub const REGISTRY: &[ProviderDescriptor] = &[
                       are already on.",
         supported_capabilities: &[Capability::Contacts],
         polling: None,
-        // MAPPS-1121: this entry said the connection was made here, with a
-        // credential pasted into the integrations page. MAPPS-1101 shipped the
+        // This entry said the connection was made here, with a
+        // credential pasted into the integrations page. The first-cut shipped the
         // real thing and it is the Entra consent round trip in `contact_sync`:
         // `POST /integrations/contact-sync/microsoft/authorize` writes
         // `contact_sync_connections`, exactly as Google does. So the entry now
@@ -435,10 +431,10 @@ pub const REGISTRY: &[ProviderDescriptor] = &[
                       and an app-specific password. Read-only: nothing is written back.",
         supported_capabilities: &[Capability::Contacts],
         polling: None,
-        // MAPPS-1122: listed so the panel can answer "what is this organization
+        // Listed so the panel can answer "what is this organization
         // connected to" for a source that has always had its own surface and
         // never had an entry here. Like Google and Microsoft 365, the
-        // connection and the credential both belong to contact sync (PMS-1341),
+        // connection and the credential both belong to contact sync,
         // so nothing about it is settable on this surface.
         connection_home: ConnectionHome::Elsewhere {
             table: "contact_sync_connections",
@@ -557,7 +553,7 @@ mod tests {
         }
     }
 
-    /// PMS-1525: every provider declaring `Invoicing` is one an issuer can
+    /// Every provider declaring `Invoicing` is one an issuer can
     /// actually receive it.
     ///
     /// This is the assertion whose absence let two files disagree in writing.
@@ -585,7 +581,7 @@ mod tests {
         }
     }
 
-    /// MAPPS-1098: payment providers are not offered on the integrations
+    /// Payment providers are not offered on the integrations
     /// page; every other provider is. Pin this per-variant so a new payment
     /// provider added without the `CredentialHome::PaymentGateway` tag
     /// (or a non-payment provider accidentally tagged with it) does not
@@ -603,7 +599,7 @@ mod tests {
         }
     }
 
-    /// PMS-1571: the `Integration` home and the per-provider routes stand or
+    /// The `Integration` home and the per-provider routes stand or
     /// fall together.
     ///
     /// That home is the only one whose credential arrives in a connect
@@ -634,17 +630,17 @@ mod tests {
             if home_taken {
                 "a provider now takes CredentialHome::Integration, so its credential arrives in \
                  a connect request and there is no route to send it to. Restore the four \
-                 per-provider routes in routes.rs (PMS-1571 removed them); the service methods \
+                 per-provider routes in routes.rs (removed later); the service methods \
                  and request DTOs are still there."
             } else {
                 "the per-provider routes are mounted and no entry takes \
                  CredentialHome::Integration, so they answer 404 for every provider. That is \
-                 PMS-1571: either give a provider that home or take the routes out again."
+                 either give a provider that home or take the routes out again."
             }
         );
     }
 
-    /// MAPPS-1098: the two current payment providers (Stripe, PayPal) must
+    /// The two current payment providers (Stripe, PayPal) must
     /// NOT be exposed on the integrations page. A regression here means a
     /// duplicate connect button rematerialises on `Settings > Integrations`.
     #[test]
@@ -659,11 +655,11 @@ mod tests {
         }
     }
 
-    /// MAPPS-1153: no provider in this registry is configured on the
+    /// No provider in this registry is configured on the
     /// integrations page, and every one of them says where it IS.
     ///
     /// This replaces a test asserting the opposite for four of them, and
-    /// the inversion is the end of MAPPS-1122's argument rather than a
+    /// the inversion is the end of the client-side argument rather than a
     /// reversal of it: Connected Services is a panel that says what is
     /// connected and where each one is set up, so a provider configured
     /// there would be the exception. The payment providers are the payments
@@ -722,7 +718,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-1102: the `point_of_sale` capability was dropped. Pin that no
+    /// The `point_of_sale` capability was dropped. Pin that no
     /// descriptor advertises it, so re-adding the string without re-adding
     /// the subsystem it would delegate to fails the build. The enum
     /// variant is gone; a string-level check is what survives.
@@ -733,7 +729,7 @@ mod tests {
                 assert_ne!(
                     capability.as_str(),
                     "point_of_sale",
-                    "{} still advertises `point_of_sale` after MAPPS-1102",
+                    "{} still advertises `point_of_sale` after retirement",
                     entry.provider.as_str()
                 );
             }
@@ -742,26 +738,8 @@ mod tests {
 }
 
 #[cfg(test)]
-mod mapps1121_build_state_tests {
+mod build_state_tests {
     use super::*;
-
-    /// A `Planned` entry names the issue that builds it.
-    ///
-    /// The field is the only thing tying a listed-but-absent provider to the
-    /// work that makes it real; an empty one leaves the next reader grepping
-    /// for whether anyone intends to build it.
-    #[test]
-    fn every_planned_provider_names_its_tracking_issue() {
-        for entry in REGISTRY {
-            if let ProviderBuild::Planned { tracked_by } = entry.build {
-                assert!(
-                    tracked_by.starts_with("MAPPS-") || tracked_by.starts_with("PMS-"),
-                    "{} is planned but `tracked_by` is {tracked_by:?}",
-                    entry.display_name
-                );
-            }
-        }
-    }
 
     /// Built means a client exists, and this is what stops the flag drifting
     /// from the tree.
@@ -802,13 +780,13 @@ mod mapps1121_build_state_tests {
                 IntegrationProvider::Google,
                 host("people.googleapis", ".com"),
             ),
-            // MAPPS-1101 landed between this ticket being written and being
+            // The first-cut landed between this ticket being written and being
             // implemented, which is exactly the drift this test exists for.
             (
                 IntegrationProvider::Microsoft,
                 host("graph.microsoft", ".com"),
             ),
-            // MAPPS-1153: the two invoice issuers, flipped once they had a
+            // The two invoice issuers, flipped once they had a
             // client, a consent round trip, a settings page and a mapping
             // surface. Their hosts were assembled from parts until now,
             // precisely so this test would not read a library-only client as
@@ -844,7 +822,7 @@ mod mapps1121_build_state_tests {
 }
 
 #[cfg(test)]
-mod mapps1122_panel_tests {
+mod panel_tests {
     use super::*;
 
     /// Every provider with a setup surface points at its OWN page.
@@ -884,11 +862,11 @@ mod mapps1122_panel_tests {
     /// A provider with nothing behind it has nowhere to send anyone.
     ///
     /// The panel's one action is "Set up", and offering it for a provider
-    /// with no page would land an operator on nothing. MAPPS-1121 says such
+    /// with no page would land an operator on nothing. The client-side rule says such
     /// a card is "not available yet"; this is the other half of that
     /// statement.
     ///
-    /// MAPPS-1153 flipped the last two `Planned` entries, so the rule is
+    /// A later change flipped the last two `Planned` entries, so the rule is
     /// asserted over the registry rather than against a list of names: it
     /// has to keep holding for the next provider added as planned, and a
     /// test naming Xero would have been deleted rather than kept.
@@ -914,7 +892,7 @@ mod mapps1122_panel_tests {
     }
 
     /// Listing a provider and letting it be changed here are different
-    /// questions, and MAPPS-1098 answered both with one predicate.
+    /// questions, and the client-side cleanup answered both with one predicate.
     ///
     /// The payment providers are the case: they are listed, because an
     /// operator asking what the organization is connected to wants to see the
@@ -937,8 +915,8 @@ mod mapps1122_panel_tests {
 
     /// iCloud is listed and is never writable here.
     ///
-    /// It joined the registry for the panel's sake (MAPPS-1122), and its
-    /// connection and credential both belong to contact sync (PMS-1341). An
+    /// It joined the registry for the panel's sake, and its
+    /// connection and credential both belong to contact sync. An
     /// entry that was writable here would be a second place to set it up,
     /// which is the thing this page is being cured of.
     #[test]

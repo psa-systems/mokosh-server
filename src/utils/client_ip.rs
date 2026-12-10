@@ -1,4 +1,4 @@
-//! Real client IP extraction behind a trusted reverse proxy (PMS-587).
+//! Real client IP extraction behind a trusted reverse proxy.
 //!
 //! Mokosh runs behind Traefik, so the socket peer address is the proxy, not
 //! the client. Reading the peer alone recorded the proxy IP (or NULL when no
@@ -42,7 +42,7 @@ static TRUSTED_PROXIES: OnceLock<Vec<IpNetwork>> = OnceLock::new();
 /// empty and the forwarded header is trusted from no one (peer address wins).
 // SPEC-4.13: skip unparseable CIDR entries with a warning, fall back to the built-in default list.
 pub fn trusted_proxies() -> &'static [IpNetwork] {
-    // PMS-982: the value comes from the configuration provider; the `OnceLock`
+    // The value comes from the configuration provider; the `OnceLock`
     // stays, so when it is read is unchanged.
     TRUSTED_PROXIES.get_or_init(|| match config::get(&keys::TRUSTED_PROXY_CIDR) {
         Some(raw) if !raw.trim().is_empty() => raw

@@ -1,4 +1,4 @@
--- PMS-730: client request forms (MACD) delivered by magic link.
+-- client request forms (MACD) delivered by magic link.
 --
 -- An MSP user sends a client a link to a form definition (migration 100). The
 -- client fills it in without logging in, and the submission becomes a ticket
@@ -88,11 +88,11 @@ CREATE POLICY tenant_isolation ON form_request_tokens
 --
 -- Placeholders are flat, single-brace-pair keys because `render_template`
 -- (src/modules/notifications/service.rs) does a flat `context.get(key)` with no
--- path traversal; a dotted key can never resolve. That was the PMS-702 defect
+-- path traversal; a dotted key can never resolve. That was the defect
 -- migration 096 had to repair, and it is not repeated here.
 --
 -- The body is an E'...' literal so `\n` is stored as a newline rather than a
--- literal backslash-n, which was the other half of the PMS-702 defect.
+-- literal backslash-n, which was the other half of the defect.
 --
 -- Both INSERTs are guarded with NOT EXISTS, so a re-run is a no-op and a
 -- tenant that has already customised the row through the CRUD API is left

@@ -1,4 +1,4 @@
-//! PMS-258 regression: the five tables the dynamic RLS loop skipped (because
+//! the five tables the dynamic RLS loop skipped (because
 //! they carry no `tenant_id` column, or carried a global unique key) are now
 //! covered by fail-closed row level security.
 //!
@@ -12,7 +12,7 @@
 //!      tenant set it sees exactly that tenant's rows, and a write whose parent
 //!      lives in another tenant is rejected by WITH CHECK.
 //!
-//! PMS-874 adds the third: `quote_lines` was created by `092_quotes_entity.sql`
+//! An earlier change adds the third: `quote_lines` was created by `092_quotes_entity.sql`
 //! in that same parent-FK shape, after `041` had hand-listed its five tables,
 //! and carried no policy at all until `128_rls_tenantless_child_tables.sql`. It
 //! is proven fail-closed here by the same three properties. The sweep that stops
@@ -239,7 +239,7 @@ async fn child_table_parent_join_policy_is_fail_closed(pool: PgPool) {
     drop_probe_role(&mut conn, &role, tables).await;
 }
 
-/// PMS-874: `quote_lines` carries no `tenant_id` and, until migration `128`, no
+/// `quote_lines` carries no `tenant_id` and, until migration `128`, no
 /// policy either, so its isolation was entirely the application's job. The
 /// service is correct today; this proves the database now refuses the same
 /// mistakes on its own.

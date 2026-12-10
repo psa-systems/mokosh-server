@@ -1,4 +1,4 @@
-//! Mileage-tracking DTOs (PMS-315).
+//! Mileage-tracking DTOs.
 //!
 //! Mirrors [`crate::time_tracking`] in shape: a mileage entry is "this person
 //! drove this distance for this job" rather than "worked these hours". It

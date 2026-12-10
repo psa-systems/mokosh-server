@@ -1,4 +1,4 @@
-//! Images a KB article can embed (PMS-923).
+//! Images a KB article can embed.
 //!
 //! ## Why the read path is public
 //!
@@ -15,26 +15,28 @@
 //! mail client fetches it out of an email and can never authenticate) and the
 //! same one the request-form magic link makes. The alternative is storing an
 //! opaque reference in the markdown and minting a short-lived signed URL at
-//! render time; that touches the renderer and is tracked on PMS-923 rather than
-//! assumed here.
+//! render time; that touches the renderer and is tracked under the kb-image
+//! epic rather than assumed here.
 //!
 //! ## Storage
 //!
-//! Bytes go through `crate::storage`, which owns the root and the layout since
-//! PMS-910. An image lands at `{tenant_id}/kb-articles/{attachment_id}`
-//! (PMS-960): under its tenant like every other stored object, in a
-//! `kb-articles/` subdirectory so it can never collide with the
-//! `{tenant_id}/{attachment_id}` path ticket attachments use.
+//! Bytes go through `crate::storage`, which owns the root and the layout. An
+//! image lands at `{tenant_id}/kb-articles/{attachment_id}`: under its tenant
+//! like every other stored object, in a `kb-articles/` subdirectory so it can
+//! never collide with the `{tenant_id}/{attachment_id}` path ticket
+//! attachments use.
 //!
-//! Before PMS-960 the path was the flat `kb-articles/{attachment_id}`, with no
-//! tenant in it at all. Files are still sitting there on deployments the mover
+//! Before the tenant-prefix move the path was the flat
+//! `kb-articles/{attachment_id}`, with no tenant in it at all. Files are
+//! still sitting there on deployments the mover
 //! (`crate::modules::knowledge_base::attachment_move`) has not reached, so
 //! [`KbAttachmentService::read_public`] falls back to that path and `delete`
 //! removes both. The fallback is safe here for a reason worth stating rather
-//! than assuming: the tenant on both keys comes off the `kb_article_attachments`
-//! row, never off the request, so it cannot be used to reach another tenant's
-//! file. A blanket fallback inside the store would have been reachable from
-//! any key and would have reintroduced exactly what PMS-960 closed.
+//! than assuming: the tenant on both keys comes off the
+//! `kb_article_attachments` row, never off the request, so it cannot be used
+//! to reach another tenant's file. A blanket fallback inside the store would
+//! have been reachable from any key and would have reintroduced exactly what
+//! the tenant-prefix move closed.
 
 use std::sync::Arc;
 
@@ -57,8 +59,8 @@ use crate::modules::auth::{RequireManager, TenantId, TenantScoped};
 use crate::storage::{FileLedger, FileRecord, ObjectKey, ObjectProvider, ObjectReader};
 use crate::utils::error::{AppError, AppResult};
 use crate::utils::upload_limits::{body_limit_bytes, oversized_upload_error};
-// PMS-941: one allowlist for every publicly-readable image route. SVG is
-// refused there, for the reason the module header of `inline_image` states.
+// One allowlist for every publicly-readable image route. SVG is refused
+// there, for the reason the module header of `inline_image` states.
 use crate::utils::inline_image::check_inline_image_mime;
 
 // SPEC-15.1098
@@ -68,9 +70,9 @@ use crate::utils::inline_image::check_inline_image_mime;
 const DEFAULT_MAX_BYTES: u64 = 5 * 1024 * 1024;
 
 // SPEC-15.1104
-/// PMS-1246: the public read is streamed and immutable (the id names one set
-/// of bytes for its whole life), the same shape as the ticket inline image;
-/// see `tickets::attachments::INLINE_CACHE_CONTROL_VALUE`.
+/// The public read is streamed and immutable (the id names one set of bytes
+/// for its whole life), the same shape as the ticket inline image; see
+/// `tickets::attachments::INLINE_CACHE_CONTROL_VALUE`.
 const CACHE_CONTROL_VALUE: &str = "public, max-age=31536000, immutable";
 
 #[derive(Clone, Debug)]
@@ -112,9 +114,9 @@ pub fn attachment_path(id: Uuid) -> String {
 pub struct KbAttachmentService {
     db: Database,
     config: KbAttachmentConfig,
-    /// PMS-910: where the bytes go. This module no longer knows.
+    /// Where the bytes go. This module no longer knows.
     store: Arc<dyn ObjectProvider>,
-    /// PMS-957: one row per stored file, so the tenant rollup is a fact.
+    /// One row per stored file, so the tenant rollup is a fact.
     ledger: FileLedger,
 }
 
@@ -141,8 +143,8 @@ impl KbAttachmentService {
     ) -> AppResult<KbAttachmentResponse> {
         // SVG is refused here, not sanitised: the read path below is
         // unauthenticated and serves from the API origin. The list and the
-        // reasoning live in `utils::inline_image`, shared with the tenant logo
-        // and the ticket inline image (PMS-941).
+        // reasoning live in `utils::inline_image`, shared with the tenant
+        // logo and the ticket inline image.
         let mime = check_inline_image_mime(&mime_type)?;
         if bytes.is_empty() {
             return Err(AppError::BadRequest("The uploaded file is empty".into()));
@@ -188,7 +190,7 @@ impl KbAttachmentService {
         // in a published article.
         let key = ObjectKey::kb_attachment(tenant_id.get(), row.0);
         self.store.put(&key, &bytes).await?;
-        // PMS-957: under the attachment's own id, so one object is one row.
+        // Under the attachment's own id, so one object is one row.
         self.ledger
             .record(
                 tenant_id.get(),
@@ -276,16 +278,17 @@ impl KbAttachmentService {
             return Err(AppError::NotFound("Attachment".to_string()));
         }
         tx.commit().await?;
-        // PMS-1238: a failed unlink is reported rather than swallowed; the
-        // legacy key and the ledger row are still cleared first so a retry
-        // has nothing else left to do.
+        // A failed unlink is reported rather than swallowed; the legacy key
+        // and the ledger row are still cleared first so a retry has nothing
+        // else left to do.
         let unlinked = self
             .store
             .delete(&ObjectKey::kb_attachment(tenant_id.get(), attachment_id))
             .await;
-        // PMS-960: and wherever it was before the move, because the row is
-        // gone either way and a blob nothing can name is litter that still
-        // counts against the volume. Best-effort: logged, not propagated.
+        // And wherever it was before the tenant-prefix move, because the row
+        // is gone either way and a blob nothing can name is litter that
+        // still counts against the volume. Best-effort: logged, not
+        // propagated.
         if let Err(e) = self
             .store
             .delete(&ObjectKey::legacy_kb_attachment(
@@ -308,7 +311,7 @@ impl KbAttachmentService {
     /// Metadata for an id, for the PUBLIC read path: enough to answer a
     /// conditional request and set headers without opening the blob.
     ///
-    /// SAFETY (PMS-285 / PMS-923): this runs on the BYPASSRLS migrator pool
+    /// SAFETY: this runs on the BYPASSRLS migrator pool
     /// because it has no tenant to set the `app.current_tenant` GUC to. The
     /// caller presents an attachment id and nothing else; there is no session,
     /// so there is no tenant context to derive. That is the same shape
@@ -319,9 +322,9 @@ impl KbAttachmentService {
     /// table is tenant-scoped through `begin_with_tenant` above.
     async fn read_public(&self, id: Uuid) -> AppResult<PublicAttachmentRow> {
         let pool: &PgPool = self.db.migrator_pool();
-        // PMS-910: the tenant comes off the row rather than off the request,
-        // because this path has none. The stored layout ignores it today, but
-        // the key carries it so PMS-960 can move these files under a tenant
+        // The tenant comes off the row rather than off the request, because
+        // this path has none. The stored layout ignores it today, but the
+        // key carries it so the mover can place these files under a tenant
         // prefix without touching this call site.
         let row: Option<(String, Uuid, i64)> = sqlx::query_as(
             "SELECT mime_type, tenant_id, file_size FROM kb_article_attachments WHERE id = $1",
@@ -342,9 +345,9 @@ impl KbAttachmentService {
     }
 
     // SPEC-15.1106
-    /// PMS-1246: stream rather than buffer the blob. Same legacy-path fallback
-    /// as the old `read_public` (see the module header): the tenant on both
-    /// keys is the row's own, never the request's.
+    /// Stream rather than buffer the blob. Same legacy-path fallback as the
+    /// old `read_public` (see the module header): the tenant on both keys is
+    /// the row's own, never the request's.
     async fn open_public(&self, row: &PublicAttachmentRow) -> AppResult<ObjectReader> {
         // Fall back to the legacy layout on any error from the primary
         // open; `LocalProvider::open` cannot distinguish NotFound from
@@ -354,16 +357,19 @@ impl KbAttachmentService {
         // which does distinguish: a true absence is NotFound, an I/O
         // fault bubbles verbatim so an operator sees it.
         let primary = ObjectKey::kb_attachment(row.tenant_id, row.id);
-        match self.store.open(&primary).await {
+        let primary_err = match self.store.open(&primary).await {
             Ok(reader) => return Ok(reader),
             // Logged so a storage fault on the tenant-scoped key is not lost
             // when the legacy open below succeeds or reports its own error.
-            Err(e) => tracing::warn!(
-                attachment_id = %row.id,
-                error = %e,
-                "kb attachment: primary open failed, trying legacy layout"
-            ),
-        }
+            Err(e) => {
+                tracing::warn!(
+                    attachment_id = %row.id,
+                    error = %e,
+                    "kb attachment: primary open failed, trying legacy layout"
+                );
+                e
+            }
+        };
         let legacy = ObjectKey::legacy_kb_attachment(row.tenant_id, row.id);
         match self.store.open(&legacy).await {
             Ok(reader) => Ok(reader),
@@ -372,6 +378,11 @@ impl KbAttachmentService {
                 let legacy_absent = matches!(self.store.exists(&legacy).await, Ok(false));
                 if primary_absent && legacy_absent {
                     Err(AppError::NotFound("Attachment".to_string()))
+                } else if legacy_absent {
+                    // Primary exists but faults, legacy is genuinely absent:
+                    // the legacy NotFound is not the real problem, the
+                    // primary's fault is.
+                    Err(primary_err)
                 } else {
                     Err(legacy_err)
                 }
@@ -392,8 +403,8 @@ struct PublicAttachmentRow {
 // SPEC-15.1104
 /// Strong validator for an immutable blob: the uuid that addresses it plus the
 /// size recorded on the row. Mirrors
-/// `tickets::attachments::attachment_etag` (PMS-783); duplicated rather than
-/// shared because the two modules already keep their attachment-serving code
+/// `tickets::attachments::attachment_etag`; duplicated rather than shared
+/// because the two modules already keep their attachment-serving code
 /// independent (see the ticket-attachment module header).
 fn attachment_etag(id: Uuid, file_size: i64) -> String {
     format!("\"{id}-{file_size}\"")
@@ -422,9 +433,9 @@ pub struct KbAttachmentRouterState {
 // SPEC-15.1099
 /// Authenticated routes: upload, list, delete.
 pub fn kb_attachment_routes(service: KbAttachmentService) -> Router {
-    // PMS-1233: read before `service` moves into the state, so the route's
-    // `DefaultBodyLimit` matches the cap `create` enforces rather than axum's
-    // undocumented 2 MiB default.
+    // Read before `service` moves into the state, so the route's
+    // `DefaultBodyLimit` matches the cap `create` enforces rather than
+    // axum's undocumented 2 MiB default.
     let max_bytes = service.config.max_bytes;
     let state = KbAttachmentRouterState {
         service: Arc::new(service),
@@ -535,7 +546,7 @@ async fn delete_attachment(
 /// UNAUTHENTICATED. The id in the path is the only identity; see the module
 /// header for why an `<img>` leaves no other option.
 ///
-/// PMS-1246: streamed rather than buffered whole into memory, and a matching
+/// Streamed rather than buffered whole into memory, and a matching
 /// `If-None-Match` gets a 304 with no blob read at all.
 async fn get_public_attachment(
     State(s): State<KbAttachmentRouterState>,
@@ -585,13 +596,198 @@ async fn get_public_attachment(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use async_trait::async_trait;
+
+    /// A store double that faults on `open(primary)` with a non-NotFound
+    /// error, while `exists(primary)` truthfully reports it is present, and
+    /// treats the legacy key as genuinely absent on both `open` and
+    /// `exists`. Pins the fix below: the primary's own fault must surface,
+    /// not the legacy lookup's not-found.
+    #[derive(Debug)]
+    struct FaultingPrimaryStore {
+        primary: ObjectKey,
+    }
+
+    #[async_trait]
+    impl ObjectProvider for FaultingPrimaryStore {
+        async fn put(&self, _key: &ObjectKey, _bytes: &[u8]) -> AppResult<()> {
+            unreachable!("not exercised by open_public")
+        }
+
+        async fn read(&self, _key: &ObjectKey) -> AppResult<Vec<u8>> {
+            unreachable!("not exercised by open_public")
+        }
+
+        async fn open(&self, key: &ObjectKey) -> AppResult<ObjectReader> {
+            if *key == self.primary {
+                Err(AppError::Internal(
+                    "simulated permission fault on primary object".to_string(),
+                ))
+            } else {
+                Err(AppError::NotFound("Attachment".to_string()))
+            }
+        }
+
+        async fn delete(&self, _key: &ObjectKey) -> AppResult<()> {
+            unreachable!("not exercised by open_public")
+        }
+
+        async fn exists(&self, key: &ObjectKey) -> AppResult<bool> {
+            Ok(*key == self.primary)
+        }
+
+        async fn rename(&self, _from: &ObjectKey, _to: &ObjectKey) -> AppResult<()> {
+            unreachable!("not exercised by open_public")
+        }
+
+        fn location(&self, _key: &ObjectKey) -> AppResult<String> {
+            unreachable!("not exercised by open_public")
+        }
+    }
+
+    fn test_service(store: Arc<dyn ObjectProvider>) -> KbAttachmentService {
+        let pool = PgPool::connect_lazy("postgres://localhost/mokosh_test_unused")
+            .expect("lazy pool construction never touches the network");
+        let db = Database::from_pool(pool);
+        KbAttachmentService {
+            ledger: FileLedger::new(db.clone()),
+            db,
+            config: KbAttachmentConfig {
+                max_bytes: DEFAULT_MAX_BYTES,
+            },
+            store,
+        }
+    }
+
+    #[tokio::test]
+    async fn primary_fault_with_absent_legacy_surfaces_the_primary_fault() {
+        let tenant_id = Uuid::new_v4();
+        let id = Uuid::new_v4();
+        let primary = ObjectKey::kb_attachment(tenant_id, id);
+        let store = Arc::new(FaultingPrimaryStore { primary });
+        let service = test_service(store);
+        let row = PublicAttachmentRow {
+            id,
+            tenant_id,
+            mime_type: "image/png".to_string(),
+            file_size: 0,
+        };
+
+        let err = match service.open_public(&row).await {
+            Ok(_) => panic!("primary faults and legacy is absent, so this must not succeed"),
+            Err(e) => e,
+        };
+
+        match err {
+            AppError::Internal(message) => {
+                assert!(
+                    message.contains("simulated permission fault"),
+                    "expected the primary's own fault to surface, got: {message}"
+                );
+            }
+            other => panic!("expected the primary open's fault, got a different error: {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn both_absent_is_still_a_plain_not_found() {
+        #[derive(Debug)]
+        struct BothAbsentStore;
+
+        #[async_trait]
+        impl ObjectProvider for BothAbsentStore {
+            async fn put(&self, _key: &ObjectKey, _bytes: &[u8]) -> AppResult<()> {
+                unreachable!("not exercised by open_public")
+            }
+            async fn read(&self, _key: &ObjectKey) -> AppResult<Vec<u8>> {
+                unreachable!("not exercised by open_public")
+            }
+            async fn open(&self, _key: &ObjectKey) -> AppResult<ObjectReader> {
+                Err(AppError::NotFound("Attachment".to_string()))
+            }
+            async fn delete(&self, _key: &ObjectKey) -> AppResult<()> {
+                unreachable!("not exercised by open_public")
+            }
+            async fn exists(&self, _key: &ObjectKey) -> AppResult<bool> {
+                Ok(false)
+            }
+            async fn rename(&self, _from: &ObjectKey, _to: &ObjectKey) -> AppResult<()> {
+                unreachable!("not exercised by open_public")
+            }
+            fn location(&self, _key: &ObjectKey) -> AppResult<String> {
+                unreachable!("not exercised by open_public")
+            }
+        }
+
+        let tenant_id = Uuid::new_v4();
+        let id = Uuid::new_v4();
+        let service = test_service(Arc::new(BothAbsentStore));
+        let row = PublicAttachmentRow {
+            id,
+            tenant_id,
+            mime_type: "image/png".to_string(),
+            file_size: 0,
+        };
+
+        let err = match service.open_public(&row).await {
+            Ok(_) => panic!("both absent must still be a 404"),
+            Err(e) => e,
+        };
+
+        assert!(
+            matches!(err, AppError::NotFound(ref s) if s == "Attachment"),
+            "expected unchanged NotFound(\"Attachment\"), got: {err:?}"
+        );
+    }
+
+    /// `get_public_attachment` is unauthenticated, so the response its `?`
+    /// sends through `IntoResponse for AppError` on a storage fault must not
+    /// carry the fault's raw diagnostic text. Drives the same
+    /// `FaultingPrimaryStore` double the test above uses through the exact
+    /// conversion the handler relies on, rather than re-deriving it.
+    #[tokio::test]
+    async fn public_attachment_fault_does_not_leak_diagnostic_text() {
+        let tenant_id = Uuid::new_v4();
+        let id = Uuid::new_v4();
+        let primary = ObjectKey::kb_attachment(tenant_id, id);
+        let store = Arc::new(FaultingPrimaryStore {
+            primary: primary.clone(),
+        });
+        let service = test_service(store);
+        let row = PublicAttachmentRow {
+            id,
+            tenant_id,
+            mime_type: "image/png".to_string(),
+            file_size: 0,
+        };
+
+        let err = match service.open_public(&row).await {
+            Ok(_) => panic!("primary faults and legacy is absent, so this must not succeed"),
+            Err(e) => e,
+        };
+
+        let response = err.into_response();
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        let body = axum::body::to_bytes(response.into_body(), 64 * 1024)
+            .await
+            .expect("body");
+        let body = String::from_utf8(body.to_vec()).expect("utf8 body");
+        assert!(
+            !body.contains("simulated permission fault"),
+            "response body leaked the raw storage diagnostic: {body}"
+        );
+        assert!(
+            body.contains("Internal error"),
+            "expected the generic scrubbed message, got: {body}"
+        );
+    }
 
     /// The stored path is derived from the id alone, so a `file_name` carrying
     /// `../` cannot reach outside the upload directory.
     ///
-    /// PMS-910: the path itself is now built and pinned in `crate::storage`.
-    /// What is still this module's to prove is that the uploaded NAME never
-    /// reaches the key, which is why the key is constructed from the id here.
+    /// The path itself is now built and pinned in `crate::storage`. What is
+    /// still this module's to prove is that the uploaded NAME never reaches
+    /// the key, which is why the key is constructed from the id here.
     #[test]
     fn the_stored_key_comes_from_the_id_not_the_file_name() {
         let tenant = Uuid::new_v4();

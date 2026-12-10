@@ -1,4 +1,4 @@
-//! PMS-1215 (PSA-70 phase 5): import runs, the worker, and failure reporting.
+//! import runs, the worker, and failure reporting.
 //!
 //! The phase's "done when": an import survives a server restart mid-run, a
 //! failing connection is visible without reading logs, and progress is
@@ -54,7 +54,7 @@ impl Script {
 
 /// The scripted address book, answering as whichever provider the run names.
 ///
-/// PMS-1524: the id used to be the literal `"google"`, which was fine while
+/// the id used to be the literal `"google"`, which was fine while
 /// every case here was Google's and became the thing that failed a Microsoft
 /// run before it reached what the case was about - the engine refuses a source
 /// whose id does not match the connection's provider, and rightly so.
@@ -679,7 +679,7 @@ async fn the_worker_schedules_only_connections_that_are_due_and_able(pool: PgPoo
     );
 }
 
-/// PMS-1315: an admin sets how often contacts sync, and the worker paces
+/// an admin sets how often contacts sync, and the worker paces
 /// itself by what they set.
 ///
 /// `sync_interval_minutes` decided the cadence since migration 220 and
@@ -818,7 +818,7 @@ async fn admins_start_imports_and_staff_follow_them(pool: PgPool) {
             "/api/v1/integrations/contact-sync/preview".to_string(),
             Some(json!({})),
         ),
-        // PMS-1315: the cadence is an admin's for the reason the labels
+        // the cadence is an admin's for the reason the labels
         // are, so it joins this list rather than getting its own case.
         (
             Method::PUT,
@@ -839,12 +839,12 @@ async fn admins_start_imports_and_staff_follow_them(pool: PgPool) {
     }
 }
 
-/// PMS-1524: a queued Microsoft 365 run is stopped by Microsoft's switch and
+/// a queued Microsoft 365 run is stopped by Microsoft's switch and
 /// by nothing else.
 ///
 /// `runs::attempt` re-reads the switch before touching the provider, because
 /// the tenant may have turned the integration off after the run was queued
-/// (PMS-1241). PMS-1341 taught that re-read about iCloud and PMS-1512 did not
+///. An earlier change taught that re-read about iCloud and an earlier change did not
 /// teach it about Microsoft 365, so `microsoft` fell into Google's branch: a
 /// tenant who switched Google off had their Microsoft runs cancelled, and a
 /// tenant who switched Microsoft off kept syncing from it.
@@ -919,7 +919,7 @@ async fn a_microsoft_run_is_stopped_by_its_own_switch_and_not_by_googles(pool: P
     );
 }
 
-/// PMS-1551: `schedule_due`'s own three-way choice, made in raw SQL at queuing
+/// `schedule_due`'s own three-way choice, made in raw SQL at queuing
 /// time, had not been given Microsoft 365's key either, so a connection whose
 /// tenant had switched Microsoft off still got a `contact_sync_runs` row
 /// inserted (and then cancelled by `attempt`'s check) on every elapsed
@@ -963,7 +963,7 @@ async fn schedule_due_does_not_queue_a_connection_microsofts_switch_turned_off(p
     );
 }
 
-/// PMS-1241: the tenant-wide off switch. Off, nothing connects, imports or
+/// the tenant-wide off switch. Off, nothing connects, imports or
 /// resolves, a run queued before the switch is cancelled rather than run, and
 /// the worker schedules nothing; the connection and its contacts stay. On
 /// again, everything works.
@@ -1062,14 +1062,14 @@ async fn the_off_switch_stops_every_sync_and_keeps_the_data(pool: PgPool) {
     );
 }
 
-/// PMS-1429: queueing a run wakes the worker, instead of leaving it to sleep out
+/// queueing a run wakes the worker, instead of leaving it to sleep out
 /// its interval.
 ///
 /// The complaint this closes was "syncing takes pretty long for 6 contacts", and
 /// the six contacts were never the cost: the request inserts a row and returns,
 /// and the worker ticks once a minute, so pressing Sync now bought a wait of up
 /// to a full minute before anything began. The scheduler half is pinned in
-/// `scheduler::pms1429_wake`; this is the other half, that the service which
+/// `scheduler::tkt1429_wake`; this is the other half, that the service which
 /// serves the request is what pulls the handle, and that it pulls it only after
 /// the row is committed. A wake before the commit would find nothing to claim
 /// and sleep again, which is the bug wearing the fix's clothes.

@@ -1,4 +1,4 @@
-//! PMS-942: employee time and client work are different things, and the
+//! employee time and client work are different things, and the
 //! schema now says which a row is.
 //!
 //! What these pin is the boundary, not the plumbing: which entries can exist,
@@ -15,8 +15,8 @@ use serde_json::json;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-/// The tenant's own internal company (PMS-413), which migration 062 creates
-/// for every tenant and which MAPPS-243 sends as the company on a General
+/// The tenant's own internal company, which migration 062 creates
+/// for every tenant and which an earlier change sends as the company on a General
 /// entry.
 async fn own_company(pool: &PgPool) -> Uuid {
     sqlx::query_scalar::<_, Option<Uuid>>("SELECT own_company_id FROM tenants WHERE id = $1")
@@ -259,7 +259,7 @@ async fn a_timer_pointed_at_nobody_stops_into_employee_time(pool: PgPool) {
 }
 
 /// The MSP's own overhead time is not invoiceable to the MSP. The internal
-/// company is a real `companies` row, so before PMS-942 naming it as the
+/// company is a real `companies` row, so before an earlier change naming it as the
 /// invoice's company was enough to sweep that time onto an invoice.
 #[mokosh_test]
 async fn overhead_time_cannot_be_invoiced_to_the_internal_company(pool: PgPool) {
@@ -281,7 +281,7 @@ async fn overhead_time_cannot_be_invoiced_to_the_internal_company(pool: PgPool) 
 
     // Put it in the state a client invoice would otherwise consume, straight
     // in the database, so the test is about the kind and not about the
-    // approval lifecycle PMS-944 is separately removing.
+    // approval lifecycle an earlier change is separately removing.
     sqlx::query(
         "UPDATE time_entries SET approval_status = 'approved', billing_status = 'ready_to_bill', \
          is_billable = TRUE WHERE tenant_id = $1",

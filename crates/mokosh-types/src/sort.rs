@@ -1,4 +1,4 @@
-//! What `?sort=` accepts, per list endpoint (PMS-897).
+//! What `?sort=` accepts, per list endpoint.
 //!
 //! One definition, shared by the server that validates it and the client that
 //! constructs it. Before this, mokosh-apps mirrored these lists by hand in
@@ -7,9 +7,9 @@
 //! > Mirrored by hand because the allow-lists are locals inside the server's
 //! > service functions and are not exported through `mokosh-types`.
 //!
-//! That copy went stale within a day of being written: PMS-894 added five sort
-//! keys to the ticket list and nothing obliged the mirror to follow. The three
-//! parity audits that preceded it found the same shape three times.
+//! That copy went stale within a day of being written: five sort keys were
+//! added to the ticket list and nothing obliged the mirror to follow. The
+//! three parity audits that preceded it found the same shape three times.
 //!
 //! **Public keys only. No SQL.** A key here is what a caller puts in the query
 //! string; the column or expression it orders by is the server's business and
@@ -61,9 +61,10 @@ pub const QUOTE_REQUESTS: &[&str] = &["created_at", "valid_until", "total"];
 /// `GET /api/v1/tickets`, the joined lister the SPA's ticket list consumes.
 ///
 /// Wider than [`TICKETS_BARE`] because these order by joined columns, which
-/// only that query has aliases for. PMS-894 added the last five; the client's
-/// hand mirror still listed the first three plus `priority_id` when PMS-897
-/// replaced it, which is the drift this module exists to end.
+/// only that query has aliases for. The last five were added later; the
+/// client's hand mirror still listed the first three plus `priority_id` when
+/// the shared sort-key allow-list replaced it, which is the drift this
+/// module exists to end.
 pub const TICKETS: &[&str] = &[
     "created_at",
     "updated_at",

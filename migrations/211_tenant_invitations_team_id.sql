@@ -1,4 +1,4 @@
--- PMS-1161: tenant_invitations carries an optional team_id. When set, the
+-- tenant_invitations carries an optional team_id. When set, the
 -- login-driven acceptance (auth::middleware::place_bunyip_user) adds the
 -- new user to that team in the same call as the tenant grant, so the
 -- three-step operator workflow (create user + assign role + add to team)

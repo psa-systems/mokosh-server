@@ -1,8 +1,8 @@
--- PMS-413: tenant "own company" for general / overhead time logging.
+-- tenant "own company" for general / overhead time logging.
 --
 -- Establishes a per-tenant internal company so a general time entry (no
 -- customer to bill) has a stable, real company_id to attribute overhead time
--- to. MAPPS-243 sends company_id = current_user.own_company_id for such
+-- to. An earlier change sends company_id = current_user.own_company_id for such
 -- entries. This migration does BOTH the schema change and the one-time
 -- backfill, and is idempotent: re-running it is a no-op (it only creates and
 -- sets where own_company_id is still NULL).
@@ -20,7 +20,7 @@ ALTER TABLE tenants
     ADD COLUMN IF NOT EXISTS own_company_id UUID REFERENCES companies(id);
 
 -- 3. Exempt internal own-companies from the per-tenant duplicate-name unique
---    index (PMS-400, `057_companies_tenant_name_unique.sql`). That rule is for
+--    index (`057_companies_tenant_name_unique.sql`). That rule is for
 --    customer companies; the own-company is a system row named after the
 --    tenant and may legitimately share a name with an existing client (or with
 --    the tenant's own name as it appears in the companies list). Without this,

@@ -1,4 +1,4 @@
-//! Billing HTTP routes. Endpoints land incrementally across PMS-33.
+//! Billing HTTP routes. Endpoints land incrementally across an earlier change.
 //!
 //! parity record 2026-09-22: `/payment-gateways/webhook-deliveries` has no
 //! SPA caller. It is an operator observability surface (recent Stripe /
@@ -31,7 +31,7 @@ use crate::utils::error::{rate_limited_response, AppError, AppResult};
 use crate::utils::money::money;
 use crate::utils::pagination::{PaginatedResponse, PaginationParams};
 
-/// PMS-1182: narrow the delivery list to one provider, and cap it.
+/// narrow the delivery list to one provider, and cap it.
 #[derive(Debug, Default, serde::Deserialize)]
 pub struct WebhookDeliveryQuery {
     pub provider: Option<String>,
@@ -41,12 +41,12 @@ pub struct WebhookDeliveryQuery {
 #[derive(Clone)]
 pub struct BillingRouterState {
     pub service: Arc<BillingService>,
-    /// MAPPS-677: abuse-resistance bound on `POST /invoices/{id}/pay`. Not
-    /// financial correctness (the PMS-711 webhook idempotency covers that);
+    /// abuse-resistance bound on `POST /invoices/{id}/pay`. Not
+    /// financial correctness (the webhook idempotency covers that);
     /// bounds runaway mint loops so a bot hammering `/pay` hits 429 before
     /// it hits the payment provider hundreds of times.
     pub pay_limiter: Arc<rate_limit::PayInvoiceRateLimiter>,
-    /// PMS-1165: `PUBLIC_API_BASE_URL`, the origin a THIRD PARTY reaches this
+    /// `PUBLIC_API_BASE_URL`, the origin a THIRD PARTY reaches this
     /// deployment at, used to tell an admin where their provider should send
     /// webhooks. Held here rather than on `BillingService` because it
     /// describes this deployment's HTTP surface, which is this layer's
@@ -62,7 +62,7 @@ pub fn billing_routes(service: BillingService, public_api_base: Option<String>) 
         service: Arc::new(service),
         public_api_base,
         // SPEC-13.82
-        // MAPPS-677: 20 mints per minute per caller (staff `users.id` or
+        // 20 mints per minute per caller (staff `users.id` or
         // portal `contacts.id`) and 10 per minute per invoice, mirroring
         // the AuthRateLimiter quotas the auth endpoints already use.
         pay_limiter: rate_limit::PayInvoiceRateLimiter::new(20, 10),
@@ -78,21 +78,21 @@ pub fn billing_routes(service: BillingService, public_api_base: Option<String>) 
             "/invoices/{invoice_id}",
             get(get_invoice).put(update_invoice),
         )
-        // PMS-1036: the bad-debt record. POST rather than a status on PUT
+        // the bad-debt record. POST rather than a status on PUT
         // because a sent invoice is frozen to `update_invoice` and this is
         // a decision with its own reason and audit row, not an edit.
         .route(
             "/invoices/{invoice_id}/write-off",
             axum::routing::post(write_off_invoice),
         )
-        // PMS-1333: voiding, which had no endpoint at all. POST for the same
-        // reason the write-off is one, and because PMS-1227 closed the status
+        // voiding, which had no endpoint at all. POST for the same
+        // reason the write-off is one, and because an earlier change closed the status
         // field on PUT that a client used to void a draft through.
         .route(
             "/invoices/{invoice_id}/void",
             axum::routing::post(void_invoice),
         )
-        // PMS-1334: amend, which is how a SENT invoice is corrected. POST and
+        // amend, which is how a SENT invoice is corrected. POST and
         // not PUT because it creates a document rather than changing one: the
         // answer is a new draft, and the invoice named in the path is untouched
         // until that draft is sent.
@@ -100,7 +100,7 @@ pub fn billing_routes(service: BillingService, public_api_base: Option<String>) 
             "/invoices/{invoice_id}/amend",
             axum::routing::post(amend_invoice),
         )
-        // PMS-911 / PMS-936: the invoice as a client receives it. Rendered
+        // the invoice as a client receives it. Rendered
         // from the issuer snapshot frozen when it was sent, so a later rebrand
         // cannot change a document somebody already holds. Contact plane gates
         // on `invoices:download_pdf`; staff plane keeps the standard
@@ -109,7 +109,7 @@ pub fn billing_routes(service: BillingService, public_api_base: Option<String>) 
             "/invoices/{invoice_id}/pdf",
             axum::routing::get(get_invoice_pdf),
         )
-        // PMS-1462: the Send dialog asks per-document which methods are
+        // the Send dialog asks per-document which methods are
         // available (and why not, when `email` is not). Staff-only, same
         // auth and finance gating as `GET /invoices/{id}`; a contact never
         // sends an invoice.
@@ -117,7 +117,7 @@ pub fn billing_routes(service: BillingService, public_api_base: Option<String>) 
             "/invoices/{invoice_id}/delivery-options",
             axum::routing::get(invoice_delivery_options),
         )
-        // PMS-914: dual-plane "Pay Now" surface. The PMS-711 service
+        // dual-plane "Pay Now" surface. The service
         // method (`create_invoice_checkout_session`) has been in
         // place since the Stripe adapter landed but the retired
         // `/portal/*` tree was the only mount site; this restores
@@ -129,7 +129,7 @@ pub fn billing_routes(service: BillingService, public_api_base: Option<String>) 
             "/invoices/{invoice_id}/pay",
             axum::routing::post(pay_invoice),
         )
-        // MAPPS-666 (mokosh-invoices P1a): a read the SPA fires on
+        // (mokosh-invoices P1a): a read the SPA fires on
         // invoice-detail mount to decide whether the Pay Now button
         // should render, and if so with what label. Fired alongside
         // the invoice-detail fetch so the button state is decided
@@ -147,22 +147,22 @@ pub fn billing_routes(service: BillingService, public_api_base: Option<String>) 
             "/invoices/{invoice_id}/payment-readiness",
             axum::routing::get(get_invoice_payment_readiness),
         )
-        // PMS-955: the product catalog. A price list, not an inventory
+        // the product catalog. A price list, not an inventory
         // system, and not a second home for labour pricing (`/rate-cards`).
         .route("/products", get(list_products).post(create_product))
         .route(
             "/products/{product_id}",
             get(get_product).put(update_product).delete(delete_product),
         )
-        // PMS-954: a company's account over a period. GET, because it reads
+        // a company's account over a period. GET, because it reads
         // and stores nothing: the statement is derived from the invoices,
         // payments, refunds and credit notes it summarises.
         .route("/statements", get(get_statement))
-        // PMS-911: the same read model as a document. Rendered from CURRENT
-        // branding, because PMS-954 made a statement reproducible rather than
+        // the same read model as a document. Rendered from CURRENT
+        // branding, because an earlier change made a statement reproducible rather than
         // immutable and there is no statement row for a snapshot to hang off.
         .route("/statements/pdf", get(get_statement_pdf))
-        // PMS-953: the correction path for an issued invoice. No PUT and no
+        // the correction path for an issued invoice. No PUT and no
         // DELETE: a credit note is issued or voided, never edited, for the
         // reason the invoice it corrects is not.
         .route(
@@ -170,7 +170,7 @@ pub fn billing_routes(service: BillingService, public_api_base: Option<String>) 
             get(list_credit_notes).post(create_credit_note),
         )
         .route("/credit-notes/{credit_note_id}", get(get_credit_note))
-        // PMS-959: the credit note as it was issued. Stored at creation, like
+        // the credit note as it was issued. Stored at creation, like
         // the invoice document, because a credit note is never edited.
         .route(
             "/credit-notes/{credit_note_id}/pdf",
@@ -186,14 +186,14 @@ pub fn billing_routes(service: BillingService, public_api_base: Option<String>) 
             "/payment-gateways",
             get(list_payment_gateways).put(upsert_payment_gateway),
         )
-        // PMS-1165: a static segment, declared before the `{provider}` route
+        // a static segment, declared before the `{provider}` route
         // below so it can never be read as a provider named
         // "webhook-endpoints".
         .route(
             "/payment-gateways/webhook-endpoints",
             get(list_gateway_webhook_endpoints),
         )
-        // PMS-1182: static too, and declared above `{provider}` for the same
+        // static too, and declared above `{provider}` for the same
         // reason.
         .route(
             "/payment-gateways/webhook-deliveries",
@@ -203,7 +203,7 @@ pub fn billing_routes(service: BillingService, public_api_base: Option<String>) 
             "/payment-gateways/{provider}",
             delete(delete_payment_gateway),
         )
-        // PMS-1181: a POST because it calls the provider, and the admin is
+        // a POST because it calls the provider, and the admin is
         // asking for that call to happen; nothing here is written.
         .route(
             "/payment-gateways/{provider}/check",
@@ -379,7 +379,7 @@ async fn lookup_tax_rate(
     Ok(Json(r))
 }
 
-/// PMS-1165: where each provider should deliver this tenant's webhooks.
+/// where each provider should deliver this tenant's webhooks.
 ///
 /// Answered for every provider that has a receiver, configured or not,
 /// because an admin needs the URL BEFORE the first save: creating the endpoint
@@ -406,7 +406,7 @@ async fn list_gateway_webhook_endpoints(
     Ok(Json(endpoints))
 }
 
-/// PMS-1182: what each provider has actually delivered to this tenant.
+/// what each provider has actually delivered to this tenant.
 ///
 /// The empty answer is the useful one. "PayPal has never called this endpoint"
 /// is the single most informative sentence available when a payment did not
@@ -474,7 +474,7 @@ async fn upsert_payment_gateway(
     Ok(Json(g))
 }
 
-/// PMS-1181: check a stored gateway's credentials against the provider.
+/// check a stored gateway's credentials against the provider.
 ///
 /// An admin filling this form in has no way to tell a right configuration from
 /// a wrong one: the credentials are write-only, and the first thing to
@@ -584,7 +584,7 @@ async fn update_invoice(
     Ok(Json(inv))
 }
 
-/// PMS-1462: see [`BillingService::invoice_delivery_options`].
+/// see [`BillingService::invoice_delivery_options`].
 // SPEC-13.115
 async fn invoice_delivery_options(
     State(state): State<BillingRouterState>,
@@ -604,9 +604,11 @@ async fn create_invoice(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: crate::modules::auth::CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<CreateInvoiceRequest>,
 ) -> AppResult<Json<InvoiceResponse>> {
+    scopes.require("invoices:write")?;
     request.validate()?;
     let inv = state
         .service
@@ -615,7 +617,7 @@ async fn create_invoice(
     Ok(Json(inv))
 }
 
-/// PMS-33 core: generate an invoice from a company's billable time
+/// core: generate an invoice from a company's billable time
 /// entries. Lower-risk than overloading `POST /invoices` (whose body is
 /// a fully-specified line set): this is a distinct, additive route with
 /// its own DTO, so existing invoice-create callers are untouched.
@@ -665,7 +667,7 @@ async fn get_invoice(
     Ok(Json(inv))
 }
 
-/// MAPPS-984: `GET /invoices/summary?status=sent&overdue=true&company_id=...` -
+/// `GET /invoices/summary?status=sent&overdue=true&company_id=...` -
 /// server-side aggregate so the dashboard "open invoices" widget stops
 /// paging the full `/invoices` list to compute a count + total. Returns
 /// `{ count, total }` using the same filter shape and gating as
@@ -698,11 +700,13 @@ async fn invoices_summary(
 async fn list_invoices(
     State(state): State<BillingRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
+    scopes: crate::modules::auth::CallerScopes,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
     axum::extract::Extension(settings): axum::extract::Extension<Arc<SettingsService>>,
     Query(mut filter): Query<InvoiceFilter>,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<InvoiceResponse>>> {
+    scopes.require("invoices:read")?;
     filter.validate()?;
     let tenant = caller.tenant();
     match &caller {
@@ -712,7 +716,7 @@ async fn list_invoices(
         CallerContext::Contact(session) => {
             caller.require_capability(caps::INVOICES_READ, &db).await?;
             filter.company_id = Some(session.company_id);
-            // MAPPS-670 (mokosh-invoices P1e): the portal must never
+            // (mokosh-invoices P1e): the portal must never
             // see a draft. Server-side so the count meta agrees with
             // the rows (a client-side skip leaves `total` inflated
             // and pagination misleading).
@@ -737,7 +741,7 @@ async fn list_invoices(
 /// 403s a non-finance role. Kept as a small helper because five of the
 /// swept invoice handlers need it verbatim.
 ///
-/// PMS-1041: the module half was missing here, so five invoice handlers
+/// the module half was missing here, so five invoice handlers
 /// served a tenant that had switched billing off. The order below is the
 /// order stacking `RequireBilling` ahead of `RequireFinance` produced and
 /// is deliberate: MODULE first, then ROLE, so a disabled module answers
@@ -746,7 +750,7 @@ async fn list_invoices(
 ///
 /// Scope: the STAFF plane only. Whether a contact session should also see
 /// 404 when the MSP disables billing is a separate product question - the
-/// contact branch gates on the PMS-1025 `caps::INVOICES_*` capabilities
+/// contact branch gates on the `caps::INVOICES_*` capabilities
 /// and is deliberately not decided here.
 // SPEC-13.3
 async fn assert_staff_billing_finance(
@@ -766,7 +770,7 @@ async fn assert_staff_billing_finance(
 }
 
 // ============================================================================
-// PMS-953: credit notes
+// credit notes
 // ============================================================================
 
 // SPEC-13.124
@@ -806,7 +810,7 @@ async fn get_credit_note(
 
 /// Finance-gated, like every other write that moves money: raising a credit
 /// note reduces what a client owes.
-/// PMS-1036: write an invoice off. Finance only, like every other write to
+/// write an invoice off. Finance only, like every other write to
 /// an issued document. 409 names the status when the invoice is not one that
 /// can be written off; the reason is required.
 // SPEC-13.116
@@ -826,7 +830,7 @@ async fn write_off_invoice(
     Ok(Json(invoice))
 }
 
-/// PMS-1333: void an invoice nobody was ever sent. Finance only, like every
+/// void an invoice nobody was ever sent. Finance only, like every
 /// other write that decides what a client owes. 409 names the status when the
 /// invoice is past `pending`, because from there the correction is a credit
 /// note; the reason is optional.
@@ -847,8 +851,8 @@ async fn void_invoice(
     Ok(Json(invoice))
 }
 
-/// PMS-1334: replace a sent invoice with a linked draft. Both gates, like every
-/// other handler in this file (PMS-962): the module gate first, then finance.
+/// replace a sent invoice with a linked draft. Both gates, like every
+/// other handler in this file: the module gate first, then finance.
 // SPEC-13.118
 async fn amend_invoice(
     State(state): State<BillingRouterState>,
@@ -898,7 +902,7 @@ async fn void_credit_note(
 }
 
 // ============================================================================
-// PMS-954: statements
+// statements
 // ============================================================================
 
 /// `GET /statements?company_id=&period_start=&period_end=`.
@@ -918,7 +922,7 @@ async fn get_statement(
     Ok(Json(statement))
 }
 
-/// PMS-1006: `?template=` on the invoice PDF, for trying a layout on the MSP's
+/// `?template=` on the invoice PDF, for trying a layout on the MSP's
 /// own data before committing the tenant to it.
 #[derive(serde::Deserialize)]
 struct TemplatePreview {
@@ -929,13 +933,13 @@ impl TemplatePreview {
     /// The template to preview in, or an error naming why there is none.
     ///
     /// Refused on a frozen invoice, and not quietly ignored there: that path
-    /// serves the bytes that were sent (PMS-959), so honouring an override
+    /// serves the bytes that were sent, so honouring an override
     /// would hand back a document that is not the one the customer holds, and
     /// dropping it silently would answer a different question from the one
     /// asked. An unknown key is refused for the same reason the branding
     /// validator refuses one: falling back to Classic would show a layout
     /// nobody asked for and call it the answer. And it is a staff affordance:
-    /// PMS-936 opened this route to the contact plane, where the reader is the
+    /// An earlier change opened this route to the contact plane, where the reader is the
     /// customer rather than the MSP choosing a layout, so a contact passing it
     /// is told so rather than quietly served a document nobody picked.
     fn resolve(self, frozen: bool, staff: bool) -> AppResult<Option<crate::pdf::Template>> {
@@ -963,12 +967,12 @@ impl TemplatePreview {
     }
 }
 
-/// PMS-911 / PMS-936: dual-plane `GET /invoices/{id}/pdf`.
+/// dual-plane `GET /invoices/{id}/pdf`.
 ///
 /// Contact plane gates on `invoices:download_pdf` plus a Company-scope check
 /// that 404s a foreign invoice; staff plane keeps the finance inline check.
 /// After the gate passes the handler renders (or serves the stored bytes) via
-/// the shared PMS-959 issuer path.
+/// the shared an earlier change issuer path.
 // SPEC-13.4, SPEC-13.6, SPEC-13.135
 async fn get_invoice_pdf(
     State(state): State<BillingRouterState>,
@@ -995,10 +999,10 @@ async fn get_invoice_pdf(
             return Err(AppError::NotFound("Invoice".to_string()));
         }
     }
-    // MAPPS-1147: a delegated invoice has no Mokosh document, and must not
+    // a delegated invoice has no Mokosh document, and must not
     // be given one.
     //
-    // It is `sent` and therefore frozen (MAPPS-1135), and deliberately has
+    // It is `sent` and therefore frozen, and deliberately has
     // no stored bytes: the document the customer holds is the provider's
     // and Mokosh never rendered one. Without this the live-render fallback
     // below fires and answers a Mokosh-branded PDF carrying Mokosh's
@@ -1022,12 +1026,12 @@ async fn get_invoice_pdf(
         invoice.status.is_frozen(),
         matches!(caller, CallerContext::Staff(_)),
     )?;
-    // PMS-959: the bytes that were sent, when there are any. A live render is
+    // the bytes that were sent, when there are any. A live render is
     // the fallback for a draft, which has not been sent and has nothing to
-    // preserve, and for an invoice sent before PMS-959, which is how those
+    // preserve, and for an invoice sent before an earlier change, which is how those
     // documents always rendered.
     //
-    // PMS-992: only a FROZEN invoice reads the store. The send writes the
+    // only a FROZEN invoice reads the store. The send writes the
     // document before it emails, and a refused email rolls the transition
     // back but not the bytes (storage is not transactional), so a draft can
     // have a stale render sitting at its key. Serving it would show an
@@ -1041,7 +1045,7 @@ async fn get_invoice_pdf(
         Some(stored) => stored,
         None => {
             let mut issuer = state.service.invoice_issuer(tenant, invoice_id).await?;
-            // PMS-1006: the override, applied to the resolved issuer so the
+            // the override, applied to the resolved issuer so the
             // preview differs from the tenant's stored choice in exactly one
             // thing. With no parameter this is the tenant's own template, which
             // is what makes a draft preview the bytes the send will store.
@@ -1066,7 +1070,7 @@ async fn get_invoice_pdf(
     ))
 }
 
-/// PMS-914 / PMS-711: mint a hosted checkout session for an invoice
+/// mint a hosted checkout session for an invoice
 /// balance. Contact plane gates on `invoices:pay` plus a Company-scope
 /// check that 404s a foreign invoice (enumeration-resistant, matches
 /// the sibling `get_invoice` + `get_invoice_pdf` pattern); staff plane
@@ -1084,7 +1088,7 @@ async fn pay_invoice(
 ) -> Result<Response, AppError> {
     request.validate()?;
     let tenant = caller.tenant();
-    // MAPPS-673: the amount override, when present, needs the `invoices:pay_partial`
+    // the amount override, when present, needs the `invoices:pay_partial`
     // cap on top of the `invoices:pay` gate above; staff billing/finance
     // bypasses both. Range validation (below the floor / above balance_due)
     // stays in the service so a staff caller and a contact caller are
@@ -1103,7 +1107,7 @@ async fn pay_invoice(
             }
         }
     }
-    // MAPPS-677: bound how many mints one caller (or one invoice) can trigger
+    // bound how many mints one caller (or one invoice) can trigger
     // per minute. Consulted AFTER the auth + capability + module gates so a
     // rate-limit hit means the caller was actually allowed to try - a caller
     // whose grants would 403 anyway spends nothing from the pay budget.
@@ -1129,11 +1133,11 @@ async fn pay_invoice(
             invoice_id,
             &request.success_url,
             &request.cancel_url,
-            // PMS-1179: the provider the customer picked. Absent from a client
+            // the provider the customer picked. Absent from a client
             // that predates the choice, which still works wherever one gateway
             // is active.
             request.provider.as_deref(),
-            // MAPPS-673: the chosen partial amount. `None` is the pre-MAPPS-673
+            // the chosen partial amount. `None` is the earlier
             // full-balance mint; a `Some` value has already been gated on
             // `invoices:pay_partial` above and is range-checked in the service.
             request.amount,
@@ -1145,7 +1149,7 @@ async fn pay_invoice(
     .into_response())
 }
 
-/// MAPPS-677: caller id for the pay-mint bucket. A contact uses their
+/// caller id for the pay-mint bucket. A contact uses their
 /// `contacts.id`; a staff caller uses their `users.id`. `Uuid::nil()` is the
 /// fallback when a staff bearer somehow arrives without a `user` (an
 /// unauthenticated path could not reach this handler, so the fallback is
@@ -1158,7 +1162,7 @@ fn caller_id_for_rate_limit(caller: &CallerContext) -> Uuid {
     }
 }
 
-/// MAPPS-666 (mokosh-invoices P1a): the SPA fires this once on invoice-
+/// (mokosh-invoices P1a): the SPA fires this once on invoice-
 /// detail mount to decide whether to render the Pay Now button + with
 /// what label. A click that always 400s because no gateway is
 /// configured is a worse UX than a greyed button with a tooltip
@@ -1169,15 +1173,15 @@ fn caller_id_for_rate_limit(caller: &CallerContext) -> Uuid {
 /// empty state a Billing Contact would, even though the button
 /// itself is hidden on the Support view (SPA-side `use_capability`).
 /// Staff plane keeps `assert_staff_billing_finance` for parity with
-/// every other billing read (PMS-962 in-source guard).
-/// MAPPS-671 / PMS-1179: what the Pay button says for one provider.
+/// every other billing read (an earlier change in-source guard).
+/// what the Pay button says for one provider.
 ///
 /// The admin's override wins when set; otherwise a provider-derived default,
 /// so a tenant that never touches the field still gets coherent copy.
 /// Empty-after-trim counts as no override, or a whitespace-only value would
 /// ship a blank button.
 ///
-/// Extracted because PMS-1179 made the readiness response carry a list AND a
+/// Extracted because an earlier change made the readiness response carry a list AND a
 /// single legacy label: two places computing the same string is how the button
 /// a customer sees comes to disagree with the button the list describes.
 // SPEC-13.75
@@ -1218,7 +1222,7 @@ async fn get_invoice_payment_readiness(
     }
     let active = state.service.active_provider_display(tenant).await?;
     let gateway_ready = !active.is_empty();
-    // PMS-1179: every payable option, each carrying the label the client
+    // every payable option, each carrying the label the client
     // prints, so a client renders one button per provider without knowing any
     // provider by name.
     let providers: Vec<PaymentProviderOption> = active
@@ -1228,21 +1232,21 @@ async fn get_invoice_payment_readiness(
             label: payment_button_label(id, override_label.as_deref()),
         })
         .collect();
-    // The first option, kept so a client that predates PMS-1179 still renders
+    // The first option, kept so a client that predates an earlier change still renders
     // one working button rather than none.
     let button_label = active
         .first()
         .map(|(id, override_label)| payment_button_label(id, override_label.as_deref()));
-    // PMS-1431: Pending is excluded so this matches the set
+    // Pending is excluded so this matches the set
     // create_invoice_checkout_session and record_gateway_payment/create_payment
-    // will actually accept a payment against (PMS-999).
+    // will actually accept a payment against.
     let invoice_payable = matches!(
         invoice.status,
         InvoiceStatus::Sent | InvoiceStatus::PartiallyPaid
     ) && invoice.balance_due > rust_decimal::Decimal::ZERO;
     let currency = invoice.currency.as_deref().unwrap_or("USD");
     let balance_due_display = money(invoice.balance_due, Some(currency));
-    // MAPPS-673: partial-payment gating for the amount input. Requires the
+    // partial-payment gating for the amount input. Requires the
     // gateway is ready, the invoice is payable AND the caller holds
     // `invoices:pay_partial` (or is staff, which `has_capability` returns
     // `true` for). The floor is read from the tenant's most restrictive
@@ -1273,11 +1277,11 @@ async fn get_invoice_payment_readiness(
     }))
 }
 
-/// PMS-959: `GET /credit-notes/{id}/pdf`.
+/// `GET /credit-notes/{id}/pdf`.
 ///
 /// Always the stored bytes in practice: a credit note is issued at creation, so
 /// unlike an invoice there is no draft state and no document without one. The
-/// live render covers a credit note created before PMS-959 and nothing else.
+/// live render covers a credit note created before an earlier change and nothing else.
 // SPEC-13.125
 async fn get_credit_note_pdf(
     State(state): State<BillingRouterState>,
@@ -1315,11 +1319,11 @@ async fn get_credit_note_pdf(
     ))
 }
 
-/// PMS-911: `GET /statements/pdf`, taking the same query as `GET /statements`.
+/// `GET /statements/pdf`, taking the same query as `GET /statements`.
 ///
-/// Finance-gated like everything else in this file. PMS-911 gated this one and
+/// Finance-gated like everything else in this file. An earlier change gated this one and
 /// left the JSON route beside it ungated, because re-permissioning six existing
-/// endpoints did not belong in a branding change; PMS-962 closed that gap, so
+/// endpoints did not belong in a branding change; an earlier change closed that gap, so
 /// the two answer a given role identically again.
 // SPEC-13.126, SPEC-13.129
 async fn get_statement_pdf(
@@ -1339,7 +1343,7 @@ async fn get_statement_pdf(
         .statement_account(tenant, statement.company_id)
         .await?;
     let logo = crate::modules::billing::issuer::live_logo_bytes(tenant.get(), &issuer).await;
-    // PMS-1206: a statement stores nothing (PMS-954), so there is no issue
+    // a statement stores nothing, so there is no issue
     // date to reuse; it is generated the moment this request is answered.
     let bytes = crate::pdf::render(
         crate::modules::billing::documents::statement(&statement, &issuer, &account, logo),
@@ -1376,7 +1380,7 @@ fn pdf_response(bytes: Vec<u8>, filename: &str) -> Response {
 }
 
 // ============================================================================
-// PMS-955: product catalog
+// product catalog
 // ============================================================================
 
 // SPEC-13.130
@@ -1465,7 +1469,7 @@ async fn delete_product(
     Ok(())
 }
 
-/// PMS-1088: the payments and refunds behind an invoice, dual-plane.
+/// the payments and refunds behind an invoice, dual-plane.
 /// The staff branch carries the billing module gate and the finance
 /// role inline (`assert_staff_billing_finance`, listed in
 /// `INLINE_STAFF_GATE`); the contact branch requires `invoices:read`
@@ -1503,16 +1507,16 @@ async fn list_invoice_payments(
 #[cfg(test)]
 mod finance_gate {
     /// Every handler in this file that takes the module gate takes the role
-    /// gate too (PMS-962).
+    /// gate too.
     ///
     /// The gap this closes was not one mistake, it was the same mistake three
-    /// times: PMS-953 added `list_credit_notes` and `get_credit_note`, PMS-954
-    /// added `get_statement`, and PMS-955 added `list_products` and
+    /// times: An earlier change added `list_credit_notes` and `get_credit_note`, an earlier change
+    /// added `get_statement`, and an earlier change added `list_products` and
     /// `get_product`, each with `RequireBilling` alone. `lookup_tax_rate` had
-    /// been that way since PMS-40. The effect was that a technician refused
+    /// been that way since an earlier change. The effect was that a technician refused
     /// `GET /invoices` was served `GET /statements`, which carries the same
     /// invoice totals plus the whole payment history, which is the shape of
-    /// defect PMS-350 exists to have closed.
+    /// defect an earlier change exists to have closed.
     ///
     /// Review had already let it through three times, so the rule is enforced
     /// rather than remembered. It reads this file's own source, the way
@@ -1561,7 +1565,7 @@ mod finance_gate {
     }
 
     /// The dual-plane handlers whose staff branch carries the gate in the
-    /// body rather than in the argument list (PMS-1041; PMS-1088 added the
+    /// body rather than in the argument list (an earlier change added the
     /// seventh). They take
     /// `RequireCallerContext` because they serve the contact plane too, and
     /// stacking `RequireBilling` on top would resolve the caller twice.
@@ -1571,7 +1575,7 @@ mod finance_gate {
     /// gate once and the compiler cannot see the omission.
     const INLINE_STAFF_GATE: &[&str] = &[
         "get_invoice",
-        // MAPPS-984: the aggregate `/invoices/summary` the dashboard Open
+        // the aggregate `/invoices/summary` the dashboard Open
         // Invoices tile reads. Dual-plane like `list_invoices` below (staff
         // gets any status, a contact is scoped to their own company), so it
         // takes the same inline staff gate rather than `RequireBilling` /
@@ -1582,12 +1586,12 @@ mod finance_gate {
         "get_invoice_pdf",
         "pay_invoice",
         "get_invoice_payment_readiness",
-        // PMS-1088: the invoice ledger, the seventh dual-plane read.
+        // the invoice ledger, the seventh dual-plane read.
         "list_invoice_payments",
     ];
 
     /// And every handler carries the MODULE gate, one way or the other
-    /// (PMS-1041).
+    ///.
     ///
     /// [`every_billing_handler_also_takes_the_finance_gate`] filters on
     /// `RequireBilling` before it asserts anything, so a handler carrying
@@ -1646,16 +1650,16 @@ mod finance_gate {
         assert_eq!(
             inline, INLINE_STAFF_GATE,
             "the set of handlers gating inline has changed. The inline form is \
-             the one that lost the module gate in PMS-1041, so a new member is \
+             the one that lost the module gate in an earlier change, so a new member is \
              a decision to record here, not a drive-by."
         );
     }
 
     /// And the exception list stays empty until somebody argues otherwise.
     ///
-    /// Two candidates were considered and gated in PMS-962. `products` is a
+    /// Two candidates were considered and gated in an earlier change. `products` is a
     /// price list, and the case for opening it is a technician quoting work -
-    /// but `/quotes` is itself finance-gated (PMS-672), so that technician
+    /// but `/quotes` is itself finance-gated, so that technician
     /// cannot build the quote either and the exception would buy nothing.
     /// `tax-rates/lookup` returns a rate by name from the same table whose CRUD
     /// routes beside it are gated, so leaving it open would have been an

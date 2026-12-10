@@ -2,7 +2,7 @@
 
 Get a fresh clone running on a Linux host in about 20 minutes (cold first build, mostly waiting on cargo).
 
-`just dev` generates the gitignored `.env` from the committed `.env.example` on first run (it does not copy a hand-authored file), minting fresh random secrets. Those secrets are different in every clone, so this document never quotes a password: it tells you which key to read out of `.env`. The API is reached through the shared Traefik at `https://<your-username>-mokosh-api.a8n.run`; the `server` container publishes no host port at all.
+`just dev` generates the gitignored `.env` from the committed `.env.example` on first run (it does not copy a hand-authored file), minting fresh random secrets. Those secrets are different in every clone, so this document never quotes a password: it tells you which key to read out of `.env`. The API is published on loopback at `http://localhost:8080` (change the port with `MOKOSH_HOST_PORT`).
 
 ## 1. Prerequisites
 
@@ -14,10 +14,9 @@ You need:
 - Rust `1.98.1` (`cargo`, `rustc`), the exact patch `rust-toolchain.toml` pins so rustfmt and clippy match CI; rustup reads that file and fetches it for you. The server itself compiles inside the `server` container, but the host toolchain runs `just check`, `just infisical-bootstrap` and any `cargo` command you run directly.
 - `sqlx-cli`, only for host-side `just migrate-run`. The server applies migrations itself on start (`RUN_MIGRATIONS=true`).
 - `docker compose` v2 (the `compose` subcommand, not legacy `docker-compose`).
-- The shared Traefik ingress network `network-traefik-public`. `compose.dev.yml` attaches to it as an `external` network, so `just dev` fails immediately if it does not exist.
 
 The shared `just` recipes (`pre-commit`, `pre-push`, `install-hooks`, `create-release`) come
-from `psa-systems/common`, vendored as the `common` submodule (PMS-786), so a
+from `psa-systems/common`, vendored as the `common` submodule, so a
 fresh clone needs it fetched before `just` can parse the justfile at all:
 
 ```nu
@@ -33,10 +32,9 @@ Check what is present:
 which just nu cargo sqlx
 docker compose version
 groups | str contains 'docker'
-docker network ls --format "{{.Name}}" | lines | any {|n| $n == "network-traefik-public" }
 ```
 
-The last two must print `true`. If anything is missing, install only that piece (steps 2 and 3 below cover the user-level installs that need no sudo). The Traefik network is owned by the shared Traefik stack, not by this repo: ask whoever runs the dev host if it is absent.
+The last line must print `true`. If anything is missing, install only that piece (steps 2 and 3 below cover the user-level installs that need no sudo).
 
 ## 2. User-level installs (no sudo)
 
@@ -91,7 +89,7 @@ just dev --detach
 What `just dev` does:
 
 1. Generates `.env` from `.env.example` (via the `ensure-env` recipe) if `.env` is missing, minting fresh self-owned secrets.
-2. Writes `USER` to `.env`: it names your containers, volumes, network and your `${USER}-mokosh-api.a8n.run` route. No LAN IP is discovered or written, because no service publishes a host port on one (PMS-496, PMS-863). Every host publish in `compose.dev.yml` is `127.0.0.1:`, and a new one belongs there too: the API is reached through Traefik, so a port on a LAN address exposes a dev database or mailbox to the rest of the network for nothing. A convention bullet claiming the opposite survived in `docs/invariants/` until PMS-1439 removed it.
+2. Writes `USER` to `.env`: it names your containers, volumes and network. Every host publish in `compose.dev.yml` is `127.0.0.1:`, and a new one belongs there too: a port on a LAN address exposes a dev service to the rest of the network.
 3. Runs `docker compose --file compose.dev.yml up --detach`, starting `server`, `postgres` and `mailpit`. Infisical is behind a compose profile and does NOT start here (step 7). Cold first build compiles every Rust crate inside the `server` container (5 to 15 min). Subsequent boots reuse the `dev-mokosh-server-target-${USER}` volume and are about 30 seconds.
 
 Watch the server compile and boot:
@@ -101,14 +99,14 @@ docker compose --file compose.dev.yml logs --follow server
 # Ctrl-C to detach. The boot line is: "Server listening on http://0.0.0.0:8080".
 ```
 
-`8080` is the in-container port (`MOKOSH_PORT`). It is not published to the host: Traefik reaches it over the `network-traefik-public` network and terminates TLS for `https://${USER}-mokosh-api.a8n.run`.
+`8080` is the in-container port (`MOKOSH_PORT`). It is published on the host at `127.0.0.1:8080`; set `MOKOSH_HOST_PORT` in `.env` to move it.
 
 ## 5. Verify
 
 Check readiness over HTTP rather than reading the log. `/api/v1/health` is the liveness probe (it only proves the process is up); `/api/v1/ready` also pings Postgres, so it is the one that proves the stack works end to end.
 
 ```nu
-let api = $"https://(^whoami | str trim)-mokosh-api.a8n.run"
+let api = "http://localhost:8080"
 
 http get $"($api)/api/v1/health"
 # expect: OK
@@ -121,7 +119,7 @@ http get $"($api)/api/v1/version"
 # expect: a record with name, version, git_describe, git_hash, build_date
 ```
 
-If `/api/v1/ready` answers `503` with `checks.db` carrying an error string, the server booted but cannot reach Postgres; see Troubleshooting. If the request fails at TLS or returns Traefik's 404, the route is not up: confirm the container is running (`docker compose --file compose.dev.yml ps`) and that `USER` in `.env` matches your username.
+If `/api/v1/ready` answers `503` with `checks.db` carrying an error string, the server booted but cannot reach Postgres; see Troubleshooting. If the request is refused, confirm the container is running (`docker compose --file compose.dev.yml ps`).
 
 ## 6. Create a dev admin (optional)
 
@@ -136,7 +134,7 @@ just dev --detach
 Then log in against your own values:
 
 ```nu
-let api = $"https://(^whoami | str trim)-mokosh-api.a8n.run"
+let api = "http://localhost:8080"
 http post --content-type application/json $"($api)/platform/login" {
   email: "you@example.com",
   password: "at-least-12-characters"
@@ -148,7 +146,7 @@ DEV ONLY. Once any platform admin exists these two variables are ignored, so it 
 
 ## 7. Bootstrap Infisical (optional, one-time)
 
-Infisical is opt-in: it sits behind the `infisical` compose profile and `just dev` does not start it. Without it the server runs normally and the readiness probe reports `infisical: skipped`, because `INFISICAL_ADDRESS` is empty (PMS-707).
+Infisical is opt-in: it sits behind the `infisical` compose profile and `just dev` does not start it. Without it the server runs normally and the readiness probe reports `infisical: skipped`, because `INFISICAL_ADDRESS` is empty.
 
 ```nu
 just dev-infisical --detach
@@ -183,12 +181,12 @@ just dev --detach
 
 | Service | Reached at | Notes |
 | --- | --- | --- |
-| Mokosh API | `https://<your-username>-mokosh-api.a8n.run` | Traefik is the sole ingress and terminates TLS; the container listens on `MOKOSH_PORT` (`8080`) and publishes no host port. |
+| Mokosh API | `http://localhost:8080` | Loopback only; the host port is `MOKOSH_HOST_PORT`. |
 | Mailpit | `http://localhost:8025` | Catches all outbound dev email. Loopback only; the host port is `MOKOSH_MAILPIT_WEB_HOST_PORT`. |
 | Postgres | `127.0.0.1:5433` (`postgres:5432` in-network) | Database `mokosh`, user `postgres`. The password is generated per clone: read `MOKOSH_PG_PASSWORD` (or the whole `DATABASE_URL`) from `.env`. Loopback only; the host port is `MOKOSH_PG_HOST_PORT`, which the three host-side URLs interpolate rather than repeat. |
 | Infisical | `http://localhost:28002` | Only when started with `just dev-infisical`. Admin credentials are the ones you put in `.env.infisical`. Loopback only; the host port is `MOKOSH_INFISICAL_HOST_PORT`. |
 
-Everything except the API publishes on `127.0.0.1` alone, so host-side tooling reaches it and the LAN cannot (PMS-496).
+Every service publishes on `127.0.0.1` alone, so host-side tooling reaches it and the LAN cannot.
 
 ## 9. Routine commands
 
@@ -200,7 +198,7 @@ just dev-clean-all           # everything dev-clean does, plus this repo's image
 
 just check                   # every check.yml step except its cargo test steps (run before pushing)
 just pre-commit              # fmt-only check plus check-tree-ownership, runs on every commit
-just pre-push                 # the unit tests `just check` leaves out, plus fmt/clippy/compile; runs on every push (doc tests are CI-only, PMS-786)
+just pre-push                 # the unit tests `just check` leaves out, plus fmt/clippy/compile; runs on every push (doc tests are CI-only)
 just test                    # the unit tests (the Postgres suite is the line below)
 just test-integration        # the Postgres-backed tests/suites/*.rs suite
 just fmt                     # cargo fmt --all
@@ -215,14 +213,11 @@ Run a single test: `cargo test -p <crate> <test_path>`, e.g. `cargo test -p moko
 
 ## 10. Troubleshooting
 
-**`network network-traefik-public declared as external, but could not be found`**
-The shared Traefik network is missing, and `just dev` cannot create it (it belongs to the Traefik stack, not to this repo). Start the shared Traefik stack, or ask the owner of the dev host to.
-
 **`USER missing - run via just dev`**
 You ran `docker compose` directly instead of through `just dev`. The justfile writes `USER` into `.env` on each run. Use `just dev` (or export `USER` manually before the compose call).
 
-**`https://<your-username>-mokosh-api.a8n.run` returns a certificate error or a Traefik 404**
-Nothing is routing to your container. Check it is running with `docker compose --file compose.dev.yml ps`, and that the `USER` line in `.env` matches the username in the hostname you are requesting: the router name, the certificate and the route are all built from it.
+**`just dev` fails because port 8080 is already allocated**
+Another process or developer holds it. Set `MOKOSH_HOST_PORT` in `.env` to a free port.
 
 **`/api/v1/ready` returns 503 with a `checks.db` error**
 The server is up but cannot reach Postgres. Usually the `postgres` container is still initialising (`docker compose --file compose.dev.yml ps` shows its health), or `.env` was hand-edited so the generated passwords no longer match the ones the database was initialised with. The passwords are only applied at first `initdb`: if they have diverged, `just dev-clean` and boot again.
@@ -236,9 +231,9 @@ just dev-infisical --detach
 ```
 
 **Port collisions on shared hosts**
-The API needs no host port, so it cannot collide. Every other published port is loopback-only and reads its HOST side from `.env`, so change the key rather than the compose file (PMS-900): `MOKOSH_PG_HOST_PORT` (`5433`), `MOKOSH_MAILPIT_SMTP_HOST_PORT` (`1025`), `MOKOSH_MAILPIT_WEB_HOST_PORT` (`8025`), `MOKOSH_INFISICAL_HOST_PORT` (`28002`), `MOKOSH_MINIO_API_HOST_PORT` (`29000`) and `MOKOSH_MINIO_CONSOLE_HOST_PORT` (`29001`). The container-side ports never move, so nothing in-network changes with them. Each key is also the ONE place its port is written: the three host-side Postgres URLs interpolate `MOKOSH_PG_HOST_PORT` (PMS-1376) and the two Infisical URLs interpolate `MOKOSH_INFISICAL_HOST_PORT` (PMS-961), so moving a port moves everything that dials it. That matters most for Postgres, because a URL left on the old port does not fail on a shared host: it reaches another checkout's database, and `just migrate-run` would migrate their data.
+The API needs no host port, so it cannot collide. Every other published port is loopback-only and reads its HOST side from `.env`, so change the key rather than the compose file: `MOKOSH_PG_HOST_PORT` (`5433`), `MOKOSH_MAILPIT_SMTP_HOST_PORT` (`1025`), `MOKOSH_MAILPIT_WEB_HOST_PORT` (`8025`), `MOKOSH_INFISICAL_HOST_PORT` (`28002`), `MOKOSH_MINIO_API_HOST_PORT` (`29000`) and `MOKOSH_MINIO_CONSOLE_HOST_PORT` (`29001`). The container-side ports never move, so nothing in-network changes with them. Each key is also the ONE place its port is written: the three host-side Postgres URLs interpolate `MOKOSH_PG_HOST_PORT` and the two Infisical URLs interpolate `MOKOSH_INFISICAL_HOST_PORT`, so moving a port moves everything that dials it. That matters most for Postgres, because a URL left on the old port does not fail on a shared host: it reaches another checkout's database, and `just migrate-run` would migrate their data.
 
-The containers, volumes and network are already per developer, and so is the compose project (`dev-mokosh-${USER}`, PMS-1281), so two checkouts under different users are separate stacks: `just down` in one leaves the other running.
+The containers, volumes and network are already per developer, and so is the compose project (`dev-mokosh-${USER}`), so two checkouts under different users are separate stacks: `just down` in one leaves the other running.
 
 **Server compile takes forever**
 First build hits every crate in the workspace cold. Watch `docker compose --file compose.dev.yml logs --follow server`. Subsequent boots reuse the `dev-mokosh-server-target-${USER}` volume and are about 30 seconds.

@@ -1,7 +1,7 @@
-//! PMS-926: the preview reports the rules the delete enforces.
+//! the preview reports the rules the delete enforces.
 //!
 //! It exists because the SPA was keeping its own English copy of which tables
-//! block a company delete, and that copy went stale the moment PMS-919 changed
+//! block a company delete, and that copy went stale the moment an earlier change changed
 //! them: the dialog still warned about projects, appointments and sub-companies
 //! long after those started unlinking instead of blocking.
 //!
@@ -140,7 +140,7 @@ async fn closed_tickets_block_and_the_preview_says_so(pool: PgPool) {
     );
 }
 
-/// AC3's split. PMS-920 distinguishes records that must be KEPT from ones the
+/// AC3's split. An earlier change distinguishes records that must be KEPT from ones the
 /// author could clear, and the preview carries that distinction so a client
 /// cannot tell somebody to delete their invoices.
 #[mokosh_test]
@@ -185,8 +185,8 @@ async fn a_retained_blocker_is_marked_apart_from_a_removable_one(pool: PgPool) {
 }
 
 /// AC2. What unlinks is reported as unlinking, not as blocking. This is the
-/// exact drift MAPPS-577 reported: the dialog warned that projects and
-/// sub-companies block, months after PMS-919 made them unlink.
+/// exact drift an earlier change reported: the dialog warned that projects and
+/// sub-companies block, months after an earlier change made them unlink.
 #[mokosh_test]
 async fn what_unlinks_is_not_reported_as_blocking(pool: PgPool) {
     let (_id, email, password) = common::seed_admin(&pool).await;
@@ -225,7 +225,7 @@ async fn what_unlinks_is_not_reported_as_blocking(pool: PgPool) {
     assert!(
         !blocking.contains(&"projects".to_string())
             && !blocking.contains(&"sub-companies".to_string()),
-        "PMS-919 made these unlink; reporting them as blockers is the stale copy \
+        "An earlier change made these unlink; reporting them as blockers is the stale copy \
          this endpoint exists to replace: {body}"
     );
     assert_eq!(body["can_delete"], true, "{body}");
@@ -308,7 +308,7 @@ async fn the_preview_has_no_side_effects(pool: PgPool) {
 
 /// AC2, structurally. Every table that can block a delete appears in the
 /// preview's source list, so a table cannot start blocking without the preview
-/// learning about it. This is the guard against the drift that caused MAPPS-577.
+/// learning about it. This is the guard against the drift that caused an earlier change.
 #[test]
 fn every_blocker_in_the_refusal_is_also_in_the_preview() {
     use mokosh_server::modules::contacts::COMPANY_BLOCKERS;

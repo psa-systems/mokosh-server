@@ -1,6 +1,6 @@
-//! MAPPS-1134: `create_invoice` through the delegated issuer, end to end.
+//! `create_invoice` through the delegated issuer, end to end.
 //!
-//! MAPPS-1099 shipped both provider clients, the dispatcher, the mapping
+//! An earlier change shipped both provider clients, the dispatcher, the mapping
 //! tables and the credential blobs over ten PRs, and left the last wire
 //! unconnected: `BillingService` refused a delegated tenant rather than
 //! calling `IssuerDispatcher::plan`. The wrap-up says why - the harness it
@@ -61,7 +61,7 @@ struct Calls {
     /// When set, the issue endpoint answers this status with a plain body
     /// instead of an invoice.
     refuse_with: Option<StatusCode>,
-    /// PMS-1544: each void the provider was asked for, as
+    /// each void the provider was asked for, as
     /// `(external_id, body)`. Counting them is the point: the amendment
     /// has to void the invoice it replaces exactly once.
     voids: Vec<(String, Value)>,
@@ -109,7 +109,7 @@ async fn quickbooks_issue(State(stub): State<Stub>, Json(body): Json<Value>) -> 
     )
 }
 
-/// `GET /Invoices/{id}`: what Xero says the invoice is now (PMS-1544).
+/// `GET /Invoices/{id}`: what Xero says the invoice is now.
 async fn xero_invoice_status(
     State(stub): State<Stub>,
     axum::extract::Path(id): axum::extract::Path<String>,
@@ -125,7 +125,7 @@ async fn xero_invoice_status(
     }))
 }
 
-/// `POST /Invoices/{id}` carrying `{"Status": "VOIDED"}` (PMS-1544).
+/// `POST /Invoices/{id}` carrying `{"Status": "VOIDED"}`.
 async fn xero_void(
     State(stub): State<Stub>,
     axum::extract::Path(id): axum::extract::Path<String>,
@@ -159,7 +159,7 @@ async fn quickbooks_invoice_read(
     }))
 }
 
-/// `POST /invoice?operation=void` (PMS-1544).
+/// `POST /invoice?operation=void`.
 async fn quickbooks_void(State(stub): State<Stub>, Json(body): Json<Value>) -> impl IntoResponse {
     let mut calls = stub.lock().unwrap();
     let id = body
@@ -194,7 +194,7 @@ async fn token(State(stub): State<Stub>) -> impl IntoResponse {
 /// One stub serving both providers' endpoints, since a case only ever
 /// delegates to one of them and the paths do not collide.
 /// One POST handler for the QuickBooks invoice collection: `operation=void`
-/// is a void, anything else is an issue (PMS-1544).
+/// is a void, anything else is an issue.
 async fn quickbooks_dispatch(
     State(stub): State<Stub>,
     uri: axum::http::Uri,
@@ -219,7 +219,7 @@ async fn start_stub() -> (Stub, String) {
     }));
     let app = axum::Router::new()
         .route("/api.xro/2.0/Invoices", axum::routing::post(xero_issue))
-        // PMS-1544: the void is a POST to the invoice's own URL, and the
+        // the void is a POST to the invoice's own URL, and the
         // dispatcher reads the status first, so both verbs on that path.
         .route(
             "/api.xro/2.0/Invoices/{id}",
@@ -284,7 +284,7 @@ async fn service_with_dispatch(
 
 /// The deployment's applications, as a fixture supplies them.
 ///
-/// MAPPS-1139: the client id and secret are the HOST's, read from governed
+/// the client id and secret are the HOST's, read from governed
 /// application-tier secrets at boot, so a test supplies them here rather
 /// than writing them into a tenant's blob.
 fn fixture_apps() -> mokosh_server::modules::billing::invoice_issuer_app::IssuerApps {
@@ -339,7 +339,7 @@ async fn seed_xero_blob(secrets: &Arc<dyn SecretProvider>, tenant_id: Uuid, expi
         access_token: "fixture-bearer".to_string(),
         access_token_expires_at: Utc::now() + Duration::minutes(expires_in_mins),
         tenant_id: "xero-org-1".to_string(),
-        // No webhook subscription in these cases; MAPPS-1136's suite is
+        // No webhook subscription in these cases; an earlier change's suite is
         // where that key earns its keep.
     });
     secrets
@@ -566,12 +566,12 @@ async fn a_delegated_tenant_has_the_invoice_issued_by_xero(pool: PgPool) {
     );
 }
 
-/// MAPPS-1135: a delegated invoice is created `sent`, and the columns that
+/// a delegated invoice is created `sent`, and the columns that
 /// record how Mokosh sent it stay empty because Mokosh did not.
 ///
 /// Left in draft it would be invisible to every receivables read, could not
 /// be amended or written off, and could not take the payment a provider
-/// webhook reports: `create_payment` refuses a draft (PMS-999), which is
+/// webhook reports: `create_payment` refuses a draft, which is
 /// asserted here too because Phase 3b depends on it.
 #[mokosh_test]
 async fn a_delegated_invoice_is_sent_by_the_provider_not_by_us(pool: PgPool) {
@@ -627,7 +627,7 @@ async fn a_delegated_invoice_is_sent_by_the_provider_not_by_us(pool: PgPool) {
          a delivery it did not make"
     );
 
-    // What MAPPS-1136 needs from this ticket: the provider reports a
+    // What an earlier change needs from this ticket: the provider reports a
     // payment, and it has somewhere to land.
     let payment = billing
         .create_payment(
@@ -661,7 +661,7 @@ async fn a_delegated_invoice_is_sent_by_the_provider_not_by_us(pool: PgPool) {
     );
 }
 
-/// MAPPS-1147: a delegated invoice has no Mokosh document, and the PDF
+/// a delegated invoice has no Mokosh document, and the PDF
 /// route says so instead of rendering one.
 ///
 /// The invoice is `sent` and therefore frozen, and deliberately has no
@@ -1000,7 +1000,7 @@ async fn the_flag_off_reaches_no_provider_at_all(pool: PgPool) {
     );
 }
 
-/// MAPPS-1145: a disconnected provider takes the local path, and does not
+/// a disconnected provider takes the local path, and does not
 /// fail.
 ///
 /// The capability survives a disconnect on purpose, so this row says
@@ -1094,7 +1094,7 @@ async fn a_tenant_that_delegated_nothing_keeps_the_local_path(pool: PgPool) {
     assert_eq!((columns.0, columns.1, columns.2), (None, None, None));
 }
 
-/// PMS-1548: a retired product is the same `BadRequest` the local path
+/// a retired product is the same `BadRequest` the local path
 /// returns, but the delegated pre-pass catches it before the provider is
 /// ever called, for both providers.
 ///
@@ -1153,14 +1153,14 @@ async fn a_retired_product_is_refused_before_any_external_call(pool: PgPool) {
         "and no number is consumed"
     );
 }
-// ── Voiding the provider's copy (PMS-1544) ───────────────────────────────
+// ── Voiding the provider's copy ───────────────────────────────
 
 /// Amend a delegated invoice, send the replacement, and the provider's
 /// copy of the original is voided too.
 ///
 /// This is the only local path that voids a delegated invoice:
 /// `void_invoice` takes `draft` or `pending` and a delegated invoice is
-/// created `sent` (MAPPS-1135), so PMS-1334's amendment is where it
+/// created `sent`, so an earlier change's amendment is where it
 /// happens. Before this, the customer kept being chased from the provider
 /// for a document the MSP had replaced.
 #[mokosh_test]
@@ -1362,7 +1362,7 @@ async fn an_invoice_the_provider_already_voided_is_not_voided_again(pool: PgPool
 
 /// A provider that refuses the void rolls the whole send back.
 ///
-/// The ordering argument PMS-991 settled for email, pointed at a void: a
+/// The ordering argument an earlier change settled for email, pointed at a void: a
 /// replacement that goes out while the thing it replaces stays payable is
 /// worse than a send that did not happen, and the operator can retry.
 #[mokosh_test]

@@ -3,7 +3,7 @@ import { MAX_PER_PAGE, routes } from '../lib/api';
 import { createCompany, enableModule, getSelf, today } from '../lib/factories';
 import { runSuffix } from '../lib/run';
 
-// Time-tracking CRUD (PMS-155). Exercises the independently-deletable
+// Time-tracking CRUD. Exercises the independently-deletable
 // resources the module owns - work types, time entries, rounding rules -
 // against the deployed API.
 //

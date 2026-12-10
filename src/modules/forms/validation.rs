@@ -1,4 +1,4 @@
-//! PMS-731: the runtime submission validator.
+//! the runtime submission validator.
 //!
 //! This is the part that does NOT exist in eForm, whose entire validation
 //! surface is one hardcoded "email is required", and the part the `validator`
@@ -56,7 +56,7 @@ pub fn validate_submission(
 
     // Unknown keys are rejected rather than ignored. A typo'd key would
     // otherwise be silently dropped and the request worked from incomplete
-    // data, which is the exact round-trip cost PMS-730 exists to remove.
+    // data, which is the exact round-trip cost an earlier change exists to remove.
     // SPEC-7.239: every payload key that does not match a known field name is rejected
     // (not silently dropped) with code "unknown_field".
     for key in object.keys() {
@@ -157,7 +157,7 @@ fn required_by_rule(
         // SPEC-7.234: the read path is deliberately tolerant. A stored rule this
         // build cannot name makes no field required here; it is not evidence
         // that the submission is wrong, only that this binary is older than
-        // the rule (PMS-898). The write path refuses to create one in the first place,
+        // the rule. The write path refuses to create one in the first place,
         // so reaching this arm means a definition written by a newer server.
         FormRule::Unknown => false,
     })
@@ -169,7 +169,7 @@ fn required_by_rule(
 /// answer is compared by its JSON rendering: reading it with `as_str` alone
 /// made a `true` answer on a boolean field yield `None` and the rule never
 /// fire, while the SPA (which holds every answer as a string) did fire it.
-/// PMS-842.
+/// An earlier change.
 // SPEC-7.243: string compared trimmed-equal; boolean compared via its to_string()
 // ("true"/"false"); number compared via its to_string(); any other/missing value never matches.
 fn condition_matches(value: Option<&Value>, equals: &str) -> bool {
@@ -216,7 +216,7 @@ fn validate_value(
         // SPEC-7.249: a stored field type this build cannot name. It cannot have
         // been authored here (the write path refuses it, and `from_str` cannot
         // produce it), so reaching this arm means a definition written by a
-        // newer server (PMS-898). Accept the answer as a string and let that server's own
+        // newer server. Accept the answer as a string and let that server's own
         // validation be the authority, rather than rejecting a submission on
         // the strength of not recognising the question.
         FieldType::Unknown => {
@@ -510,7 +510,7 @@ mod tests {
         assert_eq!(codes(&err), vec!["type"]);
     }
 
-    /// The PMS-731 field-list conflict: `forward_to` on the MACD departure
+    /// The field-list conflict: `forward_to` on the MACD departure
     /// form is required only when `mailbox_handling = forward`. One
     /// form-level rule covers it without a conditional-display engine.
     #[test]
@@ -559,7 +559,7 @@ mod tests {
         assert_eq!(codes(&err), vec!["email"]);
     }
 
-    /// PMS-842: the condition field can be a checkbox. `equals` is authored as
+    /// the condition field can be a checkbox. `equals` is authored as
     /// text whatever the type, so `"true"` must match a JSON `true`, which is
     /// what the SPA already does and what the server used to miss.
     #[test]

@@ -1,4 +1,4 @@
-//! PMS-1215 (PSA-70 phase 5): running the sync and reporting what happened.
+//! Running the sync and reporting what happened.
 //!
 //! A run is a `contact_sync_runs` row (migration 229). A person starting an
 //! import inserts one and gets its id back; [`ContactSyncRunner`], a `Job` on
@@ -12,7 +12,7 @@
 //!    [`STALE_AFTER_MINUTES`] belonged to a process that died; it goes back to
 //!    `queued`. Resuming replays from the connection's sync token, which the
 //!    sync only advances once every record has landed, so records the dead
-//!    run already applied replay as no-ops (PMS-1213).
+//!    run already applied replay as no-ops.
 //! 2. **Schedule.** A live connection with a label selection, past its
 //!    `sync_interval_minutes` and with no active run, gets a `scheduled` run.
 //!    A connection waiting on a reconnect is left alone: a run cannot succeed
@@ -28,7 +28,7 @@
 //!   row and each failure listed with its reason, so partial is visible as
 //!   partial rather than as a failed import that imported nothing.
 //! * Rate limited: back to `queued` with `not_before` pushed out. Being asked
-//!   to wait is not a failure (PSA-70 I), and the connection reads
+//!   to wait is not a failure, and the connection reads
 //!   `throttled`.
 //! * Anything else: `failed`, with the reason.
 //!
@@ -36,7 +36,7 @@
 //! row, or at once when the grant was revoked (the one state only a human can
 //! fix), `contact_sync.failing` is dispatched once per streak.
 //!
-//! # An uploaded file (PMS-1290)
+//! # An uploaded file
 //!
 //! A `vcard` run imports the upload its row names, read from storage by
 //! [`file_import::load_source`]. It is never scheduled, the Google on/off
@@ -73,7 +73,7 @@ pub const RUNS_PER_TICK: i64 = 5;
 
 /// Why a run the tenant turned the integration off under did not happen.
 ///
-/// By provider since PMS-1409: each integration has its own switch (PMS-1341),
+/// By provider: each integration has its own switch,
 /// so a cancelled iCloud run that blamed Google Contacts would send an admin to
 /// the wrong toggle.
 fn turned_off(provider: &str) -> String {
@@ -98,9 +98,9 @@ pub trait SourceFactory: Send + Sync {
     ) -> AppResult<Box<dyn ContactSyncProvider>>;
 }
 
-/// Production: a fresh access token per run, never stored (PMS-1212).
+/// Production: a fresh access token per run, never stored.
 ///
-/// PMS-1341: named for Google and now serving iCloud too, because what it does is
+/// Named for Google and now serving iCloud too, because what it does is
 /// "load this connection's credential and build its provider" and only the
 /// credential differs. Renaming it would touch every construction site in `main`
 /// and the suites for no behaviour; what matters is that the dispatch below is on
@@ -114,7 +114,7 @@ impl GoogleSourceFactory {
     pub fn new(service: Arc<ContactSyncService>) -> Self {
         Self {
             service,
-            // PMS-1656 F3: SPEC-11.4. Bound the factory's own client so
+            // SPEC-11.4. Bound the factory's own client so
             // a stalled Google People API call cannot hold a sync-run
             // worker open. Matches the 30s used by the sibling clients.
             http: reqwest::Client::builder()
@@ -134,7 +134,7 @@ impl SourceFactory for GoogleSourceFactory {
         connection_id: Uuid,
         provider: &str,
     ) -> AppResult<Box<dyn ContactSyncProvider>> {
-        // PMS-1341: iCloud's credential is an Apple ID and an app-specific
+        // iCloud's credential is an Apple ID and an app-specific
         // password, sent as Basic on every CardDAV request, so there is no token
         // to mint and nothing to refresh. The Apple ID is `account_email` on the
         // connection row - it is not a credential and Settings shows it so an
@@ -154,12 +154,12 @@ impl SourceFactory for GoogleSourceFactory {
                 ),
             )));
         }
-        // MAPPS-1101: Microsoft 365's access token is minted against the
+        // Microsoft 365's access token is minted against the
         // Entra OAuth client; the per-tenant refresh token lives at the same
         // SecretKey address Google's does. The HTTP shape of the provider
         // itself (Graph) is Phase 1's `super::microsoft::MicrosoftContactsProvider`.
         if provider == "microsoft" {
-            // MAPPS-1101 Phase 5: capability-gate check. Refuses when the
+            // Capability-gate check. Refuses when the
             // tenant has not delegated the Contacts capability on the
             // integrations row, so a user who connected Microsoft but then
             // unticked Contacts under Settings > Integrations stops the
@@ -308,7 +308,7 @@ impl ContactSyncRunner {
                AND COALESCE(heartbeat_at, started_at, created_at) < NOW() - ($1 * INTERVAL '1 minute')",
         )
         .bind(STALE_AFTER_MINUTES as i32)
-        // SAFETY (PMS-285): the recovery sweep spans every tenant (the worker
+        // SAFETY: the recovery sweep spans every tenant (the worker
         // owns the queue), so it runs on the migrator pool. It only flips a
         // run's status; each run's work later sets that run's tenant GUC.
         .execute(self.db.migrator_pool())
@@ -342,7 +342,7 @@ impl ContactSyncRunner {
                                WHERE r.connection_id = c.id AND r.status IN ('queued', 'running')) \
              ON CONFLICT (connection_id) WHERE status IN ('queued', 'running') DO NOTHING",
         )
-        // SAFETY (PMS-285): scheduling reads every tenant's connections, the
+        // SAFETY: scheduling reads every tenant's connections, the
         // `rmm_sync` shape, so it runs on the migrator pool; each inserted run
         // copies the tenant_id of the connection it was made for.
         .execute(self.db.migrator_pool())
@@ -360,7 +360,7 @@ impl ContactSyncRunner {
                          ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1) \
              RETURNING id, tenant_id, connection_id, attempts",
         )
-        // SAFETY (PMS-285): the claim picks the oldest queued run across every
+        // SAFETY: the claim picks the oldest queued run across every
         // tenant. The run it returns carries its tenant_id, and everything
         // `execute` does with it is tenant-scoped.
         .fetch_optional(self.db.migrator_pool())
@@ -393,7 +393,7 @@ impl ContactSyncRunner {
     // SPEC-15.595
     async fn execute(&self, claimed: Claimed) {
         let tenant_id = TenantId::from_trusted(claimed.tenant_id);
-        // PMS-1429: one line per run saying how long the WORK took, separately
+        // One line per run saying how long the WORK took, separately
         // from how long the run waited to be claimed. The two were
         // indistinguishable from outside, so "the import is slow for six
         // contacts" could not be told from "the import waited out an interval",
@@ -447,17 +447,17 @@ impl ContactSyncRunner {
             })?;
             Box::new(file_import::load_source(tenant_id, file_id).await?)
         } else {
-            // Turned off after the run was queued (PMS-1241): no token
+            // Turned off after the run was queued: no token
             // refresh, no read of the account. `settle` records the run as
             // cancelled.
             //
-            // PMS-1341: by provider, because iCloud has its own switch. Reading
+            // By provider, because iCloud has its own switch. Reading
             // Google's flag for an iCloud run would have made one integration
             // turn the other off, which is the shape of bug that is only ever
             // found by the tenant it surprises.
             //
-            // PMS-1524: which is what this code then did to Microsoft 365.
-            // PMS-1512 gave it a key and updated the check that gates QUEUING a
+            // Which is what this code then did to Microsoft 365.
+            // A later change gave it a key and updated the check that gates QUEUING a
             // run; this one gates RUNNING it, kept its two-way `if`, and sent
             // every Microsoft run to Google's key. Both directions were wrong:
             // Google off cancelled Microsoft runs, and Microsoft off left them
@@ -488,9 +488,9 @@ impl ContactSyncRunner {
         claimed: &Claimed,
         outcome: AppResult<SyncReport>,
     ) -> AppResult<()> {
-        // PMS-1524: the switch is named from the provider rather than listed,
+        // The switch is named from the provider rather than listed,
         // which is the third place this choice is made and the second that had
-        // not been given Microsoft 365's key (PMS-1512). A Microsoft run the
+        // not been given Microsoft 365's key. A Microsoft run the
         // switch stopped was recorded as `failed` rather than `cancelled`, so
         // being switched off counted toward the failure streak and, after
         // NOTIFY_AFTER of them, told the tenant their integration was failing.
@@ -562,7 +562,7 @@ impl ContactSyncRunner {
             .bind(tenant_id)
             .bind(claimed.id)
             .bind(minutes)
-            // PMS-1409: whoever is actually rate limiting. A bound parameter
+            // Whoever is actually rate limiting. A bound parameter
             // rather than a literal now that the sentence names a vendor.
             .bind(format!(
                 "{} is rate limiting this connection; the import resumes by itself.",
@@ -690,7 +690,7 @@ impl ContactSyncRunner {
         let (recipient_id, first_name) = match recipient {
             Ok(Some((id, first, _))) => (Some(id), first),
             Ok(None) => {
-                // PMS-1663 finding: Ok(None) means the query ran fine
+                // Ok(None) means the query ran fine
                 // but the tenant has no active admin and no active
                 // connected-by user. The notification still goes out
                 // (to the tenant inbox), but the operator's log had

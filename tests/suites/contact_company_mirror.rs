@@ -1,7 +1,7 @@
-//! PMS-1069: editing a contact never drops its company.
+//! editing a contact never drops its company.
 //!
 //! `contacts.company_id` is a mirror of the primary `contact_companies` row
-//! (PMS-806) and `update_contact` re-derives it from that table on every edit,
+//! and `update_contact` re-derives it from that table on every edit,
 //! so a contact written with the mirror alone lost its company on the first edit
 //! of any field: no error, no audit entry naming a removed link, and for a
 //! portal contact a setup token minted with no email to carry it.
@@ -35,7 +35,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
 async fn seed_intake_token(pool: &PgPool, bearer: &str) {
     sqlx::query(
         r#"INSERT INTO tenant_intake_tokens (tenant_id, kind, token_hash, label)
-           VALUES ($1, 'email_intake', $2, 'PMS-1069 test gateway')"#,
+           VALUES ($1, 'email_intake', $2, 'test gateway')"#,
     )
     .bind(common::DEFAULT_TENANT_ID)
     .bind(sha256_hex(bearer.as_bytes()))
@@ -72,7 +72,7 @@ async fn primary_link_of(pool: &PgPool, contact_id: Uuid) -> Option<Uuid> {
 async fn an_email_intake_contact_keeps_its_company_when_edited(pool: PgPool) {
     let (_admin_id, admin_email, admin_password) = common::seed_admin(&pool).await;
     let fallback_company = common::seed_company(&pool).await;
-    let bearer = "pms1069-intake-token";
+    let bearer = "tkt1069-intake-token";
     seed_intake_token(&pool, bearer).await;
     sqlx::query(
         r#"INSERT INTO tenant_settings (tenant_id, category, key, value)
@@ -92,7 +92,7 @@ async fn an_email_intake_contact_keeps_its_company_when_edited(pool: PgPool) {
         .post(app.url("/api/v1/email-intake"))
         .bearer_auth(bearer)
         .json(&serde_json::json!({
-            "message_id": "<pms1069-intake@example.com>",
+            "message_id": "<tkt1069-intake@example.com>",
             "from_email": "sender@example.com",
             "from_name": "Sen Der",
             "subject": "Printer is on fire",

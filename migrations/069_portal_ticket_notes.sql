@@ -1,4 +1,4 @@
--- PMS-449 phase 1: portal ticket comments.
+-- portal ticket comments.
 --
 -- `ticket_notes` already carries `note_type='public'` for the
 -- customer-visible track. Add `created_by_contact_id` so portal-

@@ -1,8 +1,8 @@
-//! PMS-264: per-user isolation integration suite (Step 9 of 9 of the PMS-255
+//! per-user isolation integration suite (Step 9 of 9 of the earlier change
 //! epic). This is the proof the whole epic worked, and it must stay green
 //! permanently.
 //!
-//! The model (PMS-255 decision 1) is personal-tenant-per-user: every user
+//! The model (an earlier change decision 1) is personal-tenant-per-user: every user
 //! lives in their own `tenants` row and the `tenant_id` boundary IS the
 //! per-user boundary. This file stands up two users in two distinct personal
 //! tenants (each provisioned via `TenantService::ensure_personal_tenant`, so
@@ -21,7 +21,7 @@
 //!   200), so this asserts the isolation EFFECT instead: A's row is still
 //!   present and still carries its original field value, never B's "hijacked"
 //!   sentinel. That is the request-path face of the `WITH CHECK` guarantee
-//!   (PMS-255.2 / PMS-257) - a row B cannot see, B cannot mutate. The DB-engine
+//!   (an earlier change.2 / an earlier change) - a row B cannot see, B cannot mutate. The DB-engine
 //!   face of that same guarantee - an INSERT/UPDATE whose `tenant_id` differs
 //!   from the GUC is rejected with SQLSTATE 42501 - is pinned directly in
 //!   `tests/rls_isolation.rs`.
@@ -34,7 +34,7 @@
 //!   personal tenants.
 //!
 //! The remaining acceptance criteria are pinned by sibling suites already in
-//! CI, and are referenced here so the PMS-264 coverage reads as one set:
+//! CI, and are referenced here so the coverage reads as one set:
 //!
 //! - AC #3 (RLS fail-closed regression): `tests/rls_isolation.rs` proves an
 //!   unset `app.current_tenant` GUC exposes zero rows under an unprivileged,
@@ -79,7 +79,7 @@ async fn provision_actor(pool: &PgPool, app: &common::TestApp, label: &str) -> A
     let email = format!("{label}@example.com");
     common::seed_user_in_tenant(pool, user_id, tenant_id, &email, "technician").await;
 
-    // Pre-empt the racy first-visit demo-seed middleware (PMS-157). On the
+    // Pre-empt the racy first-visit demo-seed middleware. On the
     // first authenticated request the router spawns a DETACHED task that seeds
     // a demo company + contacts + three open tickets into a fresh tenant; left
     // enabled it injects nondeterministic rows that corrupt the per-user counts
@@ -106,7 +106,7 @@ async fn provision_actor(pool: &PgPool, app: &common::TestApp, label: &str) -> A
 
 /// Log in, passing the `tenant_id` hint. `POST /auth/login` binds the lookup to
 /// `(tenant_id, email)` and falls back to the default tenant when no hint is
-/// supplied (PMS-138); a user in a personal tenant therefore must name its
+/// supplied; a user in a personal tenant therefore must name its
 /// tenant to be found. Returns the bearer access token.
 async fn login_in_tenant(app: &common::TestApp, email: &str, tenant_id: Uuid) -> String {
     let resp = app
@@ -530,7 +530,7 @@ async fn dashboard_aggregate_is_caller_scoped(pool: PgPool) {
     );
 }
 
-/// PMS-285 AC #7: fail-closed proven THROUGH the application role, not only via
+/// An earlier change AC #7: fail-closed proven THROUGH the application role, not only via
 /// `SET ROLE` in `tests/rls_isolation.rs`. With the request-serving pool
 /// connecting as the unprivileged `NOBYPASSRLS` role (`boot_rls`), a read that
 /// sets no `app.current_tenant` GUC must return zero rows; the same read under

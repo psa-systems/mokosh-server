@@ -31,12 +31,12 @@ use mokosh_types::auth::CurrentUser;
 #[derive(Clone)]
 pub struct TicketRouterState {
     pub ticket_service: Arc<TicketService>,
-    /// PMS-936: the portal attach-file endpoint needs the shared
+    /// the portal attach-file endpoint needs the shared
     /// attachment blob pipeline. Optional so unit tests and helper
     /// routers (e.g. `contact_notes_routes`) can construct the state
     /// without wiring an attachment store.
     pub attachment_service: Option<Arc<AttachmentService>>,
-    /// PMS-937: `POST /tickets/{id}/approvals/request` (contact-plane
+    /// `POST /tickets/{id}/approvals/request` (contact-plane
     /// approval-request surface) delegates into the approvals
     /// service. Optional so helper routers that only expose the
     /// notes-feed surface (e.g. `contact_notes_routes`) can construct
@@ -44,7 +44,7 @@ pub struct TicketRouterState {
     pub approvals_service: Option<Arc<ApprovalsService>>,
 }
 
-/// PMS-468: build a sibling router for the agent "all comments
+/// build a sibling router for the agent "all comments
 /// from this contact" feed. Mounted at `/api/v1/contacts/{id}/notes`
 /// alongside the main contacts router so the path matches the SPA's
 /// contact-detail URL. Returns the TicketService-backed router as a
@@ -63,14 +63,14 @@ pub fn contact_notes_routes(ticket_service: TicketService) -> Router {
 
 /// Create the ticket router.
 ///
-/// PMS-936 (foundation pass): also takes an `AttachmentService` so the
+/// (foundation pass): also takes an `AttachmentService` so the
 /// portal `POST /tickets/{id}/attachments` endpoint can reuse the
 /// shared blob pipeline (same on-disk layout + sanitisation + size cap
 /// as the per-note attachment surface). Kept behind an `Option` on the
 /// router state so helper routers (e.g. `contact_notes_routes`) can
 /// still construct a state without an attachment store.
 ///
-/// PMS-937: also takes an `ApprovalsService` so
+/// also takes an `ApprovalsService` so
 /// `POST /tickets/{id}/approvals/request` (contact-plane
 /// approval-request surface) can delegate into the shared approvals
 /// service without duplicating the row-insert SQL.
@@ -93,7 +93,7 @@ pub fn ticket_routes(
         .route("/{ticket_id}", get(get_ticket))
         .route("/{ticket_id}/sla", get(get_ticket_sla))
         .route("/{ticket_id}", put(update_ticket))
-        // PMS-937: dual-plane PATCH. Contact callers gate on
+        // dual-plane PATCH. Contact callers gate on
         // `tickets:edit_own` and may only edit the title / description
         // of a ticket they themselves opened; every other field is
         // silently stripped from the body. Staff callers accept every
@@ -102,7 +102,7 @@ pub fn ticket_routes(
         .route("/{ticket_id}", patch(patch_ticket))
         .route("/{ticket_id}", delete(delete_ticket))
         .route("/{ticket_id}/assign", post(assign_ticket))
-        // PMS-937: contact-initiated approval-request surface. Gated
+        // contact-initiated approval-request surface. Gated
         // on `tickets:request_approval` for the contact plane; staff
         // callers reuse the existing approvals service through the
         // same handler so the endpoint is a single URL for both
@@ -111,12 +111,12 @@ pub fn ticket_routes(
             "/{ticket_id}/approvals/request",
             post(request_approval_on_ticket),
         )
-        // PMS-936: portal contact reopens a closed ticket (gated on
+        // portal contact reopens a closed ticket (gated on
         // `tickets:reopen`) via the shared `reopen_portal_ticket`
         // service path. Staff callers also reach it and bypass the cap
         // gate; a foreign-Company ticket surfaces as 404.
         .route("/{ticket_id}/reopen", post(reopen_ticket))
-        // PMS-936: portal contact attaches a file to a ticket
+        // portal contact attaches a file to a ticket
         // (gated on `tickets:attach_file`) via the shared attachments
         // blob pipeline. JSON body carries base64 bytes so we skip the
         // multipart parsing rathole; row is stamped with
@@ -124,9 +124,9 @@ pub fn ticket_routes(
         .route("/{ticket_id}/attachments", post(portal_attach_file))
         .route("/{ticket_id}/notes", get(get_ticket_notes))
         .route("/{ticket_id}/notes", post(add_note))
-        // PMS-931: a note was append-only for everyone, its author included.
+        // a note was append-only for everyone, its author included.
         .route("/{ticket_id}/notes/{note_id}", put(update_note))
-        // Configuration / lookup CRUD (PMS-321). GET handlers unchanged;
+        // Configuration / lookup CRUD. GET handlers unchanged;
         // mutations are admin-gated inside each handler.
         .route("/statuses", get(get_statuses).post(create_status))
         .route("/statuses/{id}", put(update_status).delete(delete_status))
@@ -144,7 +144,7 @@ pub fn ticket_routes(
             "/categories/{id}",
             put(update_category).delete(delete_category),
         )
-        // MAPPS-998: per-user saved views for the Tickets list. `RequireAuth`
+        // per-user saved views for the Tickets list. `RequireAuth`
         // (not `RequireManager`): every signed-in operator owns their own
         // list, with no RBAC above that. The handlers scope every query on
         // `(tenant_id, user_id)` so a cross-user id is unreachable.
@@ -162,10 +162,12 @@ pub fn ticket_routes(
 async fn list_tickets(
     State(state): State<TicketRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
+    scopes: crate::modules::auth::CallerScopes,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
     Query(mut filter): Query<TicketFilter>,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<TicketResponse>>> {
+    scopes.require("tickets:read")?;
     // F9: validate filter inputs.
     filter.validate()?;
     // mokosh-contact-login prompt 008: contact-plane callers must hold
@@ -197,10 +199,12 @@ async fn list_tickets(
 async fn create_ticket(
     State(state): State<TicketRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
+    scopes: crate::modules::auth::CallerScopes,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<CreateTicketRequest>,
 ) -> AppResult<Json<TicketResponse>> {
+    scopes.require("tickets:write")?;
     request.validate()?;
     let resp = match &caller {
         CallerContext::Staff(auth) => {
@@ -263,7 +267,7 @@ async fn get_ticket(
     Ok(Json(resp))
 }
 
-/// PMS-1087: dual-plane, the `get_ticket` split. A contact holding
+/// dual-plane, the `get_ticket` split. A contact holding
 /// `tickets:read` gets the SLA state of its own Company's ticket, the
 /// Company folded into the read so a foreign ticket is a 404 exactly
 /// as an unknown id is; staff get any ticket of the tenant. Same
@@ -310,7 +314,7 @@ async fn update_ticket(
     Ok(Json(resp))
 }
 
-/// PMS-937: PATCH body for the contact-owned ticket-edit surface.
+/// PATCH body for the contact-owned ticket-edit surface.
 /// The full staff-plane editable set lives on
 /// [`UpdateTicketRequest`], which is what the PATCH handler
 /// deserialises for the staff branch. Contact callers hit the same
@@ -408,7 +412,7 @@ async fn patch_ticket(
     Ok(Json(resp))
 }
 
-/// PMS-937: body for `POST /tickets/{id}/approvals/request`.
+/// body for `POST /tickets/{id}/approvals/request`.
 /// Contact plane accepts `{ note }`; staff plane uses the same body
 /// so the SPA can drive both planes through one call.
 #[derive(serde::Deserialize, validator::Validate)]
@@ -417,7 +421,7 @@ struct RequestApprovalBody {
     note: String,
 }
 
-/// PMS-937: contact-initiated approval-request surface. Contact
+/// contact-initiated approval-request surface. Contact
 /// callers gate on `tickets:request_approval` and Company-scope; the
 /// approver defaults to the tenant's `admin` role so any MSP admin
 /// can decide. Staff callers reuse the existing phase-1 approvals
@@ -499,7 +503,7 @@ async fn assign_ticket(
     Ok(Json(resp))
 }
 
-/// PMS-974: the one construction of a note's wire shape for the four handlers
+/// the one construction of a note's wire shape for the four handlers
 /// that serve one, so `can_edit` is answered by the same rule everywhere
 /// (`TicketService::note_editable_by`, which is what the PUT enforces). A
 /// contact session passes no viewer and gets `false`: the edit route is
@@ -539,7 +543,7 @@ async fn get_ticket_notes(
 ) -> AppResult<Json<PaginatedResponse<TicketNoteResponse>>> {
     pagination.reject_unsupported_sort()?;
     // SPEC-7.1100: staff see all note types, contacts public only; can_edit is false for a contact.
-    // PMS-935: staff branch keeps the full note stream (public,
+    // staff branch keeps the full note stream (public,
     // internal, resolution, time_entry) - agent back-channel
     // discussion belongs on the internal notes. Contact branch must
     // hold `tickets:read` AND own the parent ticket's Company; the
@@ -578,7 +582,7 @@ async fn get_ticket_notes(
     )))
 }
 
-/// PMS-468: agent UI "all comments from this contact" feed. Returns
+/// agent UI "all comments from this contact" feed. Returns
 /// every `note_type='public'` note authored by the contact (i.e.
 /// `created_by_contact_id = $contact_id`) across the tenant's
 /// tickets, paginated. Tenant-scoped so a contact in another tenant
@@ -658,7 +662,7 @@ async fn add_note(
     Ok(Json(note_response(note, Some(name_fallback), viewer)))
 }
 
-/// PMS-931. Content only; see `UpdateNoteRequest` for why `note_type` and
+/// An earlier change. Content only; see `UpdateNoteRequest` for why `note_type` and
 /// `send_email` are not editable, and `TicketService::update_note` for who may
 /// edit and which rows refuse regardless.
 async fn update_note(
@@ -683,7 +687,7 @@ async fn update_note(
     )))
 }
 
-/// PMS-936: body for `POST /tickets/{id}/reopen`. Optional reason is
+/// body for `POST /tickets/{id}/reopen`. Optional reason is
 /// folded into the public audit note the service appends so the agent
 /// sees WHY the ticket came back.
 #[derive(serde::Deserialize, Default)]
@@ -692,7 +696,7 @@ struct ReopenBody {
     reason: Option<String>,
 }
 
-/// PMS-936: reopen a ticket. Contact-plane callers gate on
+/// reopen a ticket. Contact-plane callers gate on
 /// `tickets:reopen` and get the Company-scope check via the service's
 /// `assert_portal_ticket_visible`; staff callers bypass the cap gate
 /// and reopen through the same shared code path.
@@ -749,7 +753,7 @@ async fn reopen_ticket(
     Ok(Json(resp))
 }
 
-/// PMS-936: JSON body for `POST /tickets/{id}/attachments`. Base64
+/// JSON body for `POST /tickets/{id}/attachments`. Base64
 /// bytes keep the wire format simple (no multipart parsing needed for
 /// the portal-side upload; the shared blob pipeline enforces the same
 /// size cap and stores the row identically).
@@ -761,7 +765,7 @@ struct PortalAttachBody {
     data_base64: String,
 }
 
-/// PMS-936: attach a file to a ticket via the portal contact plane.
+/// attach a file to a ticket via the portal contact plane.
 /// Uses the shared `AttachmentService` blob pipeline so the row lands
 /// alongside inbound-email + agent uploads and the on-disk layout is
 /// identical; `created_by_contact_id` attribution flags it as
@@ -898,7 +902,7 @@ async fn get_types(
 }
 
 // ----------------------------------------------------------------------------
-// Lookup management (PMS-321). Mutations require admin (`RequireAdmin`),
+// Lookup management. Mutations require admin (`RequireAdmin`),
 // matching the asset-type write routes; reads stay on `RequireAuth`.
 // SPEC-7.1103: lists page by sort_order (types: active only); mutations need the admin role.
 // ----------------------------------------------------------------------------
@@ -1132,7 +1136,7 @@ async fn delete_category(
 }
 
 // ============================================================================
-// MAPPS-998: per-user saved views for the Tickets list.
+// per-user saved views for the Tickets list.
 // ============================================================================
 
 async fn list_ticket_saved_views(

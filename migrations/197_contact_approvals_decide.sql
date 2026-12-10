@@ -1,4 +1,4 @@
--- PMS-1084: a contact decides the approvals addressed to it.
+-- a contact decides the approvals addressed to it.
 --
 -- Two parts. `ticket_approvals.decided_by_id` is a `users` FK, so a
 -- decision made on the contact plane had nowhere to record who made it
@@ -22,7 +22,7 @@ ALTER TABLE ticket_approvals
     ADD COLUMN decided_by_contact_id UUID REFERENCES contacts(id) ON DELETE SET NULL;
 
 COMMENT ON COLUMN ticket_approvals.decided_by_contact_id IS
-    'PMS-1084: the portal contact who decided the row on the contact plane. NULL while pending and on every staff decision, which records decided_by_id instead.';
+    'the portal contact who decided the row on the contact plane. NULL while pending and on every staff decision, which records decided_by_id instead.';
 
 UPDATE portal_roles
 SET capabilities = ARRAY(

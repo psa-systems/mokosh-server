@@ -1,4 +1,4 @@
-//! PMS-936: cap-gate + Company-scope matrix for the five new granular
+//! cap-gate + Company-scope matrix for the five new granular
 //! capabilities the foundation pass ships:
 //!
 //!   - `tickets:reopen`         POST /api/v1/tickets/{id}/reopen
@@ -231,7 +231,7 @@ async fn seed_asset_on_company(
             sqlx::query("INSERT INTO asset_types (id, tenant_id, name) VALUES ($1, $2, $3)")
                 .bind(id)
                 .bind(tenant_id)
-                .bind("PMS-936 default")
+                .bind("default")
                 .execute(pool)
                 .await
                 .expect("seed asset_type");
@@ -256,7 +256,7 @@ async fn seed_asset_on_company(
 }
 
 /// Assert a response is the served PDF document, not merely a status a
-/// gateless handler could also produce (PMS-1033). Content type and the
+/// gateless handler could also produce. Content type and the
 /// `%PDF-` magic together are what make the served rows below a real
 /// negative control for the capability gate.
 async fn assert_pdf_body(resp: reqwest::Response, context: &str) {
@@ -297,7 +297,7 @@ async fn seed_invoice_on_company(pool: &PgPool, tenant_id: Uuid, company_id: Uui
     id
 }
 
-/// An ISSUED quote (`sent`): since PMS-1060 a contact's read is limited to
+/// An ISSUED quote (`sent`): since an earlier change a contact's read is limited to
 /// the issued statuses, so a draft here would be a 404 before any
 /// capability check and the cap matrix below would not be exercised.
 async fn seed_quote_on_company(
@@ -361,7 +361,7 @@ async fn contact_with_tickets_reopen_can_reopen_own_company_ticket_200(pool: PgP
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-936: contact with tickets:reopen must 200 on own-Company reopen"
+        "contact with tickets:reopen must 200 on own-Company reopen"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     assert_eq!(
@@ -400,7 +400,7 @@ async fn contact_without_tickets_reopen_cannot_reopen_403(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::FORBIDDEN,
-        "PMS-936: contact without tickets:reopen must 403"
+        "contact without tickets:reopen must 403"
     );
 }
 
@@ -434,7 +434,7 @@ async fn contact_with_tickets_reopen_cannot_reopen_wrong_company_ticket_404(pool
     assert_eq!(
         resp.status(),
         StatusCode::NOT_FOUND,
-        "PMS-936: cross-Company reopen must 404, not 403 (no enumeration)"
+        "cross-Company reopen must 404, not 403 (no enumeration)"
     );
 }
 
@@ -471,7 +471,7 @@ async fn staff_bypasses_reopen_cap_200(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-936: staff caller must bypass the tickets:reopen cap gate"
+        "staff caller must bypass the tickets:reopen cap gate"
     );
 }
 
@@ -480,7 +480,7 @@ async fn staff_bypasses_reopen_cap_200(pool: PgPool) {
 // ============================================================================
 
 fn tiny_base64_blob() -> String {
-    base64::engine::general_purpose::STANDARD.encode(b"pms-936-payload")
+    base64::engine::general_purpose::STANDARD.encode(b"tkt-936-payload")
 }
 
 #[mokosh_test]
@@ -515,7 +515,7 @@ async fn contact_with_tickets_attach_file_can_attach_own_company_ticket_200(pool
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-936: contact with tickets:attach_file must 200 on own-Company attach"
+        "contact with tickets:attach_file must 200 on own-Company attach"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     assert_eq!(
@@ -561,7 +561,7 @@ async fn contact_without_tickets_attach_file_cannot_attach_403(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::FORBIDDEN,
-        "PMS-936: contact without tickets:attach_file must 403"
+        "contact without tickets:attach_file must 403"
     );
 }
 
@@ -599,7 +599,7 @@ async fn contact_with_tickets_attach_file_cannot_attach_wrong_company_ticket_404
     assert_eq!(
         resp.status(),
         StatusCode::NOT_FOUND,
-        "PMS-936: cross-Company attach must 404, not 403"
+        "cross-Company attach must 404, not 403"
     );
 }
 
@@ -635,7 +635,7 @@ async fn staff_bypasses_attach_file_cap_200(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-936: staff caller must bypass the tickets:attach_file cap gate"
+        "staff caller must bypass the tickets:attach_file cap gate"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     assert!(
@@ -645,10 +645,10 @@ async fn staff_bypasses_attach_file_cap_200(pool: PgPool) {
 }
 
 // ============================================================================
-// invoices:download_pdf (a served document since PMS-876 / PMS-959)
+// invoices:download_pdf (a served document since an earlier change)
 // ============================================================================
 
-/// PMS-1033: the route was a 501 stub when PMS-936 wrote this row and
+/// the route was a 501 stub when an earlier change wrote this row and
 /// serves a real document now, so the assertion moved to the document
 /// itself. A gate this test exists to pin cannot be proved by a status a
 /// gateless handler would also produce.
@@ -666,14 +666,10 @@ async fn contact_with_invoices_download_pdf_is_served(pool: PgPool) {
         .send()
         .await
         .expect("pdf");
-    assert_pdf_body(
-        resp,
-        "PMS-936: contact with invoices:download_pdf clears the gate",
-    )
-    .await;
+    assert_pdf_body(resp, "contact with invoices:download_pdf clears the gate").await;
 }
 
-/// PMS-1033: the invoice is seeded on the contact's OWN Company, so the
+/// the invoice is seeded on the contact's OWN Company, so the
 /// capability is the only thing between this caller and the document. It
 /// used to sit on a foreign one, which meant a handler that had lost its
 /// gate still answered the 404 the Company scope gives - the row passed
@@ -696,7 +692,7 @@ async fn contact_without_invoices_download_pdf_403(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::FORBIDDEN,
-        "PMS-936: contact without invoices:download_pdf must 403"
+        "contact without invoices:download_pdf must 403"
     );
 }
 
@@ -719,7 +715,7 @@ async fn contact_with_invoices_download_pdf_foreign_company_404(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::NOT_FOUND,
-        "PMS-936: cross-Company invoice PDF must 404, not 403"
+        "cross-Company invoice PDF must 404, not 403"
     );
 }
 
@@ -740,7 +736,7 @@ async fn staff_bypasses_invoices_download_pdf_cap(pool: PgPool) {
         .expect("pdf");
     assert_pdf_body(
         resp,
-        "PMS-936: staff caller clears the RequireBilling+RequireFinance gate",
+        "staff caller clears the RequireBilling+RequireFinance gate",
     )
     .await;
 }
@@ -771,7 +767,7 @@ async fn contact_with_assets_report_issue_can_file_own_company_ticket_200(pool: 
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-936: contact with assets:report_issue must 200 on own-Company report"
+        "contact with assets:report_issue must 200 on own-Company report"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     assert_eq!(
@@ -811,7 +807,7 @@ async fn contact_without_assets_report_issue_cannot_report_403(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::FORBIDDEN,
-        "PMS-936: contact without assets:report_issue must 403"
+        "contact without assets:report_issue must 403"
     );
 }
 
@@ -836,7 +832,7 @@ async fn contact_with_assets_report_issue_cannot_report_wrong_company_404(pool: 
     assert_eq!(
         resp.status(),
         StatusCode::NOT_FOUND,
-        "PMS-936: cross-Company asset report must 404, not 403"
+        "cross-Company asset report must 404, not 403"
     );
 }
 
@@ -864,7 +860,7 @@ async fn staff_bypasses_assets_report_issue_cap_200(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::OK,
-        "PMS-936: staff caller must bypass the assets:report_issue cap gate"
+        "staff caller must bypass the assets:report_issue cap gate"
     );
     let body: serde_json::Value = resp.json().await.expect("json");
     assert_eq!(
@@ -897,7 +893,7 @@ async fn contact_with_quotes_download_pdf_reaches_stub_501(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::NOT_IMPLEMENTED,
-        "PMS-936: contact with quotes:download_pdf clears the gate and hits the 501 stub"
+        "contact with quotes:download_pdf clears the gate and hits the 501 stub"
     );
 }
 
@@ -922,7 +918,7 @@ async fn contact_without_quotes_download_pdf_403(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::FORBIDDEN,
-        "PMS-936: contact without quotes:download_pdf must 403"
+        "contact without quotes:download_pdf must 403"
     );
 }
 
@@ -947,7 +943,7 @@ async fn contact_with_quotes_download_pdf_foreign_company_404(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::NOT_FOUND,
-        "PMS-936: cross-Company quote PDF must 404, not 403"
+        "cross-Company quote PDF must 404, not 403"
     );
 }
 
@@ -970,6 +966,6 @@ async fn staff_bypasses_quotes_download_pdf_cap_501(pool: PgPool) {
     assert_eq!(
         resp.status(),
         StatusCode::NOT_IMPLEMENTED,
-        "PMS-936: staff caller clears the RequireBilling+RequireFinance gate and hits the 501 stub"
+        "staff caller clears the RequireBilling+RequireFinance gate and hits the 501 stub"
     );
 }

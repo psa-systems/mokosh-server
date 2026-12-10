@@ -1,10 +1,10 @@
--- MAPPS-513 (MAPPS-474 stage A follow-up): platform super-admin split.
+-- (an earlier change stage A follow-up): platform super-admin split.
 --
--- The identity model established by MAPPS-474 conflates the mokosh
+-- The identity model established by an earlier change conflates the mokosh
 -- platform super-admin (cross-cutting, no tenant) with tenant admins
 -- (bound to one tenant via memberships). Both share the identity plane
 -- keyed by email, so when the two personas share an email in dev/prod,
--- setting a password for one clobbers the other via the MAPPS-498 mirror.
+-- setting a password for one clobbers the other via the mirror.
 --
 -- This migration adds `platform_admins`, a dedicated credential store
 -- for the platform super-admin persona. No tenant_id, no memberships;

@@ -1,4 +1,4 @@
-//! PMS-1088: `GET /invoices/{id}/payments` on the contact plane. A
+//! `GET /invoices/{id}/payments` on the contact plane. A
 //! contact holding `invoices:read` sees the payments and refunds behind
 //! its own Company's invoice, newest first, in the customer-safe subset
 //! (no agent notes, no gateway ids, no provider payloads); a foreign

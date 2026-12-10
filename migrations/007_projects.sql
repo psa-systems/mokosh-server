@@ -1,4 +1,4 @@
--- PMS-128 split: projects, phases, task statuses, tasks, dependencies.
+-- projects, phases, task statuses, tasks, dependencies.
 
 -- ============================================================================
 -- PROJECTS & TASKS

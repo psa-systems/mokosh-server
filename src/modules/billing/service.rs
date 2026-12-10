@@ -1,4 +1,4 @@
-//! Billing service. Endpoints land incrementally across PMS-33.
+//! Billing service. Endpoints land incrementally across.
 
 use crate::modules::auth::TenantId;
 use crate::modules::integrations::connection::{
@@ -36,26 +36,26 @@ pub struct BillingService {
     /// compilable.
     encryption_key: [u8; 32],
     /// Shared HTTP client for outbound provider calls (Stripe). Cheap to clone;
-    /// reused across requests per reqwest's guidance (PMS-711).
+    /// reused across requests per reqwest's guidance.
     http: reqwest::Client,
-    /// PMS-711: mailer used to send the outbound invoice "Pay Now" email on the
+    /// mailer used to send the outbound invoice "Pay Now" email on the
     /// send transition. `None` on the portal-side instance, which never sends.
     mailer: Option<Arc<dyn Mailer>>,
-    /// PMS-711: SPA/portal origin the "Pay Now" email links point at. `None`
+    /// SPA/portal origin the "Pay Now" email links point at. `None`
     /// disables the email (no base to build the link from).
     portal_origin: Option<String>,
-    /// PMS-968: where a tenant's gateway credentials live. Injected rather than
+    /// where a tenant's gateway credentials live. Injected rather than
     /// built here, so the provider is chosen once at startup by
     /// `secrets::provider_from_env` and no constructor can pick a different one.
     secrets: Arc<dyn crate::secrets::SecretProvider>,
-    /// MAPPS-1099: the feature-flagged dispatch between the local path
+    /// the feature-flagged dispatch between the local path
     /// and the Xero / QuickBooks clients. `None` on every test harness,
     /// QA seeder and portal-side instance so a build that does not opt
     /// into the dispatch keeps today's behaviour byte for byte; wired on
     /// the serving instance by [`Self::with_invoice_dispatch`] after
     /// `IntegrationsService` is built.
     ///
-    /// MAPPS-1134 replaced the Phase 2b `InvoiceDispatchContext` (the
+    /// replaced the Phase 2b `InvoiceDispatchContext` (the
     /// feature snapshot and the integrations service, which this file
     /// used to re-read the capability from) with the dispatcher itself.
     /// The two were deciding the same thing in two places, and only one
@@ -64,13 +64,13 @@ pub struct BillingService {
         Option<Arc<crate::modules::billing::invoice_issuer_dispatch::IssuerDispatcher>>,
 }
 
-/// PMS-990: the due date offset when neither the invoice's term nor the
+/// the due date offset when neither the invoice's term nor the
 /// tenant's default term names a count. Thirty, because that is what the
 /// server-minted paths used before terms carried a number, and a fallback
 /// that changed it would move due dates on tenants that configured nothing.
 const DEFAULT_NET_DAYS: i32 = 30;
 
-/// MAPPS-673: the floor a tenant's `payment_gateway_configs.min_partial_amount`
+/// the floor a tenant's `payment_gateway_configs.min_partial_amount`
 /// is clamped up to at read time. One dollar (in the invoice's currency), so
 /// a caller cannot mint a $0.01 partial payment - Stripe and PayPal each
 /// charge about $0.30 + 2.9% per authorised transaction, so a floor lower
@@ -80,12 +80,11 @@ const DEFAULT_NET_DAYS: i32 = 30;
 /// used verbatim; a value below this default is clamped up.
 pub const DEFAULT_MIN_PARTIAL_AMOUNT: Decimal = Decimal::ONE;
 
-/// The invoice an amendment replaces, as its send transaction reads it
-/// (PMS-1334, PMS-1544).
+/// The invoice an amendment replaces, as its send transaction reads it.
 ///
 /// A named row rather than a six-tuple: `clippy::type_complexity` is right
 /// that nobody keeps six positional fields straight, and the last two
-/// (PMS-1544's provider pair) were what tipped it over.
+/// (the provider pair) were what tipped it over.
 #[derive(sqlx::FromRow)]
 struct AmendedOriginalRow {
     invoice_number: String,
@@ -96,7 +95,7 @@ struct AmendedOriginalRow {
     external_invoice_id: Option<String>,
 }
 
-/// PMS-1656 F3: bound `BillingService`'s shared `reqwest` client, which
+/// bound `BillingService`'s shared `reqwest` client, which
 /// the Stripe and PayPal `PaymentProvider` instances borrow via
 /// `provider::build`. Without this, a stalled gateway held the request
 /// open indefinitely (SPEC-11.4). 30s matches the general-purpose bound
@@ -131,7 +130,7 @@ impl BillingService {
     }
 
     /// Resolve a set of company ids to their display names, tenant-scoped
-    /// (PMS-186). Returns a map so callers can attach `company_name` to
+    /// Returns a map so callers can attach `company_name` to
     /// invoice / payment responses without a per-row round-trip. Empty
     /// input short-circuits to an empty map.
     async fn company_name_map(
@@ -153,7 +152,7 @@ impl BillingService {
     }
 
     /// Resolve a set of invoice ids to their human invoice numbers,
-    /// tenant-scoped (PMS-186). Used to label payments by invoice number
+    /// tenant-scoped. Used to label payments by invoice number
     /// instead of the invoice UUID.
     async fn invoice_number_map(
         &self,
@@ -175,7 +174,7 @@ impl BillingService {
     }
 
     /// Allocate the next gapless, per-tenant invoice number inside the
-    /// caller's transaction (PMS-194).
+    /// caller's transaction.
     ///
     /// Atomically bumps `invoice_sequences.last_number` (the row-lock
     /// serialises concurrent invoice creates so numbers stay dense and
@@ -185,11 +184,11 @@ impl BillingService {
     /// invoice-creating path (`create_invoice`,
     /// `create_invoice_from_time_entries`, and the recurring-billing run)
     /// so the seed-or-bump logic lives in one place.
-    /// PMS-933, rewritten for PMS-944: describe why a company's time did not
+    /// Describe why a company's time did not
     /// produce an invoice, for the message on the empty path.
     ///
-    /// PMS-933 answered "held by approval", because PMS-144 made timesheet
-    /// approval the gate. PMS-944 removed that gate, so the old sentence would
+    /// The old sentence answered "held by approval", because timesheet
+    /// approval used to be the gate. That gate is gone, so the old sentence would
     /// name a state that can no longer occur. What survives is the requirement
     /// it was defending, which is that "no billable time found" is a claim
     /// about the user's data and must not be made when the data is there.
@@ -220,14 +219,14 @@ impl BillingService {
                 COUNT(*) FILTER (WHERE is_billable IS NOT TRUE),
                 COALESCE(SUM(duration_minutes) FILTER (WHERE is_billable IS NOT TRUE), 0),
                 COUNT(*) FILTER (WHERE is_billable IS TRUE AND invoice_id IS NOT NULL),
-                -- PMS-1035: covered by a block-hours allotment; not a fault.
+                -- covered by a block-hours allotment; not a fault.
                 COUNT(*) FILTER (WHERE billing_status = 'prepaid'),
                 COALESCE(SUM(duration_minutes) FILTER (WHERE billing_status = 'prepaid'), 0)
             FROM time_entries
             WHERE tenant_id = $1
               AND company_id = $2
-              -- PMS-942: by kind, not by which company id the caller passed.
-              -- The tenant's own internal company (PMS-413) is a real row in
+              -- by kind, not by which company id the caller passed.
+              -- The tenant's own internal company is a real row in
               -- `companies`, so nothing here stopped a caller naming it and
               -- getting the MSP's own overhead time counted as a client's.
               AND entry_kind = 'client'
@@ -260,7 +259,7 @@ impl BillingService {
 
     /// The number a new invoice gets, and the scheme that produced it.
     ///
-    /// PMS-979: which scheme is the tenant's setting, defaulting to the
+    /// which scheme is the tenant's setting, defaulting to the
     /// tenant-wide counter this has always used. An MSP's invoice numbering
     /// is an accounting decision, so switching every existing tenant to a new
     /// shape mid-year is not a thing to do on their behalf; a tenant opts in
@@ -286,7 +285,7 @@ impl BillingService {
         Self::next_tenant_invoice_number(tx, tenant_id).await
     }
 
-    /// The pre-PMS-979 shape: one counter for the whole tenant, `INV-000042`.
+    /// The earlier shape: one counter for the whole tenant, `INV-000042`.
     // SPEC-13.20
     async fn next_tenant_invoice_number(
         tx: &mut sqlx::PgConnection,
@@ -327,7 +326,7 @@ impl BillingService {
     }
 
     /// Lock an invoice row for a payment read-modify-write and return its
-    /// `(total, amount_paid, amount_credited)` (PMS-695, PMS-1225).
+    /// `(total, amount_paid, amount_credited)`.
     ///
     /// `FOR UPDATE` is what makes concurrent payment creates/deletes
     /// serialise: without it two transactions both read the pre-payment
@@ -341,7 +340,7 @@ impl BillingService {
         invoice_id: Uuid,
     ) -> AppResult<Option<(Decimal, Decimal, Decimal, String)>> {
         Ok(sqlx::query_as(
-            // PMS-999: the status comes back under the same lock as the
+            // the status comes back under the same lock as the
             // totals, so a caller that has to refuse an unissued invoice
             // reads it from the row it has already locked rather than in a
             // second query that could see a different state.
@@ -356,8 +355,8 @@ impl BillingService {
 
     /// Recompute an invoice's `amount_paid` / `amount_credited` /
     /// `balance_due` / `status` / `paid_at` from its `payments` rows, net of
-    /// `payment_refunds` (PMS-695, refunds added in PMS-711), and its issued
-    /// `credit_notes` (PMS-953).
+    /// `payment_refunds`, and its issued
+    /// `credit_notes`.
     ///
     /// The single place invoice balance state is derived, mirroring
     /// `QuotesService::recompute_totals`. Deriving from SQL sums rather than
@@ -367,16 +366,16 @@ impl BillingService {
     /// either way. Callers must already hold the row lock from
     /// [`Self::lock_invoice_totals`].
     ///
-    /// PMS-953 added credits here rather than in a second updater on purpose.
+    /// added credits here rather than in a second updater on purpose.
     /// `amount_paid` and `amount_credited` are two halves of one balance, and
     /// two writers with two rules is how they come to disagree.
     ///
     /// The status ladder is unchanged for an invoice with no credits: with
     /// `credited = 0` the credit sums drop out and the arms reduce to exactly
-    /// the pre-PMS-953 expression, zero-total invoices included.
+    /// the earlier expression, zero-total invoices included.
     ///
-    /// Crediting NEVER voids (PMS-1333). PMS-953 gave `void` its writer here,
-    /// firing once credits covered the invoice's full total, and PMS-1226
+    /// Crediting NEVER voids. gave `void` its writer here,
+    /// firing once credits covered the invoice's full total, and
     /// narrowed the threshold to `i.total` after a 5.00 goodwill credit on a
     /// paid invoice voided it. Both were treating a credited invoice as a
     /// cancelled one, and it is not: the document stood, the customer holds it,
@@ -393,13 +392,13 @@ impl BillingService {
     /// event runs this statement, so without the arm the next event on such an
     /// invoice would derive a status over the top of one somebody chose.
     ///
-    /// An unissued invoice leads all of them (PMS-999). This statement used to
+    /// An unissued invoice leads all of them. This statement used to
     /// fall through to a literal `'sent'` whenever nothing was paid or
     /// credited, so recording a payment against a `draft` rewrote it to `sent`
     /// in raw SQL: the only path to that status that did not go through
     /// `update_invoice`, and so the only one that skipped everything being
     /// sent means. Such an invoice had no `sent_at`, no frozen issuer snapshot
-    /// (PMS-911), no stored document (PMS-959) and, after PMS-993, no billing
+    /// no stored document and no billing
     /// contact to address the pay-now mail to. `create_payment` and
     /// `record_gateway_payment` now refuse an unissued invoice outright, and
     /// this arm is the statement's own invariant rather than an assumption
@@ -417,14 +416,14 @@ impl BillingService {
         invoice_id: Uuid,
     ) -> AppResult<()> {
         // A zeroed-out (or fully refunded) invoice returns to 'sent', identical
-        // to the pre-PMS-695 `delete_payment` ladder this replaces.
+        // to the earlier `delete_payment` ladder this replaces.
         sqlx::query(
             r#"
             UPDATE invoices i SET
                 amount_paid     = p.paid,
                 amount_credited = p.credited,
                 balance_due     = i.total - p.paid - p.credited,
-                -- PMS-1036 and PMS-1333: a write-off and a void are inputs
+                -- a write-off and a void are inputs
                 -- to this CASE, not values it derives. Every payment or credit
                 -- event runs it, so without the first two arms the next
                 -- partial payment on a written-off invoice would flip it back
@@ -462,10 +461,10 @@ impl BillingService {
     }
 
     /// Validate that `payment_term_id` references a `payment_terms` row in the
-    /// caller's tenant (PMS-333). RLS scopes the lookup, so a foreign-tenant id
+    /// caller's tenant. RLS scopes the lookup, so a foreign-tenant id
     /// (whose FK would otherwise pass, since FK checks bypass RLS) is rejected
     /// with a 400 instead of silently linking across tenants.
-    /// PMS-1029: the one rule for an invoice's tax, run after its lines are
+    /// the one rule for an invoice's tax, run after its lines are
     /// written and in the same transaction.
     ///
     /// The rate is the request's `tax_rate_id` (validated in the tenant and
@@ -538,8 +537,8 @@ impl BillingService {
         Ok(())
     }
 
-    /// PMS-1029: the tenant's active default rate, if it has one. Shared with
-    /// quotes (PMS-1038).
+    /// the tenant's active default rate, if it has one. Shared with
+    /// quotes.
     // SPEC-13.24
     pub(crate) async fn default_tax_rate(
         tx: &mut sqlx::PgConnection,
@@ -555,9 +554,9 @@ impl BillingService {
         .await?)
     }
 
-    /// PMS-1029: a `tax_rate_id` must name an active rate in the caller's
+    /// a `tax_rate_id` must name an active rate in the caller's
     /// tenant. An FK check bypasses RLS, so a foreign id would satisfy the
-    /// constraint and link silently (the PMS-333 reason for payment terms).
+    /// constraint and link silently (the same reason as payment terms).
     // SPEC-13.24
     pub(crate) async fn assert_tax_rate_in_tenant(
         tx: &mut sqlx::PgConnection,
@@ -600,17 +599,17 @@ impl BillingService {
     }
 
     /// Validate that `contact_id` is a contact of `company_id` in the caller's
-    /// tenant (PMS-993). `invoices.billing_contact_id` was bound straight from
+    /// tenant. `invoices.billing_contact_id` was bound straight from
     /// the request at every write with no check at all, and FK checks bypass
     /// RLS, so a caller could address an invoice to another tenant's contact:
-    /// the PMS-333 hole that `assert_payment_term_in_tenant` closes next door.
+    /// the hole that `assert_payment_term_in_tenant` closes next door.
     ///
     /// Membership accepts either carrier, because both are live: the legacy
-    /// `contacts.company_id` scalar (which PMS-806 keeps as the mirror of the
+    /// `contacts.company_id` scalar (kept as the mirror of the
     /// primary link) and a `contact_companies` row for a contact who works at
     /// several companies.
     ///
-    /// PMS-1000: the rule itself moved to `contacts::billing_contact`, because
+    /// the rule itself moved to `contacts::billing_contact`, because
     /// the quote flow asks the same question and two copies would drift on
     /// what "a contact of this company" means. This stays as the name the
     /// invoice paths already call.
@@ -627,7 +626,7 @@ impl BillingService {
         .await
     }
 
-    /// PMS-990: the due date, and the term it came from.
+    /// the due date, and the term it came from.
     ///
     /// A given `due_date` wins, stored as given with whatever term the caller
     /// named. Otherwise the date is the invoice date plus the net days of the
@@ -681,7 +680,7 @@ impl BillingService {
     }
 
     /// Resolve a set of payment-term ids to their names, tenant-scoped
-    /// (PMS-333). Lets `enrich_invoices` attach `payment_term_name` without a
+    /// Lets `enrich_invoices` attach `payment_term_name` without a
     /// per-row round-trip.
     async fn payment_term_name_map(
         &self,
@@ -702,7 +701,7 @@ impl BillingService {
         Ok(rows.into_iter().collect())
     }
 
-    /// PMS-1016: who an invoice is for, decided when it is created.
+    /// who an invoice is for, decided when it is created.
     ///
     /// The contact the caller named, else the company's default billing
     /// contact, which is the same pair `resolve_invoice_recipient` picks
@@ -710,14 +709,14 @@ impl BillingService {
     /// recipient it will be emailed to, so `GET /invoices/{id}` names one and
     /// the live draft preview prints the same `Attn:` line as the document
     /// stored at the send. It is stored rather than read at render time on
-    /// purpose (PMS-1001): reading the company's pointer while rendering
+    /// purpose: reading the company's pointer while rendering
     /// would let a later change re-address a document already issued.
     ///
     /// A company with no pointer still yields none, and the send-time guard is
     /// unchanged: `resolve_invoice_recipient` still runs and still refuses a
     /// send that resolves nobody.
     ///
-    /// PMS-1000: shared with the quote flow, which needs the same answer at
+    /// shared with the quote flow, which needs the same answer at
     /// create and at send.
     async fn resolve_billing_contact(
         tx: &mut sqlx::PgConnection,
@@ -729,8 +728,8 @@ impl BillingService {
             .await
     }
 
-    /// Fill in `company_name` on a batch of invoice responses (PMS-186), and
-    /// `billing_contact_name` beside it (PMS-1173).
+    /// Fill in `company_name` on a batch of invoice responses, and
+    /// `billing_contact_name` beside it.
     // SPEC-13.13, SPEC-13.15
     async fn enrich_invoices(
         &self,
@@ -764,7 +763,7 @@ impl BillingService {
         Ok(())
     }
 
-    /// PMS-1173: resolve a set of contact ids to display names, tenant-scoped.
+    /// resolve a set of contact ids to display names, tenant-scoped.
     ///
     /// The batch shape of `company_name_map` beside it, for the same reason: a
     /// list of invoices must cost one query for the set, never one per row.
@@ -806,7 +805,7 @@ impl BillingService {
     }
 
     /// Fill in `company_name` and `invoice_number` on a batch of payment
-    /// responses (PMS-186).
+    /// responses.
     // SPEC-13.88
     async fn enrich_payments(
         &self,
@@ -836,7 +835,7 @@ impl BillingService {
         Self::with_secrets(db, encryption_key, secrets)
     }
 
-    /// PMS-968: the constructor that takes the configured secret provider.
+    /// the constructor that takes the configured secret provider.
     ///
     /// `with_encryption_key` keeps the database provider, which is correct for
     /// the callers that have no configuration to consult (tests, the seeder).
@@ -859,7 +858,7 @@ impl BillingService {
         }
     }
 
-    /// PMS-711: production constructor for the agent-facing instance, which also
+    /// production constructor for the agent-facing instance, which also
     /// sends the outbound invoice "Pay Now" email on the send transition. Takes
     /// the shared mailer and the portal origin the pay link is built from. The
     /// portal-side `BillingService` keeps using [`Self::with_encryption_key`]
@@ -882,7 +881,7 @@ impl BillingService {
         }
     }
 
-    /// MAPPS-1099: enable the feature-flagged dispatch between the local
+    /// enable the feature-flagged dispatch between the local
     /// invoice path and an external provider (Xero or QuickBooks). An
     /// instance built without this is byte-identical in behaviour to the
     /// local-only code: `create_invoice` runs the local path end to end
@@ -891,7 +890,7 @@ impl BillingService {
     /// `Feature::DelegatedInvoiceIssuer` on, and even then only reroutes
     /// a tenant whose `integrations` row carries `Capability::Invoicing`
     /// for Xero or QuickBooks. The flag defaults OFF (a missing
-    /// `feature_toggles` row reads as off, PMS-1414).
+    /// `feature_toggles` row reads as off).
     pub fn with_invoice_dispatch(
         mut self,
         dispatcher: Arc<crate::modules::billing::invoice_issuer_dispatch::IssuerDispatcher>,
@@ -900,7 +899,7 @@ impl BillingService {
         self
     }
 
-    /// MAPPS-1134: issue this invoice externally when the tenant has
+    /// issue this invoice externally when the tenant has
     /// delegated it, and answer `None` for every path that leaves the
     /// local behaviour alone.
     ///
@@ -941,7 +940,7 @@ impl BillingService {
         }
     }
 
-    /// MAPPS-984: `GET /invoices/summary` service half. One request
+    /// `GET /invoices/summary` service half. One request
     /// collapses the full list down to a count and a total, so the
     /// dashboard "open invoices" widget stops paging rows just to add
     /// their totals in the browser. Uses the same filter as `list_invoices`
@@ -969,7 +968,7 @@ impl BillingService {
             idx += 1;
         }
         if filter.q.is_some() {
-            // PMS-1660: `ESCAPE '\'` pairs with the backslash-escaped `%` and
+            // `ESCAPE '\'` pairs with the backslash-escaped `%` and
             // `_` the pattern below carries so a literal metacharacter in the
             // caller's needle is matched literally.
             conds.push(format!(
@@ -1017,8 +1016,8 @@ impl BillingService {
         Ok(InvoiceSummaryResponse { count, total })
     }
 
-    /// PMS-35: paginated + filterable invoice list. `lines` is left
-    /// `None` on list rollups — the customer-facing UI fetches lines
+    /// paginated + filterable invoice list. `lines` is left
+    /// `None` on list rollups - the customer-facing UI fetches lines
     /// only when expanding a row.
     // SPEC-13.7, SPEC-13.10, SPEC-13.11, SPEC-13.15
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -1058,7 +1057,7 @@ impl BillingService {
             count_idx += 1;
         }
         if filter.q.is_some() {
-            // PMS-1660: `ESCAPE '\'` on both the data and count branches so a
+            // `ESCAPE '\'` on both the data and count branches so a
             // literal `%` or `_` in the needle is matched literally.
             data_conds.push(format!(
                 "(invoice_number ILIKE ${data_idx} ESCAPE '\\' OR po_number ILIKE ${data_idx} ESCAPE '\\')"
@@ -1070,13 +1069,13 @@ impl BillingService {
             count_idx += 1;
         }
         if filter.exclude_draft {
-            // MAPPS-670 (mokosh-invoices P1e): no placeholder; the value
+            // no placeholder; the value
             // is a fixed string set by the route only when the caller is
             // a Contact.
             data_conds.push("status <> 'draft'".to_string());
             count_conds.push("status <> 'draft'".to_string());
         }
-        // PMS-1037: overdue is the predicate `overdue_days` applies on the
+        // overdue is the predicate `overdue_days` applies on the
         // read, in SQL, against the tenant's day, which is read on the tenant
         // connection before the binds below.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -1165,12 +1164,12 @@ impl BillingService {
         Ok((resp, total as u64))
     }
 
-    /// PMS-37: create an invoice with its line items in one
+    /// create an invoice with its line items in one
     /// transaction. Atomically increments `invoice_sequences.last_number`
     /// (per tenant) for the human-readable invoice number; computes
     /// `subtotal = sum(line.total)` and `total = subtotal + tax -
     /// discount`. `balance_due` is initialised to `total`; payments
-    /// move it down via PMS-39.
+    /// move it down via.
     // SPEC-13.19, SPEC-13.22, SPEC-13.23, SPEC-13.26
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn create_invoice(
@@ -1179,7 +1178,7 @@ impl BillingService {
         request: &CreateInvoiceRequest,
         ctx: &AuditCtx,
     ) -> AppResult<InvoiceResponse> {
-        // MAPPS-1134: when the tenant has delegated Invoicing, the
+        // when the tenant has delegated Invoicing, the
         // external provider issues the invoice BEFORE anything local is
         // written, so a provider that refuses leaves no row behind and
         // consumes no number from the tenant's sequence.
@@ -1199,7 +1198,7 @@ impl BillingService {
         // deployment that has not flipped `DelegatedInvoiceIssuer` runs
         // exactly the statements it ran before, in the same order and
         // the same number of them.
-        // PMS-1561 (F5): when the pre-pass below runs, it already asserts
+        // when the pre-pass below runs, it already asserts
         // the company, the payment term and every line's product
         // sellability against this exact tenant and request, which cannot
         // have changed by the time the main transaction opens a few lines
@@ -1214,12 +1213,12 @@ impl BillingService {
                 let mut pre = self.db.begin_with_tenant(tenant_id).await?;
                 // The same two guards the write path runs, moved ahead of
                 // the provider call: an invoice for a company this tenant
-                // does not own must not reach Xero either (PMS-1367).
+                // does not own must not reach Xero either.
                 Self::assert_company_in_tenant(&mut pre, tenant_id, request.company_id).await?;
                 if let Some(pt) = request.payment_term_id {
                     Self::assert_payment_term_in_tenant(&mut pre, tenant_id, pt).await?;
                 }
-                // PMS-1548: the local write's own per-line guard, moved
+                // the local write's own per-line guard, moved
                 // ahead of the provider call for the same reason the two
                 // above it were: a retired product must reject before
                 // issuing externally, not after.
@@ -1261,7 +1260,7 @@ impl BillingService {
         // The sequence row is locked by the shared helper, so concurrent
         // creates serialise on it and numbers stay dense and unique. Which
         // sequence, and therefore what the number looks like, is the tenant's
-        // setting (PMS-979).
+        // setting.
         let (invoice_number, number_scheme) =
             Self::next_invoice_number(&mut tx, tenant_id, request.company_id).await?;
 
@@ -1276,10 +1275,10 @@ impl BillingService {
         let discount = request.discount_amount.unwrap_or(Decimal::ZERO);
         let total = subtotal + tax - discount;
 
-        // PMS-1367: before anything is written, and before the contact is
+        // before anything is written, and before the contact is
         // resolved against it. Skipped when the pre-pass above already ran
-        // these same two guards against this tenant and request (PMS-1561
-        // F5): the non-delegated path, where `prevalidated` is `None`,
+        // these same two guards against this tenant and request. The
+        // non-delegated path, where `prevalidated` is `None`,
         // still runs them here exactly as before.
         let (due_date, payment_term_id) = if let Some(prevalidated) = prevalidated {
             prevalidated
@@ -1288,7 +1287,7 @@ impl BillingService {
             if let Some(pt) = request.payment_term_id {
                 Self::assert_payment_term_in_tenant(&mut tx, tenant_id, pt).await?;
             }
-            // PMS-990: the due date the caller gave, or the one the term implies.
+            // the due date the caller gave, or the one the term implies.
             Self::resolve_due_date(
                 &mut tx,
                 tenant_id,
@@ -1299,7 +1298,7 @@ impl BillingService {
             .await?
         };
 
-        // PMS-1016: the contact the caller named, else the company's default.
+        // the contact the caller named, else the company's default.
         let billing_contact_id = Self::resolve_billing_contact(
             &mut tx,
             tenant_id,
@@ -1309,7 +1308,7 @@ impl BillingService {
         .await?;
 
         let invoice_id = Uuid::new_v4();
-        // PMS-1028: the tenant's default currency unless the caller names one.
+        // the tenant's default currency unless the caller names one.
         let currency = match request.currency.as_deref() {
             Some(c) => c.to_string(),
             None => read_default_currency(&mut tx, tenant_id).await?,
@@ -1346,7 +1345,7 @@ impl BillingService {
         .bind(&request.po_number)
         .bind(payment_term_id)
         .bind(number_scheme.as_str())
-        // MAPPS-1134: NULL on the local path, which is every row on a
+        // NULL on the local path, which is every row on a
         // deployment that has not delegated. The local `invoice_number`
         // is still minted either way: the external number is what the
         // customer sees, and the local one is what every existing Mokosh
@@ -1354,9 +1353,9 @@ impl BillingService {
         .bind(external.as_ref().map(|e| e.provider.as_str()))
         .bind(external.as_ref().map(|e| e.external_invoice_id.as_str()))
         .bind(external.as_ref().map(|e| e.external_number.as_str()))
-        // MAPPS-1135: a delegated invoice is created `sent`, because the
+        // a delegated invoice is created `sent`, because the
         // provider sent it, and `sent` is what this model means by that
-        // (PMS-991: "sent means it went"). The transition that would
+        // ("sent means it went"). The transition that would
         // otherwise set it is `update_invoice`'s send, and that send is
         // exactly what delegation replaces: it resolves a recipient,
         // renders a document, freezes an issuer and mails it, and the
@@ -1371,19 +1370,19 @@ impl BillingService {
         //
         // Left in draft, the row would be invisible to every receivables
         // read, uncorrectable by amendment or write-off, and unable to
-        // accept the payment a provider webhook reports (PMS-999 refuses a
-        // payment against a draft, deliberately).
+        // accept the payment a provider webhook reports (the recompute
+        // refuses a payment against a draft, deliberately).
         .bind(if external.is_some() { "sent" } else { "draft" })
         .bind(external.as_ref().map(|_| Utc::now()))
         .execute(&mut *tx)
         .await?;
 
-        // PMS-955: every catalog link on this invoice is checked before any
+        // every catalog link on this invoice is checked before any
         // line is written, so a bad id on the third line does not leave the
         // first two behind. RLS does not cover this: an FK check bypasses it,
-        // so a foreign-tenant product would link silently (PMS-333's lesson).
+        // so a foreign-tenant product would link silently.
         // Skipped when the pre-pass already ran this same loop against this
-        // tenant and these lines (PMS-1561 F5).
+        // tenant and these lines.
         if prevalidated.is_none() {
             for line in &request.lines {
                 if let Some(product_id) = line.product_id {
@@ -1392,7 +1391,7 @@ impl BillingService {
             }
         }
 
-        // PMS-1381 (F6): one batched multi-row insert for the whole
+        // one batched multi-row insert for the whole
         // request instead of one `INSERT` per line.
         sqlx::query(
             r#"
@@ -1477,7 +1476,7 @@ impl BillingService {
         )
         .execute(&mut *tx)
         .await?;
-        // PMS-1029: tax from the lines just written, in this transaction.
+        // tax from the lines just written, in this transaction.
         Self::apply_tax(
             &mut tx,
             tenant_id,
@@ -1489,7 +1488,7 @@ impl BillingService {
         .await?;
 
         // Audit row in the same transaction. CREATE: old = None, after
-        // captured by the new invoice id. PMS-117.
+        // captured by the new invoice id.
         let after: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM invoices t WHERE tenant_id = $1 AND id = $2",
         )
@@ -1513,13 +1512,13 @@ impl BillingService {
         self.get_invoice(tenant_id, invoice_id).await
     }
 
-    /// PMS-33 (core): generate an invoice from a company's billable
+    /// generate an invoice from a company's billable
     /// time entries in one transaction.
     ///
     /// Eligible entries are `is_billable = TRUE`, `invoice_id IS NULL`,
-    /// and `billing_status = 'ready_to_bill'` (PMS-944: an entry is armed at
+    /// and `billing_status = 'ready_to_bill'` (an entry is armed at
     /// creation by `resolve_billing_status`, so being logged and billable is
-    /// what makes it invoiceable; PMS-144 used to route that status through
+    /// what makes it invoiceable; the earlier model routed that status through
     /// weekly timesheet approval instead), tenant-scoped and company-scoped.
     /// When `time_entry_ids` is
     /// `Some`, the set is further restricted to those ids; `None` sweeps
@@ -1550,7 +1549,7 @@ impl BillingService {
         ctx: &AuditCtx,
     ) -> AppResult<InvoiceResponse> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // PMS-1367: a company that is not the tenant's matches no entries, so
+        // a company that is not the tenant's matches no entries, so
         // without this the refusal would be about having no billable time,
         // which is not what is wrong.
         Self::assert_company_in_tenant(&mut tx, tenant_id, request.company_id).await?;
@@ -1563,12 +1562,12 @@ impl BillingService {
             r#"
             SELECT te.id, te.duration_minutes, te.hourly_rate, te.total_amount,
                    te.ticket_id, te.date, te.notes,
-                   -- PMS-1035: the block-hours draw. An entry fully inside the
+                   -- the block-hours draw. An entry fully inside the
                    -- block is `prepaid` and not selected at all; one with
                    -- overage is billed for the overage alone, at the rate the
                    -- draw recorded, else its own.
                    te.hours_consumed, te.overage_hours, te.overage_rate,
-                   -- PMS-1004: what the line says. The work type is NOT NULL
+                   -- what the line says. The work type is NOT NULL
                    -- on the entry, so the join cannot drop a row; the ticket
                    -- is optional and its two columns are NULL without one.
                    wt.name AS work_type_name,
@@ -1578,10 +1577,10 @@ impl BillingService {
             LEFT JOIN tickets t ON t.id = te.ticket_id
             WHERE te.tenant_id = $1
               AND te.company_id = $2
-              -- PMS-942: employee time never reaches a client invoice, and it
+              -- employee time never reaches a client invoice, and it
               -- is excluded by what it IS rather than by which company id the
               -- caller happened to pass. The tenant's own internal company
-              -- (PMS-413) is a real `companies` row, so before this its
+              -- is a real `companies` row, so before this its
               -- overhead time was invoiceable by naming it.
               AND te.entry_kind = 'client'
               AND te.is_billable = TRUE
@@ -1598,11 +1597,11 @@ impl BillingService {
         .fetch_all(&mut *tx)
         .await?;
 
-        // 1b. PMS-315: lock the company's eligible mileage entries with the
+        // 1b. lock the company's eligible mileage entries with the
         //     SAME predicate (billable, unbilled, ready_to_bill). Mileage
         //     never had the timesheet gate, so a billable mileage entry has
         //     always been ready_to_bill on creation (see
-        //     MileageTrackingService); PMS-944 put time on the same footing.
+        // MileageTrackingService); put time on the same footing.
         //     The `time_entry_ids`
         //     id filter never restricts mileage; it names time entries only.
         let mileage: Vec<MileageBillingRow> = sqlx::query_as(
@@ -1625,10 +1624,10 @@ impl BillingService {
         .await?;
 
         if entries.is_empty() && mileage.is_empty() {
-            // PMS-933: "No billable time found" is a claim about EXISTENCE, and
+            // "No billable time found" is a claim about EXISTENCE, and
             // a user told their data is not there goes looking for it, closes
             // the ticket, re-logs the hours, and none of that helps. Since
-            // PMS-944 the reason is never approval, but it can still be that
+            // the reason is never approval, but it can still be that
             // the time was logged non-billable or is already on an invoice, and
             // both of those deserve to be said rather than denied.
             //
@@ -1651,7 +1650,7 @@ impl BillingService {
             Vec::with_capacity(entries.len());
         let mut subtotal = Decimal::ZERO;
         for entry in &entries {
-            // PMS-1004: the line describes the work, not the row.
+            // the line describes the work, not the row.
             let ticket =
                 entry
                     .ticket_number
@@ -1660,7 +1659,7 @@ impl BillingService {
                         number,
                         title: entry.ticket_title.as_deref().unwrap_or(""),
                     });
-            // PMS-1035: an entry that ran past its block bills the overage
+            // an entry that ran past its block bills the overage
             // hours only, at the contract's overage rate when the draw recorded
             // one and at the entry's own rate otherwise, and the line says so.
             // The prepaid part is the customer's already; `total_amount` is the
@@ -1705,7 +1704,7 @@ impl BillingService {
             ));
         }
 
-        // 3b. PMS-315: one line per mileage entry. quantity = distance_miles,
+        // 3b. one line per mileage entry. quantity = distance_miles,
         //     unit_price = rate_per_mile, total = total_amount (falling back to
         //     quantity * unit_price). Description renders the route when either
         //     address is present, else a bare "Mileage".
@@ -1733,9 +1732,9 @@ impl BillingService {
         let total = subtotal + tax - discount;
 
         // Default the invoice date to today IN THE CALLER'S ZONE when the
-        // caller omits it (PMS-1027: the UTC day put an evening invoice in
+        // caller omits it (the UTC day put an evening invoice in
         // the Americas on tomorrow), and the due date to what the tenant's
-        // default term implies (PMS-990), counted from that date.
+        // default term implies, counted from that date.
         let invoice_date = request
             .invoice_date
             .unwrap_or_else(|| user_today(Utc::now(), user_tz));
@@ -1743,7 +1742,7 @@ impl BillingService {
             Self::resolve_due_date(&mut tx, tenant_id, invoice_date, None, request.due_date)
                 .await?;
 
-        // PMS-1016: the contact the caller named, else the company's default.
+        // the contact the caller named, else the company's default.
         let billing_contact_id = Self::resolve_billing_contact(
             &mut tx,
             tenant_id,
@@ -1754,7 +1753,7 @@ impl BillingService {
 
         // 4. Insert the invoice header. `balance_due` starts at `total`.
         let invoice_id = Uuid::new_v4();
-        // PMS-1028: the tenant's default currency unless the caller names one.
+        // the tenant's default currency unless the caller names one.
         let currency = match request.currency.as_deref() {
             Some(c) => c.to_string(),
             None => read_default_currency(&mut tx, tenant_id).await?,
@@ -1822,7 +1821,7 @@ impl BillingService {
             .await?;
         }
 
-        // 5b. PMS-315: one 'mileage' line per mileage entry. `sort_order`
+        // 5b. one 'mileage' line per mileage entry. `sort_order`
         //     continues after the time-entry lines. Mileage lines do not set
         //     `time_entry_ids` (that column references time_entries only); the
         //     source is traced back via the matched mileage rows below.
@@ -1862,7 +1861,7 @@ impl BillingService {
         // 6. Mark the source entries billed and link them to the invoice,
         //    within the same transaction. Scoped to the locked id set so
         //    a concurrently-inserted eligible entry is not swept in.
-        // PMS-1029: the named rate, else the tenant's default, over every line
+        // the named rate, else the tenant's default, over every line
         // (time and mileage lines are taxable).
         Self::apply_tax(
             &mut tx,
@@ -1889,7 +1888,7 @@ impl BillingService {
         .execute(&mut *tx)
         .await?;
 
-        // 6b. PMS-315: same flip for the billed mileage entries.
+        // 6b. same flip for the billed mileage entries.
         let billed_mileage_ids: Vec<Uuid> = mileage.iter().map(|m| m.id).collect();
         sqlx::query(
             r#"
@@ -1907,7 +1906,7 @@ impl BillingService {
         .await?;
 
         // Audit row in the same transaction. CREATE: old = None, after
-        // captured by the new invoice id. PMS-117.
+        // captured by the new invoice id.
         let after: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM invoices t WHERE tenant_id = $1 AND id = $2",
         )
@@ -1931,7 +1930,7 @@ impl BillingService {
         self.get_invoice(tenant_id, invoice_id).await
     }
 
-    /// PMS-64 AC5: generate recurring billing invoices from contracts'
+    /// generate recurring billing invoices from contracts'
     /// recurring line items, idempotently per billing period.
     ///
     /// For each `active`, non-`one_time` contract in the tenant that is
@@ -1951,7 +1950,7 @@ impl BillingService {
     /// The due period is computed from `billing_cycle` + the contract's
     /// `start_date` (see [`current_billing_period`]): the most recent
     /// period boundary on or before `now`. Skipped: `one_time`,
-    /// non-`active` (draft/expired/cancelled/renewed) contracts,
+    /// non-`active` (draft/expired/cancelled) contracts,
     /// contracts whose `start_date` is in the future, contracts past
     /// their `end_date` for the computed period, and contracts with no
     /// billable items.
@@ -1972,7 +1971,7 @@ impl BillingService {
         now: DateTime<Utc>,
         ctx: &AuditCtx,
     ) -> AppResult<Vec<Uuid>> {
-        // PMS-1030: "today" is the tenant's day, not the UTC day. The worker
+        // "today" is the tenant's day, not the UTC day. The worker
         // runs on the hour, so for an MSP in Vancouver the 1st-of-month run
         // used to fire at 17:00 local on the last day of the previous month
         // and date the invoice, and the ledger's period, a month early.
@@ -2001,7 +2000,7 @@ impl BillingService {
         drop(tx);
 
         let mut created = Vec::new();
-        // PMS-1572: rolling prepaid hours forward is the other thing that
+        // rolling prepaid hours forward is the other thing that
         // happens when a period opens, so it happens here, where this run
         // already knows which period that is and anchors it the same way.
         let contracts = ContractsService::new(self.db.clone());
@@ -2025,7 +2024,7 @@ impl BillingService {
                 }
             }
 
-            // PMS-1572: the hours unused in the period that just closed roll
+            // the hours unused in the period that just closed roll
             // into this one, capped at the item's `max_rollover_hours`, before
             // anything is billed for it.
             //
@@ -2099,7 +2098,7 @@ impl BillingService {
         &self,
         now: DateTime<Utc>,
     ) -> AppResult<u64> {
-        // SAFETY (PMS-285): the recurring-invoicing worker enumerates EVERY
+        // SAFETY: the recurring-invoicing worker enumerates EVERY
         // tenant to draft due invoices (the worker owns the cadence), reading the
         // RLS-exempt `tenants` root across all tenants. Migrator pool; the
         // per-tenant invoice generation it dispatches below sets each tenant GUC.
@@ -2109,7 +2108,7 @@ impl BillingService {
 
         let mut total = 0u64;
         for tenant_id in tenant_ids {
-            // SAFETY (PMS-139): cross-tenant sweep driven by the billing worker.
+            // SAFETY: cross-tenant sweep driven by the billing worker.
             // `tenant_id` is read straight off the `tenants` table (a real
             // tenant id, not user input), so it bridges into the tenant-scoped
             // path through `from_trusted`.
@@ -2139,7 +2138,7 @@ impl BillingService {
     /// Split out of [`generate_due_recurring_invoices`] so each contract
     /// gets its own transaction: one contract's conflict / empty-items
     /// skip never rolls back another contract's invoice.
-    /// PMS-1037: every tenant's overdue reminders, once an hour.
+    /// every tenant's overdue reminders, once an hour.
     // SPEC-13.43
     pub async fn send_due_reminders_all_tenants(&self, now: DateTime<Utc>) -> AppResult<u64> {
         let tenant_ids: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM tenants")
@@ -2164,27 +2163,27 @@ impl BillingService {
         Ok(total)
     }
 
-    /// PMS-1037: mail the customer about every overdue invoice whose days
+    /// mail the customer about every overdue invoice whose days
     /// past due hit a step of the tenant's reminder schedule, at the tenant's
     /// local sending hour, once per invoice per step.
     ///
     /// The schedule lives in `billing_reminders` (`enabled`, `schedule` as
     /// day offsets such as `[3, 7, 14, 30]`, `send_hour`), read on the
-    /// tenant connection. The day is the tenant's (`read_tenant_zone`,
-    /// PMS-1030), because "past due" is a date comparison that has to be made
+    /// tenant connection. The day is the tenant's (`read_tenant_zone`),
+    /// because "past due" is a date comparison that has to be made
     /// in the day the invoice was dated in. The recipient is who the invoice
-    /// was emailed to (PMS-992), else the resolved billing contact (PMS-993);
+    /// was emailed to, else the resolved billing contact;
     /// an invoice with neither is skipped and logged, not guessed at. The
-    /// stored document (PMS-959) travels with the mail when there is one, and
-    /// the pay link when a gateway is connected, the PMS-991 shape.
+    /// stored document travels with the mail when there is one, and
+    /// the pay link when a gateway is connected.
     ///
     /// `invoice_reminders` is the idempotency guard: the row is claimed with
     /// `ON CONFLICT DO NOTHING` before the send, so a worker that fires twice
     /// in the hour sends once, and a relay that refuses the message releases
     /// the claim so the next run tries again.
     ///
-    /// PMS-1246: claiming and sending are two separate transactions, mirroring
-    /// the notifications dispatcher's PMS-782 shape. The claim phase opens one
+    /// Claiming and sending are two separate transactions, mirroring
+    /// the notifications dispatcher's shape. The claim phase opens one
     /// `begin_with_tenant` transaction, reads settings/candidates and inserts
     /// every claim, then commits; the send phase runs with no transaction
     /// open, so an SMTP round trip never holds a tenant connection (or the
@@ -2208,7 +2207,7 @@ impl BillingService {
 
         let org = crate::modules::tenants::OrgIdentity::load(&self.db, tenant_id).await?;
         let contact_line = org.contact_line("Questions about this invoice?", None);
-        // PMS-1660 finding: the old `matches!(.., Ok(true))` dropped
+        // finding: the old `matches!(.., Ok(true))` dropped
         // the gateway-check error silently, so a transient DB fault
         // would drop the pay link from every reminder in this sweep
         // with no log. The sibling in `email_invoice` logs it; mirror
@@ -2226,7 +2225,7 @@ impl BillingService {
             }
         };
 
-        // PMS-1381 (F4): one batch lookup for every distinct company in this
+        // one batch lookup for every distinct company in this
         // sweep instead of one `company_portal_id` transaction per claim.
         let portal_ids = if gateway && self.portal_origin.is_some() {
             let company_ids: Vec<Uuid> = claims
@@ -2250,7 +2249,7 @@ impl BillingService {
             let pdf = super::documents::read_issued(tenant_id.get(), claim.invoice.id).await;
             let portal_link = match (self.portal_origin.as_ref(), gateway) {
                 (Some(origin), true) => {
-                    // PMS-1168: same builder as the send path, so the two
+                    // same builder as the send path, so the two
                     // cannot drift from the router separately again.
                     let portal_id = portal_ids.get(&claim.invoice.company_id).copied().flatten();
                     Self::portal_pay_link(origin, portal_id)
@@ -2331,7 +2330,7 @@ impl BillingService {
               AND status IN ('sent', 'partially_paid')
               AND balance_due > 0
               AND due_date < $2
-              -- MAPPS-1135: an invoice the provider issued is an invoice
+              -- an invoice the provider issued is an invoice
               -- the provider chases. Since a delegated invoice is created
               -- `sent` it otherwise matches this predicate exactly, and
               -- the result would be two organisations emailing one
@@ -2458,7 +2457,7 @@ impl BillingService {
         let discount = Decimal::ZERO;
         let total = subtotal + tax - discount;
 
-        // Invoice today, due when the tenant's default term says (PMS-990);
+        // Invoice today, due when the tenant's default term says;
         // thirty days when it names no count, as this path always did.
         let invoice_date = today;
         let (due_date, payment_term_id) =
@@ -2471,7 +2470,7 @@ impl BillingService {
         let (invoice_number, number_scheme) =
             Self::next_invoice_number(&mut tx, tenant_id, company_id).await?;
 
-        // PMS-1016: this path has no caller to name a contact, so it is the
+        // this path has no caller to name a contact, so it is the
         // company's default or nobody. A company with no pointer still
         // produces a draft naming nobody, which the send-time guard refuses.
         let billing_contact_id =
@@ -2506,7 +2505,7 @@ impl BillingService {
         ))
         .bind(billing_contact_id)
         .bind(payment_term_id)
-        // PMS-1028: a recurring invoice names nothing, so it is issued in
+        // a recurring invoice names nothing, so it is issued in
         // the tenant's default currency.
         .bind(read_default_currency(&mut tx, tenant_id).await?)
         .bind(number_scheme.as_str())
@@ -2542,14 +2541,14 @@ impl BillingService {
 
         // --- 3. One invoice line per billable item (line_type 'service'). ---
         //
-        // PMS-956: a `once` item is claimed here, in this transaction, with an
+        // a `once` item is claimed here, in this transaction, with an
         // UPDATE that only matches while it is still unbilled. That is the
         // per-item idempotency the period ledger cannot give: it is keyed on
         // (tenant, contract, period_start), so it knows a PERIOD was billed and
         // a setup fee added in March would bill again in April under a new
         // period key. If the claim matches nothing another run took it, and the
         // whole transaction rolls back rather than billing it twice.
-        // PMS-1381 (F6): the per-"once"-item claim stays a row-by-row UPDATE
+        // the per-"once"-item claim stays a row-by-row UPDATE
         // (it is a per-row idempotency claim, not a batchable insert), but the
         // `invoice_lines` insert that follows every claim batches into one
         // multi-row `INSERT` for the whole item set.
@@ -2593,7 +2592,7 @@ impl BillingService {
                 .collect::<Vec<_>>(),
         )
         .bind((0..items.len() as i32).collect::<Vec<_>>())
-        // PMS-955: the item's catalog link travels onto the line it
+        // the item's catalog link travels onto the line it
         // becomes. The PRICE does not: `item.unit_price` is what the
         // contract agreed, and re-reading the catalog here would re-price
         // a signed contract every time somebody edited the price list.
@@ -2601,7 +2600,7 @@ impl BillingService {
         .execute(&mut *tx)
         .await?;
 
-        // PMS-1029: a recurring invoice names no rate, so the tenant's default
+        // a recurring invoice names no rate, so the tenant's default
         // applies over the lines just written.
         Self::apply_tax(&mut tx, tenant_id, invoice_id, None, None, Decimal::ZERO).await?;
 
@@ -2629,7 +2628,7 @@ impl BillingService {
         Ok(Some(invoice_id))
     }
 
-    /// PMS-41: list all tax rates for the tenant. Includes inactive
+    /// list all tax rates for the tenant. Includes inactive
     /// ones so admins can see history; filter client-side as needed.
     // SPEC-13.51
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -2661,7 +2660,7 @@ impl BillingService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
-    /// PMS-41: create a tax rate. If `is_default = true`, demote any
+    /// create a tax rate. If `is_default = true`, demote any
     /// existing default first so only one rate is the tenant default.
     // SPEC-13.52
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -2694,7 +2693,7 @@ impl BillingService {
         .await?;
 
         // Audit row in the same transaction. CREATE: old = None, after
-        // captured by the new tax-rate id. PMS-117.
+        // captured by the new tax-rate id.
         let after: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM tax_rates t WHERE tenant_id = $1 AND id = $2",
         )
@@ -2723,7 +2722,7 @@ impl BillingService {
         })
     }
 
-    /// PMS-41: update a tax rate. Same default-demote behaviour as create.
+    /// update a tax rate. Same default-demote behaviour as create.
     // SPEC-13.53
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn update_tax_rate(
@@ -2734,7 +2733,7 @@ impl BillingService {
         ctx: &AuditCtx,
     ) -> AppResult<TaxRateResponse> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // Snapshot before any mutation (including the default-demote). PMS-117.
+        // Snapshot before any mutation (including the default-demote).
         let before: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM tax_rates t WHERE tenant_id = $1 AND id = $2",
         )
@@ -2775,7 +2774,7 @@ impl BillingService {
             return Err(AppError::NotFound("Tax rate".to_string()));
         }
 
-        // Audit row in the same transaction. PMS-117.
+        // Audit row in the same transaction.
         let after: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM tax_rates t WHERE tenant_id = $1 AND id = $2",
         )
@@ -2804,7 +2803,7 @@ impl BillingService {
         })
     }
 
-    /// PMS-41: delete a tax rate.
+    /// delete a tax rate.
     // SPEC-13.54
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn delete_tax_rate(
@@ -2814,7 +2813,7 @@ impl BillingService {
         ctx: &AuditCtx,
     ) -> AppResult<()> {
         // Mutation + audit row in one transaction. DELETE: snapshot
-        // before, old = before, after = None. PMS-117.
+        // before, old = before, after = None.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let before: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM tax_rates t WHERE tenant_id = $1 AND id = $2",
@@ -2858,7 +2857,7 @@ impl BillingService {
         Ok(())
     }
 
-    /// PMS-41: jurisdiction lookup. The schema has no dedicated
+    /// jurisdiction lookup. The schema has no dedicated
     /// jurisdiction column, so we treat `tax_rates.name` as the
     /// jurisdiction key (e.g. "US-CA", "EU-DE"). Returns the active
     /// rate for the supplied name, or the tenant's default if no name
@@ -2901,7 +2900,7 @@ impl BillingService {
         Ok(fallback.into())
     }
 
-    /// PMS-40 / PMS-342: list payment gateway configs for the tenant. The
+    /// list payment gateway configs for the tenant. The
     /// stored credential is a write-only secret, so the response carries only
     /// non-secret metadata plus `configured` (whether a secret is stored). The
     /// decrypted config is never returned; decryption stays server-internal for
@@ -2920,7 +2919,7 @@ impl BillingService {
                 .fetch_one(&mut *tx)
                 .await?;
 
-        // PMS-1312: the connected flag this response carries is derived from
+        // the connected flag this response carries is derived from
         // `integrations.status`, not from the retired column beside the other
         // settings. LEFT JOIN so a gateway whose credentials were saved and never
         // switched on is still listed, which is the state an MSP mid-setup is in.
@@ -2948,12 +2947,12 @@ impl BillingService {
 
         let mut gateways: Vec<PaymentGatewayConfigResponse> = Vec::with_capacity(rows.len());
         for r in rows {
-            // PMS-968: NULL means the credential is in the secret provider,
+            // NULL means the credential is in the secret provider,
             // so the row is configured. Non-NULL and non-empty is the
             // pre-move state and equally configured. Only an empty string
             // would not be, and nothing writes one.
             let configured = r.config_encrypted.as_ref().is_none_or(|c| !c.is_empty());
-            // PMS-1181: a credential that cannot be read is a warning and an
+            // a credential that cannot be read is a warning and an
             // empty field list, never a failed list. The row exists and the
             // admin needs to see it; `check_payment_gateway` is where they
             // find out why its fields could not be described.
@@ -2990,7 +2989,7 @@ impl BillingService {
         Ok((gateways, total as u64))
     }
 
-    /// PMS-40 / PMS-342: upsert a payment gateway config. `(tenant_id,
+    /// upsert a payment gateway config. `(tenant_id,
     /// provider)` is unique in the schema, so the same call ends up
     /// insert-or-update. The credential is write-only: when `config` is
     /// provided it is encrypted at rest with the host key and replaces the
@@ -3005,7 +3004,7 @@ impl BillingService {
         request: &UpsertPaymentGatewayConfigRequest,
         ctx: &AuditCtx,
     ) -> AppResult<PaymentGatewayConfigResponse> {
-        // PMS-966: refuse to ACTIVATE a provider this build cannot serve.
+        // refuse to ACTIVATE a provider this build cannot serve.
         //
         // The column's CHECK and `GatewayProvider` both accept `paypal` and
         // `authorize_net`, so this call used to store an active config that
@@ -3024,9 +3023,9 @@ impl BillingService {
             )));
         }
 
-        // PMS-968: a supplied credential goes to the configured secret provider,
+        // a supplied credential goes to the configured secret provider,
         // and the row records only that it is there. `None` still means "keep
-        // the existing secret" (write-only update semantics, PMS-342).
+        // the existing secret" (write-only update semantics).
         //
         // The store write happens BEFORE the row is touched, and that order is
         // load-bearing. The two are not one transaction, because the store may
@@ -3034,7 +3033,7 @@ impl BillingService {
         // an orphaned secret with the row still holding whatever it held, which
         // keeps working; row-first fails as a row claiming its credential is in
         // a store that never received it, which is an integration that cannot
-        // charge and cannot say why. Same rule as PMS-960's mover: the record
+        // charge and cannot say why. Same rule as the mover: the record
         // follows the thing it describes.
         let stored_in_secret_store = match request.config.as_ref() {
             Some(config) => {
@@ -3051,7 +3050,7 @@ impl BillingService {
             None => false,
         };
 
-        // Mutation + audit row in one transaction. PMS-117. The secret
+        // Mutation + audit row in one transaction. The secret
         // `config_encrypted` column is subtracted from both snapshots so
         // the audit trail never stores the encrypted blob. The action is
         // Update when a row for `(tenant_id, provider)` already existed
@@ -3072,8 +3071,8 @@ impl BillingService {
             AuditAction::Create
         };
 
-        // PMS-1179: activating a provider no longer deactivates the others.
-        // PMS-969 enforced one active gateway per tenant as a placeholder:
+        // activating a provider no longer deactivates the others.
+        // enforced one active gateway per tenant as a placeholder:
         // `payment_gateway_configs` is UNIQUE on (tenant, provider) and not on
         // the tenant, so nothing in the schema stopped two rows being active,
         // and with only one serveable provider nobody could say which one a
@@ -3082,7 +3081,7 @@ impl BillingService {
         // is a tenant offering a choice rather than a tenant nobody can
         // resolve.
 
-        // MAPPS-671: three-state client_display_name, with the "clear"
+        // three-state client_display_name, with the "clear"
         // signal riding on an empty string rather than a distinct null,
         // because serde `Option<String>` collapses omit and null.
         //   None             -> field omitted; preserve the current value
@@ -3162,7 +3161,7 @@ impl BillingService {
             }
         };
 
-        // PMS-1312: whether this gateway is connected is `integrations.status`,
+        // whether this gateway is connected is `integrations.status`,
         // and neither statement above writes it. This is the one writer, shared
         // with the integrations surface, so switching a gateway on here and off
         // there cannot leave two answers; it also keeps the retired
@@ -3186,11 +3185,11 @@ impl BillingService {
         .bind(id)
         .fetch_optional(&mut *tx)
         .await?;
-        // PMS-1181: read separately, and never out of the snapshot above,
+        // read separately, and never out of the snapshot above,
         // which subtracts this column precisely so the audit trail cannot hold
         // it. A metadata-only save leaves whatever the row had, so this is the
         // only way to know whether the credential is in the store or still in
-        // the pre-PMS-968 column.
+        // the earlier column.
         let stored_config_encrypted: Option<String> = sqlx::query_scalar(
             "SELECT config_encrypted FROM payment_gateway_configs \
              WHERE tenant_id = $1 AND id = $2",
@@ -3199,7 +3198,7 @@ impl BillingService {
         .bind(id)
         .fetch_one(&mut *tx)
         .await?;
-        // MAPPS-671: read back the persisted override so the response
+        // read back the persisted override so the response
         // reflects it (an omit-to-preserve request keeps whatever was
         // already stored, not `None`). Pulled from the `after` snapshot
         // to avoid a second round trip and to stay inside the same
@@ -3222,7 +3221,7 @@ impl BillingService {
         .await?;
         tx.commit().await?;
 
-        // PMS-1181: read the stored fields back, so the form that just saved
+        // read the stored fields back, so the form that just saved
         // them can show what landed without a second request.
         let credentials = self
             .credential_state(
@@ -3251,7 +3250,7 @@ impl BillingService {
         })
     }
 
-    /// PMS-40: delete a payment gateway config. No-op if absent.
+    /// delete a payment gateway config. No-op if absent.
     // SPEC-13.66
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn delete_payment_gateway(
@@ -3262,7 +3261,7 @@ impl BillingService {
     ) -> AppResult<()> {
         // Mutation + audit row in one transaction. DELETE: snapshot
         // before (minus the secret `config_encrypted` blob), old =
-        // before, after = None. PMS-117. The delete keys on `provider`
+        // before, after = None. The delete keys on `provider`
         // (the unique `(tenant_id, provider)` pair), so read the row id
         // for the audit `entity_id`. No-op when absent (no row -> no
         // audit entry), preserving the original idempotent behaviour.
@@ -3282,7 +3281,7 @@ impl BillingService {
             .execute(&mut *tx)
             .await?;
 
-        // PMS-968: the credential goes with the row. Deleting the row and
+        // the credential goes with the row. Deleting the row and
         // leaving the secret would keep a disconnected tenant's live API key in
         // the provider indefinitely, and a later reconnect would silently inherit
         // it. This runs after the DELETE, matching `SecretProvider::delete` being
@@ -3314,12 +3313,12 @@ impl BillingService {
     }
 
     // ========================================================================
-    // PMS-711: Stripe "Pay Now" - checkout sessions + webhook reconciliation.
+    // Stripe "Pay Now" - checkout sessions + webhook reconciliation.
     // ========================================================================
 
     /// Recover a gateway's credential, from wherever this row keeps it.
     ///
-    /// PMS-968: a non-NULL `config_encrypted` is the pre-move state and is
+    /// a non-NULL `config_encrypted` is the pre-move state and is
     /// decrypted here; NULL means the credential is in the secret provider, at the
     /// address the row's own `(tenant_id, provider)` gives. Both states are
     /// live at once on a deployment the mover has not finished, which is the
@@ -3349,7 +3348,7 @@ impl BillingService {
         }
     }
 
-    /// PMS-1181: what a stored gateway holds, field by field.
+    /// what a stored gateway holds, field by field.
     ///
     /// This reads the plaintext and is the ONE place a stored credential is
     /// turned into something a client may see, which is why the decision about
@@ -3374,7 +3373,7 @@ impl BillingService {
         let plaintext = self
             .gateway_plaintext(tenant_id, provider_id, config_encrypted)
             .await?;
-        // PMS-1660 finding: a stored blob that did not parse used to
+        // finding: a stored blob that did not parse used to
         // read as "no fields stored" with no log, so an admin with a
         // corrupt credential blob saw an empty list and had nothing to
         // grep. Keep the fallback (the read exists to help them see
@@ -3410,7 +3409,7 @@ impl BillingService {
             .collect())
     }
 
-    /// PMS-1181: check one gateway's stored credentials against the provider.
+    /// check one gateway's stored credentials against the provider.
     ///
     /// The row is read whether or not it is active: an admin fixing a gateway
     /// they switched off needs to know it works BEFORE they switch it back on,
@@ -3472,7 +3471,7 @@ impl BillingService {
     /// Build the provider a resolved row names.
     ///
     /// The plaintext never leaves this function as data returned to a client
-    /// (PMS-342).
+    ///
     async fn build_provider(
         &self,
         tenant_id: Uuid,
@@ -3496,7 +3495,7 @@ impl BillingService {
     ///
     /// Two supported actives is a real ambiguity rather than a row to pick
     /// from, so it is refused. It is unreachable today, because `SUPPORTED`
-    /// holds one entry; PMS-969 is what makes it reachable, and enforcing one
+    /// holds one entry; is what makes it reachable, and enforcing one
     /// active gateway per tenant at write time belongs with that change.
     fn serveable(rows: Vec<(String, Option<String>)>) -> Vec<(String, Option<String>)> {
         let mut serveable: Vec<(String, Option<String>)> = rows
@@ -3509,11 +3508,11 @@ impl BillingService {
         serveable
     }
 
-    /// PMS-1179: which of the tenant's active providers this payment uses.
+    /// which of the tenant's active providers this payment uses.
     ///
     /// This was `select_serveable`, which answered one provider or refused a
     /// tenant with two as misconfigured. That refusal was the placeholder
-    /// PMS-969 left while only one provider was serveable and therefore nobody
+    /// left while only one provider was serveable and therefore nobody
     /// could say which one a customer's money should go to. PayPal is the
     /// second provider, so saying which is the caller's job now and two actives
     /// is an ordinary state.
@@ -3558,7 +3557,7 @@ impl BillingService {
     /// connection. Used by the authenticated checkout path, where the caller's
     /// tenant is already established, so the read runs through
     /// `begin_with_tenant` like every other serving read.
-    /// MAPPS-674: `pub` so the payment-methods service can build the same
+    /// `pub` so the payment-methods service can build the same
     /// provider adapter the invoice pay path does, without a second reader
     /// of the encrypted credential.
     // SPEC-13.73, SPEC-13.81
@@ -3583,7 +3582,7 @@ impl BillingService {
 
     /// Whether the tenant has an active gateway this build can serve. Cheap
     /// existence check used to decide whether the outbound invoice email
-    /// carries a Pay Now button (PMS-711).
+    /// carries a Pay Now button.
     ///
     /// "Can serve" and not merely "is configured": a Pay Now button on an
     /// unserveable gateway is a link to a 400, sent to the customer being asked
@@ -3591,7 +3590,7 @@ impl BillingService {
     /// button and the checkout it leads to cannot disagree.
     /// Where to send a customer who followed a pay link in an emailed invoice.
     ///
-    /// PMS-1168: this used to be `{origin}/portal/invoices/{id}`, formatted at
+    /// this used to be `{origin}/portal/invoices/{id}`, formatted at
     /// each of the two mint sites. mokosh-apps retired that whole `/portal/*`
     /// customer-portal route family in the contact-login work, so every
     /// invoice sent with a gateway connected, and every overdue reminder, has
@@ -3613,9 +3612,9 @@ impl BillingService {
     /// sits behind the SPA's guard and an unauthenticated visitor there is
     /// bounced to the STAFF login, which is the wrong plane for a customer. A
     /// link that survives the sign-in it requires needs `?next=` support in
-    /// the client and is MAPPS-761.
+    /// the client and is.
     ///
-    /// MAPPS-779: the building moved to `contact_portal::links`, because the
+    /// the building moved to `contact_portal::links`, because the
     /// quote email had its own `format!` against the same retired route and
     /// shipped the same 404. This keeps its name and its callers.
     pub(crate) fn portal_pay_link(origin: &str, portal_id: Option<i64>) -> Option<String> {
@@ -3642,8 +3641,8 @@ impl BillingService {
     }
 
     /// Batch form of [`Self::company_portal_id`] for a reminder sweep: one
-    /// read-only query for every distinct company in the batch (PMS-1381,
-    /// F4) rather than one transaction per claim. No transaction needed for
+    /// read-only query for every distinct company in the batch rather
+    /// than one transaction per claim. No transaction needed for
     /// a read-only lookup with no follow-up write.
     async fn company_portal_ids(
         &self,
@@ -3667,11 +3666,11 @@ impl BillingService {
         Ok(!self.usable_providers(tenant_id).await?.is_empty())
     }
 
-    /// PMS-1181: the tenant's active providers that can actually be built.
+    /// the tenant's active providers that can actually be built.
     ///
     /// "Can serve" is what both callers have always claimed to answer and
     /// neither did: this was a discriminator check, so a row whose credential
-    /// was missing, half-moved, or the pre-MAPPS-759 shape that names none of
+    /// was missing, half-moved, or the earlier shape that names none of
     /// the fields counted as ready. The customer then got a Pay button, a
     /// checkout that 400d or a payment that reconciled against nothing, and
     /// the MSP got no signal at all. Building the provider is the whole check:
@@ -3721,7 +3720,7 @@ impl BillingService {
         Ok(usable)
     }
 
-    /// MAPPS-666 (mokosh-invoices P1a) + MAPPS-671 (P2a): the tenant's
+    /// the tenant's
     /// active serveable provider id AND the admin-set button-label
     /// override (`client_display_name`, `None` when unset). The
     /// readiness handler falls back to a provider-default label when
@@ -3733,20 +3732,20 @@ impl BillingService {
         &self,
         tenant_id: TenantId,
     ) -> AppResult<Vec<(String, Option<String>)>> {
-        // PMS-1179: every payable option, not the first one found. A tenant
+        // every payable option, not the first one found. A tenant
         // with both connected offers both, and the customer chooses.
-        // PMS-1181: and only the ones that can be built, so the button the
+        // and only the ones that can be built, so the button the
         // customer is shown is one that can take their money.
         self.usable_providers(tenant_id).await
     }
 
-    /// PMS-1182: record one inbound webhook delivery, whatever became of it.
+    /// record one inbound webhook delivery, whatever became of it.
     ///
     /// Best-effort, and that is load-bearing rather than lazy: the provider
     /// retries on a 5xx, so a failure to write this row must never change the
     /// response. A logging failure that turned an accepted payment into a
     /// retry would be worse than the blind spot it replaces. Same shape as
-    /// `audit_portal_event` (PMS-1089): a warning, and the caller carries on.
+    /// `audit_portal_event`: a warning, and the caller carries on.
     ///
     /// It runs on the migrator pool because a REFUSED delivery is the row that
     /// matters most and there is no verified tenant to scope a connection to
@@ -3799,7 +3798,7 @@ impl BillingService {
         }
     }
 
-    /// PMS-1182: the tenant's most recent webhook deliveries.
+    /// the tenant's most recent webhook deliveries.
     ///
     /// The empty answer is the useful one: "this provider has never called
     /// this endpoint" is the single most informative sentence on the page when
@@ -3833,7 +3832,7 @@ impl BillingService {
     /// inbound-webhook path. Returns `None` when the tenant has no active Stripe
     /// config (so the handler answers 404 without confirming a tenant exists).
     ///
-    /// SAFETY (PMS-285 / PMS-692): the Stripe webhook is pre-auth - the caller
+    /// SAFETY: the Stripe webhook is pre-auth - the caller
     /// is Stripe, not a mokosh session, and the request is only trusted AFTER
     /// its signature verifies against the secret this read returns. There is no
     /// authenticated tenant to set as the `app.current_tenant` GUC yet, so this
@@ -3853,7 +3852,7 @@ impl BillingService {
         .bind(tenant_id)
         .fetch_all(self.db.migrator_pool())
         .await?;
-        // PMS-1179: resolve the provider THIS ROUTE names, never "the
+        // resolve the provider THIS ROUTE names, never "the
         // tenant's active one". With two gateways active that question has no
         // answer, and this receiver would have begun refusing every delivery
         // from both - a payment taken and never recorded, the exact failure
@@ -3869,7 +3868,7 @@ impl BillingService {
         }
     }
 
-    /// PMS-711: create a hosted checkout session for an invoice's outstanding
+    /// create a hosted checkout session for an invoice's outstanding
     /// balance. Fails 400 when the tenant has no active Stripe gateway, when the
     /// invoice has nothing left to pay, or when the invoice is draft, pending,
     /// void, or written off. The payer is redirected to the returned `url`;
@@ -3881,26 +3880,26 @@ impl BillingService {
         invoice_id: Uuid,
         success_url: &str,
         cancel_url: &str,
-        // PMS-1179: which connected provider the customer chose. `None` keeps
+        // which connected provider the customer chose. `None` keeps
         // the pre-1179 behaviour: resolve a single active provider, and refuse
         // to guess between two.
         requested_provider: Option<&str>,
-        // MAPPS-673: partial-payment amount override. `None` charges the full
-        // `balance_due` (the pre-MAPPS-673 behaviour). `Some(v)` charges `v`,
+        // partial-payment amount override. `None` charges the full
+        // `balance_due` (the earlier behaviour). `Some(v)` charges `v`,
         // which the caller has already gated on the `invoices:pay_partial`
         // capability - this method still validates the range so a staff caller
         // and a contact caller are refused on the same numbers.
         amount_override: Option<Decimal>,
     ) -> AppResult<CheckoutSession> {
         let invoice = self.get_invoice(tenant_id, invoice_id).await?;
-        // MAPPS-667 (mokosh-invoices P1b): refuse Draft too. A draft is
+        // refuse Draft too. A draft is
         // by definition not yet shown to a customer, so paying one from
         // the contact plane is either a leak (invoice list surfaced a
         // row it shouldn't have) or an accident on the staff plane
         // that would charge a card for an amount not yet finalized.
         // Security review F9 (docs/mokosh-invoices/06-security-review.md).
-        // PMS-1431: refuse Pending for the same reason: record_gateway_payment
-        // and create_payment already refuse Draft|Pending (PMS-999), and
+        // refuse Pending for the same reason: record_gateway_payment
+        // and create_payment already refuse Draft|Pending, and
         // letting a checkout session start against a Pending invoice let the
         // gateway take the customer's money while the webhook that should
         // record it hit that same refusal and silently dropped the payment.
@@ -3923,7 +3922,7 @@ impl BillingService {
             ));
         }
 
-        // MAPPS-673: range-check the requested amount BEFORE resolving the
+        // range-check the requested amount BEFORE resolving the
         // active gateway, so an amount over the invoice balance or below the
         // floor refuses with the same 400 whether or not a provider is
         // connected and whether or not its stored config can be built. Both
@@ -3959,7 +3958,7 @@ impl BillingService {
             ));
         };
 
-        // PMS-1235: the early check above uses the MAX across every active
+        // the early check above uses the MAX across every active
         // provider, which is deliberately the friendliest floor when the
         // provider is not yet known (a value at or above it is safe no
         // matter which one gets picked). Now that one has, re-check against
@@ -3988,7 +3987,7 @@ impl BillingService {
             None => None,
         };
 
-        // `invoices.currency` is set by every writer (PMS-1028); the fallback
+        // `invoices.currency` is set by every writer; the fallback
         // covers rows older than the column's population only.
         let currency = invoice.currency.as_deref().unwrap_or("USD");
         let params = CheckoutParams {
@@ -4004,7 +4003,7 @@ impl BillingService {
         provider.create_checkout_session(&params).await
     }
 
-    /// MAPPS-673: the friendliest floor a tenant might quote in the readiness
+    /// the friendliest floor a tenant might quote in the readiness
     /// response, given that the client has not yet picked a provider. The
     /// MAX across every active provider's floor, so a value at or above this
     /// is accepted no matter which provider the customer eventually clicks;
@@ -4028,7 +4027,7 @@ impl BillingService {
         Ok(configured.max(DEFAULT_MIN_PARTIAL_AMOUNT))
     }
 
-    /// PMS-1235: the floor for a SPECIFIC resolved provider, once one is
+    /// the floor for a SPECIFIC resolved provider, once one is
     /// known. Unlike [`Self::min_partial_amount_across_active`] this never
     /// clamps up to another provider's higher minimum on a dual-provider
     /// tenant, because by this point the payment is committed to the one
@@ -4053,15 +4052,15 @@ impl BillingService {
         Ok(configured.max(DEFAULT_MIN_PARTIAL_AMOUNT))
     }
 
-    /// PMS-711: record a gateway-confirmed payment from a verified webhook.
+    /// record a gateway-confirmed payment from a verified webhook.
     /// Idempotent on the provider reference (the unique partial index on
     /// `payments(tenant_id, gateway_transaction_id)`): a redelivered event
     /// inserts nothing and returns `Ok(false)`. On first sight it inserts the
-    /// `payments` row (method resolved from `provider_id`, PMS-1235;
+    /// `payments` row (method resolved from `provider_id`;
     /// `gateway_transaction_id` = the provider reference, `gateway_response` =
     /// the raw event, `currency` recorded) under the invoice row lock and
     /// recomputes the invoice's payment state, returning `Ok(true)`.
-    /// Whose tenant an invoice-issuer delivery is about (MAPPS-1141).
+    /// Whose tenant an invoice-issuer delivery is about.
     ///
     /// The delivery names an ORGANISATION - Xero's `tenantId`, Intuit's
     /// `realmId` - and `integrations.external_organisation_id` is where the
@@ -4069,7 +4068,7 @@ impl BillingService {
     /// legitimately does not know its tenant yet, which is why it looks one
     /// up instead of being handed one.
     ///
-    /// SAFETY (PMS-285): the lookup spans every tenant, because the question
+    /// SAFETY: the lookup spans every tenant, because the question
     /// it answers is which tenant this is. It runs on the migrator pool for
     /// that reason and returns a tenant id and nothing else; every read and
     /// write after it is scoped to the tenant it returned.
@@ -4091,7 +4090,7 @@ impl BillingService {
         Ok(found)
     }
 
-    /// The local row for an invoice a provider holds (MAPPS-1136).
+    /// The local row for an invoice a provider holds.
     ///
     /// Keyed on the pair, not on the external id alone: the id is the
     /// provider's and two providers can mint the same one. `balance_due`
@@ -4120,7 +4119,7 @@ impl BillingService {
     }
 
     /// Void an invoice because the provider that issued it voided it
-    /// (MAPPS-1136).
+    ///
     ///
     /// Separate from [`Self::void_invoice`], which refuses anything past
     /// draft on the grounds that the customer already holds the document
@@ -4209,7 +4208,7 @@ impl BillingService {
         currency: &str,
         raw: &serde_json::Value,
     ) -> AppResult<GatewayPaymentOutcome> {
-        // PMS-1235: the resolved provider decides the recorded method, not a
+        // the resolved provider decides the recorded method, not a
         // literal that assumed every gateway was Stripe. A provider this
         // build does not recognise as a payment method still needs a value
         // the CHECK constraint accepts, so it falls back to `other` rather
@@ -4222,7 +4221,7 @@ impl BillingService {
         .as_str();
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         // Lock the invoice so this read-modify-write serialises with manual
-        // payments and concurrent webhook deliveries (PMS-695).
+        // payments and concurrent webhook deliveries.
         let Some((total, prior_paid, prior_credited, status)) =
             Self::lock_invoice_totals(&mut tx, tenant_id, invoice_id).await?
         else {
@@ -4230,7 +4229,7 @@ impl BillingService {
             // reconcile; report handled so the provider stops retrying.
             return Ok(GatewayPaymentOutcome::Refused);
         };
-        // PMS-999: the webhook twin of the guard in `create_payment`. It
+        // the webhook twin of the guard in `create_payment`. It
         // should be unreachable, because `create_invoice_checkout_session`
         // refuses a draft, so the customer cannot have been given a pay link
         // for one. Reported as handled rather than as an error, for the same
@@ -4250,8 +4249,8 @@ impl BillingService {
             return Ok(GatewayPaymentOutcome::Refused);
         }
 
-        // PMS-1468: the webhook twin of `create_payment`'s overpayment guard
-        // (PMS-194/PMS-1225). A gateway confirmation can arrive after staff
+        // the webhook twin of `create_payment`'s overpayment guard
+        // A gateway confirmation can arrive after staff
         // already recorded a manual payment covering the invoice (or any
         // other prior payment/credit), so the amount is checked against the
         // remaining balance under the same lock, not just the invoice's
@@ -4331,7 +4330,7 @@ impl BillingService {
         Ok(GatewayPaymentOutcome::Recorded)
     }
 
-    /// PMS-711: record one or more refunds from a verified `charge.refunded`
+    /// record one or more refunds from a verified `charge.refunded`
     /// webhook. Each refund is idempotent on its provider reference (the unique
     /// `payment_refunds(tenant_id, provider_reference)`), so redelivery and
     /// incremental partial refunds both converge. Finds the originating payment
@@ -4435,7 +4434,7 @@ impl BillingService {
     }
 
     /// Resolve a billing contact to `(email, first_name)`, tenant-scoped. Used
-    /// to pre-fill the checkout page and address the Pay Now email (PMS-711).
+    /// to pre-fill the checkout page and address the Pay Now email.
     async fn billing_contact_email(
         &self,
         tenant_id: TenantId,
@@ -4452,7 +4451,7 @@ impl BillingService {
         Ok(row.map(|(email, first)| (email, Some(first))))
     }
 
-    /// PMS-39: list payments. Optional filter on invoice_id and/or
+    /// list payments. Optional filter on invoice_id and/or
     /// company_id.
     // SPEC-13.88
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -4523,7 +4522,7 @@ impl BillingService {
         Ok((resp, total as u64))
     }
 
-    /// PMS-39: record a payment. When `invoice_id` is set, the linked
+    /// record a payment. When `invoice_id` is set, the linked
     /// invoice's `amount_paid` is bumped and `balance_due` recomputed
     /// in the same transaction; the status moves to `paid` (or
     /// `partially_paid`) accordingly.
@@ -4537,7 +4536,7 @@ impl BillingService {
     ) -> AppResult<PaymentResponse> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
 
-        // PMS-695: take the invoice row lock before anything else, so the
+        // take the invoice row lock before anything else, so the
         // whole read-modify-write is serialised and an overpayment rejection
         // does not have to unwind an already-inserted payment row.
         if let Some(invoice_id) = request.invoice_id {
@@ -4546,7 +4545,7 @@ impl BillingService {
             else {
                 return Err(AppError::NotFound("Invoice".to_string()));
             };
-            // PMS-999: a payment against an invoice the customer has never
+            // a payment against an invoice the customer has never
             // been given is a data-entry error, not a state worth
             // representing. Before this the recompute below laundered it into
             // a send: the invoice came out `sent` with no `sent_at`, no frozen
@@ -4565,7 +4564,7 @@ impl BillingService {
                 )));
             }
             // Reject overpayment so `balance_due` never goes negative
-            // (PMS-194, widened in PMS-1225 to account for credits). The
+            // (widened to account for credits). The
             // remaining balance is `total - prior_paid - prior_credited`,
             // matching `recompute_invoice_balance`'s own formula; a payment
             // larger than that is a data-integrity error, not a valid
@@ -4578,7 +4577,7 @@ impl BillingService {
                 )));
             }
 
-            // PMS-1235: `company_id` is caller-supplied and otherwise
+            // `company_id` is caller-supplied and otherwise
             // unchecked against the invoice it is recording a payment
             // against, so a payment for one company could be filed under
             // another's ledger while still linking a real invoice row.
@@ -4595,7 +4594,7 @@ impl BillingService {
                 ));
             }
         } else {
-            // PMS-1367: an unapplied payment has no invoice to be checked
+            // an unapplied payment has no invoice to be checked
             // against, so the company is checked on its own. With an invoice,
             // the match above already pins it to a company of this tenant.
             Self::assert_company_in_tenant(&mut tx, tenant_id, request.company_id).await?;
@@ -4631,7 +4630,7 @@ impl BillingService {
 
         // Audit row in the same transaction. CREATE: old = None, after
         // captured by the new payment id, minus the secret
-        // `gateway_response` blob. PMS-117.
+        // `gateway_response` blob.
         let after: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) - 'gateway_response' FROM payments t \
              WHERE tenant_id = $1 AND id = $2",
@@ -4678,7 +4677,7 @@ impl BillingService {
         })
     }
 
-    /// PMS-39: delete a payment. Reverses the linked invoice's
+    /// delete a payment. Reverses the linked invoice's
     /// `amount_paid` / `balance_due` / `status`. Hard delete is the
     /// right call for unposted payments; once a payment has been
     /// posted to accounting it should be voided through a credit
@@ -4703,7 +4702,7 @@ impl BillingService {
             return Err(AppError::NotFound("Payment".to_string()));
         };
 
-        // PMS-695: lock the invoice before removing the payment row, in the
+        // lock the invoice before removing the payment row, in the
         // same order `create_payment` takes it, so a delete racing a create
         // queues instead of losing one of the two updates.
         if let Some(invoice_id) = invoice_id {
@@ -4711,7 +4710,7 @@ impl BillingService {
         }
 
         // Snapshot before the delete, minus the secret `gateway_response`
-        // blob, for the audit `old_values`. PMS-117.
+        // blob, for the audit `old_values`.
         let before: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) - 'gateway_response' FROM payments t \
              WHERE tenant_id = $1 AND id = $2",
@@ -4731,7 +4730,7 @@ impl BillingService {
         }
 
         // Audit row in the same transaction. DELETE: old = before,
-        // after = None. PMS-117.
+        // after = None.
         audit_write(
             &mut *tx,
             tenant_id,
@@ -4748,7 +4747,7 @@ impl BillingService {
         Ok(())
     }
 
-    /// PMS-38: update an invoice header and optionally replace its
+    /// update an invoice header and optionally replace its
     /// line items in one transaction. Rejects edits on
     /// `InvoiceStatus::is_frozen` invoices (sent, paid, partially paid,
     /// void, written off) - correction goes through a credit note,
@@ -4763,7 +4762,7 @@ impl BillingService {
         request: &UpdateInvoiceRequest,
         ctx: &AuditCtx,
     ) -> AppResult<InvoiceResponse> {
-        // PMS-1462: `skip_email` is gone. A request still carrying it must be
+        // `skip_email` is gone. A request still carrying it must be
         // refused with a named replacement, not silently ignored: silently
         // ignoring would turn an old "Mark as sent without emailing" button
         // into an invoice that WAS emailed, which is the inverse of the
@@ -4773,14 +4772,14 @@ impl BillingService {
                 "`skip_email` is no longer supported; use `delivery`",
                 vec![FieldError::new(
                     "skip_email",
-                    "`skip_email` was removed in PMS-1462; send `delivery: { method: \"postal\" | \"other\", note: \"...\" }` instead",
+                    "`skip_email` is no longer supported; send `delivery: { method: \"postal\" | \"other\", note: \"...\" }` instead",
                     "unknown_field",
                 )],
             ));
         }
 
         // Resolve the delivery choice on a `sent` transition. Omitted means
-        // email, which is what the pre-PMS-1462 app meant by Send so the
+        // email, which is what the earlier app meant by Send so the
         // server deploys ahead of the SPA without changing any existing
         // button's behaviour. `other` without a non-blank note is a 422 here,
         // before any state is touched.
@@ -4802,7 +4801,7 @@ impl BillingService {
             }
         }
 
-        // PMS-1227: `void` and `written_off` are terminal states owned by
+        // `void` and `written_off` are terminal states owned by
         // `void_invoice` and `write_off_invoice`, each with its own
         // preconditions and its own write-off/void detail columns. Accepting
         // them here let a draft jump straight to `written_off` with every
@@ -4840,7 +4839,7 @@ impl BillingService {
             .company_id
             .filter(|company_id| *company_id != current.company_id);
         if current.status.is_frozen() {
-            // PMS-977: said in the company's own words, because "cannot be
+            // said in the company's own words, because "cannot be
             // edited" does not tell the operator what to do instead.
             if company_change.is_some() {
                 return Err(AppError::Conflict(format!(
@@ -4856,7 +4855,7 @@ impl BillingService {
 
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
 
-        // PMS-695: this path also rewrites `balance_due` and `status` from a
+        // this path also rewrites `balance_due` and `status` from a
         // read of `amount_paid`, so it takes the same invoice row lock as the
         // payment paths and re-reads both under it. The pre-transaction
         // `get_invoice` above is only a fast-path guard; a payment committed
@@ -4885,7 +4884,7 @@ impl BillingService {
             )));
         }
 
-        // Snapshot before any mutation (line replace + header update). PMS-117.
+        // Snapshot before any mutation (line replace + header update).
         let before: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM invoices t WHERE tenant_id = $1 AND id = $2",
         )
@@ -4897,7 +4896,7 @@ impl BillingService {
         // Replace lines first (if requested) so the recomputed
         // subtotal reflects the new set when we write the header.
         let subtotal = if let Some(lines) = &request.lines {
-            // PMS-955: same check as the create path, and before the DELETE
+            // same check as the create path, and before the DELETE
             // below, so a rejected link cannot take the existing lines with it.
             for line in lines {
                 if let Some(product_id) = line.product_id {
@@ -4909,7 +4908,7 @@ impl BillingService {
                 .execute(&mut *tx)
                 .await?;
             let sub: Decimal = lines.iter().map(|l| l.quantity * l.unit_price).sum();
-            // PMS-1381 (F6): one batched multi-row insert for the whole
+            // one batched multi-row insert for the whole
             // replacement set, once the delete has run, instead of one
             // `INSERT` per line.
             sqlx::query(
@@ -4952,7 +4951,7 @@ impl BillingService {
             current.subtotal
         };
 
-        // PMS-977: after the lines are replaced, so the check reads the lines
+        // after the lines are replaced, so the check reads the lines
         // this update leaves on the invoice.
         let moved_company = match company_change {
             Some(new_company) => Some(
@@ -4975,13 +4974,13 @@ impl BillingService {
         let total = subtotal + tax - discount;
         let balance_due = total - amount_paid;
 
-        // `sent_at` is stamped when the status first moves to `sent`. PMS-993:
-        // that transition is now named once and reused, because the recipient
+        // `sent_at` is stamped when the status first moves to `sent`.
+        // That transition is now named once and reused, because the recipient
         // guard, the issuer freeze and the pay-now hook all key off it and a
         // fourth copy of the condition is a fourth chance to drift.
         let status = request.status.unwrap_or(locked_status);
         let just_sent = matches!(status, InvoiceStatus::Sent) && current.sent_at.is_none();
-        // PMS-1334: sending an amendment is what replaces the invoice it amends,
+        // sending an amendment is what replaces the invoice it amends,
         // so the original is voided here, in the transaction that sends the
         // replacement, and never when the draft was created. Stripe's ordering
         // (docs.stripe.com/invoicing/invoice-edits): the revision is created
@@ -4997,7 +4996,7 @@ impl BillingService {
         };
         // Captured before the void so the audit row carries both sides of it.
         let mut voided_before: Option<serde_json::Value> = None;
-        // PMS-1544: the provider and id of the invoice being replaced,
+        // the provider and id of the invoice being replaced,
         // when a provider holds it.
         let mut voided_external: Option<(
             crate::modules::billing::invoice_issuer::InvoiceProviderKind,
@@ -5040,7 +5039,7 @@ impl BillingService {
                     original.amount_credited
                 )));
             }
-            // PMS-1544: who holds the copy the customer is looking at. Read
+            // who holds the copy the customer is looking at. Read
             // here, under the same row lock as the preconditions, so the
             // void below cannot act on a pair that changed in between.
             voided_external = original
@@ -5067,15 +5066,15 @@ impl BillingService {
         if let Some(pt) = request.payment_term_id {
             Self::assert_payment_term_in_tenant(&mut tx, tenant_id, pt).await?;
         }
-        // PMS-993: FK checks bypass RLS, so an unvalidated `billing_contact_id`
+        // FK checks bypass RLS, so an unvalidated `billing_contact_id`
         // could address an invoice to another tenant's contact. Same hole
-        // `assert_payment_term_in_tenant` closes next door (PMS-333).
+        // `assert_payment_term_in_tenant` closes next door.
         if let Some(contact_id) = request.billing_contact_id {
             Self::assert_billing_contact_for_company(&mut tx, tenant_id, company_id, contact_id)
                 .await?;
         }
 
-        // PMS-990: a term change with no due date re-derives the due date
+        // a term change with no due date re-derives the due date
         // from the (possibly updated) invoice date, because an invoice moved
         // from Net 30 to Net 15 that kept its old due date would carry a term
         // its own dates contradict. A given due date always wins, and an
@@ -5092,7 +5091,7 @@ impl BillingService {
             (_, given) => given,
         };
 
-        // PMS-1462: the delivery method chosen on this `sent` transition.
+        // the delivery method chosen on this `sent` transition.
         // Omitted means `email`, so an existing SPA's Send button keeps its
         // meaning. On `email`, the recipient is resolved BEFORE the
         // transition and a send with nobody to email is refused rather than
@@ -5124,7 +5123,7 @@ impl BillingService {
         } else {
             None
         };
-        // PMS-1001: the invoice records the person it was actually sent to.
+        // the invoice records the person it was actually sent to.
         // `resolve_invoice_recipient` falls back to the company's default
         // pointer, and until this that fallback was never written down: the
         // mail went to a person while the document rendered below named an
@@ -5134,7 +5133,7 @@ impl BillingService {
         let billing_contact_id = request
             .billing_contact_id
             .or_else(|| recipient.as_ref().map(|(id, _)| *id));
-        // PMS-911: the MSP's identity as it stands right now, frozen onto the
+        // the MSP's identity as it stands right now, frozen onto the
         // invoice on the transition that freezes the invoice. In this
         // transaction, because a post-commit step is best-effort and an
         // invoice must never freeze carrying no identity.
@@ -5147,7 +5146,7 @@ impl BillingService {
         sqlx::query(
             r#"
             UPDATE invoices SET
-                -- PMS-977: a company change replaces the contact outright,
+                -- a company change replaces the contact outright,
                 -- clearing it when none of the new company's is named; the
                 -- old one is the old company's person.
                 billing_contact_id = CASE WHEN $19 THEN $2 ELSE COALESCE($2, billing_contact_id) END,
@@ -5166,7 +5165,7 @@ impl BillingService {
                 balance_due        = $14,
                 sent_at            = $15,
                 payment_term_id    = COALESCE($16, payment_term_id),
-                -- PMS-911: COALESCE so it is written once, on the send that
+                -- COALESCE so it is written once, on the send that
                 -- freezes the invoice, and never overwritten by a later update.
                 -- A snapshot that could be rewritten would be no snapshot.
                 issuer_snapshot    = COALESCE(issuer_snapshot, $17),
@@ -5201,7 +5200,7 @@ impl BillingService {
         .bind(company_change.is_some())
         .execute(&mut *tx)
         .await?;
-        // PMS-1029: replacing the lines or naming a rate re-derives the tax
+        // replacing the lines or naming a rate re-derives the tax
         // over the lines now on the invoice; a given amount is stored as
         // given; an update touching none of the three leaves the tax alone.
         if request.lines.is_some() || request.tax_rate_id.is_some() || request.tax_amount.is_some()
@@ -5217,7 +5216,7 @@ impl BillingService {
             .await?;
         }
 
-        // PMS-959: the document the client receives, kept as it was sent.
+        // the document the client receives, kept as it was sent.
         //
         // Inside this transaction and after the UPDATE, so it renders the
         // invoice that is about to commit rather than what a second connection
@@ -5226,7 +5225,7 @@ impl BillingService {
         // lock would let a concurrent edit make the document disagree with the
         // invoice.
         //
-        // Regenerating later would ALMOST work - branding is frozen (PMS-911)
+        // Regenerating later would ALMOST work - branding is frozen
         // and `pdf::render` is deterministic - which is precisely the trap.
         // What a re-render cannot survive is an edit to the renderer or the
         // document layout, at which point every past invoice quietly reprints
@@ -5256,7 +5255,7 @@ impl BillingService {
                 &bytes,
             )
             .await?;
-            // PMS-1462: dispatch on the method the operator chose.
+            // dispatch on the method the operator chose.
             //
             // `email`: Mokosh mails the PDF inside this transaction, so a
             // relay refusal rolls the send back and the invoice stays a
@@ -5278,7 +5277,7 @@ impl BillingService {
                     let (contact_id, address) = recipient
                         .as_ref()
                         .expect("recipient is Some whenever sent_method == Email");
-                    // PMS-1186: the mail carries a pay link, so the person it
+                    // the mail carries a pay link, so the person it
                     // goes to has to be able to open the invoice it links to.
                     // Inside this transaction with the send, so a mail the
                     // relay refuses rolls the grant back with the rest of it.
@@ -5297,7 +5296,7 @@ impl BillingService {
                                 crate::modules::auth::rate_limit::USER_MAIL_PER_HOUR,
                             )
                         });
-                        // PMS-1299 (F7c): per-user hourly budget on invoice
+                        // per-user hourly budget on invoice
                         // mail.
                         INVOICE_MAIL_LIMITER
                             .check(user_id)
@@ -5358,7 +5357,7 @@ impl BillingService {
                     .bind(ctx.user_id)
                     .execute(&mut *tx)
                     .await?;
-                    // PMS-978 + PMS-1462: one audit row per send, naming the
+                    // one audit row per send, naming the
                     // method and (for `other`) the operator's note. Inside
                     // this transaction so a later rollback takes it too.
                     audit_write(
@@ -5424,7 +5423,7 @@ impl BillingService {
             }
         }
 
-        // Audit row in the same transaction. PMS-117.
+        // Audit row in the same transaction.
         let after: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM invoices t WHERE tenant_id = $1 AND id = $2",
         )
@@ -5443,7 +5442,7 @@ impl BillingService {
             after,
         )
         .await?;
-        // PMS-977: the move gets its own row, naming both companies, so the
+        // the move gets its own row, naming both companies, so the
         // history reads as "moved from A to B by whom" rather than as a
         // column difference inside a whole-row snapshot.
         if let Some(moved) = moved_company {
@@ -5469,7 +5468,7 @@ impl BillingService {
             .await?;
         }
 
-        // PMS-1334: the replacement has gone out, so the invoice it replaces
+        // the replacement has gone out, so the invoice it replaces
         // becomes a zero-value document. Voided rather than deleted, which is
         // what a paper trail means: the number stays addressable and the reason
         // names the invoice the customer should be holding instead. `voided_by_id`
@@ -5499,13 +5498,13 @@ impl BillingService {
             .bind(format!("Replaced by invoice {}", current.invoice_number))
             .execute(&mut *tx)
             .await?;
-            // PMS-1544: the customer is holding the PROVIDER's copy of the
+            // the customer is holding the PROVIDER's copy of the
             // invoice this replaces, so voiding only the local row leaves
             // them being chased for a document the MSP has replaced.
             //
             // Inside the send transaction, which is where this function
-            // already puts an irreversible external effect: PMS-991 mails
-            // the invoice here and lets a relay refusal roll the send back,
+            // already puts an irreversible external effect: the send
+            // mails the invoice here and lets a relay refusal roll it back,
             // for the reason that a `sent` nobody received is worse than no
             // send. The same argument applies to a replacement that goes
             // out while the thing it replaces stays payable.
@@ -5514,7 +5513,7 @@ impl BillingService {
             // later failure leaves the provider voided and the original
             // still `sent` here. That divergence is self-healing rather
             // than silent: the provider's own webhook reports the void and
-            // `void_delegated_invoice` applies it (MAPPS-1136), which is
+            // `void_delegated_invoice` applies it, which is
             // also what makes `AlreadyVoided` the common outcome on a
             // retry.
             if let Some((provider, external_id)) = voided_external.as_ref() {
@@ -5571,7 +5570,7 @@ impl BillingService {
         self.get_invoice(tenant_id, invoice_id).await
     }
 
-    /// PMS-977: whether a draft may move to `to`, and both companies' names.
+    /// whether a draft may move to `to`, and both companies' names.
     ///
     /// A draft raised against the wrong company is the case this exists for,
     /// and there is no invoice delete to recover it otherwise. What it refuses
@@ -5582,7 +5581,7 @@ impl BillingService {
     /// company), or a line naming a ticket or project of a company other than
     /// `to`. Each refusal names what holds the invoice where it is.
     ///
-    /// `to` goes through [`Self::assert_company_in_tenant`] (PMS-1367): an FK
+    /// `to` goes through [`Self::assert_company_in_tenant`]: an FK
     /// check bypasses RLS, so another tenant's company id would satisfy it.
     // SPEC-13.104
     async fn assert_draft_can_move_company(
@@ -5667,11 +5666,11 @@ impl BillingService {
         Ok(CompanyMove { from_name, to_name })
     }
 
-    /// PMS-992: who an invoice goes to, or why it cannot go.
+    /// who an invoice goes to, or why it cannot go.
     ///
     /// The invoice's own billing contact when it names one, else the
     /// company's default billing contact; either must carry an email address.
-    /// No guessing beyond that: PMS-993 settles the recipient as a contact
+    /// No guessing beyond that: the recipient is a contact
     /// holding the billing role and rejects picking "some contact", so this
     /// guard does not pick one either. `Err` is the sentence the operator
     /// sees, naming the company and what is missing, because "no recipient"
@@ -5697,7 +5696,7 @@ impl BillingService {
             ));
         };
         let Some(contact_id) = invoice_contact.or(company_contact) else {
-            // PMS-1462: the removed delivery path is gone from the sentence
+            // the removed delivery path is gone from the sentence
             // too; the SPA's dialog now offers postal / other beside Email.
             return Ok(Err(format!(
                 "{company_name} has no billing contact, so this invoice cannot be sent. \
@@ -5728,7 +5727,7 @@ impl BillingService {
         }
     }
 
-    /// PMS-911: read the tenant's live branding and freeze it.
+    /// read the tenant's live branding and freeze it.
     ///
     /// `tenants` is the isolation root and is RLS-exempt (migration 038), so
     /// this reads it through the caller's own transaction with the tenant id in
@@ -5752,7 +5751,7 @@ impl BillingService {
         // failure: an unreadable logo colour must not stop an invoice being
         // sent.
         //
-        // PMS-1660 finding: the old `unwrap_or_default()` was silent, so
+        // finding: the old `unwrap_or_default()` was silent, so
         // a drift between the stored JSONB and `TenantBranding` only
         // showed up as "invoice looks odd" with nothing to grep. Keep
         // the fallback (per the comment above), WARN with the tenant
@@ -5778,10 +5777,10 @@ impl BillingService {
         )
     }
 
-    /// PMS-911: the identity a rendered invoice should show.
+    /// the identity a rendered invoice should show.
     ///
     /// The frozen snapshot when there is one, and the tenant's live branding
-    /// when there is not - which is every invoice sent before PMS-911, and
+    /// when there is not - which is every invoice sent before freezing landed, and
     /// every draft. A draft resolving live is right: it has not been sent, so
     /// there is nothing to preserve yet.
     // SPEC-13.133
@@ -5800,7 +5799,7 @@ impl BillingService {
         .await?
         .flatten();
         if let Some(value) = snapshot {
-            // PMS-1660 finding: a frozen snapshot that failed to
+            // finding: a frozen snapshot that failed to
             // decode used to fall through to live branding silently,
             // so a sent invoice could reprint under a different
             // identity than the one frozen at send time. The fallback
@@ -5841,7 +5840,7 @@ impl BillingService {
         Ok(crate::modules::billing::issuer::resolve(&name, &branding))
     }
 
-    /// PMS-1004: who a document is addressed to, resolved beside the issuer.
+    /// who a document is addressed to, resolved beside the issuer.
     ///
     /// The company's billing address when any of its billing columns is set,
     /// its postal address otherwise, and the named contact's name and email
@@ -5860,7 +5859,7 @@ impl BillingService {
     }
 
     /// The same read, in a transaction the caller owns, for the documents
-    /// rendered inside their issuing transaction (PMS-959).
+    /// rendered inside their issuing transaction.
     // SPEC-13.134
     async fn bill_to_in_tx(
         tx: &mut crate::db::TenantTransaction<'_>,
@@ -5950,7 +5949,7 @@ impl BillingService {
         })
     }
 
-    /// PMS-1001: who a credit note is addressed to.
+    /// who a credit note is addressed to.
     ///
     /// The contact its own invoice was addressed to, read from that invoice's
     /// `billing_contact_id` rather than from the company's current pointer, for
@@ -5968,11 +5967,11 @@ impl BillingService {
         Self::bill_to_in_tx(&mut tx, tenant_id, company_id, contact).await
     }
 
-    /// PMS-1001: who a statement is addressed to.
+    /// who a statement is addressed to.
     ///
     /// The company's CURRENT default billing contact, and deliberately not an
     /// invoice's. A statement spans many invoices that may each name a
-    /// different person, and PMS-954 made it a read model that stores nothing,
+    /// different person, and the statement is a read model that stores nothing,
     /// so it renders from today exactly as its issuer and its branding already
     /// do. There is no historical recipient for it to name.
     // SPEC-13.134
@@ -6010,7 +6009,7 @@ impl BillingService {
         Ok(contact.flatten())
     }
 
-    /// PMS-911: the tenant's identity as it stands now, for a document that is
+    /// the tenant's identity as it stands now, for a document that is
     /// not snapshotted (the statement).
     // SPEC-13.133
     pub async fn tenant_issuer(
@@ -6021,7 +6020,7 @@ impl BillingService {
         Self::tenant_issuer_in_tx(&mut tx, tenant_id).await
     }
 
-    /// The same read, in a transaction the caller owns (PMS-959), for the
+    /// The same read, in a transaction the caller owns, for the
     /// credit-note document rendered inside its creating transaction.
     async fn tenant_issuer_in_tx(
         tx: &mut crate::db::TenantTransaction<'_>,
@@ -6033,7 +6032,7 @@ impl BillingService {
                 .fetch_optional(&mut **tx)
                 .await?;
         let (name, branding) = row.ok_or_else(|| AppError::NotFound("Tenant".to_string()))?;
-        // PMS-1660 finding: same shape as `invoice_issuer` above; a
+        // finding: same shape as `invoice_issuer` above; a
         // decode failure used to be silent. WARN with the tenant id.
         let branding: mokosh_types::tenants::TenantBranding = match serde_json::from_value(
             branding.clone(),
@@ -6051,8 +6050,7 @@ impl BillingService {
         Ok(crate::modules::billing::issuer::resolve(&name, &branding))
     }
 
-    /// PMS-991, reshaped by PMS-992: email the invoice to the resolved
-    /// recipient, inside the send transaction.
+    /// Email the invoice to the resolved recipient, inside the send transaction.
     ///
     /// The invoice is the message and the pay link is an extra: the mail
     /// carries the document just rendered and adds the portal link only when
@@ -6061,7 +6059,7 @@ impl BillingService {
     /// invoice the relay refused stays a draft rather than becoming a `sent`
     /// nobody received. A service with no mailer cannot send an invoice at
     /// all and says so, rather than marking it sent.
-    /// PMS-1462: `GET /invoices/{id}/delivery-options`.
+    /// `GET /invoices/{id}/delivery-options`.
     ///
     /// The server owns the "can this invoice be emailed" rule, so the
     /// SPA's Send dialog shows an availability that cannot disagree with
@@ -6199,7 +6197,7 @@ impl BillingService {
         }
     }
 
-    /// PMS-1462: record a failed invoice email attempt in a NEW transaction,
+    /// record a failed invoice email attempt in a NEW transaction,
     /// so the audit row survives the rollback of the one that just rolled
     /// back the send. Any failure here is logged and swallowed by the
     /// caller; the mail error itself is still what the caller returns.
@@ -6245,7 +6243,7 @@ impl BillingService {
         pdf: &[u8],
     ) -> AppResult<()> {
         let Some(mailer) = self.mailer.as_ref() else {
-            // PMS-1462: no mention of a removed delivery path. The caller
+            // no mention of a removed delivery path. The caller
             // (the SPA's Send dialog) will greyed-out the Email option and
             // the operator picks postal / other instead.
             return Err(AppError::external_service(
@@ -6259,7 +6257,7 @@ impl BillingService {
             self.has_active_gateway(tenant_id).await,
         ) {
             (Some(origin), Ok(true)) => {
-                // PMS-1168: a failed handle lookup costs the customer one
+                // a failed handle lookup costs the customer one
                 // extra step (the generic login asks for the Company ID); it
                 // must not cost them the mail, which is the invoice itself.
                 let portal_id = self
@@ -6281,7 +6279,7 @@ impl BillingService {
         let currency = invoice.currency.as_deref().unwrap_or("USD");
         let amount_due = format!("{} {}", invoice.balance_due, currency);
         let due_date = invoice.due_date.to_string();
-        // PMS-761: an email asking someone to pay has to say who is asking.
+        // an email asking someone to pay has to say who is asking.
         let org = crate::modules::tenants::OrgIdentity::load(&self.db, tenant_id)
             .await
             .map_err(|e| {
@@ -6317,10 +6315,10 @@ impl BillingService {
             })
     }
 
-    /// PMS-36: read a single invoice with `lines` populated. 404 when
+    /// read a single invoice with `lines` populated. 404 when
     /// the id is outside the tenant.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
-    /// PMS-1088: the payments and refunds behind an invoice's balance,
+    /// the payments and refunds behind an invoice's balance,
     /// newest first. `company_scope` is the contact plane's Company,
     /// folded into the invoice lookup so a foreign invoice is the
     /// unknown-id 404 and its payments never surface; staff pass
@@ -6395,7 +6393,7 @@ impl BillingService {
         Self::load_invoice(&mut tx, tenant_id, invoice_id).await
     }
 
-    /// PMS-1036: write an invoice off. The customer owes it and will not pay.
+    /// write an invoice off. The customer owes it and will not pay.
     ///
     /// Not a credit note: a credit says the customer did not owe this and
     /// reduces revenue; a write-off says they did and will not pay, a bad-debt
@@ -6498,12 +6496,12 @@ impl BillingService {
         Ok(invoice)
     }
 
-    /// PMS-1334: amend a sent invoice, which means replace it rather than edit
+    /// amend a sent invoice, which means replace it rather than edit
     /// it. Answers the new DRAFT.
     ///
     /// A sent invoice is frozen because the customer holds the document
     /// (`InvoiceStatus::is_frozen`), and until now the only correction was a
-    /// credit note (PMS-953). That is the right instrument for an invoice
+    /// credit note. That is the right instrument for an invoice
     /// somebody has paid, and the wrong one for "the invoice is wrong and
     /// nothing has been paid", where it means three documents for one mistake:
     /// the original, the credit note, and the invoice that should have been
@@ -6539,7 +6537,7 @@ impl BillingService {
         user_tz: &str,
         ctx: &AuditCtx,
     ) -> AppResult<InvoiceResponse> {
-        // PMS-1027: the amendment is dated where the person raising it is, the
+        // the amendment is dated where the person raising it is, the
         // way every other date this service defaults is.
         let today = user_today(chrono::Utc::now(), user_tz);
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -6563,7 +6561,7 @@ impl BillingService {
             invoice_id,
         )?;
 
-        // PMS-977's rule for every refusal on this surface: say what to do
+        // the rule for every refusal on this surface: say what to do
         // instead, because "cannot be amended" leaves the operator guessing.
         if !matches!(status, InvoiceStatus::Sent) {
             return Err(AppError::Conflict(match status {
@@ -6613,7 +6611,7 @@ impl BillingService {
         let (invoice_number, scheme) =
             Self::next_invoice_number(&mut tx, tenant_id, company_id).await?;
         let new_id = Uuid::new_v4();
-        // PMS-990: the amendment is a document of its own, so it is dated today
+        // the amendment is a document of its own, so it is dated today
         // and its due date is re-derived from the term rather than inherited.
         // An amendment born carrying the original's due date can arrive already
         // overdue, which is a dunning email for an invoice nobody has seen.
@@ -6623,7 +6621,7 @@ impl BillingService {
         // `emailed_to`, `issuer_snapshot` and every payment, void and write-off
         // column belong to the document that was sent, and an amendment that
         // carried them would claim to have been sent and branded before it
-        // exists (PMS-911 freezes the issuer at the FIRST send, so a copied
+        // exists (the issuer freezes at the FIRST send, so a copied
         // snapshot would freeze the wrong moment).
         sqlx::query(
             r#"
@@ -6656,7 +6654,7 @@ impl BillingService {
         .await?;
 
         // `time_entry_ids` rides along: the amendment bills the same work, and
-        // the PMS-951 draw is keyed on `time_entries.hours_consumed` rather than
+        // the draw is keyed on `time_entries.hours_consumed` rather than
         // on which invoice names the entry, so copying the reference claims
         // nothing a second time. What it buys is an amendment whose lines can
         // still say which entries they came from.
@@ -6704,13 +6702,13 @@ impl BillingService {
         Ok(amendment)
     }
 
-    /// PMS-1333: void an invoice. The document never stood.
+    /// void an invoice. The document never stood.
     ///
     /// The other half of the credit-note fix: `void` had no writer of its own,
     /// only the arm in [`Self::recompute_invoice_balance`] that fired when
     /// credits covered an invoice's total, and three comments (here, in
     /// `update_invoice`, and in the refusal `update_invoice` returns) named a
-    /// `void_invoice` that did not exist. PMS-1227 then closed the one path a
+    /// `void_invoice` that did not exist. then closed the one path a
     /// client had, `PUT /invoices/{id}` with `{"status":"void"}`, so voiding a
     /// draft answered 422 and pointed at this method. This is it.
     ///
@@ -6718,11 +6716,11 @@ impl BillingService {
     /// rule rather than a cautious default: once an invoice is `sent` the
     /// customer holds a copy and can quote its number back, so it is frozen
     /// (`InvoiceStatus::is_frozen`) and its correction is a credit note
-    /// (PMS-953), which is what `locked_invoice_note` on the client already
+    /// which is what `locked_invoice_note` on the client already
     /// tells the operator. Refused with a 409 naming the status from
     /// everything else.
     ///
-    /// Unlike a write-off (PMS-1036) this freezes no amount. A write-off
+    /// Unlike a write-off this freezes no amount. A write-off
     /// forgives a debt that was genuinely owed, so the balance at that moment
     /// is the number the books need; a void says nothing was ever owed, and an
     /// invoice that never left `draft` or `pending` has no payments, no
@@ -6815,7 +6813,7 @@ impl BillingService {
         Ok(invoice)
     }
 
-    /// Assemble one invoice, in a transaction the caller owns (PMS-959).
+    /// Assemble one invoice, in a transaction the caller owns.
     ///
     /// The whole of what an invoice response is, in one place with two entry
     /// points: [`Self::get_invoice`] opens a transaction and calls this, and
@@ -6873,7 +6871,7 @@ impl BillingService {
         .await?;
 
         let mut resp = InvoiceResponse::try_from(row)?;
-        // PMS-1334: what replaced this invoice, derived rather than stored. The
+        // what replaced this invoice, derived rather than stored. The
         // newest amendment wins, because an amendment can itself be amended and
         // the question a reader is asking is "where did this end up".
         resp.amended_by = sqlx::query_as::<_, (Uuid, String, String)>(
@@ -6899,7 +6897,7 @@ impl BillingService {
             })
         })
         .transpose()?;
-        // PMS-1037: overdue is the tenant's day, not the reader's clock.
+        // overdue is the tenant's day, not the reader's clock.
         let zone = read_tenant_zone(tx, tenant_id).await?;
         resp.mark_overdue(mokosh_types::datetime::user_local_date(Utc::now(), &zone));
         resp.lines = Some(
@@ -6923,7 +6921,7 @@ impl BillingService {
             .fetch_optional(&mut **tx)
             .await?;
         }
-        // PMS-1173: the billing contact's name, the same value
+        // the billing contact's name, the same value
         // `enrich_invoices` resolves in a batch for the list paths. Resolved
         // here too rather than only there, because this loader exists to be
         // the ONE assembly of what an invoice contains and a field it left
@@ -6943,7 +6941,7 @@ impl BillingService {
                 unresolved_person_ids.push(contact_id);
             }
         }
-        // MAPPS-727: name the finance user who wrote the invoice off, the
+        // name the finance user who wrote the invoice off, the
         // shape `decided_by_name` has on an approval; a deleted user reads
         // as no name rather than an error.
         if let Some(user_id) = resp.written_off_by_id {
@@ -6960,7 +6958,7 @@ impl BillingService {
                 unresolved_person_ids.push(user_id);
             }
         }
-        // PMS-1333: and the one who voided it, the same way, so the page can
+        // and the one who voided it, the same way, so the page can
         // say who without a users lookup it has no route for.
         if let Some(user_id) = resp.voided_by_id {
             resp.voided_by_name = sqlx::query_scalar(
@@ -6976,7 +6974,7 @@ impl BillingService {
                 unresolved_person_ids.push(user_id);
             }
         }
-        // PMS-1462: the display name behind delivered_by_id, resolved the
+        // the display name behind delivered_by_id, resolved the
         // same way as voided_by_name. The detail page says who delivered the
         // invoice, not a UUID.
         if let Some(user_id) = resp.delivered_by_id {
@@ -7001,7 +6999,7 @@ impl BillingService {
     }
 
     // ========================================================================
-    // PMS-333 payment terms lookup (mirrors work_types; single default/tenant).
+    // payment terms lookup (mirrors work_types; single default/tenant).
     // ========================================================================
 
     // SPEC-13.56
@@ -7206,13 +7204,13 @@ impl BillingService {
     }
 
     // ========================================================================
-    // PMS-953: credit notes
+    // credit notes
     // ========================================================================
 
     /// Allocate the next gapless, per-tenant credit-note number inside the
     /// caller's transaction.
     ///
-    /// Same seed-or-bump as [`Self::next_invoice_number`] (PMS-194) against a
+    /// Same seed-or-bump as [`Self::next_invoice_number`] against a
     /// separate sequence, because a credit note is a different document and an
     /// accountant reading `INV-000042` expects an invoice.
     // SPEC-13.121
@@ -7250,7 +7248,7 @@ impl BillingService {
         ))
     }
 
-    /// PMS-1559: lock the invoice row and run the checks a credit note must
+    /// lock the invoice row and run the checks a credit note must
     /// pass against it, shared between `create_credit_note`'s `pre` pass and
     /// its main transaction's re-check of the same invoice after the
     /// provider round trip. Re-reading rather than reusing the pre-pass's
@@ -7291,8 +7289,8 @@ impl BillingService {
                 status.as_str()
             )));
         }
-        // PMS-1235: a write-off already says the MSP will not collect this
-        // (PMS-1036); a credit note says the customer never owed it. Issuing
+        // a write-off already says the MSP will not collect this
+        // a credit note says the customer never owed it. Issuing
         // both records the same debt going away twice, the way a recovery
         // payment did before `total_recovered` (see `build_statement`), except
         // here nothing downstream can net it back out because the write-off's
@@ -7307,7 +7305,7 @@ impl BillingService {
                     .to_string(),
             ));
         }
-        // PMS-1333: `void` passes the `is_frozen` gate above, and before this
+        // `void` passes the `is_frozen` gate above, and before this
         // it could only be reached BY a credit note, so there was nothing to
         // refuse. Now that voiding is its own act it means the document never
         // stood, and there is nothing to correct: a credit note against it
@@ -7334,14 +7332,14 @@ impl BillingService {
         Ok(invoice)
     }
 
-    /// PMS-953: correct an issued invoice by crediting it.
+    /// correct an issued invoice by crediting it.
     ///
-    /// This is the path `update_invoice` and `delete_payment` have deferred to
-    /// since PMS-38 and PMS-39, in comments that both said "out of scope for
+    /// This is the path `update_invoice` and `delete_payment` have deferred to,
+    /// in comments that both said "out of scope for
     /// this commit". Until it existed, an issued invoice could not be edited,
     /// cancelled or written off by any route, and `void` was a status the model
     /// knew and nothing could write. Crediting was made to write it too, which
-    /// PMS-1333 undid: crediting an invoice in full leaves it `paid`, and
+    /// undid: crediting an invoice in full leaves it `paid`, and
     /// [`Self::void_invoice`] is what writes `void`.
     ///
     /// The invoice is not touched beyond its derived balance: its lines, totals
@@ -7350,7 +7348,7 @@ impl BillingService {
     /// credit note.
     ///
     /// The invoice row is locked FIRST and in the same order the payment paths
-    /// take it (PMS-695), so a credit racing a payment on one invoice queues
+    /// take it, so a credit racing a payment on one invoice queues
     /// rather than losing one of the two writes.
     // SPEC-13.119, SPEC-13.120, SPEC-13.121, SPEC-13.122
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -7388,10 +7386,10 @@ impl BillingService {
             ));
         }
 
-        // PMS-1559: the invoice lock and its checks run in a short `pre`
+        // the invoice lock and its checks run in a short `pre`
         // transaction, committed before the provider call, exactly the
         // split `create_invoice` already uses for the same reason (its own
-        // comment at :1140-1159, citing MAPPS-1134): calling the provider
+        // comment at:1140-1159,): calling the provider
         // with the invoice row still locked would queue every other write
         // to that invoice behind an HTTP round trip.
         let mut pre = self.db.begin_with_tenant(tenant_id).await?;
@@ -7409,22 +7407,22 @@ impl BillingService {
         // documents cannot silently disagree about what is being credited.
         let currency = match request.currency.clone().or(pre_invoice.currency.clone()) {
             Some(c) => c,
-            // PMS-1028: an invoice older than the currency column's population
+            // an invoice older than the currency column's population
             // has none to inherit; the tenant's default is the next best answer.
             None => read_default_currency(&mut pre, tenant_id).await?,
         };
         pre.commit().await?;
 
-        // PMS-1027: today in the caller's zone. The note is issued the instant
-        // it exists (PMS-953) and its document is stored in the main
-        // transaction below (PMS-959), so a wrong day here is on paper the
+        // today in the caller's zone. The note is issued the instant
+        // it exists and its document is stored in the main
+        // transaction below, so a wrong day here is on paper the
         // customer keeps.
         let issue_date = request
             .issue_date
             .unwrap_or_else(|| user_today(chrono::Utc::now(), user_tz));
 
-        // PMS-1546 / PMS-1559: the provider push, with no transaction open.
-        // Inside a transaction, like the amendment's void (PMS-1544) and for
+        // the provider push, with no transaction open.
+        // Inside a transaction, like the amendment's void and for
         // the same reason, a credit note whose provider half was refused is
         // better not written at all - but that no longer means holding the
         // invoice lock across the HTTP round trip, which this pass does not.
@@ -7526,7 +7524,7 @@ impl BillingService {
 
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
 
-        // PMS-1559: re-check the invoice's FOR UPDATE-relevant state inside
+        // re-check the invoice's FOR UPDATE-relevant state inside
         // the main transaction with a fresh read, not the pre-pass's row:
         // the pre-pass's lock was released at its commit, so a concurrent
         // credit or payment against this invoice between the two
@@ -7565,7 +7563,7 @@ impl BillingService {
         .execute(&mut *tx)
         .await?;
 
-        // PMS-1381 (F6): one batched multi-row insert for the whole request
+        // one batched multi-row insert for the whole request
         // instead of one `INSERT` per line.
         sqlx::query(
             r#"
@@ -7630,7 +7628,7 @@ impl BillingService {
 
         Self::recompute_invoice_balance(&mut tx, tenant_id, request.invoice_id).await?;
 
-        // PMS-1546 / PMS-1559: write the provider's reference now that the
+        // write the provider's reference now that the
         // credit note row exists to write it onto. The push itself already
         // happened above, with no transaction open; a provider that
         // refused it returned an error before this transaction opened at
@@ -7650,8 +7648,8 @@ impl BillingService {
             .await?;
         }
 
-        // PMS-959: a credit note is issued at creation and never edited
-        // (PMS-953), so this is its moment. Voiding one later does not replace
+        // a credit note is issued at creation and never edited
+        // so this is its moment. Voiding one later does not replace
         // the document: the customer holds what was issued, and a void is a
         // status the credit note carries rather than a different document.
         //
@@ -7661,7 +7659,7 @@ impl BillingService {
         // snapshot.
         let note = Self::load_credit_note(&mut tx, tenant_id, credit_note_id).await?;
         let issuer = Self::tenant_issuer_in_tx(&mut tx, tenant_id).await?;
-        // PMS-1001: addressed to whoever the corrected invoice was addressed
+        // addressed to whoever the corrected invoice was addressed
         // to, so a credit note names the same person as the document it undoes.
         let contact =
             Self::invoice_billing_contact_in_tx(&mut tx, tenant_id, note.invoice_id).await?;
@@ -7705,7 +7703,7 @@ impl BillingService {
         self.get_credit_note(tenant_id, credit_note_id).await
     }
 
-    /// PMS-953: void a credit note, restoring the balance it removed.
+    /// void a credit note, restoring the balance it removed.
     ///
     /// A credit note is never edited, for the reason its invoice is not: the
     /// customer holds a copy. Voiding changes no amount and no line, it only
@@ -7763,12 +7761,12 @@ impl BillingService {
 
         Self::recompute_invoice_balance(&mut tx, tenant_id, invoice_id).await?;
 
-        // PMS-1546: a credit the customer no longer holds has to stop
+        // a credit the customer no longer holds has to stop
         // standing in the provider too, or they keep a credit the MSP has
         // withdrawn and the invoice stays reduced on the copy they read.
         //
         // Inside this transaction, like the credit note's own push and
-        // the amendment's void (PMS-1544): a provider that refuses rolls
+        // the amendment's void: a provider that refuses rolls
         // the local void back, so the two halves cannot end up saying
         // different things about whether the credit stands.
         if let (Some(provider), Some(external_id)) = (
@@ -7834,7 +7832,7 @@ impl BillingService {
         self.get_credit_note(tenant_id, credit_note_id).await
     }
 
-    /// PMS-953: one credit note with its lines.
+    /// one credit note with its lines.
     // SPEC-13.124
     pub async fn get_credit_note(
         &self,
@@ -7845,7 +7843,7 @@ impl BillingService {
         Self::load_credit_note(&mut tx, tenant_id, credit_note_id).await
     }
 
-    /// Assemble one credit note, in a transaction the caller owns (PMS-959).
+    /// Assemble one credit note, in a transaction the caller owns.
     ///
     /// Same shape and same reason as [`Self::load_invoice`]: the creating
     /// transaction renders the document from what is about to commit, and there
@@ -7903,7 +7901,7 @@ impl BillingService {
         Ok(response)
     }
 
-    /// PMS-953: credit notes for the tenant, newest first.
+    /// credit notes for the tenant, newest first.
     // SPEC-13.124
     pub async fn list_credit_notes(
         &self,
@@ -7966,12 +7964,12 @@ impl BillingService {
     }
 
     // ========================================================================
-    // PMS-954: statements
+    // statements
     // ========================================================================
 
     /// A statement is an account, and an account is what the client owes.
     /// A draft or pending invoice has not been issued, so it is not owed and
-    /// does not appear; neither does a voided one (PMS-1333), because voiding
+    /// does not appear; neither does a voided one, because voiding
     /// is allowed only from those two statuses and says the document never
     /// stood. Every other status appears, a written-off invoice included: that
     /// debt was real and its own line says what became of it.
@@ -7983,18 +7981,18 @@ impl BillingService {
     /// charge. A full credit now leaves the invoice `paid`, so that pair still
     /// appears.
     ///
-    /// PMS-1334 costs this exclusion its simplest justification. An invoice
+    /// costs this exclusion its simplest justification. An invoice
     /// voided by sending its amendment DID reach the customer, so "excluded
     /// because it never reached anyone" is no longer why: it is excluded
     /// because a void is zero-value, which is also how Stripe reports one, and
     /// because the amendment that replaced it carries the whole corrected total
     /// on the same statement. Listing both would double the charge unless the
     /// voided one showed as zero, which is a change to what a statement line
-    /// means and belongs to PMS-954's model rather than here.
+    /// means and belongs to the model rather than here.
     // SPEC-13.127
     const STATEMENT_ISSUED_INVOICE: &'static str = "status NOT IN ('draft', 'pending', 'void')";
 
-    /// PMS-954: a company's account over a period.
+    /// a company's account over a period.
     ///
     /// Derived at read time from the invoices, payments, refunds and credit
     /// notes it summarises, and stored nowhere: a stored statement would be a
@@ -8036,13 +8034,13 @@ impl BillingService {
         // running total is a third home for a number that already has one and
         // the only one that can be silently wrong.
         //
-        // PMS-1235: `open_recovered` undoes the double deduction a "recovery"
+        // `open_recovered` undoes the double deduction a "recovery"
         // payment would otherwise cause. `write_off_amount` is frozen at the
         // invoice's `write_off_amount` bucket the moment it is written off, and
         // stays there undiscounted (it is the true historical event: this is
         // what the MSP gave up on collecting, and the write-off list below
         // shows exactly that). A later payment against that same invoice is a
-        // recovery (PMS-1036: "a later payment is a recovery, kept, with the
+        // recovery ("a later payment is a recovery, kept, with the
         // status standing"), and it lands in `payments` and is summed into
         // `open_paid`/`total_paid` like any other payment. Both are correct on
         // their own; added together they subtract the same debt twice. This
@@ -8174,7 +8172,7 @@ impl BillingService {
         .fetch_all(&mut *tx)
         .await?;
 
-        // PMS-1036: dated by the write-off, not the invoice, so an invoice
+        // dated by the write-off, not the invoice, so an invoice
         // charged in one period and written off in a later one appears on
         // both statements as what happened in each.
         let write_offs: Vec<StatementWriteOffRow> = sqlx::query_as(
@@ -8195,7 +8193,7 @@ impl BillingService {
         .fetch_all(&mut *tx)
         .await?;
 
-        // PMS-1235: the in-period twin of `open_recovered` above, for a
+        // the in-period twin of `open_recovered` above, for a
         // recovery payment dated inside this period rather than before it.
         let (total_recovered,): (Decimal,) = sqlx::query_as(
             r#"
@@ -8218,7 +8216,7 @@ impl BillingService {
         let total_paid: Decimal = payments.iter().map(|p| p.amount).sum();
         let total_refunded: Decimal = refunds.iter().map(|r| r.amount).sum();
         let total_credited: Decimal = credit_notes.iter().map(|c| c.total).sum();
-        // PMS-1660 finding: `write_off_invoice` always writes both
+        // finding: `write_off_invoice` always writes both
         // `write_off_amount` and `write_off_reason`, so a NULL on
         // either is a corrupt row (manual UPDATE or a partial-rollback
         // artefact) rather than a legitimate shape. The old
@@ -8272,22 +8270,22 @@ impl BillingService {
     }
 
     // ========================================================================
-    // PMS-955: product catalog
+    // product catalog
     // ========================================================================
 
     /// Validate that `product_id` names a product in the caller's tenant, and
     /// that it is still on sale.
     ///
     /// Tenant-checked for the reason `assert_payment_term_in_tenant` is
-    /// (PMS-333): an FK check bypasses RLS, so a foreign-tenant id would pass
+    /// an FK check bypasses RLS, so a foreign-tenant id would pass
     /// the constraint and link across tenants silently. Active-checked because
     /// that is what deactivating a product is FOR; a document already written
     /// against it is untouched, since nothing re-validates history.
-    /// PMS-1367: the company is the caller's tenant's, and its name.
+    /// the company is the caller's tenant's, and its name.
     ///
     /// An FK check bypasses RLS, so another tenant's company id satisfies the
-    /// constraint and links silently. That is the PMS-333 hole for
-    /// `payment_term_id` and the PMS-955 one for `product_id`; this is the
+    /// constraint and links silently. That is the hole for
+    /// `payment_term_id` and the one for `product_id`; this is the
     /// same check for the company every billing document hangs off.
     // SPEC-13.19
     async fn assert_company_in_tenant(
@@ -8336,7 +8334,7 @@ impl BillingService {
         pagination: &PaginationParams,
     ) -> AppResult<(Vec<ProductResponse>, u64)> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // PMS-1660: escape the `%` and `_` the caller typed so a literal
+        // escape the `%` and `_` the caller typed so a literal
         // metacharacter does not expand to a wildcard. `ESCAPE '\'` on the
         // ILIKE keeps the pair in force across list + count.
         let pattern = filter
@@ -8614,7 +8612,7 @@ impl BillingService {
 }
 
 /// Candidate-contract row for [`BillingService::generate_due_recurring_invoices`].
-/// PMS-977: the two names a company move is recorded under.
+/// the two names a company move is recorded under.
 struct CompanyMove {
     from_name: String,
     to_name: String,
@@ -8636,10 +8634,10 @@ struct RecurringItemRow {
     name: String,
     quantity: Decimal,
     unit_price: Decimal,
-    /// PMS-955: the catalog link, carried onto the invoice line this item
+    /// the catalog link, carried onto the invoice line this item
     /// becomes. `None` for every item written before the catalog existed.
     product_id: Option<Uuid>,
-    /// PMS-956: `every_period` or `once`; the SELECT excludes everything else,
+    /// `every_period` or `once`; the SELECT excludes everything else,
     /// and a `once` item is claimed before its line is written.
     billing_rule: String,
 }
@@ -8663,8 +8661,8 @@ struct RecurringItemRow {
 /// `chrono::Days`; month-or-longer cycles step via `chrono::Months`,
 /// which clamps end-of-month overflow (e.g. Jan 31 + 1 month ->
 /// Feb 28/29), so a contract that starts on the 31st still produces one
-/// period per cycle (PMS-404).
-/// `pub(crate)` for `pms1572_period_agreement_tests` alone; every caller is
+/// period per cycle.
+/// `pub(crate)` for `period_agreement_tests` alone; every caller is
 /// in this file.
 // SPEC-13.35
 pub(crate) fn current_billing_period(
@@ -8697,8 +8695,7 @@ pub(crate) fn current_billing_period(
     }
 }
 
-/// PMS-933, rewritten for PMS-944: why a company's time did not produce an
-/// invoice.
+/// Why a company's time did not produce an invoice.
 ///
 /// Counted only when the eligible set came back empty, to turn "none found"
 /// into a statement that is true and that names somebody's next action.
@@ -8708,9 +8705,9 @@ pub(crate) fn current_billing_period(
 /// logged as non-billable is a decision somebody made, and the fix is to change
 /// it. Time already on an invoice is not missing at all, and telling that user
 /// to go and log hours would have them bill the same work twice. Time that is
-/// billable and uninvoiced but not armed should not exist since PMS-944 arms an
+/// billable and uninvoiced but not armed should not exist arms an
 /// entry at creation and migration 121 armed the rest, so it is reported rather
-/// than denied: the one thing PMS-933 forbids is answering "there is none" when
+/// than denied: the one forbidden answer is "there is none" when
 /// there is some.
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct UninvoiceableTime {
@@ -8725,7 +8722,7 @@ pub(crate) struct UninvoiceableTime {
     pub non_billable_minutes: i64,
     /// Client entries that were billable and are already on an invoice.
     pub already_invoiced: i64,
-    /// PMS-1035: client entries fully covered by a block-hours allotment the
+    /// client entries fully covered by a block-hours allotment the
     /// customer already paid for. Nothing to charge, and nothing to fix.
     pub prepaid: i64,
     /// Minutes across those.
@@ -8847,7 +8844,7 @@ impl UninvoiceableTime {
 /// Row shape for the billable-time-entry select in
 /// [`BillingService::create_invoice_from_time_entries`]. Only the
 /// columns the invoice line needs are pulled.
-/// PMS-1037: an overdue invoice as the reminder worker reads it.
+/// an overdue invoice as the reminder worker reads it.
 #[derive(sqlx::FromRow)]
 struct ReminderCandidateRow {
     id: Uuid,
@@ -8862,7 +8859,7 @@ struct ReminderCandidateRow {
 
 /// One invoice whose `invoice_reminders` row was claimed by
 /// [`BillingService::claim_due_reminders`], carrying everything the send
-/// phase needs without touching the claiming transaction again (PMS-1246).
+/// phase needs without touching the claiming transaction again.
 struct ClaimedReminder {
     invoice: ReminderCandidateRow,
     days: i64,
@@ -8877,11 +8874,11 @@ struct TimeEntryBillingRow {
     hourly_rate: Option<Decimal>,
     total_amount: Option<Decimal>,
     ticket_id: Option<Uuid>,
-    /// PMS-1035: the block-hours draw, when the entry made one.
+    /// the block-hours draw, when the entry made one.
     hours_consumed: Option<Decimal>,
     overage_hours: Option<Decimal>,
     overage_rate: Option<Decimal>,
-    /// PMS-1004: what the generated line says.
+    /// what the generated line says.
     date: chrono::NaiveDate,
     notes: Option<String>,
     work_type_name: String,
@@ -8889,7 +8886,7 @@ struct TimeEntryBillingRow {
     ticket_title: Option<String>,
 }
 
-/// PMS-1004: the columns a document's "Bill to" is composed from.
+/// the columns a document's "Bill to" is composed from.
 #[derive(sqlx::FromRow)]
 struct CompanyAddressRow {
     name: String,
@@ -8907,7 +8904,7 @@ struct CompanyAddressRow {
     billing_country: Option<String>,
 }
 
-/// PMS-315: mileage entry projection for the invoice builder.
+/// mileage entry projection for the invoice builder.
 #[derive(sqlx::FromRow)]
 struct MileageBillingRow {
     id: Uuid,
@@ -8977,7 +8974,7 @@ struct PaymentGatewayRow {
     is_active: bool,
     is_test_mode: bool,
     config_encrypted: Option<String>,
-    /// MAPPS-671 (mokosh-invoices P2a): admin-set override for the Pay Now
+    /// admin-set override for the Pay Now
     /// button label. NULL = fall back to the provider-default in the
     /// readiness handler.
     client_display_name: Option<String>,
@@ -9104,16 +9101,16 @@ struct InvoiceRow {
     voided_by_id: Option<Uuid>,
     void_reason: Option<String>,
     number_scheme: Option<String>,
-    /// PMS-1334: the sent invoice this one replaces, NULL on an ordinary one.
+    /// the sent invoice this one replaces, NULL on an ordinary one.
     amends_invoice_id: Option<Uuid>,
     created_at: chrono::DateTime<Utc>,
     updated_at: chrono::DateTime<Utc>,
-    /// PMS-1462: delivery record, NULL on draft and on sent rows the backfill
+    /// delivery record, NULL on draft and on sent rows the backfill
     /// could not place.
     delivery_method: Option<String>,
     delivery_note: Option<String>,
     delivered_by_id: Option<Uuid>,
-    /// MAPPS-1099: external-issuer columns from migration 278, NULL on every
+    /// external-issuer columns from migration 278, NULL on every
     /// row until the Xero / QuickBooks clients land. The read path carries
     /// them through to `InvoiceResponse` so the SPA can distinguish a
     /// Mokosh-issued invoice from one issued by a delegated provider as
@@ -9135,7 +9132,7 @@ impl TryFrom<InvoiceRow> for InvoiceResponse {
             company_id: r.company_id,
             company_name: None,
             billing_contact_id: r.billing_contact_id,
-            // PMS-1173: filled by `enrich_invoices`, the one place an invoice
+            // filled by `enrich_invoices`, the one place an invoice
             // response is decorated, so it is resolved once per response set
             // rather than once per row.
             billing_contact_name: None,
@@ -9180,7 +9177,7 @@ impl TryFrom<InvoiceRow> for InvoiceResponse {
             void_reason: r.void_reason,
             number_scheme: r.number_scheme,
             amends_invoice_id: r.amends_invoice_id,
-            // PMS-1334: resolved by the detail read, which is the only caller
+            // resolved by the detail read, which is the only caller
             // that can afford the extra lookup; a list of 200 invoices asking
             // "what replaced you" 200 times is what this `None` avoids.
             amended_by: None,
@@ -9222,7 +9219,7 @@ impl From<PaymentTermRow> for PaymentTermResponse {
     }
 }
 
-/// PMS-1572: this run and the contracts service must cut periods the same way.
+/// this run and the contracts service must cut periods the same way.
 ///
 /// The roll the run performs hands `roll_to_next_period` a closing date and
 /// lets it name the window that follows, with `ContractsService::period_for`.
@@ -9235,7 +9232,7 @@ impl From<PaymentTermRow> for PaymentTermResponse {
 /// from the same anchor with the same `CycleStep`. That is the kind of
 /// agreement that holds until somebody fixes an off-by-one in one of them.
 #[cfg(test)]
-mod pms1572_period_agreement_tests {
+mod period_agreement_tests {
     use super::current_billing_period;
     use crate::modules::contracts::service::ContractsService;
     use chrono::NaiveDate;
@@ -9292,7 +9289,7 @@ mod pms1572_period_agreement_tests {
 }
 
 #[cfg(test)]
-mod pms944_uninvoiceable_time_tests {
+mod uninvoiceable_time_tests {
     use super::UninvoiceableTime;
 
     fn why(
@@ -9318,7 +9315,7 @@ mod pms944_uninvoiceable_time_tests {
         }
     }
 
-    /// PMS-1035: time covered by a block is named as such, is not reported as
+    /// time covered by a block is named as such, is not reported as
     /// "not ready", and the next step says there is nothing to charge.
     #[test]
     fn prepaid_time_is_named_and_is_not_a_fault() {
@@ -9341,7 +9338,7 @@ mod pms944_uninvoiceable_time_tests {
         }
     }
 
-    /// The one case the original sentence was ever true in. PMS-933 kept it for
+    /// The one case the original sentence was ever true in. kept it for
     /// the same reason: a company that really has logged nothing should be told
     /// exactly that.
     #[test]
@@ -9352,7 +9349,7 @@ mod pms944_uninvoiceable_time_tests {
         );
     }
 
-    /// PMS-933's requirement, restated against the rule PMS-944 leaves behind:
+    /// The requirement, restated against the rule left behind:
     /// the message must never deny the existence of data that is there.
     #[test]
     fn time_that_exists_is_never_reported_as_missing() {
@@ -9439,10 +9436,10 @@ mod pms944_uninvoiceable_time_tests {
             .contains("2 billable time entries already"));
     }
 
-    /// The state that should not exist. PMS-944 arms an entry at creation and
+    /// The state that should not exist. arms an entry at creation and
     /// migration 121 armed the rest, so a billable uninvoiced entry that is not
     /// `ready_to_bill` means something wrote the row directly. Reporting it is
-    /// the whole point: the one answer PMS-933 forbids is "there is none" when
+    /// the whole point: the one forbidden answer is "there is none" when
     /// there is some.
     #[test]
     fn an_unarmed_entry_is_reported_rather_than_denied() {
@@ -9476,7 +9473,7 @@ mod pms944_uninvoiceable_time_tests {
 
     /// The message must not mention approval. Approval no longer gates billing,
     /// so naming it would send the user to a screen that cannot help - which is
-    /// the exact failure MAPPS-598 reported, pointing the other way.
+    /// the exact failure once reported in reverse.
     #[test]
     fn the_message_never_blames_approval() {
         for msg in [
@@ -9491,7 +9488,7 @@ mod pms944_uninvoiceable_time_tests {
     }
 }
 
-/// PMS-953: one credit-note row, joined to the names a client would otherwise
+/// one credit-note row, joined to the names a client would otherwise
 /// have to fetch separately.
 #[derive(sqlx::FromRow)]
 struct CreditedInvoiceRow {
@@ -9500,7 +9497,7 @@ struct CreditedInvoiceRow {
     status: String,
     company_id: Uuid,
     currency: Option<String>,
-    /// PMS-1546: set when the provider issued the invoice, which makes
+    /// set when the provider issued the invoice, which makes
     /// crediting it a push as well as a local write.
     external_provider: Option<String>,
     external_invoice_id: Option<String>,
@@ -9608,7 +9605,7 @@ impl TryFrom<CreditNoteLineRow> for CreditNoteLineResponse {
     }
 }
 
-// ---- PMS-954: statement row types ------------------------------------------
+// ---- statement row types ---------------------------------------------------
 
 #[derive(sqlx::FromRow)]
 struct StatementInvoiceRow {
@@ -9691,7 +9688,7 @@ impl From<StatementRefundRow> for StatementRefundLine {
     }
 }
 
-/// PMS-1036: an invoice written off in the period.
+/// an invoice written off in the period.
 #[derive(sqlx::FromRow)]
 struct StatementWriteOffRow {
     id: Uuid,
@@ -9749,12 +9746,12 @@ impl From<StatementCreditRow> for StatementCreditLine {
     }
 }
 
-// ---- PMS-955: product catalog row type -------------------------------------
+// ---- product catalog row type ----------------------------------------------
 
 /// The columns every product read selects, with `products` aliased as `p`.
 ///
 /// One list for `list_products`, `get_product` and the `RETURNING` of create
-/// and update, so the four responses cannot drift. `in_use` (PMS-1002) is
+/// and update, so the four responses cannot drift. `in_use` is
 /// computed here rather than by a second query per row: whether anything
 /// names the product is a fact about two FK columns, and an `EXISTS` on each
 /// is the cheapest true answer. Both tables are tenant-isolated (RLS: a
@@ -9803,7 +9800,7 @@ impl From<ProductRow> for ProductResponse {
     }
 }
 
-/// PMS-1168: the emailed pay link has to name a route mokosh-apps serves.
+/// the emailed pay link has to name a route mokosh-apps serves.
 #[cfg(test)]
 mod portal_pay_link {
     use super::*;
@@ -9847,7 +9844,7 @@ mod portal_pay_link {
     }
 
     /// A blank origin yields no link rather than a relative one. A
-    /// forwarded-but-unset variable arrives as an empty string (PMS-836), and
+    /// forwarded-but-unset variable arrives as an empty string, and
     /// `/portal/login` in an email goes nowhere.
     #[test]
     fn a_blank_origin_yields_no_link() {
@@ -9885,7 +9882,7 @@ mod gateway_resolution {
         )
     }
 
-    /// The property that makes PMS-966 a refactor rather than a change: a
+    /// The property that makes this a refactor rather than a change: a
     /// tenant with a stored `authorize_net` row was invisible behind the old
     /// `provider = 'stripe'` literal, and must stay invisible now that the
     /// literal is gone.
@@ -9911,8 +9908,8 @@ mod gateway_resolution {
         assert!(none.is_none());
     }
 
-    /// PMS-1179: two serveable gateways is now an ordinary state, and the
-    /// caller says which one. This replaces the PMS-969 test that asserted the
+    /// two serveable gateways is now an ordinary state, and the
+    /// caller says which one. This replaces the test that asserted the
     /// pair was REFUSED - that refusal was the placeholder held while nobody
     /// could name a provider, and naming one is exactly what changed.
     #[test]
@@ -9979,7 +9976,7 @@ mod gateway_resolution {
     }
 }
 
-/// PMS-1088: the columns `invoice_ledger` reads off `payments`.
+/// the columns `invoice_ledger` reads off `payments`.
 #[derive(sqlx::FromRow)]
 struct LedgerPaymentRow {
     id: Uuid,
@@ -10003,7 +10000,7 @@ impl From<LedgerPaymentRow> for InvoiceLedgerPayment {
     }
 }
 
-/// PMS-1088: the columns `invoice_ledger` reads off `payment_refunds`.
+/// the columns `invoice_ledger` reads off `payment_refunds`.
 #[derive(sqlx::FromRow)]
 struct LedgerRefundRow {
     id: Uuid,
@@ -10023,7 +10020,7 @@ impl From<LedgerRefundRow> for InvoiceLedgerRefund {
     }
 }
 
-/// PMS-1312: the retired `payment_gateway_configs.is_active` flag has one writer
+/// the retired `payment_gateway_configs.is_active` flag has one writer
 /// and no readers, enforced here rather than remembered.
 ///
 /// Whether a payment provider is connected moved to `integrations.status`
@@ -10104,7 +10101,7 @@ mod retired_gateway_flag {
         );
         assert!(
             offenders.is_empty(),
-            "PMS-1312: {} names the retired flag beside the gateway table; read \
+            "{} names the retired flag beside the gateway table; read \
              integrations.status through CONNECTED_GATEWAY_JOIN instead",
             offenders.join(", ")
         );

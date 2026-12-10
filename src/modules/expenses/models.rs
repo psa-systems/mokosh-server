@@ -75,7 +75,7 @@ impl BillStatus {
 ///
 /// `status` is modelled as the enum above but stored as text; the sqlx
 /// derive carries the text form and a later phase's service converts.
-/// `external_provider` / `external_bill_id` carry the MAPPS-1099-posture
+/// `external_provider` / `external_bill_id` carry the earlier change-posture
 /// pointer for a bill issued by Xero or QuickBooks on behalf of a
 /// tenant that delegated the capability; both NULL on a Mokosh-held
 /// bill.
@@ -119,7 +119,7 @@ pub struct BillLine {
     pub created_at: DateTime<Utc>,
 }
 
-/// What narrows `GET /bills` (PMS-1539).
+/// What narrows `GET /bills`.
 ///
 /// The shape `InvoiceFilter` set for receivables, with the two fields a
 /// bills list needs and none it does not: `status` is one of the four the
@@ -134,7 +134,7 @@ pub struct BillFilter {
     pub q: Option<String>,
 }
 
-/// What narrows `GET /expenses` (PMS-1539). The claims half of
+/// What narrows `GET /expenses`. The claims half of
 /// [`BillFilter`]; `status` is one of the five an expense moves through.
 // SPEC-14.76: status up to 20 characters and q up to 200.
 #[derive(Debug, Clone, Default, Deserialize, Validate)]
@@ -145,7 +145,7 @@ pub struct ExpenseFilter {
     pub q: Option<String>,
 }
 
-/// One payment the MSP made against a bill (PMS-1536).
+/// One payment the MSP made against a bill.
 ///
 /// Money leaving, in minor units like everything else in this subsystem.
 /// The rows are the record of WHAT was paid and WHEN, which a vendor
@@ -165,8 +165,8 @@ pub struct BillPayment {
 }
 
 /// The lifecycle of an expense claim. `reimbursed` is terminal and
-/// immutable; a correction is a reversing expense per the MAPPS-1100
-/// scoping (same pattern as invoice amendments in PMS-1334).
+/// immutable; a correction is a reversing expense per the earlier change
+/// scoping (same pattern as invoice amendments in an earlier change).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExpenseStatus {

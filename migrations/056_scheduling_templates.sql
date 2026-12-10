@@ -1,4 +1,4 @@
--- PMS-403: scheduling templates (dispatch vs calendar).
+-- scheduling templates (dispatch vs calendar).
 --
 -- A reusable, named scheduling shape a dispatcher can pick so that selecting a
 -- template plus a start time pre-fills an appointment on the frontend
@@ -42,7 +42,7 @@ CREATE TRIGGER update_scheduling_templates_updated_at
 -- Row-level security. The fail-closed `tenant_isolation` policy is attached by
 -- a DO-block loop over `information_schema` in 024/038, but those loops already
 -- ran, so a table created now does NOT inherit the policy. Attach the same
--- fail-closed, FORCE'd policy explicitly (PMS-257 posture) so
+-- fail-closed, FORCE'd policy explicitly (an earlier change posture) so
 -- scheduling_templates is tenant-isolated the moment the application drops its
 -- BYPASSRLS role. The GUC is set transaction-locally by
 -- `Database::begin_with_tenant`.

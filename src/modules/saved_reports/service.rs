@@ -1,4 +1,4 @@
-//! PMS-457: saved-reports service.
+//! saved-reports service.
 
 use chrono::{DateTime, Utc};
 use sqlx::FromRow;
@@ -66,7 +66,7 @@ const SELECT_FIELDS: &str = "
     r.is_shared, r.created_at, r.updated_at
 ";
 
-/// PMS-683: every query runs inside `Database::begin_with_tenant`, which sets
+/// every query runs inside `Database::begin_with_tenant`, which sets
 /// the `app.current_tenant` GUC transaction-locally, so `saved_reports` and
 /// `scheduled_reports` are safe under the fail-closed `tenant_isolation` RLS
 /// policy (migration 095). `execute` also runs its compiled entity query inside
@@ -270,7 +270,7 @@ impl SavedReportsService {
     }
 
     // SPEC-15.1613, SPEC-15.1614, SPEC-15.1619, SPEC-15.1623
-    /// PMS-477: execute a saved report. Loads the row (which already
+    /// execute a saved report. Loads the row (which already
     /// enforces the per-user visibility rule via `get`), compiles
     /// its definition through the per-entity compiler, runs the SELECT,
     /// and returns rows as JSON maps keyed by the column aliases.
@@ -298,7 +298,7 @@ impl SavedReportsService {
             offset,
         )?;
 
-        // PMS-683: the compiled query reads the entity tables (tickets, etc.),
+        // the compiled query reads the entity tables (tickets, etc.),
         // which are under fail-closed RLS, so run both statements inside the
         // tenant-GUC transaction. A raw-pool read would return zero rows.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -331,7 +331,7 @@ impl SavedReportsService {
             &rows,
         );
 
-        // PMS-690: the SELECT aliases are whitelist-derived column keys,
+        // the SELECT aliases are whitelist-derived column keys,
         // so re-key each row to the operator's display headers here. The
         // wire shape (rows keyed by header) is unchanged.
         let aliases = dedupe_headers(compiled.aliases);
@@ -357,11 +357,11 @@ impl SavedReportsService {
 /// the world in one call would blow the connection's memory budget.
 /// 10k rows is enough for an executive's quarterly export without
 /// asking them to page; anything larger should go through the
-/// scheduled-delivery path (PMS-478) which streams to S3 / email.
+/// scheduled-delivery path which streams to S3 / email.
 const MAX_REPORT_ROWS_PER_PAGE: u32 = 10_000;
 
 // SPEC-15.1619
-/// PMS-1238: two columns may share a display header; the second would
+/// two columns may share a display header; the second would
 /// overwrite the first when rows are keyed by header, so repeats get a
 /// numeric suffix (`Name`, `Name (2)`).
 fn dedupe_headers(aliases: Vec<String>) -> Vec<String> {
@@ -422,6 +422,7 @@ where
         Int(i) => q.bind(*i),
         Bool(b) => q.bind(*b),
         Timestamp(t) => q.bind(*t),
+        TimestampList(v) => q.bind(v.clone()),
     }
 }
 
@@ -444,7 +445,7 @@ pub struct ExecuteReportResponse {
     pub aliases: Vec<String>,
 }
 
-// PMS-478: schedule machinery ------------------------------------------------
+// schedule machinery ------------------------------------------------
 
 use super::models::{
     CreateScheduledReportRequest, ScheduledReportResponse, UpdateScheduledReportRequest,
@@ -495,7 +496,7 @@ const SCHEDULE_SELECT: &str = "
 
 impl SavedReportsService {
     // SPEC-15.1624, SPEC-15.1609
-    /// PMS-478: create a schedule against a saved report. Reuses the
+    /// create a schedule against a saved report. Reuses the
     /// `get` visibility rule (author OR shared) so a private report
     /// can only be scheduled by its owner. `next_run_at` is computed
     /// from the cron expression with NOW as the anchor; a freshly-
@@ -645,7 +646,7 @@ impl SavedReportsService {
 }
 
 // SPEC-15.1625
-/// PMS-478: parse + advance a cron expression. Returns the next
+/// parse + advance a cron expression. Returns the next
 /// firing instant strictly after `anchor`. Used both on create (anchor
 /// = NOW; the first firing happens at the next cron tick after creation)
 /// and inside the worker (anchor = `last_run_at` so a backlogged

@@ -1,4 +1,4 @@
-//! PMS-934: the payment-terms dropdown must not offer identifiers.
+//! the payment-terms dropdown must not offer identifiers.
 //!
 //! `payment_terms.name` is the only human-facing string on the row, it is what
 //! the invoice form renders verbatim, and it is tenant-editable through the

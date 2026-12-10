@@ -1,9 +1,9 @@
--- PMS-1036: write off an invoice that will not be paid, distinct from
+-- write off an invoice that will not be paid, distinct from
 -- crediting it.
 --
 -- `written_off` has been a value of `invoices.status` since migration 010
--- and a member of `InvoiceStatus::is_frozen` since PMS-580, and nothing ever
--- wrote it (migration 122 records the same for `void`, which PMS-953 then
+-- and a member of `InvoiceStatus::is_frozen` since an earlier change, and nothing ever
+-- wrote it (migration 122 records the same for `void`, which an earlier change then
 -- gave a writer). A credit note is the wrong tool for the case: it says the
 -- customer does not owe this and reduces revenue. A write-off says the
 -- customer owes it and will not pay, a bad-debt expense; the books treat the

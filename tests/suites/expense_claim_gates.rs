@@ -1,4 +1,4 @@
-//! PMS-1535: who may do what with an expense claim, over HTTP.
+//! who may do what with an expense claim, over HTTP.
 //!
 //! The gates are route-level, so the service suites cannot see them: a
 //! test calling `ExpensesService` directly proves the write happens and
@@ -40,7 +40,7 @@ async fn technician(pool: &PgPool) -> (Uuid, String, String) {
 
 /// A technician files their own claim, reads it back and submits it.
 ///
-/// Before PMS-1535 every one of these four calls was a 403, which is the
+/// Before an earlier change every one of these four calls was a 403, which is the
 /// whole feature being unusable by the people it is for.
 #[mokosh_test]
 async fn a_technician_files_reads_and_submits_their_own_claim(pool: PgPool) {
@@ -278,7 +278,7 @@ async fn a_technician_cannot_decide_a_claim(pool: PgPool) {
 }
 
 /// Vendors, categories and bills stay finance's: they are the MSP's own
-/// books, and PMS-1535 opened the claim surface alone.
+/// books, and an earlier change opened the claim surface alone.
 #[mokosh_test]
 async fn the_rest_of_the_subsystem_stays_finance_only(pool: PgPool) {
     let (_admin, _email, _password) = common::seed_admin(&pool).await;

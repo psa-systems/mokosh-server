@@ -1,4 +1,4 @@
--- MAPPS-674: grant `payment_methods:manage_own` to the built-in Billing
+-- grant `payment_methods:manage_own` to the built-in Billing
 -- Contact role, so a contact who already holds `invoices:pay` can also
 -- save, list, remove and re-default their own cards.
 --

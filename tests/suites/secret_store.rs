@@ -1,4 +1,4 @@
-//! PMS-967: the database provider of the secret seam, against a real database.
+//! the database provider of the secret seam, against a real database.
 //!
 //! The unit tests in `src/secrets/mod.rs` cover the key and the provider rule
 //! without a database. What needs Postgres is the part where being wrong is

@@ -31,20 +31,20 @@ use mokosh_types::auth::MembershipView;
 #[derive(Clone)]
 pub struct AuthRouterState {
     pub auth_service: Arc<AuthService>,
-    /// Layered (per-IP + per-email) login rate limiter (PMS-4 AC2 / F2).
+    /// Layered (per-IP + per-email) login rate limiter.
     /// Lives for the lifetime of the router so quota state survives
     /// across requests. The check happens inline at the top of the
     /// `login` handler so the limiter can see both source IP and the
     /// email from the deserialized request body.
     pub login_limiter: Arc<rate_limit::AuthRateLimiter>,
-    /// Layered (per-IP + per-email) limiter for `/forgot-password` (PMS-680).
+    /// Layered (per-IP + per-email) limiter for `/forgot-password`.
     /// A separate instance from `login_limiter` with its own (lower) quotas and
     /// buckets, so reset requests and logins never consume each other's quota.
     /// Checked inline in the `forgot_password` handler for the same reason as
     /// login (the email lives in the request body).
     pub forgot_password_limiter: Arc<rate_limit::AuthRateLimiter>,
     /// Failure-counted (per-IP + per-user-id) limiter for the password re-auth
-    /// on `/me/password` and `/me/mfa/disable` (PMS-881, audit F6). ONE
+    /// on `/me/password` and `/me/mfa/disable`. ONE
     /// instance shared by both routes: they re-check the same credential, so
     /// grinding it through one after exhausting the other must not hand the
     /// attacker a fresh budget. Checked inline in each handler, before the
@@ -60,7 +60,7 @@ pub fn auth_routes(auth_service: AuthService) -> Router {
         login_limiter: rate_limit::AuthRateLimiter::new(20, 5),
         // Forgot-password: rarer than login, so tighter. 10/min per IP,
         // 3/min per email - enough for a fumbling user, caps reset-email
-        // bombing of a known address (PMS-680).
+        // bombing of a known address.
         forgot_password_limiter: rate_limit::AuthRateLimiter::new(10, 3),
         // Re-auth: 10/min per IP, 5/min per user. Only FAILED re-auths are
         // counted, and these are interactive settings screens, so a legitimate
@@ -74,24 +74,23 @@ pub fn auth_routes(auth_service: AuthService) -> Router {
         // of the handler (see `login` below) so the limiter can key on
         // `(ip, email)` not just `ip`.
         .route("/login", post(login))
-        // MAPPS-492 (MAPPS-474 phase 3): completes a `needs_selection`
-        // login by trading the short-lived identity_token + a chosen
-        // tenant_id for a full scoped session.
+        // Completes a `needs_selection` login by trading the short-lived
+        // identity_token + a chosen tenant_id for a full scoped session.
         .route("/select-tenant", post(select_tenant))
-        // MAPPS-494 (MAPPS-474 phase 5): switch the current session to
-        // another tenant the identity holds a membership in. Bearer
-        // required; the switch re-mints access + refresh tokens with the
-        // new tid + mid so subsequent requests scope to the picked tenant.
+        // Switch the current session to another tenant the identity holds a
+        // membership in. Bearer required; the switch re-mints access + refresh
+        // tokens with the new tid + mid so subsequent requests scope to the
+        // picked tenant.
         .route("/switch-tenant/{tenant_id}", post(switch_tenant))
         .route("/logout", post(logout))
-        // PMS-880: sign out everywhere. Authenticated like the protected
-        // routes below (it needs the caller's identity), grouped here with its
+        // Sign out everywhere. Authenticated like the protected routes below
+        // (it needs the caller's identity), grouped here with its
         // single-session sibling because the two are one feature.
         .route("/logout-all", post(logout_all))
         .route("/refresh", post(refresh_token))
         .route("/forgot-password", post(forgot_password))
         .route("/reset-password", post(reset_password))
-        // MAPPS-552: SetPasswordPage reads this on mount to render
+        // SetPasswordPage reads this on mount to render
         // "Set your password for [Client Name]" instead of a generic
         // heading. Public (token IS the credential). 404 on unknown /
         // expired token so an attacker cannot enumerate valid tokens
@@ -100,17 +99,19 @@ pub fn auth_routes(auth_service: AuthService) -> Router {
             "/set-password/context/{token}",
             axum::routing::get(set_password_context),
         )
-        // PMS-837: no `/google` mounts. The popup sign-in flow was retired as
+        // No `/google` mounts. The popup sign-in flow was retired as
         // unconsumed; see the module doc in `mod.rs`.
         // Protected routes
         .route("/me", get(get_current_user))
         .route("/me", put(update_current_user))
-        // MAPPS-491 (MAPPS-474 phase 2): every active membership the
-        // authenticated identity holds. Populated by the middleware so
-        // the handler is a projection over `AuthState.memberships`.
+        // Every active membership the authenticated identity holds.
+        // Populated by the middleware so the handler is a projection over
+        // `AuthState.memberships`.
         .route("/memberships", get(list_my_memberships))
-        // PMS-752: let the onboarding screen finish. See the handler.
+        // Let the onboarding screen finish. See the handler.
         .route("/me/complete-onboarding", post(complete_onboarding))
+        // parity record: 2026-12-08 - /me/password, /me/sessions and /me/sessions/{session_id}
+        // have no mokosh-apps caller; the SPA changes passwords via /platform/me/password.
         .route("/me/password", put(change_password))
         .route("/me/sessions", get(get_sessions))
         .route("/me/sessions/{session_id}", delete(delete_session))
@@ -118,12 +119,13 @@ pub fn auth_routes(auth_service: AuthService) -> Router {
         .route("/me/mfa/setup", post(start_mfa_enrollment))
         .route("/me/mfa/enable", post(enable_mfa))
         .route("/me/mfa/disable", post(disable_mfa))
-        // Personal API keys
+        // Personal API keys. parity record: 2026-12-04 - /me/api-keys and /me/api-keys/{key_id}
+        // have no mokosh-apps caller; standalone deployments show a static note in profile.rs.
         .route("/me/api-keys", get(list_api_keys))
         .route("/me/api-keys", post(create_api_key))
         .route("/me/api-keys/{key_id}", delete(revoke_api_key))
-        // PMS-921: the staff directory. Any authenticated user of the tenant,
-        // unlike the user-management routes below. Placed apart from them on
+        // The staff directory. Any authenticated user of the tenant, unlike
+        // the user-management routes below. Placed apart from them on
         // purpose: it is a different audience and a different projection, and
         // grouping it with `/users` invites somebody to "tidy" it under the
         // same guard.
@@ -156,8 +158,8 @@ async fn login(
         ));
     }
 
-    // PMS-587: record the real client IP (from the forwarded header behind
-    // Traefik), not the proxy peer address.
+    // Record the real client IP (from the forwarded header behind Traefik),
+    // not the proxy peer address.
     let ip_address = Some(
         crate::utils::client_ip::extract_client_ip(
             addr.ip(),
@@ -171,14 +173,12 @@ async fn login(
         .and_then(|v| v.to_str().ok())
         .map(|s| s.to_string());
 
-    // MAPPS-492 (MAPPS-474 phase 3): identity-first branch. When the
-    // caller still has NO tenant hint after the MAPPS-473 host
-    // derivation ran, drop into the email-only login flow: the server
-    // resolves the identity by email + password, then either
-    // auto-scopes (single membership), returns a picker
-    // (`needs_selection`), or returns setup (`needs_setup`). Callers
-    // that DO supply a tenant hint (existing tests, MAPPS-473
-    // auto-resolved hosts, dev slug typing) keep taking the
+    // Identity-first branch. When the caller still has NO tenant hint after
+    // the host derivation ran, drop into the email-only login flow: the
+    // server resolves the identity by email + password, then either
+    // auto-scopes (single membership), returns a picker (`needs_selection`),
+    // or returns setup (`needs_setup`). Callers that DO supply a tenant hint
+    // (existing tests, auto-resolved hosts, dev slug typing) keep taking the
     // tenant-scoped `AuthService::login` path unchanged.
     let has_tenant_hint = request.tenant_id.is_some()
         || !request
@@ -194,9 +194,9 @@ async fn login(
             .await
         {
             Ok(response) => response,
-            // PMS-773: the persistent second-factor lockout knows exactly when it
-            // lifts, so it answers with the same Retry-After contract as the
-            // limiter above instead of a bare 429.
+            // The persistent second-factor lockout knows exactly when it lifts,
+            // so it answers with the same Retry-After contract as the limiter
+            // above instead of a bare 429.
             Err(other) => match other.known_retry_after() {
                 Some(retry_after) => {
                     return Ok(rate_limited_response(
@@ -217,9 +217,9 @@ async fn login(
     Ok(Json(response).into_response())
 }
 
-/// MAPPS-492 (MAPPS-474 phase 3): finish a `needs_selection` login.
-/// Consumes an identity token minted by the login handler above and
-/// returns a full scoped session for the caller-chosen tenant.
+/// Finish a `needs_selection` login. Consumes an identity token minted by
+/// the login handler above and returns a full scoped session for the
+/// caller-chosen tenant.
 async fn select_tenant(
     State(state): State<AuthRouterState>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
@@ -253,10 +253,10 @@ async fn select_tenant(
     Ok(Json(response).into_response())
 }
 
-/// MAPPS-494 (MAPPS-474 phase 5): switch the caller's active session to
-/// a different tenant they hold a membership in. Verifies membership
-/// from the pre-populated `AuthState.memberships` (phase-2 enrich pass),
-/// then delegates to the shared `mint_session_for_membership` primitive.
+/// Switch the caller's active session to a different tenant they hold a
+/// membership in. Verifies membership from the pre-populated
+/// `AuthState.memberships` (phase-2 enrich pass), then delegates to the
+/// shared `mint_session_for_membership` primitive.
 ///
 /// Returns the same `LoginResponse` shape as the login handler so the
 /// client's install_session path handles the response unchanged.
@@ -322,13 +322,13 @@ async fn logout(
         }
     }
 
-    // Record the logout (PMS-117 AC3).
+    // Record the logout.
     let ua = headers
         .get("User-Agent")
         .and_then(|v| v.to_str().ok())
         .map(|s| s.to_string());
     // Out-of-band on its own tenant-scoped tx so the RLS GUC is set; a
-    // log-write failure must not fail the logout. PMS-256.
+    // log-write failure must not fail the logout.
     if let Ok(mut tx) = state
         .auth_service
         .db()
@@ -340,7 +340,7 @@ async fn logout(
             user.tenant_id,
             Some(user.id),
             crate::modules::audit::AuditAction::Logout,
-            // PMS-587: real client IP behind Traefik, not the proxy peer.
+            // Real client IP behind Traefik, not the proxy peer.
             Some(
                 crate::utils::client_ip::extract_client_ip(
                     addr.ip(),
@@ -363,11 +363,11 @@ async fn logout(
     Ok(())
 }
 
-/// Sign out everywhere (PMS-880). Deletes every `user_sessions` row for the
-/// caller, so the refresh capability of every device is gone AND, via the
-/// MAPPS-531 `sid` check in `ensure_user_and_tenant_active`, every access token
-/// they hold is refused on its next request. This is the compromise-recovery
-/// path: `logout` sheds one device, this sheds all of them.
+/// Sign out everywhere. Deletes every `user_sessions` row for the caller,
+/// so the refresh capability of every device is gone AND, via the `sid`
+/// check in `ensure_user_and_tenant_active`, every access token they hold is
+/// refused on its next request. This is the compromise-recovery path:
+/// `logout` sheds one device, this sheds all of them.
 ///
 /// The caller's own bearer dies with the rest, which is the point.
 // SPEC-5.70: audit row on own tenant-scoped tx; commit failure logged at warn but never fails response.
@@ -382,14 +382,14 @@ async fn logout_all(
         .logout_all(user.tenant_id, user.id)
         .await?;
 
-    // Record it as a logout, exactly as the single-session path does (PMS-117 AC3).
+    // Record it as a logout, exactly as the single-session path does.
     let ua = headers
         .get("User-Agent")
         .and_then(|v| v.to_str().ok())
         .map(|s| s.to_string());
     // Out-of-band on its own tenant-scoped tx so the RLS GUC is set; a
     // log-write failure must not fail the sign-out (the sessions are already
-    // gone, and refusing here would tell the caller the opposite). PMS-256.
+    // gone, and refusing here would tell the caller the opposite).
     // Suppressed, but not silently: the failure is logged with its cause, so a
     // missing audit row is explainable rather than invisible.
     let audited = async {
@@ -403,7 +403,7 @@ async fn logout_all(
             user.tenant_id,
             Some(user.id),
             crate::modules::audit::AuditAction::Logout,
-            // PMS-587: real client IP behind Traefik, not the proxy peer.
+            // Real client IP behind Traefik, not the proxy peer.
             Some(
                 crate::utils::client_ip::extract_client_ip(
                     addr.ip(),
@@ -451,9 +451,9 @@ async fn forgot_password(
 ) -> Result<Response, AppError> {
     request.validate()?;
 
-    // PMS-680: throttle per (IP, email) so a known address cannot be
-    // reset-email bombed. Runs inline (like login) because the email is in the
-    // request body. Over quota returns 429 + Retry-After; under quota the
+    // Throttle per (IP, email) so a known address cannot be reset-email
+    // bombed. Runs inline (like login) because the email is in the request
+    // body. Over quota returns 429 + Retry-After; under quota the
     // silent-success semantics below are unchanged.
     if let Err(retry_after) = state
         .forgot_password_limiter
@@ -482,11 +482,11 @@ async fn reset_password(
     Ok(())
 }
 
-/// MAPPS-552: return the tenant name + slug for the client-admin
-/// welcome flow so the SPA's `SetPasswordPage` can render a heading
-/// like "Set your password for Acme Co". Token IS the credential -
-/// no auth extractor. 404 for any invalid / expired / redeemed token
-/// so the shape does not enumerate valid tokens to an attacker.
+/// Return the tenant name + slug for the client-admin welcome flow so the
+/// SPA's `SetPasswordPage` can render a heading like "Set your password for
+/// Acme Co". Token IS the credential - no auth extractor. 404 for any
+/// invalid / expired / redeemed token so the shape does not enumerate valid
+/// tokens to an attacker.
 #[derive(serde::Serialize)]
 struct SetPasswordContext {
     tenant_name: String,
@@ -518,11 +518,10 @@ async fn get_current_user(
     Ok(Json(full_user.into()))
 }
 
-/// MAPPS-491 (MAPPS-474 phase 2): every active membership the caller
-/// holds. Populated by the middleware, so this is a projection over
-/// `AuthState.memberships`; no query runs in the handler. Client's
-/// `use_memberships_loader` (mokosh-apps/src/hooks/auth.rs:299)
-/// calls this endpoint on login and on switcher open.
+/// Every active membership the caller holds. Populated by the middleware,
+/// so this is a projection over `AuthState.memberships`; no query runs in
+/// the handler. The client's `use_memberships_loader` calls this endpoint
+/// on login and on switcher open.
 // SPEC-5.82: pure projection over AuthState.memberships; no DB query.
 async fn list_my_memberships(
     RequireAuthState(state): RequireAuthState,
@@ -555,12 +554,12 @@ async fn update_current_user(
     Ok(Json(updated.into()))
 }
 
-/// PMS-752: mark the caller's profile as onboarded.
+/// Mark the caller's profile as onboarded.
 ///
-/// Since PMS-512 `profile_completed_at` was stamped in exactly one place:
-/// `upsert_user_from_oidc`, on a login whose bunyip claims carry both names.
-/// That left the SPA's fallback onboarding screen unable to complete itself.
-/// It collects what it can, posts here, and the guard stops firing.
+/// `profile_completed_at` is stamped in exactly one place by default
+/// (`upsert_user_from_oidc`, on a login whose bunyip claims carry both
+/// names), leaving the SPA's fallback onboarding screen unable to complete
+/// itself. It collects what it can, posts here, and the guard stops firing.
 ///
 /// Idempotent by `COALESCE`, so a double submit or a replayed request keeps the
 /// original timestamp rather than moving it. Nothing here trusts a body: the
@@ -595,11 +594,11 @@ async fn complete_onboarding(
     Ok(Json(updated.into()))
 }
 
-/// Source IP for the re-auth buckets (PMS-881). The socket peer behind Traefik
-/// is the proxy on every request, so keying on it alone would make one global
-/// bucket in which any user's failures throttle everybody; `extract_client_ip`
-/// walks the forwarded chain and falls back to the peer for a direct client,
-/// which cannot spoof it (PMS-587).
+/// Source IP for the re-auth buckets. The socket peer behind Traefik is
+/// the proxy on every request, so keying on it alone would make one global
+/// bucket in which any user's failures throttle everybody;
+/// `extract_client_ip` walks the forwarded chain and falls back to the peer
+/// for a direct client, which cannot spoof it.
 fn reauth_client_ip(addr: SocketAddr, headers: &HeaderMap) -> std::net::IpAddr {
     crate::utils::client_ip::extract_client_ip(
         addr.ip(),
@@ -610,16 +609,16 @@ fn reauth_client_ip(addr: SocketAddr, headers: &HeaderMap) -> std::net::IpAddr {
 
 /// True when this error is `change_password`'s rejection of the submitted
 /// current password, rather than a mistyped new password or a failing
-/// database. Only a rejected re-auth spends rate-limit budget (PMS-881), so a
-/// user who fumbles the confirmation field is never throttled.
+/// database. Only a rejected re-auth spends rate-limit budget, so a user
+/// who fumbles the confirmation field is never throttled.
 fn is_wrong_current_password(err: &AppError) -> bool {
     matches!(err, AppError::Validation { errors, .. }
         if errors.iter().any(|e| e.field == "current_password"))
 }
 
-/// Change password endpoint. The current-password re-auth is rate limited per
-/// IP and per user (PMS-881, audit F6), sharing one budget with
-/// `disable_mfa`, so a stolen session cannot grind the password at full rate.
+/// Change password endpoint. The current-password re-auth is rate limited
+/// per IP and per user, sharing one budget with `disable_mfa`, so a stolen
+/// session cannot grind the password at full rate.
 // SPEC-5.80: reauth limiter by (ip,user.id) before service; only wrong current_password spends budget.
 async fn change_password(
     State(state): State<AuthRouterState>,
@@ -722,10 +721,10 @@ async fn start_mfa_enrollment(
     Ok(Json(resp))
 }
 
-/// Confirm TOTP enrollment by verifying one code; flips `mfa_enabled`
-/// and returns 10 single-use recovery codes shown ONCE to the user
-/// (PMS-4 AC3). The client is responsible for displaying them
-/// somewhere durable; the server only persists their hashes.
+/// Confirm TOTP enrollment by verifying one code; flips `mfa_enabled` and
+/// returns 10 single-use recovery codes shown ONCE to the user. The client
+/// is responsible for displaying them somewhere durable; the server only
+/// persists their hashes.
 // SPEC-5.41: delegates to enable_mfa; returns 10 recovery codes exactly once.
 async fn enable_mfa(
     State(state): State<AuthRouterState>,
@@ -743,8 +742,8 @@ async fn enable_mfa(
 /// Disable MFA. Requires re-auth with the current password so a stolen
 /// session cannot weaken the account quietly. Zeroes the user's
 /// recovery-code set. The re-auth is rate limited per IP and per user out of
-/// the same budget as `change_password` (PMS-881, audit F6): the two check the
-/// same credential, so failures on one count against the other.
+/// the same budget as `change_password`: the two check the same credential,
+/// so failures on one count against the other.
 // SPEC-5.42: shared reauth limiter with change_password; only Unauthorized records a failure.
 async fn disable_mfa(
     State(state): State<AuthRouterState>,
@@ -784,8 +783,10 @@ async fn disable_mfa(
 async fn list_api_keys(
     State(state): State<AuthRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: super::CallerScopes,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<ApiKeyResponse>>> {
+    scopes.require("api_keys:read")?;
     pagination.reject_unsupported_sort()?;
     let (keys, total) = state
         .auth_service
@@ -803,9 +804,11 @@ async fn list_api_keys(
 async fn create_api_key(
     State(state): State<AuthRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: super::CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<CreateApiKeyRequest>,
 ) -> AppResult<Json<CreateApiKeyResponse>> {
+    scopes.require("api_keys:write")?;
     request.validate()?;
     let resp = state
         .auth_service
@@ -818,8 +821,10 @@ async fn create_api_key(
 async fn revoke_api_key(
     State(state): State<AuthRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: super::CallerScopes,
     Path(key_id): Path<Uuid>,
 ) -> AppResult<()> {
+    scopes.require("api_keys:write")?;
     state
         .auth_service
         .revoke_api_key(user.tenant_id, user.id, key_id)
@@ -827,14 +832,14 @@ async fn revoke_api_key(
     Ok(())
 }
 
-/// List users (admin / manager only). Supports paginated browsing
-/// PMS-921: the tenant's staff, as the minimum needed to name one.
+/// List users (admin / manager only). Supports paginated browsing.
+/// The tenant's staff, projected to the minimum needed to name one.
 ///
-/// `RequireAuth`, not `RequireManager`. MAPPS-578 renders `@handle` in Markdown
-/// as a resolved person, and it resolved against `GET /auth/users`, which is
-/// manager-gated, so a Technician saw every mention as plain text. A KB article
-/// is written for technicians and the mentions in it assign ownership, so the
-/// reader who most needs to know who is named was the one who could not see it.
+/// `RequireAuth`, not `RequireManager`. The Markdown `@handle` resolver
+/// resolved against `GET /auth/users`, which is manager-gated, so a
+/// Technician saw every mention as plain text. A KB article is written for
+/// technicians and the mentions in it assign ownership, so the reader who
+/// most needs to know who is named was the one who could not see it.
 ///
 /// Relaxing `/users` instead was the wrong shape: its `UserResponse` carries
 /// role, status, MFA state, login history and phone numbers, so it would have
@@ -867,9 +872,11 @@ async fn list_directory(
 async fn list_users(
     State(state): State<AuthRouterState>,
     manager: RequireManager,
+    scopes: super::CallerScopes,
     Query(filter): Query<ListUsersFilter>,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<UserResponse>>> {
+    scopes.require("users:read")?;
     let user = manager.0;
     filter.validate()?;
 
@@ -901,8 +908,8 @@ async fn create_user(
         ));
     }
 
-    // Role ceiling (PMS-503): a caller may only create a user whose role is at
-    // or below their own privilege. Without this an `admin` could mint a
+    // Role ceiling: a caller may only create a user whose role is at or
+    // below their own privilege. Without this an `admin` could mint a
     // `super_admin` (a platform-level account with cross-tenant access).
     if !user.role.can_grant(request.role) {
         return Err(AppError::Forbidden(
@@ -920,9 +927,8 @@ async fn create_user(
     Ok(Json(new_user.into()))
 }
 
-/// Get user by ID (admin or self). PMS-4 AC6: the service binds
-/// `tenant_id` so a cross-tenant `user_id` returns 404 here instead
-/// of leaking a row.
+/// Get user by ID (admin or self). The service binds `tenant_id` so a
+/// cross-tenant `user_id` returns 404 here instead of leaking a row.
 // SPEC-5.86: admin OR self; service binds tenant so cross-tenant user_id returns NotFound, not a leak.
 async fn get_user(
     State(state): State<AuthRouterState>,
@@ -958,11 +964,11 @@ async fn update_user(
         ));
     }
 
-    // Role ceiling (PMS-503 / PMS-625): a caller may only assign a role at or
-    // below their own privilege. `create_user` already gates this, but the
-    // update path did not - so a tenant `admin` could elevate any user (or
-    // themselves via `PUT /users/{self}`, which is NOT the role-sanitizing
-    // `/me` handler) to `super_admin`, a platform-level cross-tenant account.
+    // Role ceiling: a caller may only assign a role at or below their own
+    // privilege. `create_user` already gates this, but the update path must
+    // too - otherwise a tenant `admin` could elevate any user (or themselves
+    // via `PUT /users/{self}`, which is NOT the role-sanitizing `/me`
+    // handler) to `super_admin`, a platform-level cross-tenant account.
     // Mirror the create-side check so the ceiling holds on both surfaces.
     if let Some(role) = request.role {
         if !user.role.can_grant(role) {
@@ -990,8 +996,8 @@ mod tests {
     use sqlx::postgres::PgPool;
     use tower::ServiceExt;
 
-    /// PMS-837: the Google OAuth popup surface was retired as unconsumed. This
-    /// is the mechanical guard: re-mounting either route turns these 404s into
+    /// The Google OAuth popup surface was retired as unconsumed. This is the
+    /// mechanical guard: re-mounting either route turns these 404s into
     /// 200/500 and fails here, so the surface cannot come back unnoticed.
     ///
     /// Routing a miss never touches the database, so the lazy pool is never
@@ -999,7 +1005,7 @@ mod tests {
     #[tokio::test]
     // SPEC-5.1: pins the deliberate absence of /google and /google/callback mounts.
     async fn google_oauth_routes_stay_unmounted() {
-        let pool = PgPool::connect_lazy("postgres://unused:unused@127.0.0.1:1/unused")
+        let pool = PgPool::connect_lazy("postgres://<unused>:<unused>@127.0.0.1:1/unused")
             .expect("lazy pool builds without connecting");
         let router = auth_routes(AuthService::new(
             Database::from_pool(pool),
@@ -1020,7 +1026,7 @@ mod tests {
             assert_eq!(
                 response.status(),
                 StatusCode::NOT_FOUND,
-                "{uri} must stay unmounted (PMS-837)"
+                "{uri} must stay unmounted"
             );
         }
     }

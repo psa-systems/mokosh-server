@@ -1,4 +1,4 @@
-//! PMS-1030: the jobs that have no user to ask what day it is take the
+//! the jobs that have no user to ask what day it is take the
 //! tenant's day, read off the default business-hours zone, not UTC's.
 //!
 //! One instant, 2026-06-30T13:00Z, is 1 July 01:00 in Auckland and 30 June

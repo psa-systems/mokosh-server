@@ -1,4 +1,4 @@
-//! PMS-457 phase 1: integration test for saved-report definitions.
+//! integration test for saved-report definitions.
 //!
 //! Pins the visibility and authorship guarantees that the future
 //! Phase 2 runtime depends on:

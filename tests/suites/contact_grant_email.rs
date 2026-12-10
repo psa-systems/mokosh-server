@@ -1,4 +1,4 @@
-//! mokosh-contact-login prompt 010 (PMS-918): the grant-portal-access
+//! mokosh-contact-login prompt 010: the grant-portal-access
 //! email now carries two links, not one:
 //!   - Primary CTA: `/portal/pick?token=...` magic-link intent
 //!   - Secondary: `/portal/{slug}/set-password?token=...`

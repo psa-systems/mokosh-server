@@ -1,10 +1,10 @@
-//! PMS-729 phase 2 §7 slice A / I17: the contact dashboard HTTP tests,
-//! on the contact plane since PMS-1025 (ported in PMS-1031).
+//! the contact dashboard HTTP tests,
+//! on the contact plane since an earlier change (ported in an earlier change).
 //!
 //! `GET /contact/dashboard/summary` answers four counts (open tickets,
 //! unpaid invoices, quotes awaiting decision, active contracts) and a
 //! recent-activity feed, each gated on the caller's capabilities
-//! (MAPPS-705). The retired portal's shape (open tickets bucketed by
+//!. The retired portal's shape (open tickets bucketed by
 //! priority, the next invoice due) is gone with it; what these tests
 //! keep is the posture the SPA depends on: cross-company isolation, and
 //! an empty company still rendering so the layout does not collapse

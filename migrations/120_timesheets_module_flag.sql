@@ -1,4 +1,4 @@
--- PMS-943: timesheets become a per-tenant feature, off for a one-person MSP.
+-- timesheets become a per-tenant feature, off for a one-person MSP.
 --
 -- Submitting a week of your own time to yourself for approval is the flow the
 -- reporter called out as making no sense, and it was unconditional: the five
@@ -6,7 +6,7 @@
 -- HR function and only mean something once there is more than one person.
 --
 -- No new mechanism. `module_config` (migration 017) is already the per-tenant
--- feature table, and `RequireModuleEnabled` (PMS-113) is already the extractor
+-- feature table, and `RequireModuleEnabled` is already the extractor
 -- that enforces it, returning 404 so a disabled feature is indistinguishable
 -- from a route that does not exist. This adds a tenth module name to a table
 -- that already holds nine.

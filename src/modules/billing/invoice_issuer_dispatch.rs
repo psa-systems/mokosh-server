@@ -1,4 +1,4 @@
-//! MAPPS-1099 Phase 2d: the delegated-issuer dispatcher.
+//! An earlier change Phase 2d: the delegated-issuer dispatcher.
 //!
 //! Reads the credential blob under `SecretKind::Integration { provider }`,
 //! refreshes the access token when it is near expiry (writes the
@@ -53,7 +53,7 @@ use crate::secrets::{SecretKey, SecretProvider};
 use crate::utils::error::{AppError, AppResult};
 use mokosh_types::integrations::{Capability, IntegrationProvider};
 
-/// What a provider says about an invoice it holds (MAPPS-1136).
+/// What a provider says about an invoice it holds.
 ///
 /// Three outcomes rather than each provider's own enum, because the
 /// receiver acts on two of them and the third is every state that is
@@ -69,14 +69,14 @@ pub enum ExternalInvoiceState {
 }
 
 /// What the dispatcher decided to do with one `create_bill` call
-/// (MAPPS-1155).
+///.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BillPlan {
     Local,
     Delegated(crate::modules::billing::invoice_issuer::ExternalBillRef),
 }
 
-/// What voiding the provider's copy came to (PMS-1544).
+/// What voiding the provider's copy came to.
 ///
 /// `AlreadyVoided` is a success and not a near-miss: the states agree,
 /// which is all the caller wanted. It is kept apart from `Voided` so the
@@ -88,7 +88,7 @@ pub enum ProviderVoid {
 }
 
 /// What the dispatcher decided to do with one `reimburse_expense` call
-/// (PMS-1541).
+///.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExpensePlan {
     Local,
@@ -156,7 +156,7 @@ pub struct IssuerDispatcher {
     integrations: Arc<IntegrationsService>,
     mappings: Arc<InvoiceIssuerMappingService>,
     secrets: Arc<dyn SecretProvider>,
-    /// The deployment's own applications (MAPPS-1139). Resolved once at
+    /// The deployment's own applications. Resolved once at
     /// boot, held here because every call needs the host half of the
     /// credentials and a tenant holds only its tokens.
     apps: Arc<IssuerApps>,
@@ -187,7 +187,7 @@ impl IssuerDispatcher {
 
     // SPEC-13.1055, SPEC-13.1056, SPEC-13.1057, SPEC-13.1058
     /// Raise one bill in the provider the tenant delegated Bills and
-    /// expenses to (MAPPS-1155).
+    /// expenses to.
     ///
     /// The invoice path mirrored in the other direction: same credential
     /// load, same near-expiry refresh, same clients, and a vendor mapping
@@ -269,7 +269,7 @@ impl IssuerDispatcher {
                     xero_credentials(self.apps.require(InvoiceProviderKind::Xero)?, xero_blob);
                 let contact_id = Uuid::parse_str(&mapping.external_vendor_id).map_err(|_| {
                     AppError::internal(format!(
-                        "vendor {} is mapped to {:?} but Xero expects a UUID ContactID",
+                        "vendor {} is mapped to {} but Xero expects a UUID ContactID",
                         request.vendor_id, mapping.external_vendor_id
                     ))
                 })?;
@@ -373,7 +373,7 @@ impl IssuerDispatcher {
 
     // SPEC-13.1059, SPEC-13.1060, SPEC-13.1061, SPEC-13.1062
     /// Record one reimbursed claim in the provider the tenant delegated
-    /// Bills and expenses to (PMS-1541).
+    /// Bills and expenses to.
     ///
     /// The bill path again, with a different document on the other end: a
     /// claim is money the MSP has already spent, so Xero takes a SPEND
@@ -572,7 +572,7 @@ impl IssuerDispatcher {
 
     // SPEC-13.1043
     /// Whether the deployment has delegated BILLS switched on
-    /// (MAPPS-1155). Its own switch, for the reason the feature registry
+    ///. Its own switch, for the reason the feature registry
     /// gives: the invoice flag names the invoice issuer.
     pub fn bills_delegation_enabled(&self) -> bool {
         self.features
@@ -581,7 +581,7 @@ impl IssuerDispatcher {
 
     // SPEC-13.1043
     /// Whether the deployment-wide toggle is on, with no query and no
-    /// await (MAPPS-1134).
+    /// await.
     ///
     /// `plan` checks this too and returns `Local`, which is the right
     /// answer for a caller that already has everything `plan` needs.
@@ -655,12 +655,12 @@ impl IssuerDispatcher {
     // SPEC-13.1045: error counts as live on purpose
     /// Whether this tenant's invoices go through `provider`.
     ///
-    /// The capability AND a live connection, which MAPPS-1145 made two
+    /// The capability AND a live connection, which an earlier change made two
     /// questions rather than one. Reading the capability alone was correct
     /// while nothing could take a connection away: it is what an admin
     /// turned on, and a connected provider is what had turned it on. A
     /// disconnect makes the two come apart, and the capability survives one
-    /// on purpose (PMS-1312: what was delegated is the tenant's answer and
+    /// on purpose (what was delegated is the tenant's answer and
     /// reconnecting should not start from an empty page). Left as one
     /// question, every invoice created after a disconnect would take the
     /// delegated path and fail `Unauthorized` on a credential that had just
@@ -720,7 +720,7 @@ impl IssuerDispatcher {
 
         let contact_id = Uuid::parse_str(&company_mapping.external_customer_id).map_err(|_| {
             AppError::internal(format!(
-                "company {} is mapped to {:?} but Xero expects a UUID ContactID",
+                "company {} is mapped to {} but Xero expects a UUID ContactID",
                 request.company_id, company_mapping.external_customer_id
             ))
         })?;
@@ -844,7 +844,7 @@ impl IssuerDispatcher {
     /// rotation).
     // SPEC-13.1071
     /// The key this tenant's provider signs webhook deliveries with
-    /// (MAPPS-1136), or `None` when they connected without one.
+    ///, or `None` when they connected without one.
     ///
     /// Read without refreshing anything: verifying a signature does not
     /// touch the provider, and a delivery that arrives while the access
@@ -862,7 +862,7 @@ impl IssuerDispatcher {
         self.apps.require(provider)
     }
 
-    /// What the provider says this invoice's state is now (MAPPS-1136).
+    /// What the provider says this invoice's state is now.
     ///
     /// Neither provider's webhook carries the state: Xero sends a resource
     /// id and an event category, Intuit sends an entity name, an operation
@@ -871,9 +871,9 @@ impl IssuerDispatcher {
     /// near-expiry refresh an issue goes through, because a webhook can
     /// easily be the first call after a token has aged out.
     // SPEC-13.1063
-    /// Tell the provider a bill it holds has been paid (PMS-1545).
+    /// Tell the provider a bill it holds has been paid.
     ///
-    /// The outbound mirror of PMS-1543: that one records what the provider
+    /// The outbound mirror of an earlier change: that one records what the provider
     /// already did, this one tells the provider what the MSP just did.
     /// Without it an MSP paying a delegated bill from Mokosh left the
     /// provider showing it owing, and the accountant reconciled against a
@@ -965,10 +965,10 @@ impl IssuerDispatcher {
 
     // SPEC-13.1064: read before write
     /// Void the provider's copy of an invoice Mokosh has replaced
-    /// (PMS-1544).
+    ///.
     ///
     /// The outbound half of the void the receiver already handles inbound.
-    /// Both clients have carried a `void_invoice` since MAPPS-1099 with no
+    /// Both clients have carried a `void_invoice` since an earlier change with no
     /// caller: a delegated invoice replaced here left the provider's copy
     /// live, so the customer was chased from the provider for a document
     /// the MSP had replaced, and the MSP could not see the thing doing the
@@ -1035,7 +1035,7 @@ impl IssuerDispatcher {
 
     // SPEC-13.1065, SPEC-13.1066, SPEC-13.1067: creation fatal, application not
     /// Issue a credit note in the provider that holds the invoice it
-    /// corrects, and apply it there (PMS-1546).
+    /// corrects, and apply it there.
     ///
     /// A credit note corrects a document the customer holds, and for a
     /// delegated invoice that document is the provider's. Before this,
@@ -1064,7 +1064,7 @@ impl IssuerDispatcher {
             IntegrationCredentialBlob::Xero(x) => {
                 let creds = xero_credentials(self.apps.require(InvoiceProviderKind::Xero)?, x);
                 let contact_id = self.xero_contact_for(tenant_id, shape.company_id).await?;
-                // PMS-1660 finding: Xero identifies an invoice by UUID,
+                // Xero identifies an invoice by UUID,
                 // and this id came from Xero itself when the invoice was
                 // issued, so a value that will not parse is a local
                 // corruption rather than a caller's mistake. Parse it
@@ -1209,9 +1209,9 @@ impl IssuerDispatcher {
     }
 
     // SPEC-13.1068
-    /// Void the provider's copy of a credit note (PMS-1546).
+    /// Void the provider's copy of a credit note.
     ///
-    /// PMS-1544's rule in a second place: a document the customer holds
+    /// An earlier change's rule in a second place: a document the customer holds
     /// that no longer stands has to stop standing over there too, or the
     /// customer keeps a credit the MSP has withdrawn.
     ///
@@ -1284,7 +1284,7 @@ impl IssuerDispatcher {
     }
 
     /// The Xero `ContactID` this company is mapped to, or a `Conflict`
-    /// naming the route that sets it (PMS-1546).
+    /// naming the route that sets it.
     ///
     /// Shared by the invoice and credit note pushes: both raise a
     /// document against the same contact, and two copies of the lookup
@@ -1310,7 +1310,7 @@ impl IssuerDispatcher {
 
     // SPEC-13.1069
     /// What the provider says has been settled against one delegated bill
-    /// (PMS-1543).
+    ///.
     ///
     /// `None` when the id is not a bill the provider holds: Xero puts
     /// bills and invoices on one endpoint and one webhook category, so the
@@ -1486,7 +1486,7 @@ fn blob_near_expiry(blob: &IntegrationCredentialBlob, now: DateTime<Utc>) -> boo
     }
 }
 
-/// Narrow view of a credit note the dispatcher needs (PMS-1546).
+/// Narrow view of a credit note the dispatcher needs.
 ///
 /// `external_invoice_id` is the provider's id for the invoice being
 /// corrected, which is what makes this a credit the customer can see
@@ -1503,7 +1503,7 @@ pub struct CreditNoteShape<'a> {
     pub lines: &'a [CreditNoteLineShape],
 }
 
-/// One line of a credit note, as the dispatcher needs it (PMS-1546).
+/// One line of a credit note, as the dispatcher needs it.
 pub struct CreditNoteLineShape {
     pub description: String,
     pub quantity: Decimal,
@@ -1514,7 +1514,7 @@ pub struct CreditNoteLineShape {
 }
 
 /// Whether the provider applied the credit to its copy of the invoice
-/// (PMS-1546).
+///.
 ///
 /// Two outcomes and not a `bool`, because the refusal carries the
 /// provider's own reason and that reason is the only thing that tells an
@@ -1534,7 +1534,7 @@ pub enum CreditAllocation {
     Refused(String),
 }
 
-/// What a provider did with a credit note it was just given (PMS-1546).
+/// What a provider did with a credit note it was just given.
 pub struct CreditNotePush {
     pub reference: ExternalCreditNoteRef,
     pub allocation: CreditAllocation,
@@ -1559,7 +1559,7 @@ pub struct CreateInvoiceRequestShape<'a> {
 /// clients both take `i64` minor units in; this is the one place the
 /// decimal-to-integer conversion lives.
 ///
-/// PMS-1660: `round_dp(0)` defaults to `MidpointNearestEven` (banker's
+/// `round_dp(0)` defaults to `MidpointNearestEven` (banker's
 /// rounding), so a midpoint rounded to the nearest EVEN integer. The
 /// `invoice_lines` writer rounds half-away-from-zero (and the sibling
 /// test below pins that rule as the contract), so a `122.5` minor-unit

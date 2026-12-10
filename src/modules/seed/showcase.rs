@@ -1,4 +1,4 @@
-//! On-demand showcase demo dataset seeding (PMS-620).
+//! On-demand showcase demo dataset seeding.
 //!
 //! The Mokosh showcase video (assigned to Nate) needs the app to look
 //! *actively used* - many clients, several live projects, and a couple of
@@ -78,10 +78,10 @@ use crate::utils::error::{AppError, AppResult};
 const SHOWCASE_PREFIX: &str = "SHOWCASE-";
 /// Tag applied to every showcase record that carries a `tags` column.
 const SHOWCASE_TAG: &str = "showcase";
-/// Number of client companies to seed. "~20 clients" per PMS-620 so the client
+/// Number of client companies to seed. "~20 clients" per an earlier change so the client
 /// list reads as real usage.
 const SHOWCASE_CLIENT_COUNT: usize = 20;
-/// Number of projects to seed. "~5 projects" per PMS-620.
+/// Number of projects to seed. "~5 projects".
 const SHOWCASE_PROJECT_COUNT: usize = 5;
 /// Number of tickets to seed (best-effort; needs default ticket config).
 const SHOWCASE_TICKET_COUNT: usize = 24;
@@ -608,7 +608,7 @@ fn showcase_contact(company_id: Uuid, idx: usize) -> CreateContactRequest {
         tags: vec![SHOWCASE_TAG.to_string()],
         notes: None,
         create_portal_access: false,
-        // PMS-806: the scalars above materialize the child rows, so the
+        // the scalars above materialize the child rows, so the
         // showcase set exercises the compatibility path.
         phones: None,
         companies: None,
@@ -807,7 +807,7 @@ fn showcase_time_entries(
                 ticket_id: None,
                 project_id: project_ids.get(n % project_ids.len().max(1)).copied(),
                 task_id: None,
-                // PMS-942: the seed logs client work, so the kind is left to
+                // the seed logs client work, so the kind is left to
                 // the service to derive from the company and the work item.
                 entry_kind: None,
                 company_id: Some(company_ids[n % company_ids.len()]),
@@ -830,7 +830,7 @@ fn showcase_time_entries(
                 ticket_id: None,
                 project_id: None,
                 task_id: None,
-                // PMS-942: the seed logs client work, so the kind is left to
+                // the seed logs client work, so the kind is left to
                 // the service to derive from the company and the work item.
                 entry_kind: None,
                 company_id: Some(company_ids[n % company_ids.len()]),
@@ -849,7 +849,7 @@ fn showcase_time_entries(
 mod tests {
     use super::*;
 
-    // PMS-620 acceptance: "~20 clients" and "~5 projects". Enforced at compile
+    // acceptance: "~20 clients" and "~5 projects". Enforced at compile
     // time so a future edit that regresses the volume fails the build.
     const _: () = assert!(SHOWCASE_CLIENT_COUNT == 20);
     const _: () = assert!(SHOWCASE_PROJECT_COUNT == 5);

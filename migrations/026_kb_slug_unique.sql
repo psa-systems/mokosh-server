@@ -1,4 +1,4 @@
--- PMS-79: enforce per-tenant unique slugs for KB categories and articles.
+-- enforce per-tenant unique slugs for KB categories and articles.
 --
 -- The KB service (src/modules/knowledge_base/service.rs) checks slug
 -- uniqueness at the application layer before INSERT and returns 409

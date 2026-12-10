@@ -1,4 +1,4 @@
-//! MAPPS-1099 Phase 3 scaffolds: signed webhook verifiers for the Xero
+//! Signed webhook verifiers for the Xero
 //! and QuickBooks event streams.
 //!
 //! Xero and QuickBooks both deliver account-change events (invoice
@@ -162,7 +162,7 @@ mod tests {
 }
 
 // ---------------------------------------------------------------------------
-// MAPPS-1136: the receivers.
+// The receivers.
 // ---------------------------------------------------------------------------
 
 use std::sync::Arc;
@@ -190,8 +190,8 @@ use crate::utils::error::{AppError, AppResult};
 #[derive(Clone)]
 pub struct InvoiceIssuerWebhookState {
     pub billing: Arc<BillingService>,
-    /// PMS-1543: the bills half. A delegated bill's paid total has one
-    /// writer (PMS-1536) and it lives here, so the receiver goes through
+    /// The bills half. A delegated bill's paid total has one
+    /// writer and it lives here, so the receiver goes through
     /// it rather than writing the columns itself.
     pub expenses: Arc<crate::modules::expenses::ExpensesService>,
     pub dispatcher: Arc<IssuerDispatcher>,
@@ -255,7 +255,7 @@ struct QuickBooksEntity {
 /// The document ids one delivery names, in the order the provider sent
 /// them.
 ///
-/// Invoices and bills (PMS-1543), and nothing else: both providers
+/// Invoices and bills, and nothing else: both providers
 /// multiplex every resource type they were subscribed to onto one stream,
 /// and a contact event names an id that is neither. Looking those up would
 /// find nothing, which is harmless, but it would also record a delivery as
@@ -268,7 +268,7 @@ struct QuickBooksEntity {
 /// document type is settled by asking the provider, in
 /// `external_bill_settlement`.
 fn invoice_events(provider: InvoiceProviderKind, body: &[u8]) -> AppResult<Vec<InvoiceEvent>> {
-    // PMS-1660 finding: events with an empty id or organisation id used
+    // Earlier finding: events with an empty id or organisation id used
     // to be filtered out silently, so a delivery whose entries were all
     // empty-id noise recorded no delivery row at all and contradicted
     // the handler's "Every outcome is recorded" comment. Count the
@@ -301,7 +301,7 @@ fn invoice_events(provider: InvoiceProviderKind, body: &[u8]) -> AppResult<Vec<I
                     n.data_change_event
                         .into_iter()
                         .flat_map(|c| c.entities)
-                        // PMS-1543: `Bill` as well as `Invoice`. QuickBooks
+                        // `Bill` as well as `Invoice`. QuickBooks
                         // keeps the two on separate resources, so the
                         // entity name is the only way to tell which
                         // document an id belongs to, and a bill the
@@ -340,7 +340,7 @@ fn invoice_events(provider: InvoiceProviderKind, body: &[u8]) -> AppResult<Vec<I
 /// One invoice event, with the organisation it belongs to.
 ///
 /// The pair rather than the id alone, because the organisation is how the
-/// tenant is found now (MAPPS-1141) and a delivery is not guaranteed to be
+/// tenant is found now and a delivery is not guaranteed to be
 /// about one of them: Xero batches events into one POST.
 #[derive(Debug)]
 struct InvoiceEvent {
@@ -374,7 +374,7 @@ fn verify(provider: InvoiceProviderKind, body: &[u8], signature: &str, key: &str
 /// names its own organisation, which resolves the tenant. The signature is
 /// checked before a single field of the body is believed.
 ///
-/// Every outcome is recorded before the answer goes back (PMS-1182), so
+/// Every outcome is recorded before the answer goes back, so
 /// "they never called", "we refused it" and "we took it and it matched
 /// nothing" stay three distinguishable things. A delivery whose signature
 /// did not verify records no event identifiers, for migration 213's
@@ -388,7 +388,7 @@ pub async fn invoice_issuer_webhook_handler(
     let provider = state.provider;
 
     // SPEC-13.1084: signature checked before the body is read
-    // MAPPS-1139: the key belongs to the deployment, because the webhook
+    // The key belongs to the deployment, because the webhook
     // subscription belongs to the application and the application is the
     // deployment's. A host that connects and issues but never subscribed has
     // none, and every delivery is refused: a deployment that cannot verify
@@ -396,9 +396,9 @@ pub async fn invoice_issuer_webhook_handler(
     //
     // No key, no signature and a signature that does not verify are all a
     // 401 with nothing written. There is no tenant to write a row against
-    // yet, which is the shape of this route (MAPPS-1141): the signature is
+    // yet, which is the shape of this route: the signature is
     // checked first and the delivery says afterwards whose it is.
-    // PMS-1660 F8: all three 401 branches used to answer with no log,
+    // All three 401 branches used to answer with no log,
     // so a misconfigured subscription (wrong key) or a forged signature
     // was invisible to the operator. Log at warn naming which branch
     // hit before 401ing. No secret values in the log: the signature
@@ -501,7 +501,7 @@ impl Outcome {
 }
 
 // SPEC-13.1089
-/// One event that was not an invoice, tried as a bill (PMS-1543).
+/// One event that was not an invoice, tried as a bill.
 ///
 /// The MSP's accountant works in the provider, so the provider is where a
 /// delegated bill is most likely to be paid. Before this, every such event
@@ -570,7 +570,7 @@ async fn apply_bill_event(
     } else {
         // Level with the provider already, which is what every redelivery
         // after the first looks like.
-        Outcome::Ignored
+        Outcome::BenignRedelivery
     })
 }
 
@@ -592,7 +592,7 @@ async fn apply_one(
             .await?
         else {
             // Not an invoice this tenant holds. It may be a BILL this
-            // tenant holds (PMS-1543), which is the common case on Xero,
+            // tenant holds, which is the common case on Xero,
             // where a bill is an invoice and arrives under the same
             // category. Anything that is neither is a document created in
             // the provider's own UI or a redelivery: not an error, and
@@ -618,7 +618,7 @@ async fn apply_one(
                 }
                 // The money went to the provider, so Mokosh records what
                 // the provider collected and lets the one writer derive the
-                // rest (PMS-953). `record_gateway_payment` is that path
+                // rest. `record_gateway_payment` is that path
                 // already: it locks the invoice, refuses an overpayment,
                 // is idempotent on the provider reference and recomputes.
                 let recorded = state
@@ -662,7 +662,7 @@ async fn apply_one(
 }
 
 // SPEC-13.1091
-/// PMS-1182's row, written on every path.
+/// Outcome row, written on every path.
 ///
 /// `payment_webhook_deliveries` rather than a table of its own: its
 /// `provider` column records what the ROUTE names and is deliberately not

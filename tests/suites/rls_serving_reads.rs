@@ -1,4 +1,4 @@
-//! PMS-692 regression: request-serving reads of RLS-covered tables resolve
+//! request-serving reads of RLS-covered tables resolve
 //! through the tenant GUC, so they do NOT fail-closed to zero rows on the
 //! unprivileged `NOBYPASSRLS` app role.
 //!
@@ -18,7 +18,7 @@ use uuid::Uuid;
 use mokosh_server::modules::auth::AuthService;
 use mokosh_server::Database;
 
-/// Case B: global search reads five RLS-covered tables. Before PMS-692
+/// Case B: global search reads five RLS-covered tables. Before an earlier change
 /// `SearchService` held a bare app pool, so under the NOBYPASSRLS role every
 /// scan fail-closed and `GET /search` returned an empty 200. It now runs the
 /// scans inside a `begin_with_tenant` transaction, so a seeded row is found.
@@ -60,7 +60,7 @@ async fn search_returns_rows_through_the_nobypassrls_app_role(pool: PgPool) {
     assert!(
         !companies.is_empty(),
         "the seeded company must be found through the NOBYPASSRLS app role \
-         (pre-PMS-692 this fail-closed to an empty 200): {body}"
+         (earlier this fail-closed to an empty 200): {body}"
     );
     assert!(
         companies
@@ -105,6 +105,6 @@ async fn is_user_tombstoned_true_for_a_soft_deleted_user(pool: PgPool) {
             .await
             .expect("probe tombstoned user"),
         "a soft-deleted user must read as tombstoned through the NOBYPASSRLS app \
-         Database (pre-PMS-692 this always read false, so the 410 branch was dead)"
+         Database (earlier this always read false, so the 410 branch was dead)"
     );
 }

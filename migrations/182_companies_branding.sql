@@ -1,4 +1,4 @@
--- MAPPS-617 (mokosh-branding prompt 001): per-Company branding
+-- (mokosh-branding prompt 001): per-Company branding
 -- overrides. Layered brand model: the effective branding for a given
 -- (tenant, company) tuple is the tenant's `branding` merged with the
 -- Company's `branding`, with every non-null Company key winning over

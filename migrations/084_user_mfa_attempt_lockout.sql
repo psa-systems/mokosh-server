@@ -1,4 +1,4 @@
--- PMS-502: persistent second-factor brute-force defence + TOTP anti-replay.
+-- persistent second-factor brute-force defence + TOTP anti-replay.
 --
 -- The legacy agent login MFA path (`POST /api/v1/auth/login` with
 -- `mfa_code`) verified the TOTP code but discarded the matched step and
@@ -8,7 +8,7 @@
 -- with password attempts. That is too weak for a second factor whose
 -- live guess space is only 3 of 1,000,000 codes at any instant.
 --
--- This mirrors the portal-login remediation (PMS-501, migration 082) but
+-- This mirrors the portal-login remediation (migration 082) but
 -- on the `users` row and scoped to the second factor:
 --
 --   mfa_last_used_step   - the TOTP step (unix_seconds / 30) of the last

@@ -1,11 +1,11 @@
--- PMS-1171: the footer sentence stops interpolating an address that can be absent.
+-- the footer sentence stops interpolating an address that can be absent.
 --
 -- Every branded template wrote its footer out with the support address inline:
 --
 --   Sent on behalf of {{msp_name}}. Questions? Reply to {{msp_support_email}}.
 --
 -- `notifications::render_template` is a flat `{{key}}` replacer with no
--- conditionals (PMS-1140), and `enrich_with_branding` supplies an absent
+-- conditionals, and `enrich_with_branding` supplies an absent
 -- branding field as an empty string, so a tenant that never set a support
 -- address shipped `Questions? Reply to .` in every transactional mail. The
 -- HTML half was worse: `<a href="mailto:"></a>` renders as nothing at all, so
@@ -26,7 +26,7 @@
 -- bodies have been rewritten by migrations 116, 139, 152, 203 and 204 in
 -- different combinations. A guard on a whole body would match the default
 -- tenant's row and miss every copy whose surrounding text moved - the exact
--- PMS-1117 failure this file has to avoid. Replacing the footer FRAGMENT
+-- failure this file has to avoid. Replacing the footer FRAGMENT
 -- touches every row that still carries it and leaves the rest of each body
 -- untouched.
 --
@@ -63,9 +63,9 @@ BEGIN
 
     GET DIAGNOSTICS matched = ROW_COUNT;
     PERFORM mokosh_assert_content_rows_matched(
-        matched, expected, 'support footer composed into one key (PMS-1171)');
+        matched, expected, 'support footer composed into one key');
 
-    -- `matched = expected` is satisfied by 0 = 0, which is the PMS-1117 trap
+    -- `matched = expected` is satisfied by 0 = 0, which is the trap
     -- wearing an assertion. The seeded templates DO carry this footer (023
     -- seeds them; 139, 178 and 206 rewrite them around it), so zero means the
     -- fragment moved under this migration and the composed keys are now
@@ -74,7 +74,7 @@ BEGIN
         RAISE EXCEPTION
             'no notification_templates row carries the support footer fragment, '
             'so this migration would be a silent no-op: the seeded text this '
-            'guards on has moved (PMS-1171/PMS-1117)'
+            'guards on has moved'
             USING ERRCODE = 'check_violation';
     END IF;
 END $$;

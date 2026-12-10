@@ -1,4 +1,4 @@
-//! Shared numeric-field validators for money/hours DTOs (PMS-383).
+//! Shared numeric-field validators for money/hours DTOs.
 //!
 //! Decimal money rates, hours, and mileage figures are bound straight to
 //! `DECIMAL`/`NUMERIC` columns. Without a request-layer guard an out-of-range
@@ -62,7 +62,7 @@ fn validate_nonneg(
 /// A URL slug: lowercase alphanumerics in hyphen-separated groups, with no
 /// leading, trailing or doubled hyphen. Grammar `^[a-z0-9]+(-[a-z0-9]+)*$`.
 ///
-/// PMS-898: moved here with the forms DTOs, which validate a definition's slug
+/// Moved here with the forms DTOs, which validate a definition's slug
 /// on the wire. Written by hand rather than with the `regex` the server's copy
 /// used, because this crate is compiled into the SPA's WASM bundle and a regex
 /// engine is a large thing to ship for one grammar this simple. The server's
@@ -208,7 +208,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod pms898_slug_tests {
+mod slug_tests {
     use super::validate_slug;
 
     /// The grammar the regex this replaces enforced, case by case, so the

@@ -1,5 +1,4 @@
-//! The 60s REFRESH job for `asset_signature_candidates_mv` (PMS-1492
-//! phase 3 MR3).
+//! The 60s REFRESH job for `asset_signature_candidates_mv`.
 //!
 //! Shape copied from `features/job.rs`: a `Job` on the existing
 //! scheduler so a single registry owns "run this on an interval",
@@ -42,7 +41,7 @@ impl Job for AssetSignatureDetectorRefresh {
         // unique index on the view (migration 272) and the MAINTAIN
         // privilege granted to `mokosh_app`.
         //
-        // SAFETY (PMS-285): REFRESH MATERIALIZED VIEW is a DDL-adjacent
+        // SAFETY: REFRESH MATERIALIZED VIEW is a DDL-adjacent
         // operation on a tenant-agnostic view (one row per tenant,
         // read-filtered at the handler), not a SELECT against a
         // tenant-scoped table. The `set_tenant` wrapper the normal

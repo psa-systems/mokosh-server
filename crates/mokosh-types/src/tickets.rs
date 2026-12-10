@@ -66,7 +66,7 @@ pub enum BillingStatus {
     NotBilled,
     ReadyToBill,
     Billed,
-    /// PMS-1035: a time entry fully covered by a block-hours allotment the
+    /// A time entry fully covered by a block-hours allotment the
     /// customer already paid for. Not `billed` (that means "on an invoice")
     /// and never picked up by the time-entry invoice; releasing the draw
     /// puts the entry back to `ready_to_bill`. Time entries only.
@@ -253,7 +253,7 @@ pub struct TicketCategoryResponse {
 }
 
 // ============================================================================
-// LOOKUP UPSERT REQUESTS (PMS-321)
+// LOOKUP UPSERT REQUESTS
 //
 // Create/update bodies for the ticket lookup tables. Lengths mirror the
 // column widths in migrations/005_tickets.sql so a too-long value is a 400
@@ -381,7 +381,7 @@ pub struct Ticket {
     pub is_billable: bool,
     pub billing_status: BillingStatus,
     pub asset_id: Option<Uuid>,
-    /// PMS-730: KB article describing HOW to perform the work this
+    /// KB article describing HOW to perform the work this
     /// ticket asks for. Distinct from `CreateTicketRequest::source_kb_article_id`,
     /// which records the article a ticket was opened FROM (see
     /// migration 099 for why the two are not one column).
@@ -396,7 +396,7 @@ pub struct Ticket {
 
 /// Create ticket request.
 ///
-/// PMS-479: `Default` is derived so internal struct-literal callers
+/// `Default` is derived so internal struct-literal callers
 /// (rmm intake, email intake, seed data, tests) can spell out only
 /// the fields they care about and trail `..Default::default()` for
 /// everything else. A future PR that adds a new optional field then
@@ -421,7 +421,7 @@ pub struct CreateTicketRequest {
     pub site_id: Option<Uuid>,
     pub assigned_to_id: Option<Uuid>,
     pub team_id: Option<Uuid>,
-    /// PMS-737: the ticket this one is a child of. A multi-person client
+    /// The ticket this one is a child of. A multi-person client
     /// request is one parent with a child per person, so every per-ticket
     /// mechanism (the SLA clock, time, billing, the checklist) keeps working
     /// per person. One level only: a parent cannot itself be a child.
@@ -443,7 +443,7 @@ pub struct CreateTicketRequest {
     pub custom_fields: serde_json::Value,
     #[serde(default)]
     pub tags: Vec<String>,
-    /// PMS-452: KB article the ticket was opened FROM. The SPA's
+    /// KB article the ticket was opened FROM. The SPA's
     /// article surface offers an "Open ticket about this article"
     /// affordance that pre-fills the form and stamps this column,
     /// so downstream reporting can answer "which articles drive the
@@ -452,20 +452,20 @@ pub struct CreateTicketRequest {
     /// not cascade-delete tickets that referenced it.
     #[serde(default)]
     pub source_kb_article_id: Option<Uuid>,
-    /// PMS-730: KB article describing HOW to perform the requested
+    /// KB article describing HOW to perform the requested
     /// work, attached so whoever picks the ticket up has the procedure
     /// in hand. Set by the MACD request flow from the submitted change
     /// type; the agent / portal / intake create paths leave it `None`.
     ///
     /// Deliberately NOT `source_kb_article_id`: that column means the
-    /// ticket was opened FROM the article and feeds the PMS-485 "which
+    /// ticket was opened FROM the article and feeds the "which
     /// articles drive the most tickets" report, whose whole point is
     /// finding docs that fail the user. Stamping it here would count a
     /// working procedure as a documentation failure. Migration 099
     /// carries the full rationale.
     #[serde(default)]
     pub procedure_kb_article_id: Option<Uuid>,
-    /// PMS-450: opaque per-tenant Message-Id of the inbound email
+    /// Opaque per-tenant Message-Id of the inbound email
     /// that originated this ticket. Set by the email-intake handler;
     /// the regular agent / portal create paths leave it `None`. The
     /// partial unique index on (tenant_id, email_message_id) catches
@@ -473,7 +473,7 @@ pub struct CreateTicketRequest {
     #[validate(length(max = 255))]
     #[serde(default)]
     pub email_message_id: Option<String>,
-    /// PMS-450: thread/conversation identifier (e.g. Microsoft Graph
+    /// Thread/conversation identifier (e.g. Microsoft Graph
     /// `conversationId`). Optional; nullable on the table. Phase 1
     /// only stores it for future threading lookups.
     #[validate(length(max = 255))]
@@ -483,7 +483,7 @@ pub struct CreateTicketRequest {
 
 /// Update ticket request
 ///
-/// PMS-1565: every nullable FK/date/number column here follows the
+/// Every nullable FK/date/number column here follows the
 /// `asset_id` PATCH convention (`Option<Option<T>>` via
 /// `deserialize_double_option`): absent leaves the column unchanged, an
 /// explicit `null` clears it, and a value sets it. `status_id`, `priority_id`
@@ -521,7 +521,7 @@ pub struct UpdateTicketRequest {
     pub estimated_hours: Option<Option<f64>>,
     pub is_billable: Option<bool>,
     pub billing_status: Option<BillingStatus>,
-    /// PMS-344 follow-up: nullable FK with PATCH-style clearing semantics.
+    /// Follow-up change: nullable FK with PATCH-style clearing semantics.
     /// `#[serde(default, deserialize_with = "...")]` so the field can
     /// be absent (leave unchanged), present-as-null (clear to NULL), or
     /// present-as-uuid (set to value). Without this, an Unassign click
@@ -537,7 +537,7 @@ pub struct UpdateTicketRequest {
 pub struct TicketResponse {
     pub id: Uuid,
     pub ticket_number: String,
-    /// PMS-1368: the ticket this one is a child of, so a list row can say
+    /// The ticket this one is a child of, so a list row can say
     /// what it belongs to without a second read. `None` for an ordinary
     /// ticket, which is nearly all of them.
     #[serde(default)]
@@ -546,7 +546,7 @@ pub struct TicketResponse {
     pub description: Option<String>,
     pub status: TicketStatusSummary,
     pub priority: TicketPrioritySummary,
-    /// MAPPS-1223: the id beside each name, so a client binds its editor to
+    /// The id beside each name, so a client binds its editor to
     /// the saved value instead of matching the name against a lookup list.
     pub type_id: Option<Uuid>,
     pub type_name: Option<String>,
@@ -558,7 +558,7 @@ pub struct TicketResponse {
     pub company_name: String,
     pub contact_id: Option<Uuid>,
     pub contact_name: Option<String>,
-    /// MAPPS-1223: the four PMS-1565 made writable on `UpdateTicketRequest`
+    /// The four fields an earlier change made writable on `UpdateTicketRequest`
     /// and the response never carried, so a client could set them and never
     /// read them back. Id plus display name, the `contact_*` shape.
     pub site_id: Option<Uuid>,
@@ -581,19 +581,19 @@ pub struct TicketResponse {
     pub estimated_hours: Option<f64>,
     pub actual_hours: f64,
     pub tags: Vec<String>,
-    /// PMS-344: the asset this ticket is associated with, if any. Both
+    /// The asset this ticket is associated with, if any. Both
     /// the id (for routing / lookups) and the human name (so the SPA
     /// can render a link without an extra fetch) are returned. NULL
     /// when the ticket has no associated asset, which is the default.
     pub asset_id: Option<Uuid>,
     pub asset_name: Option<String>,
-    /// PMS-730: the KB article describing HOW to perform the work this
+    /// The KB article describing HOW to perform the work this
     /// ticket asks for, returned as id + title so the SPA can render the
     /// procedure link without a second fetch (same shape as `asset_*`
     /// above). NULL for every ticket not created from a request form,
     /// which is the default.
     ///
-    /// Not to be confused with the PMS-452 `source_kb_article_id`, which
+    /// Not to be confused with `source_kb_article_id`, which
     /// records the article a ticket was opened FROM and is write-only on
     /// the create request; see migration 099.
     pub procedure_kb_article_id: Option<Uuid>,
@@ -639,7 +639,7 @@ pub const SLA_AT_RISK_LEAD_CEIL: chrono::Duration = chrono::Duration::hours(24);
 /// (`due - created_at`), clamped to `[SLA_AT_RISK_LEAD_FLOOR,
 /// SLA_AT_RISK_LEAD_CEIL]`. A non-positive window falls back to the floor.
 ///
-/// PMS-893: this is the server's SLA-sweep worker's arithmetic, moved here so
+/// This is the server's SLA-sweep worker's arithmetic, moved here so
 /// the badge and the alert cannot disagree about when a ticket is in trouble.
 /// The worker's numbers won because they are the ones a human already trusts:
 /// they decide whether somebody gets woken up.
@@ -660,18 +660,18 @@ pub fn sla_at_risk_lead(created_at: DateTime<Utc>, due: DateTime<Utc>) -> chrono
 }
 
 /// Everything [`compute_sla_status`] reads, so a caller cannot silently omit
-/// one of the three conditions that stop the clock (PMS-893: omitting two of
+/// one of the three conditions that stop the clock (omitting two of
 /// them is exactly how the badge came to contradict the alerts).
 #[derive(Debug, Clone, Copy)]
 pub struct SlaClock {
     pub created_at: DateTime<Utc>,
     pub sla_due_date: Option<DateTime<Utc>>,
     pub closed_at: Option<DateTime<Utc>>,
-    /// PMS-893: resolved stops the clock. The work is done; the ticket is
+    /// Resolved stops the clock. The work is done; the ticket is
     /// often left open only for the customer to confirm, and labelling that
     /// `Breached` reports a missed SLA that was met.
     pub resolved_at: Option<DateTime<Utc>>,
-    /// PMS-893: a ticket sitting in a status flagged `is_closed` is finished
+    /// A ticket sitting in a status flagged `is_closed` is finished
     /// even when no `closed_at` timestamp was stamped.
     pub status_is_closed: bool,
 }
@@ -679,8 +679,8 @@ pub struct SlaClock {
 /// Compute the SLA status of a ticket.
 ///
 /// Shared by [`Ticket::sla_status`] and the joined-row mapping in the server's
-/// tickets service, so the threshold logic lives in one place - and, since
-/// PMS-893, by the SLA-sweep worker, so the badge on the screen and the alert
+/// tickets service, so the threshold logic lives in one place - and now also
+/// by the SLA-sweep worker, so the badge on the screen and the alert
 /// in someone's inbox answer the same question the same way.
 // SPEC-4.88: NotApplicable once closed/resolved/status-closed, else Breached
 // past due, Warning inside the at-risk lead, else OnTrack.
@@ -736,14 +736,14 @@ pub struct TicketNote {
     pub email_sent_at: Option<DateTime<Utc>>,
     pub created_by_id: Uuid,
     pub created_by_name: Option<String>,
-    /// PMS-468 / PMS-449 phase 2: when populated, the note was
+    /// Phase 2: when populated, the note was
     /// originated by a portal contact (not an agent user). The SPA
     /// uses `created_by_contact_id.is_some()` to render "Customer:"
     /// vs "Agent:" attribution instead of the lossy heuristic on
     /// `created_by_name`.
     #[serde(default)]
     pub created_by_contact_id: Option<Uuid>,
-    /// PMS-1359: structured fields captured directly in the note form so
+    /// Structured fields captured directly in the note form so
     /// downstream reports do not need to parse the body. All four are
     /// optional; a plain free-text note carries `None` for each.
     #[serde(default)]
@@ -768,7 +768,7 @@ pub struct CreateNoteRequest {
     /// Send email notification to contact
     #[serde(default)]
     pub send_email: bool,
-    /// PMS-1359: structured fields the technician enters alongside the body.
+    /// Structured fields the technician enters alongside the body.
     /// Each is optional; a plain note omits all four. The server rejects a
     /// non-positive `time_minutes` and a `follow_up` without a boolean
     /// `needed`, matching the migration's CHECK constraints.
@@ -784,7 +784,7 @@ pub struct CreateNoteRequest {
     pub follow_up: Option<serde_json::Value>,
 }
 
-/// Edit an existing note's text (PMS-931).
+/// Edit an existing note's text.
 ///
 /// Content only. `note_type` is deliberately absent: flipping an internal note
 /// to public would publish text written on the understanding that it never
@@ -810,18 +810,18 @@ pub struct TicketNoteResponse {
     pub is_email_sent: bool,
     pub created_by_id: Uuid,
     pub created_by_name: String,
-    /// PMS-468 / PMS-449 phase 2: when populated, the note was
+    /// Phase 2: when populated, the note was
     /// originated by a portal contact. SPA reads this to distinguish
     /// customer vs agent comments without the prior heuristic on the
     /// display name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_by_contact_id: Option<Uuid>,
     pub created_at: DateTime<Utc>,
-    /// PMS-931: when the note was last written. Equal to `created_at` for a
+    /// When the note was last written. Equal to `created_at` for a
     /// note nobody has edited, because both come from the same transaction's
     /// `NOW()`, so a client marks a note as edited on a strict `>`.
     pub updated_at: DateTime<Utc>,
-    /// PMS-974: whether the caller may edit this note, all gates considered:
+    /// Whether the caller may edit this note, all gates considered:
     /// the tenant's `tickets/note_editing` policy AND the row's own state (a
     /// customer's words and an emailed public note refuse regardless). The
     /// server answers it with the rule `PUT /tickets/{id}/notes/{note_id}`
@@ -829,7 +829,7 @@ pub struct TicketNoteResponse {
     /// for a reason it could have seen. Always `false` for a contact session.
     #[serde(default)]
     pub can_edit: bool,
-    /// PMS-1359: structured fields a technician captured alongside the body.
+    /// Structured fields a technician captured alongside the body.
     /// Omitted from the serialized shape when not set, so a plain free-text
     /// note stays wire-identical.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -887,18 +887,18 @@ pub struct TicketFilter {
     pub contact_id: Option<Uuid>,
     pub assigned_to_id: Option<Uuid>,
     pub team_id: Option<Uuid>,
-    /// PMS-406: "my teams" convenience scope. When `Some(true)` the list
+    /// "My teams" convenience scope. When `Some(true)` the list
     /// is restricted to tickets whose `team_id` is one of the calling
     /// user's `team_members` rows, so the TV-view frontend does not have
     /// to resolve the caller's team ids itself. Resolved server-side from
     /// the authenticated caller; ignored on the portal path (no user).
     pub my_teams: Option<bool>,
-    /// PMS-344: filter tickets by the asset they reference. The asset
+    /// Filter tickets by the asset they reference. The asset
     /// detail page consumes this to render a Related Tickets section
     /// (`GET /api/v1/tickets?asset_id=<uuid>`).
     pub asset_id: Option<Uuid>,
-    /// PMS-1368: the children of one ticket. A multi-person client request
-    /// (PMS-737) is a parent with a child per person, and its page lists them.
+    /// The children of one ticket. A multi-person client request
+    /// is a parent with a child per person, and its page lists them.
     pub parent_ticket_id: Option<Uuid>,
     pub is_unassigned: Option<bool>,
     pub is_overdue: Option<bool>,
@@ -912,79 +912,7 @@ pub struct TicketFilter {
 }
 
 // ============================================================================
-// AUTOMATION TYPES
-// ============================================================================
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AutomationTrigger {
-    OnCreate,
-    OnUpdate,
-    OnSchedule,
-    OnSlaBreach,
-    OnSlaWarning,
-    OnAging,
-}
-
-impl AutomationTrigger {
-    pub fn from_str(s: &str) -> Option<Self> {
-        match s {
-            "on_create" => Some(Self::OnCreate),
-            "on_update" => Some(Self::OnUpdate),
-            "on_schedule" => Some(Self::OnSchedule),
-            "on_sla_breach" => Some(Self::OnSlaBreach),
-            "on_sla_warning" => Some(Self::OnSlaWarning),
-            "on_aging" => Some(Self::OnAging),
-            _ => None,
-        }
-    }
-
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::OnCreate => "on_create",
-            Self::OnUpdate => "on_update",
-            Self::OnSchedule => "on_schedule",
-            Self::OnSlaBreach => "on_sla_breach",
-            Self::OnSlaWarning => "on_sla_warning",
-            Self::OnAging => "on_aging",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AutomationRule {
-    pub id: Uuid,
-    pub tenant_id: Uuid,
-    pub name: String,
-    pub description: Option<String>,
-    pub is_active: bool,
-    pub trigger_type: AutomationTrigger,
-    pub conditions: serde_json::Value,
-    pub actions: serde_json::Value,
-    pub priority: i32,
-    pub last_run_at: Option<DateTime<Utc>>,
-    pub run_count: i32,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-}
-
-/// Automation condition
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AutomationCondition {
-    pub field: String,
-    pub operator: String,
-    pub value: serde_json::Value,
-}
-
-/// Automation action
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AutomationAction {
-    pub action_type: String,
-    pub params: serde_json::Value,
-}
-
-// ============================================================================
-// TICKET SAVED VIEWS (MAPPS-998)
+// TICKET SAVED VIEWS
 // ============================================================================
 
 /// Response row for `GET /api/v1/tickets/saved-views`. The `filter` and `sort`
@@ -1009,7 +937,7 @@ pub struct TicketSavedView {
 /// validator measures the untrimmed string, but the service persists
 /// `name.trim()` and the column CHECK enforces the trimmed length, so a
 /// whitespace-only name passes `length(min = 1)` here and then fails the
-/// CHECK as an unhandled SQLSTATE 23514 (PMS-1474).
+/// CHECK as an unhandled SQLSTATE 23514.
 // SPEC-4.89: rejects a whitespace-only name, not just an empty one.
 fn validate_not_blank(value: &str) -> Result<(), ValidationError> {
     if value.trim().is_empty() {
@@ -1164,31 +1092,7 @@ mod tests {
         assert_eq!(NoteType::Resolution.as_str(), "resolution");
     }
 
-    #[test]
-    fn test_automation_trigger_from_str() {
-        assert_eq!(
-            AutomationTrigger::from_str("on_create"),
-            Some(AutomationTrigger::OnCreate)
-        );
-        assert_eq!(
-            AutomationTrigger::from_str("on_update"),
-            Some(AutomationTrigger::OnUpdate)
-        );
-        assert_eq!(
-            AutomationTrigger::from_str("on_sla_breach"),
-            Some(AutomationTrigger::OnSlaBreach)
-        );
-        assert_eq!(AutomationTrigger::from_str("invalid"), None);
-    }
-
-    #[test]
-    fn test_automation_trigger_as_str() {
-        assert_eq!(AutomationTrigger::OnCreate.as_str(), "on_create");
-        assert_eq!(AutomationTrigger::OnUpdate.as_str(), "on_update");
-        assert_eq!(AutomationTrigger::OnSlaBreach.as_str(), "on_sla_breach");
-    }
-
-    /// PMS-893: the three conditions that stop the clock, each on its own.
+    /// The three conditions that stop the clock, each on its own.
     ///
     /// Before this, `compute_sla_status` honoured only `closed_at`, while the
     /// SLA sweep worker excluded resolved, closed AND closed-status tickets.
@@ -1231,7 +1135,7 @@ mod tests {
         );
     }
 
-    /// PMS-893: the at-risk band is the worker's, so the badge turns amber when
+    /// The at-risk band is the worker's, so the badge turns amber when
     /// the alert fires rather than hours later (or, on a short SLA, hours
     /// earlier). Pins both clamp ends, because the clamps are what stop a
     /// month-long target warning for a week and a five-minute one never warning
@@ -1337,7 +1241,7 @@ mod tests {
         ticket.sla_due_date = Some(Utc::now() + chrono::Duration::hours(9));
         assert_eq!(ticket.sla_status(), SlaStatus::OnTrack);
 
-        // Warning: inside the final 20% of the window. PMS-893: the band is
+        // Warning: inside the final 20% of the window. The band is
         // proportional, so this 4-hour window warns with 48 minutes left, where
         // the old flat two hours would have called the whole thing a warning
         // from the moment it opened.
@@ -1349,7 +1253,7 @@ mod tests {
         ticket.sla_due_date = Some(Utc::now() - chrono::Duration::hours(2));
         assert_eq!(ticket.sla_status(), SlaStatus::Breached);
 
-        // PMS-893: resolving stops the clock. This is the ticket that used to
+        // Resolving stops the clock. This is the ticket that used to
         // render a red breach badge after the work was finished, while the SLA
         // sweep worker - which excludes `resolved_at IS NOT NULL` - had
         // deliberately never alerted on it.

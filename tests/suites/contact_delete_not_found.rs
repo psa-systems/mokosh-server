@@ -1,4 +1,4 @@
-//! PMS-1471: `DELETE /api/v1/contacts/contacts/{id}` for an id that never
+//! `DELETE /api/v1/contacts/contacts/{id}` for an id that never
 //! existed (or was already deleted) must return 404 and must not write a
 //! `contacts` audit row for that id, since there was never a row to snapshot.
 

@@ -1,4 +1,4 @@
--- PMS-1126: a KB version says what kind of change it was and why, and an
+-- a KB version says what kind of change it was and why, and an
 -- article says who last changed it.
 --
 -- `kb_article_versions` has carried `edited_by_id NOT NULL` since migration

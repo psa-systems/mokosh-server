@@ -3,7 +3,7 @@ import { MAX_PER_PAGE, routes } from '../lib/api';
 import { enableModule, getSelf, today } from '../lib/factories';
 import { runSuffix } from '../lib/run';
 
-// Calendar / scheduling CRUD (PMS-155): appointments, time-off, and on-call
+// Calendar / scheduling CRUD: appointments, time-off, and on-call
 // schedules. The module is tenant-gated (RequireCalendar, default disabled),
 // enabled first via the admin settings route. On-call and time-off approval
 // are manager-gated; the E2E admin satisfies that.

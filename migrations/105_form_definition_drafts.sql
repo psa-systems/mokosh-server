@@ -1,6 +1,6 @@
--- PMS-759: server-side drafts for the request-form builder.
+-- server-side drafts for the request-form builder.
 --
--- PMS-754 already autosaves the builder to `localStorage` on every change, and
+-- An earlier change already autosaves the builder to `localStorage` on every change, and
 -- that stays: a closed tab, a route change and a crash do not wait for a timer,
 -- and a network write cannot be made synchronous on unload. What it cannot do
 -- is follow the user to another machine, which is the requirement this table

@@ -1,11 +1,11 @@
-//! PMS-683: durable guard for the tenant-isolation RLS invariant.
+//! durable guard for the tenant-isolation RLS invariant.
 //!
 //! Every `public` table with a `tenant_id` column must have Row-Level Security
 //! ENABLED and FORCED plus a `tenant_isolation` policy (the fail-closed backstop
 //! introduced by `038_rls_fail_closed.sql`). This test queries the fully-migrated
 //! schema that `#[mokosh_test]` builds and fails if any tenant-scoped table is
 //! missing that coverage, so a newly added tenant table cannot silently skip RLS
-//! the way the PMS-683 thirteen did.
+//! the way the thirteen did.
 //!
 //! `ALLOWED_WITHOUT_RLS` is the set of tenant tables read on the raw NOBYPASSRLS
 //! `mokosh_app` pool without setting the `app.current_tenant` GUC (see
@@ -13,12 +13,12 @@
 //! read to zero rows, so each entry states why its read cannot carry a tenant
 //! GUC. Historically the list also held tables merely WAITING for their service
 //! to move to `begin_with_tenant`; those were all migrated and the list emptied
-//! (migration 095). PMS-1040 reopened it for the opposite case: a read that is
+//! (migration 095). An earlier change reopened it for the opposite case: a read that is
 //! cross-tenant by construction and must stay exempt permanently. When a table
 //! does gain RLS, delete it from this list; the assertions below keep the list
 //! honest in both directions.
 //!
-//! PMS-874 adds the other half of the universe. A table with NO `tenant_id`
+//! An earlier change adds the other half of the universe. A table with NO `tenant_id`
 //! column was outside this file's sweep entirely, so a child table isolated only
 //! through a parent FK could skip RLS in silence - which is exactly what
 //! `quote_lines` (092) and `credit_note_lines` (122) both did, after `041` had
@@ -37,24 +37,24 @@ use sqlx::PgPool;
 /// Tenant-scoped tables intentionally NOT under RLS, because the read that
 /// reaches them cannot carry an `app.current_tenant` GUC. Keep sorted.
 ///
-/// PMS-683 (tail) emptied this list: the 11 tables previously deferred here had
+/// (tail) emptied this list: the 11 tables previously deferred here had
 /// their services migrated onto `begin_with_tenant` and gained the fail-closed
-/// `tenant_isolation` policy in migration 095. PMS-1040 reopened it with exactly
+/// `tenant_isolation` policy in migration 095. An earlier change reopened it with exactly
 /// one entry, for a table that must NEVER gain the policy rather than one
 /// waiting for its service to move.
 ///
 /// * `tenant_membership_entitlements` - the pre-auth, cross-tenant entitlement
 ///   lookup. `AuthService::ensure_principal_usable`
 ///   (`src/modules/auth/service.rs`, the read carrying the
-///   `SAFETY (PMS-285 / PMS-692)` note) reads it on the bare NOBYPASSRLS
+///   `SAFETY` note) reads it on the bare NOBYPASSRLS
 ///   `.pool()` with no `app.current_tenant` GUC, because the caller is not yet
 ///   authenticated into a tenant. RLS would fail-close that read to `None`, and
 ///   a missing entitlement row means "fresh instance, never lock anybody out",
 ///   so the gate would silently pass every tenant including suspended ones.
 ///   Decided in migration `154_tenant_membership_entitlements.sql`'s header
-///   (MAPPS-459 / PMS-728) and restated at the call site; PMS-1040 moved it here
+///   and restated at the call site; an earlier change moved it here
 ///   because a rule recorded only in prose is not a rule.
-/// * `mokosh_grant_invitations` - PMS-1208 pending-invite table. Carries a
+/// * `mokosh_grant_invitations` - An earlier change pending-invite table. Carries a
 ///   `tenant_id` on the owner side but three of its five route handlers read
 ///   it cross-tenant: the grantee inbox at
 ///   `GET /api/v1/my-grants/invitations` scopes by `invitee_bunyip_user_id`,
@@ -64,7 +64,7 @@ use sqlx::PgPool;
 ///   scope). An RLS policy keyed on `app.current_tenant` would fail-close
 ///   each of those to zero rows. The service pins scope in the WHERE
 ///   clause instead; `grant_invitations_routes.rs` carries a
-///   `// SAFETY (PMS-285)` note above every bare `.pool()` call.
+///   `// SAFETY` note above every bare `.pool()` call.
 const ALLOWED_WITHOUT_RLS: &[&str] =
     &["mokosh_grant_invitations", "tenant_membership_entitlements"];
 
@@ -73,24 +73,24 @@ const ALLOWED_WITHOUT_RLS: &[&str] =
 ///
 /// * `_sqlx_migrations` - sqlx's own ledger. Global schema state, written only
 ///   by the BYPASSRLS migrator role, holding no tenant data.
-/// * `app_config` - the application-tier configuration store (PMS-987, migration
+/// * `app_config` - the application-tier configuration store (migration
 ///   `210_app_config_table.sql`). Sibling of `app_secrets` with the same
 ///   application-tier posture: one row per declared config key for the whole
 ///   deployment, no tenant column, no parent to join through. Its only reader
 ///   is `config::database::DatabaseProvider::build` (`src/config/database.rs`,
-///   carrying the `SAFETY (PMS-285)` note), which preloads every declared key
+///   carrying the `SAFETY` note), which preloads every declared key
 ///   at boot on the request-serving pool with no `app.current_tenant` GUC,
 ///   because there is no tenant at that point and never will be.
-/// * `app_secrets` - the application-tier secret store (PMS-988, migration
+/// * `app_secrets` - the application-tier secret store (migration
 ///   `207_app_secrets_table.sql`). Application tier means process-wide by
 ///   definition: one row per governed secret for the whole deployment, so
 ///   there is no tenant column to scope by and no parent to join through. Its
 ///   only reader is `DatabaseProvider::load` (`src/app_secrets/database.rs`,
-///   carrying the `SAFETY (PMS-285)` note), which preloads every governed
+///   carrying the `SAFETY` note), which preloads every governed
 ///   secret at boot on the request-serving pool with no `app.current_tenant`
 ///   GUC, because there is no tenant at that point and never will be. The
 ///   migration header decided this; the entry here is what makes it a rule.
-/// * `identities` - the cross-tenant identity plane (MAPPS-475, migration
+/// * `identities` - the cross-tenant identity plane (migration
 ///   `157_identities_and_memberships.sql`). One human is one row that exists
 ///   across every tenant they hold a seat in, so there is no tenant to scope to
 ///   and no parent to join through; login-by-email resolves it before any GUC
@@ -98,8 +98,8 @@ const ALLOWED_WITHOUT_RLS: &[&str] =
 ///   (`IdentityRepo::*` call sites in `src/modules/auth/middleware.rs`,
 ///   `src/modules/auth/service.rs`, `src/modules/tenants/routes.rs`). Its seat
 ///   table, `tenant_memberships`, DOES carry a `tenant_id` and gained the policy
-///   in migration 195. PMS-1040.
-/// * `mokosh_bunyip_grants` - BUNYIP-674's local mirror of Bunyip's
+///   in migration 195. An earlier change.
+/// * `mokosh_bunyip_grants` - An earlier change's local mirror of Bunyip's
 ///   `mokosh_account_grants` (migration `225_mokosh_bunyip_grants.sql`). It
 ///   has no `tenant_id` column: a row names the owner's tenant by slug in
 ///   `mokosh_account_id`, and it is cross-tenant BY DESIGN (a grantee's row
@@ -108,12 +108,12 @@ const ALLOWED_WITHOUT_RLS: &[&str] =
 ///   `app.current_tenant` GUC because the lookup decides WHICH tenant the
 ///   caller may act in, and the webhook receiver writes it on the migrator
 ///   pool because Bunyip is not authenticated into a tenant.
-/// * `platform_admins` - the platform super-admin registry (MAPPS-513,
+/// * `platform_admins` - the platform super-admin registry (an earlier change,
 ///   migration `160_platform_admins.sql`), deliberately outside tenancy so the
 ///   persona's credential lifecycle never intersects a tenant admin's identity.
 ///   Read on the pre-auth login path; every `PlatformAdminRepo::*` call site in
-///   `src/modules/platform/service.rs` uses the migrator pool. PMS-1040.
-/// * `feature_toggles` - deployment-wide feature switches (PMS-1414). One row per
+///   `src/modules/platform/service.rs` uses the migrator pool. An earlier change.
+/// * `feature_toggles` - deployment-wide feature switches. One row per
 ///   switch for the whole installation, so there is no `tenant_id` for a policy
 ///   to scope on and no per-tenant answer to give: a feature is finished or it is
 ///   not. The same shape as `app_config` and `app_secrets` above, and read on the
@@ -125,7 +125,7 @@ const ALLOWED_WITHOUT_RLS: &[&str] =
 ///
 /// Anything else in this shape is a child table isolated through a parent
 /// foreign key, and gets the fail-closed parent-join policy (migrations `041`
-/// and `128`). PMS-874.
+/// and `128`). An earlier change.
 const TENANTLESS_WITHOUT_RLS: &[&str] = &[
     "_sqlx_migrations",
     "app_config",
@@ -218,7 +218,7 @@ async fn every_tenant_table_has_rls_or_is_allowlisted(pool: PgPool) {
     );
 }
 
-/// PMS-874: the other half of the universe. A table with no `tenant_id` column
+/// the other half of the universe. A table with no `tenant_id` column
 /// is isolated only through its parent foreign key, and nothing swept for it:
 /// `041` hand-listed five such tables, then `quote_lines` (092) and
 /// `credit_note_lines` (122) were added in the same shape with no policy at all

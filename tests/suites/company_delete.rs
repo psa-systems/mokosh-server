@@ -1,12 +1,12 @@
-//! Integration regression tests for PMS-170, PMS-812 and PMS-919.
+//! Integration regression tests for an earlier change.
 //!
 //! `DELETE /api/v1/contacts/companies/{id}` must return 400 (not 500) when the
 //! company is still referenced by a child row that cannot be unlinked. Those
 //! references default to NO ACTION, so the DELETE raises Postgres `23503`,
-//! which used to fall through the generic error mapping to a 500. PMS-170 maps
+//! which used to fall through the generic error mapping to a 500. An earlier change maps
 //! `23503` to a BadRequest.
 //!
-//! PMS-919 changed WHICH rows block. A reference on a nullable column is now
+//! An earlier change changed WHICH rows block. A reference on a nullable column is now
 //! `ON DELETE SET NULL` (migration 113), because a row with no company was
 //! already a valid state the app produces on its own, so blocking on it only
 //! forced hand-clearing. What still blocks is the `NOT NULL` group, where a
@@ -14,7 +14,7 @@
 //! nullable but keeps blocking on purpose rather than orphaning secrets.
 //!
 //! This suite used `companies.parent_company_id` as its minimal blocker, which
-//! PMS-919 turns into the opposite behaviour: a parent delete now promotes its
+//! turns into the opposite behaviour: a parent delete now promotes its
 //! children. That test became the promotion test below, and the 400 mapping is
 //! pinned on `credential_vault` instead.
 
@@ -50,9 +50,9 @@ async fn delete_company_raw(app: &common::TestApp, token: &str, company_id: Uuid
     (status, resp.text().await.unwrap_or_default())
 }
 
-/// PMS-170: a blocker that cannot be unlinked maps `23503` to 400, not 500.
+/// a blocker that cannot be unlinked maps `23503` to 400, not 500.
 ///
-/// Pinned on `credential_vault` since PMS-919. It is the one nullable column
+/// Pinned on `credential_vault` since an earlier change. It is the one nullable column
 /// that deliberately still blocks, so it exercises the `23503` path without
 /// depending on a `NOT NULL` table's own seeding requirements.
 #[mokosh_test]
@@ -83,7 +83,7 @@ async fn delete_company_with_stored_credentials_returns_400_not_500(pool: PgPool
         body.contains("stored credentials"),
         "the refusal must name what blocked it; got: {body}"
     );
-    // PMS-920: credentials are removable, so the "remove or reassign" advice is
+    // credentials are removable, so the "remove or reassign" advice is
     // advice the operator can actually take here.
     assert!(
         body.contains("Remove or reassign"),
@@ -95,8 +95,8 @@ async fn delete_company_with_stored_credentials_returns_400_not_500(pool: PgPool
     );
 }
 
-/// PMS-919 AC2: a parent company delete promotes its children to top level
-/// instead of blocking. This is the inversion of the original PMS-170 test.
+/// a parent company delete promotes its children to top level
+/// instead of blocking. This is the inversion of the original an earlier change test.
 #[mokosh_test]
 async fn deleting_a_parent_company_promotes_its_children_to_top_level(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
@@ -136,12 +136,12 @@ async fn deleting_a_parent_company_promotes_its_children_to_top_level(pool: PgPo
     );
 }
 
-/// PMS-919 AC1: every nullable dependent survives the delete with a NULL
+/// every nullable dependent survives the delete with a NULL
 /// `company_id`, rather than blocking it.
 ///
 /// All four in one test on one company, because the property is about the
 /// company delete as a whole: a delete that unlinked three of them and blocked
-/// on the fourth would still be the MAPPS-574 defect, and four separate tests
+/// on the fourth would still be the defect, and four separate tests
 /// would each pass while the combination failed.
 #[mokosh_test]
 async fn deleting_a_company_unlinks_every_nullable_dependent(pool: PgPool) {
@@ -240,7 +240,7 @@ async fn deleting_a_company_unlinks_every_nullable_dependent(pool: PgPool) {
     }
 }
 
-/// PMS-919 AC3: the `NOT NULL` group is untouched and still refuses. A
+/// the `NOT NULL` group is untouched and still refuses. A
 /// company-less asset is not representable, so unlinking is not an option and
 /// the block is the data model rather than an omission.
 #[mokosh_test]
@@ -277,13 +277,13 @@ async fn a_company_with_assets_still_refuses(pool: PgPool) {
     );
 }
 
-/// PMS-919 AC4 and AC6: the tenant's own company is refused for its ROLE, and
+/// An earlier change AC4 and AC6: the tenant's own company is refused for its ROLE, and
 /// that refusal is distinguishable from every other one.
 ///
 /// Without the explicit guard this is the quiet case. `tenants.own_company_id`
 /// is nullable, so on a tenant with no overhead time yet the delete would
 /// succeed, the pointer would go NULL, and the failure would surface much later
-/// as a NOT NULL violation on `time_entries` (PMS-413, MAPPS-243).
+/// as a NOT NULL violation on `time_entries`.
 #[mokosh_test]
 async fn deleting_the_tenants_own_company_names_its_role(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
@@ -324,7 +324,7 @@ async fn deleting_the_tenants_own_company_names_its_role(pool: PgPool) {
     );
 }
 
-/// PMS-920: a blocker that must be KEPT does not tell the operator to remove it.
+/// a blocker that must be KEPT does not tell the operator to remove it.
 ///
 /// The old message listed every blocking table and said "remove them first".
 /// For an invoice that is advice they must not take: deleting the billing
@@ -402,7 +402,7 @@ async fn retained_and_removable_blockers_give_different_advice(pool: PgPool) {
     assert_ne!(
         retained_body, removable_body,
         "a blocker that must be kept and one that can be cleared must not read \
-         identically, which is the whole point of PMS-920"
+         identically, which is the whole point of an earlier change"
     );
     assert!(retained_body.contains("must not be removed"));
     assert!(removable_body.contains("Remove or reassign"));
@@ -435,7 +435,7 @@ async fn create_contact(
     token: &str,
     mut body: serde_json::Value,
 ) -> serde_json::Value {
-    // PMS-1329 makes email required on create; these tests exercise company
+    // An earlier change makes email required on create; these tests exercise company
     // cascades, so mint a unique fixture email when the caller does not name
     // one.
     if body.get("email").is_none() {
@@ -671,7 +671,7 @@ async fn a_raw_company_delete_nulls_the_contact_mirror_instead_of_cascading(pool
     );
 }
 
-/// PMS-1663: a `DELETE` against an id that names no row used to answer 200
+/// a `DELETE` against an id that names no row used to answer 200
 /// and write a `delete` audit entry with a null `before` snapshot, so the
 /// stale caller saw a success and the audit stream grew a bogus row. The
 /// service now refuses with 404 and no audit write.

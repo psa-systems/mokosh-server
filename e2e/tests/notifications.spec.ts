@@ -2,7 +2,7 @@ import { expect, test } from '../lib/fixtures';
 import { MAX_PER_PAGE, routes } from '../lib/api';
 import { runSuffix } from '../lib/run';
 
-// Notifications CRUD (PMS-155): templates and channels. The module is NOT
+// Notifications CRUD: templates and channels. The module is NOT
 // tenant-gated, but writes are admin-only; the E2E admin satisfies that.
 // Templates and channels are create/list/delete only (no update or get-by-id),
 // so the lifecycle is create -> list -> delete.

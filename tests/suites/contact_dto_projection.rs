@@ -1,4 +1,4 @@
-//! PMS-1061: a contact receives the customer's projection of a contract,
+//! a contact receives the customer's projection of a contract,
 //! an asset and a project, never the staff type.
 //!
 //! The dual-plane reads (`RequireCallerContext`) scoped a contact to its

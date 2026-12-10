@@ -1,4 +1,4 @@
-//! PMS-805: resolve a company website on demand and report what answered.
+//! resolve a company website on demand and report what answered.
 //!
 //! The product stores whatever the user typed. Nothing until now ever asked the
 //! origin whether that value actually resolves, whether it answers on http or
@@ -10,8 +10,8 @@
 //! SSRF is the whole risk surface here: an authenticated user names a host and
 //! the server connects to it. The mitigation is
 //! [`crate::utils::net::guard_outbound_url`] applied BEFORE the connect and
-//! again for every redirect hop (PMS-809 promoted that gate out of this module
-//! so the automation webhook and the RMM provider share it), plus a port
+//! again for every redirect hop (an earlier change promoted that gate out of this module
+//! so the RMM provider shares it), plus a port
 //! allowlist of 80/443, a 5-hop cap, a 5s per-scheme timeout, and never reading
 //! a response body. The residual is stated rather than hidden: a DNS rebinding
 //! attack that changes the answer between the check and the connect is not
@@ -39,7 +39,7 @@ use crate::utils::net::{
 // SPEC-15.125: strip userinfo before logging a URL
 fn loggable_url(url: &Url) -> Url {
     let mut cleaned = url.clone();
-    // PMS-1663 finding: `set_username`/`set_password` return `Result`
+    // `set_username`/`set_password` return `Result`
     // only to signal "cannot set userinfo on a cannot-be-a-base URL".
     // The probe flow restricts `url` to http(s) (see `attempt_scheme`
     // + `MAX_HOPS` + the Url::parse call sites), both of which ARE
@@ -365,7 +365,7 @@ fn www_change(requested: &str, final_host: &str) -> WwwChange {
 
 /// Run both scheme attempts against `target` and classify the pair.
 ///
-/// PMS-1246: the two attempts are independent (different schemes, different
+/// the two attempts are independent (different schemes, different
 /// connections) and were awaited one after the other, doubling the wall-clock
 /// cost of a probe that ends up reachable on both. `tokio::join!` runs them
 /// concurrently instead.
@@ -523,7 +523,7 @@ async fn guard_url<F: WebsiteFetcher + ?Sized>(
 // LIVE FETCHER
 // ============================================================================
 
-/// The real network. Mirrors `AutomationEngine::build`'s client construction:
+/// The real network. Builds the client with
 /// an explicit timeout and a named user agent, so an origin operator can see
 /// who is asking.
 pub struct ReqwestFetcher {
@@ -648,7 +648,7 @@ impl WebsiteProbeService {
     /// still fresh. The cache is keyed on the host, so the echoed `input` is
     /// re-stamped from this call rather than served from the earlier one.
     ///
-    /// PMS-1246: `get_with` single-flights concurrent misses for the same key,
+    /// `get_with` single-flights concurrent misses for the same key,
     /// so two callers racing an uncached host share the one probe underneath
     /// rather than each firing their own pair of requests.
     // SPEC-15.124: per-host cache, single flight, caller input echoed
@@ -1230,7 +1230,7 @@ mod tests {
         assert_eq!(second.input, "EXAMPLE.com", "echoed input came from cache");
     }
 
-    /// PMS-1246: two callers racing an uncached host must share one probe.
+    /// two callers racing an uncached host must share one probe.
     /// The fetcher delays every response, so both `probe_input` calls are
     /// guaranteed to be in flight before either completes; if `probe_input`
     /// deduplicated by key it would issue exactly one https and one http

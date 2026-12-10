@@ -1,4 +1,4 @@
-//! PMS-471 / PMS-453 phase 2b: integration test for scheduled
+//! integration test for scheduled
 //! dashboard delivery.
 //!
 //! Pins three guarantees:

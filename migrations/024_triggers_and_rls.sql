@@ -1,4 +1,4 @@
--- PMS-128 split: updated_at trigger function + dynamic trigger attachment, plus row-level
+-- updated_at trigger function + dynamic trigger attachment, plus row-level
 -- security policy enable. Both blocks iterate `information_schema` to attach themselves
 -- to every matching table, so they must run AFTER all CREATE TABLEs (the split itself
 -- plus the renumbered follow-up migrations).

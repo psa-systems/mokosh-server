@@ -1,4 +1,4 @@
-//! PMS-1381 (F6): `invoice_lines` / `credit_note_lines` inserts are one
+//! (F6): `invoice_lines` / `credit_note_lines` inserts are one
 //! batched multi-row `INSERT ... FROM UNNEST(...)` per request, not one
 //! `INSERT` per line, at all four sites the issue names: `create_invoice`,
 //! `generate_one_recurring_invoice`, `update_invoice` (delete-then-reinsert),
@@ -6,14 +6,14 @@
 //!
 //! Uses the same in-process statement log as
 //! `tests/notification_worker_transactions.rs` and
-//! `tests/pms1381_reminder_portal_batch.rs` (a `tracing` subscriber capturing
+//! `tests/reminder_portal_batch.rs` (a `tracing` subscriber capturing
 //! `target: "sqlx::query"` events, the in-process equivalent of
 //! `log_statement=all`) to count what actually ran, since Postgres has no
 //! reliable, immediately-visible statement counter for a `#[mokosh_test]`
 //! throwaway database.
 //!
 //! Also proves the recurring generator's per-"once"-item idempotency claim
-//! (PMS-64) still runs row-by-row: it is a per-row `UPDATE ... WHERE
+//! still runs row-by-row: it is a per-row `UPDATE ... WHERE
 //! billed_at IS NULL` claim, not a batchable insert, and must stay that way
 //! even though the `invoice_lines` insert that follows it now batches.
 //!

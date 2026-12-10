@@ -1,12 +1,12 @@
-# Portal single-host cutover (MAPPS-649 / PMS-945)
+# Portal single-host cutover
 
 The portal used to be served from a per-MSP subdomain: every MSP tenant got its own `{slug}.client.<apex>` hostname, mokosh-server resolved the tenant from the incoming Host header, and the SPA's `api_base()` derived the API host by stripping the configured `PORTAL_HOST_SUFFIX`.
 
-That shape retired with MAPPS-649. The portal now lives at one host per instance (typically `portal.<apex>`), and every visitor addresses their Company from the URL path (`/portal/{portal_id}/*`). The Company-scoped `portal_id` (9-digit numeric, minted by `grant_portal_access`) resolves to the Company row, which carries the `tenant_id`; no host-header parsing is involved.
+That shape retired with an earlier change. The portal now lives at one host per instance (typically `portal.<apex>`), and every visitor addresses their Company from the URL path (`/portal/{portal_id}/*`). The Company-scoped `portal_id` (9-digit numeric, minted by `grant_portal_access`) resolves to the Company row, which carries the `tenant_id`; no host-header parsing is involved.
 
 ## Operator checklist
 
-Before merging the MAPPS-649 PR:
+Before merging the earlier change PR:
 
 1. **Email every MSP** the new URL and their Company IDs. Sample copy:
 
@@ -16,7 +16,7 @@ Before merging the MAPPS-649 PR:
 
 2. **Retire the `PORTAL_HOST_SUFFIX` env** on every deploy.
    - mokosh-server: remove the `PORTAL_HOST_SUFFIX=...` line from your `.env`. The field is gone from the code and cargo will not warn, but it is confusing to leave stale env values around.
-   - mokosh-apps OCI image: remove `MOKOSH_PORTAL_HOST_SUFFIX` from the container env; set `MOKOSH_PORTAL_HOST` to the bare host (e.g. `portal.psa.systems`). The entrypoint emits `window.__MOKOSH_CONFIG__.portal_host` from that value.
+   - mokosh-apps OCI image: remove `MOKOSH_PORTAL_HOST_SUFFIX` from the container env; set `MOKOSH_PORTAL_HOST` to the bare host (e.g. `portal.example.net`). The entrypoint emits `window.__MOKOSH_CONFIG__.portal_host` from that value.
 
 3. **Update Traefik / DNS**.
    - Add a route for `portal.<apex>` -> mokosh-apps (same container that already serves `msp.<apex>`; the SPA distinguishes staff vs portal routes by URL prefix).
@@ -29,7 +29,7 @@ At merge time (this is the hard cut):
 
 5. Merge the PR. Deploy mokosh-server + mokosh-apps simultaneously.
 6. Verify `curl -I https://portal.<apex>/portal/login` returns 200. Verify `curl -I https://someslug.client.<apex>/portal/login` returns NXDOMAIN or a Traefik 404 (whichever your DNS/proxy setup produces).
-7. Watch mokosh-server logs for `MAPPS-649: no frontend base URL configured; cannot build portal setup URL`. That warning fires only if `TenantService::with_dispatcher` was not called with a `client_origin` (which points at the SPA host). It should not appear.
+7. Watch mokosh-server logs for `no frontend base URL configured; cannot build portal setup URL`. That warning fires only if `TenantService::with_dispatcher` was not called with a `client_origin` (which points at the SPA host). It should not appear.
 
 ## What broke on purpose
 
@@ -46,6 +46,6 @@ At merge time (this is the hard cut):
 
 ## Related tickets
 
-- **MAPPS-650**: rename user-facing "Portal ID" -> "Company ID" and collapse the step-1 landing page. Depends on this cutover (branded step-2 on `portal.<apex>` is easier to reason about once the host is single).
-- **PMS-916**: shipped the per-Company opaque identifier + magic-link auth this cutover cashes in.
-- **PMS-729**: shipped the original per-MSP subdomain shape this cutover retires.
+- **An earlier change**: rename user-facing "Portal ID" -> "Company ID" and collapse the step-1 landing page. Depends on this cutover (branded step-2 on `portal.<apex>` is easier to reason about once the host is single).
+- **An earlier change**: shipped the per-Company opaque identifier + magic-link auth this cutover cashes in.
+- **An earlier change**: shipped the original per-MSP subdomain shape this cutover retires.

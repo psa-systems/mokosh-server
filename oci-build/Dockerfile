@@ -9,7 +9,7 @@ RUN apk add --no-cache musl-dev pkgconfig openssl-dev openssl-libs-static lld
 ENV RUSTFLAGS="-C link-arg=-fuse-ld=lld"
 
 # SPEC-10.115
-# PMS-781: dependency layer. Only the manifests land here, so the expensive
+# dependency layer. Only the manifests land here, so the expensive
 # third-party compile below is an image layer that no change under `src/` or
 # `crates/*/src/` can invalidate - and, unlike a `target/` cache mount, a layer
 # is something the CI `type=gha,mode=max` cache actually exports.
@@ -72,10 +72,11 @@ ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}
 # Real sources, least-frequently-changed first. All four are required at
 # compile time: sqlx::migrate! reads migrations/, cargo needs the workspace
 # members to resolve the workspace, and build.rs bakes the version metadata
-# env vars into the binaries. (PMS-1007's vendored fonts are inside src/, which
+# env vars into the binaries. (an earlier change's vendored fonts are inside src/, which
 # is why they live there rather than in a top-level assets/.)
 # SPEC-10.117
 COPY migrations ./migrations
+COPY templates ./templates
 COPY build.rs ./
 COPY crates ./crates
 COPY src ./src
@@ -83,7 +84,7 @@ COPY src ./src
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --release --bins
 
-# Runtime stage. PMS-1513 / GOV-82: starts as root; the shared
+# Runtime stage. starts as root; the shared
 # `gosu-entrypoint.sh` remaps `appuser` to PUID/PGID (or the owner of the
 # first `DATA_DIRS` entry) and drops to it with `gosu`. `gosu` lives in
 # Alpine 3.23's community repo, so the runtime stage pins 3.23 and no later
@@ -103,13 +104,13 @@ COPY --from=builder --chown=appuser:appuser /build/target/release/mokosh-server 
 COPY --from=builder --chown=appuser:appuser /build/target/release/mokosh-bootstrap /app/mokosh-bootstrap
 COPY --from=builder --chown=appuser:appuser /build/migrations /app/migrations
 
-# PMS-1007: the Noto Sans faces the PDF renderer draws with are compiled into
+# the Noto Sans faces the PDF renderer draws with are compiled into
 # the binary, so the SIL Open Font License they are distributed under has to
 # travel separately. It is a licence obligation, not a runtime input: nothing
 # reads this file.
 COPY --from=builder --chown=appuser:appuser /build/src/pdf/fonts/OFL.txt /app/licenses/NotoSans-OFL.txt
 
-# PMS-757: the uploads directory has to EXIST in the image, owned by the runtime
+# the uploads directory has to EXIST in the image, owned by the runtime
 # user, before a deployment mounts a volume over it.
 #
 # Docker seeds an empty named volume from whatever the image has at the mount
@@ -123,7 +124,7 @@ RUN mkdir -p /app/attachments \
 
 COPY --chmod=0755 oci-build/gosu-entrypoint.sh /usr/local/bin/gosu-entrypoint.sh
 
-# PMS-1513: `APP_USER` + `DATA_DIRS` are read by the shared entrypoint.
+# `APP_USER` + `DATA_DIRS` are read by the shared entrypoint.
 # `DATA_DIRS` lists every runtime-writable directory, primary persistent
 # volume first (its owner is the uid the entrypoint adopts when PUID/PGID
 # are unset).
@@ -143,7 +144,7 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
     CMD wget --no-verbose --tries=1 --spider http://localhost:8080/api/v1/health || exit 1
 
-# PMS-1513 / GOV-82: the container starts as root, `gosu-entrypoint.sh`
+# the container starts as root, `gosu-entrypoint.sh`
 # drops to `appuser` after remapping it to PUID/PGID (or the volume owner),
 # and a compose `user:` pin disables the remap and chown.
 # SPEC-10.123

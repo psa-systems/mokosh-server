@@ -1,4 +1,4 @@
-//! MAPPS-298: cross-entity search service.
+//! Cross-entity search service.
 
 use serde::Serialize;
 use uuid::Uuid;
@@ -71,7 +71,7 @@ impl SearchService {
     /// them would not amortise meaningfully and would multiply
     /// pool-connection pressure for no win.
     ///
-    /// PMS-778: every column named in an `ILIKE` below carries its own
+    /// Every column named in an `ILIKE` below carries its own
     /// `gin_trgm_ops` index, so the planner can BitmapOr the `OR` branches
     /// instead of sequentially scanning the tenant slice. That coverage is
     /// what keeps these statements cheap - especially the `COUNT(*)` half,
@@ -79,7 +79,7 @@ impl SearchService {
     /// unindexed column silently reinstates the seq scan; add the index in
     /// the same change (see `migrations/107_search_trigram_indexes.sql`).
     ///
-    /// PMS-692: every scanned table (`tickets`/`contacts`/`companies`/
+    /// Every scanned table (`tickets`/`contacts`/`companies`/
     /// `assets`/`projects`) is RLS-covered, so all ten statements run inside a
     /// single `begin_with_tenant` transaction. On the unprivileged
     /// (`NOBYPASSRLS`) serving connection a bare-pool read would fail the

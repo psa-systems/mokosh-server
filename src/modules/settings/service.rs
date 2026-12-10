@@ -19,8 +19,8 @@ impl SettingsService {
         Self { db }
     }
 
-    // PMS-115 tenant settings -------------------------------------------------
-    /// PMS-1350: `is_admin` restricts the listing to [`PERSONAL_CATEGORIES`]
+    // Tenant settings ---------------------------------------------------------
+    /// `is_admin` restricts the listing to [`PERSONAL_CATEGORIES`]
     /// for a non-admin caller, at the SQL layer so `total` stays accurate
     /// for what the caller can actually see.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -75,10 +75,10 @@ impl SettingsService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
-    /// Upsert a single tenant setting from a request DTO. PMS-198: this
-    /// is a thin wrapper over [`put_setting`](Self::put_setting), the
-    /// single canonical `INSERT ... ON CONFLICT` for `tenant_settings`,
-    /// so the SQL is not duplicated across the two call sites.
+    /// Upsert a single tenant setting from a request DTO. Thin wrapper
+    /// over [`put_setting`](Self::put_setting), the single canonical
+    /// `INSERT ... ON CONFLICT` for `tenant_settings`, so the SQL is not
+    /// duplicated across the two call sites.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn upsert_tenant_setting(
         &self,
@@ -94,7 +94,7 @@ impl SettingsService {
         .await
     }
 
-    // Category- and key-scoped tenant_settings access (PMS-113 AC1) ----------
+    // Category- and key-scoped tenant_settings access ------------------------
 
     /// List every setting for `tenant_id` in `category`. The endpoint
     /// is paginated only by limit/offset on the data tier (settings
@@ -201,10 +201,10 @@ impl SettingsService {
         Ok(())
     }
 
-    // PMS-113 AC2: this service is now the single canonical writer for
-    // `module_config`. The `/api/v1/settings/modules/*` routes hit it
-    // directly; the `/api/v1/tenants/:id/modules/:module` routes from
-    // PMS-21 delegate to it (no more duplicate SQL in TenantService).
+    // This service is the single canonical writer for `module_config`. The
+    // `/api/v1/settings/modules/*` routes hit it directly; the
+    // `/api/v1/tenants/:id/modules/:module` routes delegate to it (no more
+    // duplicate SQL in TenantService).
     // ----------------------------------------------------------------
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     // SPEC-15.2014
@@ -234,7 +234,7 @@ impl SettingsService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
-    /// Read a module's config. PMS-113 AC4: returns a soft default
+    /// Read a module's config. Returns a soft default
     /// (`is_enabled: false`, `config: {}`) when no row exists rather
     /// than `NotFound`, so the SPA always gets a shape-compatible
     /// response and a "this module hasn't been touched yet" tenant
@@ -261,7 +261,7 @@ impl SettingsService {
     }
 
     /// Read just the `is_enabled` flag, fast path used by
-    /// `RequireModuleEnabled` (PMS-113 AC3). Missing row -> `false`.
+    /// `RequireModuleEnabled`. Missing row -> `false`.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     // SPEC-15.2017
     pub async fn is_module_enabled(&self, tenant_id: TenantId, module: &str) -> AppResult<bool> {
@@ -350,7 +350,7 @@ impl From<ModCfgRow> for ModuleConfigResponse {
 }
 
 /// Read the tenant-wide standard-due-date offset in business days
-/// (`scheduling/default_due_business_days`), or `0` when unset (PMS-345). `0`
+/// (`scheduling/default_due_business_days`), or `0` when unset. `0`
 /// means "no default due date". Free function so the projects and tickets
 /// services can apply the default without taking a dependency on
 /// `SettingsService`.
@@ -371,8 +371,8 @@ pub async fn read_default_due_business_days(db: &Database, tenant_id: TenantId) 
 }
 
 /// Read the tenant-wide per-day cap on a user's logged time, in minutes
-/// (`time_tracking/max_hours_per_day`), defaulting to `24 * 60` when unset
-/// (PMS-396). The stored value is whole hours in `1..=24` (enforced by
+/// (`time_tracking/max_hours_per_day`), defaulting to `24 * 60` when unset.
+/// The stored value is whole hours in `1..=24` (enforced by
 /// `validate_setting_value`); this clamps defensively in case a row was written
 /// before validation existed. Free function so `TimeTrackingService` can read
 /// the cap without a dependency on `SettingsService`.
@@ -393,7 +393,7 @@ pub async fn read_max_minutes_per_day(db: &Database, tenant_id: TenantId) -> App
     Ok((hours as i32) * 60)
 }
 
-/// PMS-1030: the zone a tenant's day happens in, for the jobs that have no
+/// The zone a tenant's day happens in, for the jobs that have no
 /// user to ask: the default `business_hours` row's `timezone`, else `UTC`.
 ///
 /// Not a new `tenants.timezone` column: the SLA's business hours already
@@ -418,7 +418,7 @@ pub async fn read_tenant_zone(
     Ok(zone.unwrap_or_else(|| "UTC".to_string()))
 }
 
-/// PMS-1037: the tenant's overdue-invoice reminder schedule.
+/// The tenant's overdue-invoice reminder schedule.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InvoiceReminderSettings {
     pub enabled: bool,
@@ -428,7 +428,7 @@ pub struct InvoiceReminderSettings {
     pub send_hour: u32,
 }
 
-/// PMS-1037: `billing_reminders/{enabled,schedule,send_hour}` on the caller's
+/// `billing_reminders/{enabled,schedule,send_hour}` on the caller's
 /// tenant-GUC connection. Unset is off: a tenant that never turned reminders
 /// on is not mailing anybody.
 // SPEC-15.2030
@@ -468,7 +468,7 @@ pub async fn read_invoice_reminder_settings(
     Ok(settings)
 }
 
-/// PMS-943: does this employer track breaks (`timesheets/track_breaks`)?
+/// Does this employer track breaks (`timesheets/track_breaks`)?
 ///
 /// Tenant-level rather than per company: the employee taking the break is the
 /// MSP's, and a client company has none of the MSP's staff, so a per-company
@@ -487,10 +487,10 @@ pub async fn read_track_breaks(db: &Database, tenant_id: TenantId) -> AppResult<
     Ok(value.and_then(|v| v.as_bool()).unwrap_or(false))
 }
 
-/// PMS-974: who may edit a ticket note (`tickets/note_editing`), as the
+/// Who may edit a ticket note (`tickets/note_editing`), as the
 /// stored string; `NoteEditPolicy::parse` in the tickets module gives it a
-/// meaning. Unset means `author_or_admin`, the PMS-931 rule, so a tenant that
-/// never opened the setting keeps the behaviour it had. A stored value the
+/// meaning. Unset means `author_or_admin`, the historical rule, so a tenant
+/// that never opened the setting keeps the behaviour it had. A stored value the
 /// parser refuses is treated the same way by the caller, which cannot happen
 /// through `PUT /settings` (validated) but can through a hand-written row.
 // SPEC-15.2032
@@ -506,8 +506,8 @@ pub async fn read_note_editing(db: &Database, tenant_id: TenantId) -> AppResult<
     Ok(value.and_then(|v| v.as_str().map(str::to_string)))
 }
 
-/// PMS-1241: whether Google Contacts is allowed at all for this tenant
-/// (`integrations/google_contacts_enabled`, PSA-70 K). Unset is enabled: the
+/// Whether Google Contacts is allowed at all for this tenant
+/// (`integrations/google_contacts_enabled`). Unset is enabled: the
 /// switch exists to turn it OFF. A stored value that is not a boolean cannot
 /// arrive through `PUT /settings` (validated) and reads as enabled, the same
 /// answer as no row.
@@ -524,7 +524,7 @@ pub async fn read_google_contacts_enabled(db: &Database, tenant_id: TenantId) ->
     Ok(value.and_then(|v| v.as_bool()).unwrap_or(true))
 }
 
-/// PMS-1341: whether this tenant allows the iCloud contact sync.
+/// Whether this tenant allows the iCloud contact sync.
 ///
 /// Its own key rather than sharing Google's, because they are two integrations a
 /// tenant decides about separately: an MSP that syncs its Google Workspace
@@ -545,7 +545,7 @@ pub async fn read_icloud_contacts_enabled(db: &Database, tenant_id: TenantId) ->
     Ok(value.and_then(|v| v.as_bool()).unwrap_or(true))
 }
 
-/// PMS-1512: whether this tenant allows the Microsoft 365 contact sync.
+/// Whether this tenant allows the Microsoft 365 contact sync.
 ///
 /// Its own key rather than sharing Google's, for the same reason the iCloud
 /// key (`read_icloud_contacts_enabled`) has its own: an MSP that disables one
@@ -567,7 +567,7 @@ pub async fn read_microsoft_contacts_enabled(
     Ok(value.and_then(|v| v.as_bool()).unwrap_or(true))
 }
 
-/// PMS-1145: who may correct a work-day segment (`timesheets/segment_editing`),
+/// Who may correct a work-day segment (`timesheets/segment_editing`),
 /// as the stored string; `SegmentEditPolicy::parse` gives it a meaning. Unset
 /// means `owner_or_admin`. A stored value the parser refuses is treated the
 /// same way by the caller, which cannot happen through `PUT /settings`
@@ -585,7 +585,7 @@ pub async fn read_segment_editing(db: &Database, tenant_id: TenantId) -> AppResu
     Ok(value.and_then(|v| v.as_str().map(str::to_string)))
 }
 
-/// PMS-1028: the currency an invoice is issued in when nothing names one
+/// The currency an invoice is issued in when nothing names one
 /// (`billing_prefs/currency`, a 3-letter ISO 4217 code the settings route
 /// validates). Unset means `USD`, which is what every writer hardcoded
 /// before, so nothing moves for a tenant that configured nothing.
@@ -610,7 +610,7 @@ pub async fn read_default_currency(
         .unwrap_or_else(|| "USD".to_string()))
 }
 
-/// PMS-469: read the fallback `companies.id` that the email-intake
+/// Read the fallback `companies.id` that the email-intake
 /// service should use when auto-creating contacts for unknown
 /// senders. `Ok(None)` when unset (or malformed) - the caller treats
 /// that as "preserve the Phase 1 422-on-unknown-sender posture".
@@ -618,7 +618,7 @@ pub async fn read_default_currency(
 /// thread its outer connection through.
 // SPEC-15.2035
 pub async fn read_email_intake_default_company(
-    // PMS-692: takes the tenant-GUC transaction connection (like
+    // Takes the tenant-GUC transaction connection (like
     // `read_ci_impact_max_depth`), not a bare pool - `tenant_settings` is
     // RLS-covered, so a bare-pool read fail-closes on the NOBYPASSRLS connection.
     conn: &mut sqlx::PgConnection,
@@ -636,7 +636,7 @@ pub async fn read_email_intake_default_company(
         .and_then(|s| Uuid::parse_str(&s).ok()))
 }
 
-/// PMS-475: read the per-tenant ceiling for the CI impact-graph
+/// Read the per-tenant ceiling for the CI impact-graph
 /// traversal (`ci/impact_max_depth`). Defaults to 5 when the row is
 /// absent; clamps to 1..=10 defensively so a row that predates the
 /// validator cannot blow the query plan. The route handler applies
@@ -662,7 +662,7 @@ pub async fn read_ci_impact_max_depth(
 }
 
 /// Read the per-tenant cycle cap for mutating workflow rules on
-/// transition triggers (`workflows/rule_max_depth`, PMS-467). Defaults
+/// transition triggers (`workflows/rule_max_depth`). Defaults
 /// to 3 when the row is absent; clamps to 1..=10 defensively in case a
 /// row predates the validator. Takes a raw `PgConnection` so the
 /// workflow executor can read it from inside its own transaction

@@ -1,5 +1,4 @@
-//! MAPPS-1101: the Microsoft Graph implementation of
-//! [`ContactSyncProvider`].
+//! The Microsoft Graph implementation of [`ContactSyncProvider`].
 //!
 //! One endpoint, two forms, both reads:
 //!
@@ -11,7 +10,7 @@
 //!   <https://learn.microsoft.com/en-us/graph/api/contact-delta>
 //! * `GET /v1.0/me/contactFolders`, for the folder picker and its counts.
 //!   Microsoft Graph has no `labels`; `contactFolders` is the equivalent
-//!   grouping and PSA-70 E's "which groups to import" selection re-uses the
+//!   grouping and an earlier change E's "which groups to import" selection re-uses the
 //!   same shape with "folder" as the user-facing word. Reference:
 //!   <https://learn.microsoft.com/en-us/graph/api/user-list-contactfolders>
 //!
@@ -29,11 +28,11 @@
 //! * A stale delta token (Graph answers `410 Gone` with `syncStateNotFound`
 //!   or a `400 BadRequest` naming an invalid token) is not an error: the
 //!   client reads everything again and says so in `was_full_resync`
-//!   (PSA-70 I).
+//!   .
 //! * `429` and `503` are retried with exponential backoff and full jitter,
 //!   honouring `Retry-After`; still refused after
 //!   [`RetryPolicy::max_attempts`], it is [`SourceError::Throttled`], never
-//!   a failure (PSA-70 I).
+//!   a failure.
 //! * `401` and a `403` that is not a rate limit is
 //!   [`SourceError::Unauthorized`]: the grant or its scope is gone and a
 //!   human has to reconnect.
@@ -62,9 +61,9 @@ use super::provider::{
 };
 
 /// The Graph v1.0 origin. Fixed rather than configured, and not screened by
-/// `utils::net::guard_outbound_url`: no tenant can edit it (PMS-805's
-/// exemption for a known provider base). A test hands the client a local
-/// stub through [`MicrosoftContactsProvider::with_base_url`].
+/// `utils::net::guard_outbound_url`: no tenant can edit it (exempt as a
+/// known provider base). A test hands the client a local stub through
+/// [`MicrosoftContactsProvider::with_base_url`].
 pub const GRAPH_API_BASE: &str = "https://graph.microsoft.com";
 
 /// The scope Mokosh asks for on the Entra consent screen. Read-only against
@@ -126,8 +125,8 @@ impl RetryPolicy {
     }
 }
 
-/// Built per sync: the access token lasts an hour and is never stored
-/// (PMS-1212), so the provider does not outlive the run that refreshed it.
+/// Built per sync: the access token lasts an hour and is never stored, so
+/// the provider does not outlive the run that refreshed it.
 pub struct MicrosoftContactsProvider {
     http: reqwest::Client,
     base_url: String,
@@ -165,10 +164,10 @@ impl MicrosoftContactsProvider {
     // SPEC-15.644 to 15.646
     async fn get<T: DeserializeOwned>(&self, url_or_path: &str) -> SourceResult<Option<T>> {
         let url = if url_or_path.starts_with("http://") || url_or_path.starts_with("https://") {
-            // PMS-1663: an absolute `@odata.nextLink` / `@odata.deltaLink`
-            // (and the stored sync token, which replays a deltaLink) was
-            // being requested verbatim with the Bearer token. A hostile
-            // or corrupt link would then send our access token to any
+            // An absolute `@odata.nextLink` / `@odata.deltaLink` (and
+            // the stored sync token, which replays a deltaLink) was being
+            // requested verbatim with the Bearer token. A hostile or
+            // corrupt link would then send our access token to any
             // http(s) host. Refuse an absolute URL whose host is not the
             // Graph origin before any request goes out.
             match reqwest::Url::parse(url_or_path) {

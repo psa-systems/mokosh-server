@@ -1,5 +1,5 @@
--- PMS-244 phase 2: orgs live in Mokosh, so the `bunyip_org_id` claim approach
--- (PMS-240, migration 034) is dropped. Repurpose the column as
+-- orgs live in Mokosh, so the `bunyip_org_id` claim approach
+-- (migration 034) is dropped. Repurpose the column as
 -- `personal_owner_id`: the user who owns a one-person `personal` tenant, used to
 -- find-or-provision a personal tenant on self-signup. The old column carried no
 -- real data (the Bunyip claim never shipped), so this is a clean drop + add.

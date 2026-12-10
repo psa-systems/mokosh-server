@@ -1,9 +1,9 @@
--- PMS-1128: staff discussion on a knowledge base article.
+-- staff discussion on a knowledge base article.
 --
 -- A NEW table, not a generalisation of `ticket_notes`. A ticket note carries a
 -- ticket FK, email tracking, portal (contact) authorship and a `note_type`
 -- that decides whether a customer sees it; a KB comment needs threading,
--- resolve, an anchor into the text (PMS-1130) and NO customer plane at all.
+-- resolve, an anchor into the text and NO customer plane at all.
 -- Contacts holding `kb:read` read articles through the same page staff do,
 -- so the one way internal discussion cannot leak onto a customer-visible
 -- article is for there to be no customer-visible comment: this table has no
@@ -15,7 +15,7 @@
 -- A deleted comment keeps its row (`deleted_at`) so the thread keeps its
 -- shape and a reply is not orphaned by the removal of what it answered.
 -- `anchor` and `anchor_version` are reserved for the inline comments of
--- PMS-1130 and stored opaque here.
+-- An earlier change and stored opaque here.
 
 CREATE TABLE kb_article_comments (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

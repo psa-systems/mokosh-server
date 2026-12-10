@@ -4,7 +4,7 @@
 //! Here rather than server-side because the admin integrations page renders a
 //! checkbox per capability and a badge per status, and the alternative is the
 //! client holding them as `String` and re-deriving the labels, which is the
-//! drift PMS-1375 took out of billing: nothing fails to compile when the
+//! drift this crate took out of billing: nothing fails to compile when the
 //! server's vocabulary moves.
 //!
 //! What is deliberately NOT here is which capabilities a given provider
@@ -29,7 +29,7 @@ use serde::{Deserialize, Serialize};
 /// Mokosh or Xero issues the invoice, so a tenant delegates capabilities one at
 /// a time and an integration declares which ones it can accept.
 ///
-/// These are the categories named in the standup PMS-1310 came out of. EXTEND
+/// These are the categories named in the integration-vocabulary standup. EXTEND
 /// this list rather than renaming a variant: the string form is stored in
 /// `integrations.enabled_capabilities`, so a rename is a data migration and a
 /// silently-dropped delegation for any row that still holds the old spelling.
@@ -45,7 +45,7 @@ pub enum Capability {
     BillsAndExpenses,
     /// People and organisations, synchronised both ways or one.
     Contacts,
-    // MAPPS-1102 (2026-10-21): PointOfSale removed. Retail counter sales are
+    // 2026-10-21: PointOfSale removed. Retail counter sales are
     // not a workflow Mokosh's MSP audience runs; no POS subsystem existed and
     // no provider client did either. Migration 277 clears the string
     // `point_of_sale` from any `integrations.enabled_capabilities` arrays.
@@ -135,8 +135,8 @@ pub enum IntegrationProvider {
     Xero,
     Google,
     Microsoft,
-    /// MAPPS-1122: iCloud contacts. Its connection and credential both live in
-    /// contact sync (PMS-1341), so it is listed here and never connected here;
+    /// iCloud contacts. Its connection and credential both live in
+    /// contact sync, so it is listed here and never connected here;
     /// the panel's job is to say it exists and where it is set up.
     Icloud,
 }
@@ -260,13 +260,13 @@ mod tests {
             Capability::ALL.len(),
             4,
             "a capability was added without adding it to Capability::ALL \
-             (MAPPS-1102 removed PointOfSale, so the count is 4, not 5)"
+             (PointOfSale was removed, so the count is 4, not 5)"
         );
         assert_eq!(
             IntegrationProvider::ALL.len(),
             7,
             "a provider was added without adding it to IntegrationProvider::ALL \
-             (MAPPS-1122 added Icloud, so the count is 7, not 6)"
+             (Icloud was added, so the count is 7, not 6)"
         );
     }
 }

@@ -1,4 +1,4 @@
-//! PMS-1312: whether a payment provider is connected lives in `integrations`.
+//! whether a payment provider is connected lives in `integrations`.
 //!
 //! The unit tests in `modules::integrations` cover the registry's shape and
 //! `billing::service::retired_gateway_flag` covers the source rule that no
@@ -50,7 +50,7 @@ async fn put_gateway(
         .expect("put gateway")
 }
 
-// MAPPS-1098: the `connect` / `disconnect` helpers that drove the removed
+// the `connect` / `disconnect` helpers that drove the removed
 // tests above went with them. The two surviving tests here drive the
 // payment lifecycle through `/payment-gateways` only.
 
@@ -58,7 +58,7 @@ async fn put_gateway(
 /// the payments list the same way the integrations table's status would
 /// read for one.
 ///
-/// Rewritten under MAPPS-1098 (payment providers moved off the
+/// Rewritten under an earlier change (payment providers moved off the
 /// `/integrations` HTTP surface) to read from `/payment-gateways` instead.
 /// The semantics are identical: `payment_gateway_configs.configured`
 /// mirrors whether a credential is stored, and `is_active` is the
@@ -124,7 +124,7 @@ async fn mirror(pool: &PgPool, provider: &str) -> Option<bool> {
     .flatten()
 }
 
-// MAPPS-1098: `readiness_has_gateway` and `seed_sent_invoice` serviced
+// `readiness_has_gateway` and `seed_sent_invoice` serviced
 // the removed `connecting_on_the_integrations_page_is_what_the_payment_path_serves`
 // test. The surviving tests do not exercise invoice readiness directly.
 #[allow(dead_code)]
@@ -186,13 +186,13 @@ async fn saving_an_active_gateway_connects_it_on_the_integrations_page(pool: PgP
     assert_eq!(mirror(&pool, "stripe").await, Some(false));
 }
 
-// MAPPS-1098: `connecting_on_the_integrations_page_is_what_the_payment_path_serves`
+// `connecting_on_the_integrations_page_is_what_the_payment_path_serves`
 // and `connecting_a_payment_gateway_refuses_the_states_that_would_lie` were
 // removed with this ticket. Both exercised the integrations
 // `/connect` and `/disconnect` endpoints for Stripe + PayPal, which 1098
 // turned into 404s: the payment-provider lifecycle lives entirely on
 // `/payment-gateways` now, and the credential-refusal path from
-// PMS-1312 is no longer reachable because there is no HTTP surface here
+// An earlier change is no longer reachable because there is no HTTP surface here
 // to send a credential to. The write-through to `integrations.status`
 // stays covered by `saving_an_active_gateway_connects_it_on_the_integrations_page`
 // above, which runs through `/payment-gateways` and asserts the row
@@ -218,7 +218,7 @@ async fn saving_a_gateway_with_no_registry_entry_still_works(pool: PgPool) {
     assert_eq!(
         response.status(),
         StatusCode::OK,
-        "storing credentials for an unimplemented provider is allowed (PMS-966)"
+        "storing credentials for an unimplemented provider is allowed"
     );
 
     let rows: i64 = sqlx::query_scalar(

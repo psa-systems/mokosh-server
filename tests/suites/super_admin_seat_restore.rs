@@ -1,11 +1,11 @@
-//! PMS-1425: migration 260 gives back the tenant seat migration 162 took.
+//! migration 260 gives back the tenant seat migration 162 took.
 //!
 //! 162 retired `users.role = 'super_admin'` by deactivating the row and
 //! clearing its credentials, which preserved ticket attribution and also took
 //! away the person's only seat in their tenant: `ensure_principal_usable`
 //! refuses a row whose `status <> 'active'`, so every API call answered 403
 //! "Account is not active" for everyone who had ever been a super-admin. It hit
-//! nc-01 on the first upgrade past 162 and five rows went with it.
+//! The production host on the first upgrade past 162 and five rows went with it.
 //!
 //! What this suite pins is the migration's REACH, which is the part a deployment
 //! depends on and the part a careless guard gets wrong in both directions: too
@@ -29,7 +29,7 @@ const MIGRATION: &str = include_str!("../../migrations/260_restore_retired_super
 ///
 /// Returns the id, because "the row keeps its id" is half of what makes this a
 /// restore rather than a re-provision: a new row would split the person's ticket
-/// and note attribution across two seats, which is the alternative PMS-1425
+/// and note attribution across two seats, which is the alternative an earlier change
 /// rejected.
 async fn seed_user(
     pool: &PgPool,
@@ -71,7 +71,7 @@ async fn state_of(pool: &PgPool, id: Uuid) -> (String, String) {
 async fn a_retired_super_admin_gets_its_seat_back(pool: PgPool) {
     let id = seed_user(
         &pool,
-        "pms1425-retired@example.com",
+        "tkt1425-retired@example.com",
         "super_admin",
         "inactive",
         None,
@@ -88,10 +88,10 @@ async fn a_retired_super_admin_gets_its_seat_back(pool: PgPool) {
         state_of(&pool, id).await,
         ("admin".to_string(), "active".to_string()),
         "the seat has to come back as a usable tenant admin, which is what the hand repair on \
-         nc-01 chose and what the person needs to use their own tenant"
+         the production host chose and what the person needs to use their own tenant"
     );
     // The credentials stay NULL: bunyip is the only sign-in path for these
-    // people, and a NULL hash is what keeps MAPPS-498's identity mirror
+    // people, and a NULL hash is what keeps an earlier change's identity mirror
     // fail-closed rather than accepting a mirrored write from a sibling tenant.
     let (hash, secret): (Option<String>, Option<String>) =
         sqlx::query_as("SELECT password_hash, mfa_secret FROM users WHERE id = $1")
@@ -112,7 +112,7 @@ async fn a_retired_super_admin_gets_its_seat_back(pool: PgPool) {
 async fn rows_that_were_not_retired_by_162_are_left_alone(pool: PgPool) {
     let deactivated_by_hand = seed_user(
         &pool,
-        "pms1425-by-hand@example.com",
+        "tkt1425-by-hand@example.com",
         "super_admin",
         "inactive",
         Some("$argon2id$v=19$m=19456,t=2,p=1$notarealhash"),
@@ -121,7 +121,7 @@ async fn rows_that_were_not_retired_by_162_are_left_alone(pool: PgPool) {
     .await;
     let mfa_still_set = seed_user(
         &pool,
-        "pms1425-mfa@example.com",
+        "tkt1425-mfa@example.com",
         "super_admin",
         "inactive",
         None,
@@ -130,7 +130,7 @@ async fn rows_that_were_not_retired_by_162_are_left_alone(pool: PgPool) {
     .await;
     let another_role = seed_user(
         &pool,
-        "pms1425-technician@example.com",
+        "tkt1425-technician@example.com",
         "technician",
         "inactive",
         None,
@@ -172,7 +172,7 @@ async fn rows_that_were_not_retired_by_162_are_left_alone(pool: PgPool) {
 async fn a_second_run_restores_nothing(pool: PgPool) {
     let id = seed_user(
         &pool,
-        "pms1425-twice@example.com",
+        "tkt1425-twice@example.com",
         "super_admin",
         "inactive",
         None,

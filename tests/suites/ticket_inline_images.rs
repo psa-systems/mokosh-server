@@ -1,13 +1,13 @@
-//! PMS-941: an image embedded in a ticket description or note, and the public
+//! an image embedded in a ticket description or note, and the public
 //! URL an `<img>` can actually fetch.
 //!
-//! The read is unauthenticated by necessity, exactly as PMS-923's KB image is:
+//! The read is unauthenticated by necessity, exactly as an earlier change's KB image is:
 //! a browser fetches an embedded image as `<img src="...">`, which carries no
 //! `Authorization` header, and the SPA holds a bearer rather than a cookie.
 //!
 //! The difference from the KB case, and what most of this file pins, is that
 //! `ticket_attachments` is a SHARED table. It already held portal uploads and
-//! inbound-email attachments (PMS-450) when this route was added, all stored
+//! inbound-email attachments when this route was added, all stored
 //! under an authenticated-only contract, and it has no MIME allowlist. So the
 //! public read answers for rows carrying `is_inline` and nothing else, and the
 //! tests below check the negative case as hard as the positive one.

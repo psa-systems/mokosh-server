@@ -1,4 +1,4 @@
-//! PMS-1233 regression: the branding asset route must raise
+//! the branding asset route must raise
 //! `axum::extract::DefaultBodyLimit` to match its per-scope cap, or axum's
 //! undocumented 2 MiB framework default pre-empts the upload with a generic
 //! 400 before `oversized_upload_error` ever runs.

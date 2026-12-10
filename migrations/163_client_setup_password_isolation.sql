@@ -1,4 +1,4 @@
--- MAPPS-548: teach the MAPPS-498 users<->identities mirror to short-circuit
+-- teach the users<->identities mirror to short-circuit
 -- when a session-scoped flag says "this write is a client-admin setup
 -- password; do NOT propagate to shared identity/users rows."
 --
@@ -37,7 +37,7 @@ RETURNS TRIGGER AS $$
 DECLARE
     v_identity_id UUID;
 BEGIN
-    -- MAPPS-548: opt-out. When a client-admin setup-password
+    -- opt-out. When a client-admin setup-password
     -- transaction sets `app.skip_users_identity_mirror = 'on'`, the
     -- new users row's password_hash write must NOT propagate to
     -- identities (which would then re-mirror to every other users
@@ -125,7 +125,7 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE FUNCTION sync_identity_to_users()
 RETURNS TRIGGER AS $$
 BEGIN
-    -- MAPPS-548: symmetric opt-out on the reverse mirror. If the
+    -- symmetric opt-out on the reverse mirror. If the
     -- setup-password transaction ever wrote to identities directly
     -- (it does not today, but a future refactor might), the reverse
     -- update to every-users-row-at-this-email must also short-circuit
@@ -142,7 +142,7 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    -- MAPPS-548: the pre-548 trigger blindly mirrored EVERY per-human
+    -- the pre-548 trigger blindly mirrored EVERY per-human
     -- column on every identity UPDATE, including password_hash. That
     -- meant any UPDATE to identities that changed only a non-password
     -- field (e.g. `update_last_login` writing `last_login_at`) still
@@ -153,7 +153,7 @@ BEGIN
     -- setup write would land, but the very next login for a
     -- DIFFERENT account would fire `update_last_login`, fire this
     -- trigger, and clobber the client-admin's fresh hash back to the
-    -- earlier account's hash. Cause of the MAPPS-548 walkthrough
+    -- earlier account's hash. Cause of the walkthrough
     -- failure ("client-c hash == account1 hash? true" post-setup).
     --
     -- Fix: mirror password_hash ONLY when NEW.password_hash IS
@@ -163,7 +163,7 @@ BEGIN
     -- are per-human and the identity plane is their source of truth,
     -- so overwriting a users row with a stale-but-current identity
     -- value is correct. Password is the sensitive exception because
-    -- MAPPS-548 explicitly wants collision-safe writes.
+    -- explicitly wants collision-safe writes.
     UPDATE users SET
         password_hash = CASE
             WHEN NEW.password_hash IS DISTINCT FROM OLD.password_hash

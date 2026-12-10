@@ -1,8 +1,8 @@
-//! PMS-931: editing a ticket note.
+//! editing a ticket note.
 //!
 //! `/api/v1/tickets/{id}/notes` served GET and POST and nothing else, so a note
 //! was append-only for everyone at every role, its author included. Reported as
-//! MAPPS-593 ("the MSP owner cannot edit internal notes"), which framed it as a
+//! ("the MSP owner cannot edit internal notes"), which framed it as a
 //! permission problem; there was no update path being denied to admins, there
 //! was no update path.
 //!
@@ -342,7 +342,7 @@ async fn an_edit_cannot_change_what_kind_of_note_it_is(pool: PgPool) {
 }
 
 // ============================================================================
-// PMS-974: the WHO gate is a tenant policy, every served note says whether
+// the WHO gate is a tenant policy, every served note says whether
 // the caller may edit it, and the ticket's own history carries the edit.
 // ============================================================================
 
@@ -429,7 +429,7 @@ async fn editing_can_be_switched_off_for_the_organisation(pool: PgPool) {
 }
 
 /// A manager edits another person's note only when the tenant granted it on
-/// purpose. Under the default the answer is the PMS-931 one, so a tenant that
+/// purpose. Under the default the answer is the one, so a tenant that
 /// never opened the setting sees no change.
 #[mokosh_test]
 async fn a_manager_edits_others_notes_only_under_author_or_manager(pool: PgPool) {
@@ -543,7 +543,7 @@ async fn each_note_says_whether_the_caller_may_edit_it(pool: PgPool) {
     );
 }
 
-/// The audit row PMS-931 wrote was invisible from anything a technician could
+/// The audit row an earlier change wrote was invisible from anything a technician could
 /// open: the ticket's history read only `tickets` rows. It now carries the
 /// note edit, typed so the client can say "note edited", with the replaced
 /// text beside the new one.

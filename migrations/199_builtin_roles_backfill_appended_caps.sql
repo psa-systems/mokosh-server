@@ -1,9 +1,9 @@
--- PMS-1118: bring every built-in portal role up to the set it should
+-- bring every built-in portal role up to the set it should
 -- hold today.
 --
 -- `TenantService::seed_builtin_portal_roles` inserted the three built-in
 -- roles for a NEW tenant with the capability sets migration 171 shipped,
--- while migrations 179 (PMS-936), 180 (PMS-937) and 197 (PMS-1084) each
+-- while migrations 179, 180 and 197 each
 -- UPDATEd the rows that existed when they ran. A tenant created after any
 -- of them therefore holds a Support Contact without `tickets:reopen`,
 -- `tickets:attach_file`, `assets:report_issue`, `tickets:edit_own` or

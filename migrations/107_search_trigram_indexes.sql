@@ -1,4 +1,4 @@
--- PMS-778: index every column the global search filters on.
+-- index every column the global search filters on.
 --
 -- `SearchService::search` (src/modules/search/service.rs) runs one ILIKE
 -- '%q%' predicate per searchable column. A leading wildcard is unusable by a

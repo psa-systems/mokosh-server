@@ -1,9 +1,9 @@
-//! The image types a public, unauthenticated route may serve (PMS-941).
+//! The image types a public, unauthenticated route may serve.
 //!
 //! Three surfaces now store an image and hand out a URL that no client can
 //! authenticate: the tenant logo a recipient's mail client fetches out of an
-//! email (MAPPS-429), the image embedded in a KB article (PMS-923), and the
-//! image embedded in a ticket description or note (PMS-941). All three fetch as
+//! email, the image embedded in a KB article, and the image embedded in a
+//! ticket description or note. All three fetch as
 //! `<img src>`, all three are served from the API origin, and all three
 //! therefore have to agree on exactly one question: which types are safe to
 //! hand back.

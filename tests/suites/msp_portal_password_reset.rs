@@ -1,4 +1,4 @@
-//! PMS-1343: the MSP owns the portal password reset, and the portal user's
+//! the MSP owns the portal password reset, and the portal user's
 //! access, for the whole life of the client relationship.
 //!
 //! David set the boundary and repeated it: an end user does not reset their own
@@ -142,7 +142,7 @@ async fn the_msp_can_reset_a_portal_password_and_the_contact_gets_a_link(pool: P
         body.contains(&contact.slug),
         "and it is scoped to their own portal: {body}"
     );
-    // PMS-1140: a mail a customer receives names the MSP, never the product.
+    // a mail a customer receives names the MSP, never the product.
     // `Mokosh` is the default app name, so its absence is what says this is
     // the customer-facing template rather than a staff one wearing a new
     // event name. The self-service reset mail used to carry this assertion.
@@ -156,7 +156,7 @@ async fn the_msp_can_reset_a_portal_password_and_the_contact_gets_a_link(pool: P
 
 /// A reissued link supersedes the one before it.
 ///
-/// This is PMS-1297 on the path that still exists. It matters more here than it
+/// This is an earlier change on the path that still exists. It matters more here than it
 /// did for self-service: an agent who resends because the customer says the
 /// first link did not arrive must not leave two live links on the account, and
 /// the customer who then finds the first one in a spam folder must not be able

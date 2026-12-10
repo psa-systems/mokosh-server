@@ -1,6 +1,6 @@
 # Codebase state - mokosh-server (2026-05-06 snapshot, frozen)
 
-**Snapshot date: 2026-05-06. Frozen on 2026-08-22 (PMS-849). Not
+**Snapshot date: 2026-05-06. Frozen on 2026-08-22. Not
 maintained, and not a description of the current tree.**
 
 This file is the record of the 2026-05-06 audit plus the dated
@@ -48,7 +48,7 @@ source comments and YouTrack issues cite by number.
 > modules (many are now `merge`d in `api/router.rs`) is still
 > outstanding.
 
-> **Update 2026-09-22 (PMS-831).** Every per-module **Open TODOs**
+> **Update 2026-09-22.** Every per-module **Open TODOs**
 > block was re-read against `main`. All ten bullets across the three
 > blocks had shipped, so the blocks now say so rather than sending a
 > reader after wiring that has been there for months. **F1**
@@ -59,7 +59,7 @@ source comments and YouTrack issues cite by number.
 > was re-audited: every other count, line number and status claim is
 > still the 2026-05-06 one.
 
-> **Update 2026-07-24 (module-status correction, PMS-684).** The
+> **Update 2026-07-24 (module-status correction).** The
 > "only `auth`/`contacts`/`tenants`/`tickets` have real handlers, most
 > route groups return HTTP 501" framing is obsolete. `api/router.rs`
 > now nests/merges ~30 implemented modules (billing, projects,
@@ -71,7 +71,7 @@ source comments and YouTrack issues cite by number.
 > metrics table this note also named was deleted when the file was
 > frozen; see [Counts](#counts).)
 
-> **Update 2026-08-22 (export-format status, PMS-854).** An earlier
+> **Update 2026-08-22 (export-format status).** An earlier
 > revision of this file said the PDF format of the report-export
 > route was the sole remaining HTTP 501. It never returned 501:
 > `export_report` in `reports/routes.rs` rejects every format other
@@ -79,7 +79,7 @@ source comments and YouTrack issues cite by number.
 > contract, because one branch serves every unsupported value and
 > `format` is an enumerated query parameter, so a value outside the
 > implemented set is an out-of-range request rather than a
-> server-side gap. PMS-876 has since implemented PDF, so the route
+> server-side gap. An earlier change has since implemented PDF, so the route
 > serves `csv` and `pdf` and every other value is still a 400 for the
 > reason above. The remaining 501 references below all describe the
 > retired placeholder router and are historical.
@@ -91,7 +91,7 @@ row of it was a number derivable from the tree in one command, and
 every one of them drifted: it was still claiming `Tests | 0` against a
 `tests/` directory that has held a Postgres-backed integration suite
 for months, and counting schema tables inside the monolithic initial
-migration that PMS-128 split into per-feature files. A frozen document
+migration that into per-feature files. A frozen document
 cannot carry live counts, so derive them:
 
 ```nu
@@ -125,7 +125,7 @@ nested router for /api/v1/<group>                     <- src/api/router.rs:35-99
 RequireAuth / RequireRole extractor pulls CurrentUser
    |
    v
-Service method (takes tenant_id: TenantId, PMS-139)   <- src/modules/<module>/service.rs
+Service method (takes tenant_id: TenantId)   <- src/modules/<module>/service.rs
    |
    v
 sqlx query against PostgreSQL
@@ -137,12 +137,12 @@ Notable layer details:
   like `/auth/login`). It sets an `AuthState::default()` for missing
   / invalid tokens; route handlers opt into auth via the
   `RequireAuth` extractor.
-- **Multi-tenancy is enforced by the type system (PMS-139).** Service
+- **Multi-tenancy is enforced by the type system.** Service
   methods take a `tenant_id: TenantId` newtype that can only be
   produced from an authenticated claim via `CurrentUser::tenant()`, so
   a handler that forgets to pass the scope no longer compiles. See
   [Cross-cutting issues](#cross-cutting-issues) #8.
-- **Tenant feature flag** (`multi-tenant`, default-on). PMS-262
+- **Tenant feature flag** (`multi-tenant`, default-on). An earlier change
   removed the `single-tenant` counterpart (and its shared
   `default_tenant_id()` / `Default for TenantContext`): multi-tenant
   is now the only mode and there is no shared-data fallback. The
@@ -154,7 +154,7 @@ Notable layer details:
   Bunyip login (`place_bunyip_user` / `is_stuck_in_default`,
   `src/modules/auth/middleware.rs`), so no normal user shares data in
   it. Enforced end-to-end by the `tests/suites/bunyip_login.rs` placement
-  tests (PMS-262, PMS-245).
+  tests.
 
 ## Per-module status
 
@@ -189,7 +189,7 @@ Tech: Argon2 (via [`utils/crypto.rs`](../../src/utils/crypto.rs)) for
 password hashing, JWT HS256 (via `jsonwebtoken`) for access + refresh
 tokens, sessions persisted in the `user_sessions` table.
 
-**Open TODOs:** none (re-read 2026-09-22, PMS-831). All four have
+**Open TODOs:** none (re-read 2026-09-22). All four have
 shipped: TOTP verification decides the login (`mfa_required`, a TOTP
 code or a recovery code), the password reset dispatches the
 `auth.password_reset` template, a new user gets `auth.welcome`, and
@@ -202,8 +202,7 @@ but no handler), `password_reset_tokens`, `tenants` (read).
 
 Files: [`routes.rs`](../../src/modules/tickets/routes.rs) (401),
 [`service.rs`](../../src/modules/tickets/service.rs) (888),
-[`models.rs`](../../src/modules/tickets/models.rs) (733),
-[`automation.rs`](../../src/modules/tickets/automation.rs) (315).
+[`models.rs`](../../src/modules/tickets/models.rs) (733).
 
 **Endpoints:** 11 total.
 
@@ -239,18 +238,11 @@ displays names not UUIDs) will render with blanks. See
 [`routes.rs:71-99,128-159,178-209,231-262,287-318`](../../src/modules/tickets/routes.rs#L71).
 Tracked as **F3** - the highest-impact server fix.
 
-**Open TODOs:** none (re-read 2026-09-22, PMS-831). All four have
-shipped: `create_ticket` and `update_ticket` both call
-`AutomationEngine::process_rules` (`OnCreate`, `OnUpdate`), `add_note`
-acts on `send_email` for a public note, and the engine's
-`send_notification` and `webhook` actions are implemented -
-`notifications` is a real module, not the placeholder this block was
-written against (**F11**).
+**Open TODOs:** none. The ticket automation engine (**F11**) was retired and its table dropped; `add_note` acts on `send_email` for a public note.
 
 **Schema touched:** `tickets`, `ticket_sequences`, `ticket_notes`,
 `ticket_attachments`, `ticket_statuses`, `ticket_priorities`,
-`ticket_queues`, `ticket_types`, `ticket_categories`,
-`ticket_automation_rules`. Joins to `companies`, `contacts`, `users`.
+`ticket_queues`, `ticket_types`, `ticket_categories`. Joins to `companies`, `contacts`, `users`.
 
 #### `contacts` (~1,800 LOC)
 
@@ -283,7 +275,7 @@ nothing, so `/api/v1/companies` returns 404 instead of an alias. See
 | `/api/v1/contacts/sites` | POST |
 | `/api/v1/contacts/sites/:site_id` | GET / PUT / DELETE |
 
-`GET /companies/website-probe?url=<value>` (PMS-805) resolves a website
+`GET /companies/website-probe?url=<value>` resolves a website
 on demand and reports whether https answers, whether http answers,
 whether http redirects to https, whether the host gains or loses a
 `www` prefix, and the final canonical URL. It is a static segment, so
@@ -296,13 +288,10 @@ at all is a 400. `guard_outbound_url`
 before the first connect and again for every redirect hop, which is
 what stops the endpoint being an SSRF primitive.
 
-**The same gate everywhere a URL is not hardcoded (PMS-809).** The probe
+**The same gate everywhere a URL is not hardcoded.** The probe
 was not the only outbound fetch of a caller-supplied URL, so
-`guard_outbound_url` is shared by three callers: the probe (ports pinned
-to 80/443), the ticket-automation `webhook` action
-([`tickets/automation.rs`](../../src/modules/tickets/automation.rs), which
-now follows redirects itself so each hop is re-screened, and logs a
-refusal with the rule id and the blocked address), and
+`guard_outbound_url` is shared by its callers: the probe (ports pinned
+to 80/443) and
 `TacticalRmmProvider`
 ([`rmm/provider.rs`](../../src/modules/rmm/provider.rs), which screens its
 tenant-configured `api_url` before every request, refuses with an
@@ -314,7 +303,7 @@ escape hatch for an on-premise integration; fetches whose URL comes from
 operator env (Infisical, Stripe, the `OIDC_ISSUER` JWKS, the version
 check) are deliberately out of scope.
 
-**Contact child collections and the mirror rule (PMS-806).** A contact
+**Contact child collections and the mirror rule.** A contact
 carries an ordered list of typed phone numbers (`contact_phones`:
 `phone_type` in `mobile`/`work`/`home`/`fax`/`other`, `number`,
 `extension`, `is_primary`, `sort_order`) and links to any number of
@@ -330,7 +319,7 @@ means. `created_at` alone is not enough: it defaults to `NOW()`, the
 transaction timestamp, so every link written by one call shares a value
 and the tiebreak fell through to a random `uuid_generate_v4()`
 ([`109_contact_company_link_order.sql`](../../migrations/109_contact_company_link_order.sql),
-PMS-815). `write_contact_companies` sets `sort_order` from the request
+An earlier change). `write_contact_companies` sets `sort_order` from the request
 position on INSERT only, so a link that survives a rewrite keeps the
 position it was created with.
 
@@ -342,9 +331,9 @@ the same transaction as every create and update - the single writer of
 those four columns. The rule: `phone` = the primary entry's number,
 `mobile` = the first `mobile`-type entry, `fax` = the first `fax`-type
 entry, `company_id` = the primary link (NULL with no links). This is a
-deliberate denormalization that keeps every pre-PMS-806 query, index,
+deliberate denormalization that keeps every earlier query, index,
 seed fixture, portal lookup and the current SPA working while the SPA
-catches up (MAPPS-481).
+catches up.
 
 `CreateContactRequest` / `UpdateContactRequest` take optional `phones`
 and `companies` arrays. Absent, the scalar fields drive the write and the
@@ -359,9 +348,9 @@ page, pinned by
 [`contact_hydration_query_budget.rs`](../../tests/suites/contact_hydration_query_budget.rs).
 
 Portal scoping is deliberately NOT broadened: a portal session still
-resolves the contact's primary company only (PMS-807).
+resolves the contact's primary company only.
 
-**Deleting a company unlinks its contacts (PMS-812).**
+**Deleting a company unlinks its contacts.**
 `contacts.company_id` is `ON DELETE SET NULL`
 ([`110_contacts_company_id_set_null.sql`](../../migrations/110_contacts_company_id_set_null.sql)),
 not the `ON DELETE CASCADE` it was created with in 004. `delete_company`
@@ -373,7 +362,7 @@ action is the backstop for a direct SQL delete or a mirror that outlives
 its link row.
 
 A **company-less contact** - `company_id` NULL with no `contact_companies`
-rows - is a first-class state, valid since PMS-402 (which made the column
+rows - is a first-class state, valid since an earlier change (which made the column
 nullable for the freeform `company_name` case). It reads back normally
 from `GET /contacts/contacts/{id}` and stays in the contacts list; it just
 appears under no company, so `GET /companies/{id}/contacts`, the
@@ -393,7 +382,7 @@ the request body, validates it, then calls `get_site` and returns
 the unmodified record. A `200 OK` disguises a missed write. Tracked
 as **F4**.
 
-**Open TODOs:** none (re-read 2026-09-22, PMS-831). Both have shipped:
+**Open TODOs:** none (re-read 2026-09-22). Both have shipped:
 `update_site` writes (**F4**), and `create_contact` acts on
 `create_portal_access`, minting the portal setup token.
 
@@ -427,7 +416,7 @@ them. Tracked as **F5**.
 **Schema touched:** `tenants`, `tenant_settings`, `module_config`,
 plus reads across `users`, `tickets`, etc. for usage.
 
-#### `seed` (PMS-157; one route via `data_transfer`, PMS-679)
+#### `seed` (one route via `data_transfer`)
 
 Files: [`service.rs`](../../src/modules/seed/service.rs),
 [`middleware.rs`](../../src/modules/seed/middleware.rs),
@@ -446,7 +435,7 @@ polluted on the first visit after a deploy). Disable with
 `MOKOSH_DEMO_SEED=false` (e.g. E2E/staging on the shared default
 tenant).
 
-PMS-679 adds `SeedService::load_demo_data` -> `LoadDemoOutcome`, the
+An earlier change adds `SeedService::load_demo_data` -> `LoadDemoOutcome`, the
 explicit-request counterpart to the auto-seed: it reuses the same
 emptiness gate and `seed_rows`, but returns its outcome instead of
 swallowing it, and only ever loads into an empty tenant (additive,
@@ -462,7 +451,7 @@ inserts into `companies`, `contacts`, `tickets`.
 
 ### Placeholder modules (14)
 
-> **Superseded (2026-07-24, PMS-684).** This list is historical. The
+> **Superseded (2026-07-24).** This list is historical. The
 > modules below (assets, audit, billing, calendar, contracts,
 > knowledge_base, notifications, portal, projects, reports, rmm,
 > settings, sla, time_tracking) now have real handlers merged in
@@ -475,15 +464,15 @@ the router mapped each to a placeholder handler that returned
 these, so adding a real module is mostly handler + service work
 against an existing schema.
 
-| Module | Schema tables (in the 2026-05-06 monolith, since split into [`migrations/`](../../migrations/) by PMS-128) | Client UI surface affected |
+| Module | Schema tables (in the 2026-05-06 monolith, since split into [`migrations/`](../../migrations/) by an earlier change) | Client UI surface affected |
 | --- | --- | --- |
 | `assets` | `asset_types`, `assets`, `asset_relationships`, `configuration_items`, `credential_vault`, `asset_audit_log` | `/assets`, `/assets/new`, `/assets/:id` |
 | `audit` | `audit_log` | none direct |
-| `billing` | `invoices`, `invoice_sequences`, `invoice_lines`, `payments`, `payment_refunds`, `payment_gateway_configs`, `tax_rates` | `/invoices`, `/invoices/new`, `/invoices/:id`, `/payments`, `/payment-gateways`; PMS-711 Pay Now: `POST /portal/invoices/:id/pay`, `POST /stripe/webhooks/:tenant_id` (unauth, signature-verified) |
+| `billing` | `invoices`, `invoice_sequences`, `invoice_lines`, `payments`, `payment_refunds`, `payment_gateway_configs`, `tax_rates` | `/invoices`, `/invoices/new`, `/invoices/:id`, `/payments`, `/payment-gateways`; an earlier change Pay Now: `POST /portal/invoices/:id/pay`, `POST /stripe/webhooks/:tenant_id` (unauth, signature-verified) |
 | `calendar` | `appointments`, `user_availability`, `time_off`, `on_call_schedules` | `/calendar`, `/dispatch` |
 | `contracts` | `contracts`, `contract_items`, `contract_hour_balances`, `rate_cards`, `rate_card_items` | `/contracts`, `/contracts/new`, `/contracts/:id` |
 | `knowledge_base` | `kb_categories`, `kb_articles`, `kb_article_versions` | `/kb`, `/kb/articles`, `/portal/kb` |
-| `notifications` | `notification_channels`, `notification_templates`, `user_notification_preferences`, `notifications`, `notification_rules` | notification bell + `/settings/notifications`; PMS-808 preview: `POST /api/v1/notifications/preview` renders what `dispatch` would send for an `(event_type, context)` and queues/sends nothing (drives the MAPPS-482 preview affordance) |
+| `notifications` | `notification_channels`, `notification_templates`, `user_notification_preferences`, `notifications`, `notification_rules` | notification bell + `/settings/notifications`; an earlier change preview: `POST /api/v1/notifications/preview` renders what `dispatch` would send for an `(event_type, context)` and queues/sends nothing (drives the preview affordance) |
 | `portal` | (uses `contacts` for portal identity) | all `/portal/*` |
 | `projects` | `projects`, `project_phases`, `task_statuses`, `tasks`, `task_dependencies` | `/projects`, `/projects/new`, `/projects/:id`, `/projects/:id/tasks` |
 | `reports` | (aggregate over many tables) | `/reports`, `/reports/:report_type` |
@@ -504,7 +493,7 @@ implementations.
 > its own contact-scoped auth middleware today. Read a claim here as
 > a record of what was true on 2026-05-06, not as current state, and
 > confirm it against the tree before acting on it. Rebuilding or
-> freezing this catalog is tracked in PMS-849.
+> freezing this catalog is.
 
 These appear across implemented modules and are best fixed once at
 the infrastructure or shared-helper layer.
@@ -531,7 +520,7 @@ the infrastructure or shared-helper layer.
 7. **`utils/pagination.rs` exists but is bypassed.** `auth::list_users`
    constructs a `PaginatedResponse` of `vec![]`; `tenants` and
    `contacts` build inline pagination SQL.
-8. **Multi-tenancy: typed scoping rollout DONE (PMS-139).** A `TenantId`
+8. **Multi-tenancy: typed scoping rollout DONE.** A `TenantId`
    newtype ([`auth/tenant.rs`](../../src/modules/auth/tenant.rs)) whose only
    in-crate constructor is `pub(crate)` and is reached solely via
    `CurrentUser::tenant()` (the `TenantScoped` trait), so a `TenantId` always
@@ -547,7 +536,7 @@ the infrastructure or shared-helper layer.
    that forgets to pass it no longer compiles.
 
    The remaining `from_trusted` escape-hatch sites are all deliberate, each with
-   a `// SAFETY:`/`// PMS-139:` note: the RMM ingest webhook (unauthenticated
+   a `// SAFETY:`/`// ` note: the RMM ingest webhook (unauthenticated
    machine HMAC), the `tenants` super-admin handlers (they address an arbitrary
    path tenant, not the caller's claim, after a role guard), the portal feeds
    (KB / invoices / tickets - portal runs on contact sessions, not
@@ -562,8 +551,7 @@ the infrastructure or shared-helper layer.
    not transitional: the `PaymentResponse` / `TenantUsage` DTO fields and the
    `tenants` update `entity_id` carry a plain `Uuid`; `AuditCtx::system` is a
    `Uuid` context bag (the request-extractor DTO, tolerant of
-   unauthenticated/system callers); and the ticket-automation webhook payload
-   serialises the tenant as a `Uuid`. `tenants::copy_default_config` keeps its
+   unauthenticated/system callers). `tenants::copy_default_config` keeps its
    `Uuid` (it copies from a hardcoded default tenant into a freshly minted one -
    neither is a claim). This item is resolved.
 9. **`validator::Validate` coverage is uneven.** `Create*Request`
@@ -573,7 +561,7 @@ the infrastructure or shared-helper layer.
 10. **Single 1688-line initial migration.** ~~Adding any feature
     module on the server side will need to touch the monolithic
     initial migration plus the seed file. Pre-prod is the cheapest
-    moment to split it per feature.~~ **Resolved (F14, PMS-128):** the
+    moment to split it per feature.~~ **Resolved (F14):** the
     monolith is gone and [`migrations/`](../../migrations/) holds
     per-feature files, each immutable once applied.
 11. **Companies route alias is dead.**
@@ -604,7 +592,7 @@ the infrastructure or shared-helper layer.
 Concrete, scoped patches. IDs are referenced from per-module
 sections above.
 
-### F1. `auth/routes.rs::list_users` - implement instead of returning empty - **DONE (closed 2026-09-22, PMS-831)**
+### F1. `auth/routes.rs::list_users` - implement instead of returning empty - **DONE (closed 2026-09-22)**
 
 Implemented: `list_users` takes a filter and pagination and answers a
 real `PaginatedResponse<UserResponse>`. Original note kept below for
@@ -651,7 +639,7 @@ joined row in the service, not the route handler. Today the route
 handler builds the DTO with `String::new()` for every joined name
 ([`routes.rs:71-99,128-159,178-209,231-262,287-318`](../../src/modules/tickets/routes.rs#L71)).
 
-### F4. `contacts/routes.rs::update_site` - actually call update - **DONE (closed 2026-09-22, PMS-831)**
+### F4. `contacts/routes.rs::update_site` - actually call update - **DONE (closed 2026-09-22)**
 
 Implemented: the handler calls `ContactService::update_site` and
 returns the updated row. Original note kept below for history.
@@ -690,10 +678,10 @@ This unblocks the client's `/settings/integrations` page.
 Fully wired under `/api/v1/contact/*` (post-mokosh-contact-login
 pivot; the legacy `/api/v1/portal/*` tree retired in that branch).
 Every visitor addresses their Company from the URL path
-(`/portal/{portal_id}/*`, MAPPS-637 / PMS-916); the server resolves
+(`/portal/{portal_id}/*`); the server resolves
 the Company + owning tenant from the numeric `companies.portal_id`
 rather than from the Host header (the per-MSP subdomain shape
-retired with MAPPS-649 / PMS-945). Portal identity is a `contacts`
+retired with an earlier change). Portal identity is a `contacts`
 row + a `typ:"contact"` JWT (distinct from agent `users` +
 `typ:"access"`).
 
@@ -780,18 +768,9 @@ tickets create/list/get/update + add note. `testcontainers`-backed
 Postgres is cleanest, but the dev compose
 `host.docker.internal` already gives a real DB.
 
-### F11. Wire automation triggers (depends on `notifications`) - **DONE (closed 2026-09-22, PMS-831)**
+### F11. Wire automation triggers - **RETIRED**
 
-Implemented: `notifications` is a real module, the ticket service calls
-`process_rules` on create and on update, and the engine's
-`send_notification` and `webhook` actions dispatch. Original note kept
-below for history.
-
-Once `notifications` becomes a real module, have the ticket service
-call `AutomationEngine::process_rules` on `on_create` and `on_update`
-([`tickets/service.rs:132,409`](../../src/modules/tickets/service.rs#L132)
-and [`automation.rs:235,243`](../../src/modules/tickets/automation.rs#L235)).
-Gated on F12.
+The ticket automation engine and its `ticket_automation_rules` table were removed because no code path could author a rule.
 
 ### F12. Skeletons for the remaining placeholder modules
 
@@ -832,7 +811,7 @@ adds its own migration without touching others.
 > **Does not run as written.** The snippet below addresses the API
 > through a host port the dev stack no longer publishes and logs in
 > as an account no migration creates. Rewriting it against the
-> Traefik-routed stack is tracked in PMS-873; until then follow
+> Traefik-routed stack is; until then follow
 > [`quickstart.md`](../quickstart.md).
 
 When the dev stack is up (see [`quickstart.md`](../quickstart.md),

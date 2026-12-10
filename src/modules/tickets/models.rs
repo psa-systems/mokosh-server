@@ -1,9 +1,9 @@
 //! Re-export of the shared tickets DTOs from `mokosh-types`.
-//! See [`mokosh_types`] and PMS-129.
+//! See [`mokosh_types`] and an earlier change.
 
 pub use mokosh_types::tickets::*;
 
-/// PMS-1087: the SLA state of a ticket as `GET /tickets/{id}/sla`
+/// the SLA state of a ticket as `GET /tickets/{id}/sla`
 /// answers it, on both planes. The three live states and
 /// `not_applicable` are `mokosh_types::tickets::SlaStatus` under the
 /// same snake_case names, computed by `compute_sla_status` so the
@@ -29,7 +29,7 @@ impl From<mokosh_types::tickets::SlaStatus> for TicketSlaState {
     }
 }
 
-/// PMS-1087: both SLA legs a customer cares about (first response and
+/// both SLA legs a customer cares about (first response and
 /// resolution) with the target and, once reached, the actual event
 /// time, so a page can render target against actual. `closed_at` is
 /// here because it is what collapses the state to `not_applicable`.
@@ -51,7 +51,7 @@ pub struct TicketSlaResponse {
     pub status_name: String,
 }
 
-/// PMS-974: who may edit a ticket note, the tenant setting
+/// who may edit a ticket note, the tenant setting
 /// `tickets/note_editing`. This is the WHO gate only; whether a given row may
 /// be edited at all (a customer's words, an emailed public note) is the row's
 /// state and `TicketService::note_edit_block` answers it regardless of policy.
@@ -59,7 +59,7 @@ pub struct TicketSlaResponse {
 pub enum NoteEditPolicy {
     /// Nobody edits a note, the author included. A note is append-only.
     Off,
-    /// The PMS-931 rule and the default: the author, or an admin.
+    /// The rule and the default: the author, or an admin.
     #[default]
     AuthorOrAdmin,
     /// The author, or anyone who can manage users (`manager` and above).

@@ -26,7 +26,7 @@ nothing later in the sequence can clean up for it: a fix shipped as migration
 cannot carry the dedupe either, because editing one that any database has
 already applied changes its checksum and makes THAT database refuse to boot
 (`migration N was previously applied but has been modified`), which is how
-v0.4.0 took nc-01 down.
+v0.4.0 took the production host down.
 
 ## The five indexes that can block an upgrade
 
@@ -192,12 +192,12 @@ failed migration records nothing, and continues to the end.
 
 Two of these were run against a real database rather than reasoned about.
 
-Migration 153 (PMS-1229): migrated to 152, seeded the documented `Acme Corp` /
+Migration 153: migrated to 152, seeded the documented `Acme Corp` /
 `Acme corp` pair, watched 153 abort with the error at the top of this page,
 applied the repair, and re-ran the upgrade, which applied every migration
 through to the head.
 
-Migration 157 (PMS-1231): migrated to 156, seeded `Bob@acme.com` and
+Migration 157: migrated to 156, seeded `Bob@acme.com` and
 `bob@acme.com` in one tenant, watched 157 abort on
 `tenant_memberships_identity_id_tenant_id_key`, made the two addresses
 distinct, and re-ran the upgrade, which again reached the head.

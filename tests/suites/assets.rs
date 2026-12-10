@@ -1,4 +1,4 @@
-//! Integration tests for the assets / CMDB module (PMS-71).
+//! Integration tests for the assets / CMDB module.
 //!
 //! Covers asset-type + asset CRUD, an asset relationship, and the secret
 //! round-trip that matters most for a CMDB: configuration items and vault
@@ -97,7 +97,7 @@ async fn asset_crud_and_filtering(pool: PgPool) {
         .await
         .expect("asset JSON");
     assert_eq!(got["name"].as_str(), Some("web-01"));
-    // PMS-336: the asset detail surfaces the owning company name, resolved
+    // the asset detail surfaces the owning company name, resolved
     // via the LEFT JOIN on companies (mirrors TicketResponse.company_name).
     assert_eq!(got["company_name"].as_str(), Some("Acme Co"));
 
@@ -118,7 +118,7 @@ async fn asset_crud_and_filtering(pool: PgPool) {
         .iter()
         .find(|a| a["id"].as_str() == Some(asset_id.as_str()))
         .expect("asset appears in the filtered list");
-    // PMS-336: the list Company column has a value to render for every row.
+    // the list Company column has a value to render for every row.
     assert_eq!(listed["company_name"].as_str(), Some("Acme Co"));
 
     // Update status.
@@ -147,7 +147,7 @@ async fn asset_crud_and_filtering(pool: PgPool) {
         !audit["data"].as_array().unwrap().is_empty(),
         "asset mutations write asset_audit_log rows"
     );
-    // PMS-204: the status edit's audit row carries the before/after diff so
+    // the status edit's audit row carries the before/after diff so
     // the detail page can show the actual content, not just "status_changed".
     let status_change = audit["data"]
         .as_array()
@@ -161,7 +161,7 @@ async fn asset_crud_and_filtering(pool: PgPool) {
     assert_eq!(status_change["new"].as_str(), Some("in_repair"));
 }
 
-/// PMS-1478: `AssetAuditLogResponse.performed_by_name` is resolved
+/// `AssetAuditLogResponse.performed_by_name` is resolved
 /// server-side by a tenant-scoped JOIN on `users`, covering a named user, a
 /// user whose profile name is still blank (falls back to email), a user id
 /// that no longer resolves to any row ("deleted"), a NULL user id, and a
@@ -204,7 +204,7 @@ async fn asset_audit_log_resolves_actor_name(pool: PgPool) {
     .expect("seed empty-name user");
 
     let (_other_tenant_id, other_tenant_user_id, _, _) =
-        common::seed_tenant_with_admin(&pool, "pms-1478-asset-other-tenant").await;
+        common::seed_tenant_with_admin(&pool, "tkt-1478-asset-other-tenant").await;
 
     let fk_name: String = sqlx::query_scalar(
         "SELECT conname FROM pg_constraint WHERE conrelid = 'asset_audit_log'::regclass \
@@ -340,7 +340,7 @@ async fn asset_relationships(pool: PgPool) {
     );
 }
 
-/// PMS-1664: the relationship list ran LIMIT/OFFSET without an ORDER BY, so
+/// the relationship list ran LIMIT/OFFSET without an ORDER BY, so
 /// two consecutive pages against the same `(page, per_page)` could serve
 /// different rows depending on whatever physical order Postgres returned,
 /// and an edge could appear on two pages or none. Pin stability by
@@ -560,7 +560,7 @@ async fn configuration_item_round_trip_no_plaintext_in_list(pool: PgPool) {
     assert_eq!(revealed["value"].as_str(), Some(SECRET_VAL));
 }
 
-// PMS-188: delete_asset writes a `deleted` asset_audit_log row in the same tx
+// delete_asset writes a `deleted` asset_audit_log row in the same tx
 // as the delete, and that row survives the asset's removal (migration 042 drops
 // the cascade FK and widens the action CHECK to allow 'deleted'). Regression
 // guard for the CHECK-violation bug where every deletion 500'd.
@@ -637,10 +637,10 @@ async fn delete_asset_writes_surviving_deleted_audit_row(pool: PgPool) {
     );
 }
 
-/// PMS-894: `?q=` matches serial numbers, not just names.
+/// `?q=` matches serial numbers, not just names.
 ///
 /// The SPA's asset list searches both. Moving that filter server-side so the
-/// page can be paged (MAPPS-546) would, on name-only matching, have silently
+/// page can be paged would, on name-only matching, have silently
 /// dropped serial search - and a serial is the string an operator is most
 /// likely to paste into an asset search, off a sticker on the hardware.
 #[mokosh_test]
@@ -696,7 +696,7 @@ async fn asset_search_matches_serial_numbers(pool: PgPool) {
     assert!(search("nothing-matches-this").await.is_empty());
 }
 
-/// PMS-1490: `POST /api/v1/assets/exists` returns which of the given
+/// `POST /api/v1/assets/exists` returns which of the given
 /// serials already belong to an asset at the given company so the SPA's
 /// bulk-create modal can trim or warn before firing the fan-out.
 #[mokosh_test]
@@ -1080,7 +1080,7 @@ async fn assets_exists_rejects_over_the_500_cap(pool: PgPool) {
     );
 }
 
-/// PMS-1476: when an asset update flips `itil_lifecycle_stage` to `retired`
+/// when an asset update flips `itil_lifecycle_stage` to `retired`
 /// and the request does not also set `status`, the server flips the status
 /// to `retired` so the Status badge, list facets and saved reports stop
 /// counting the device as Active. Status explicitly sent wins over the
@@ -1208,7 +1208,7 @@ async fn retiring_lifecycle_stage_flips_status_to_retired_on_put_and_patch(pool:
     );
 }
 
-/// PMS-1664: `POST /assets/{id}/credentials` with an unknown asset id used to
+/// `POST /assets/{id}/credentials` with an unknown asset id used to
 /// fall through to a 23503 (500) at INSERT time, or (if the FK happened to
 /// resolve against a foreign-tenant row) silently link the credential to an
 /// asset that the caller cannot see. The service now refuses with 404 after
@@ -1241,7 +1241,7 @@ async fn create_credential_against_an_unknown_asset_returns_404(pool: PgPool) {
     );
 }
 
-/// PMS-1664: same for configuration items.
+/// same for configuration items.
 #[mokosh_test]
 async fn upsert_configuration_item_against_an_unknown_asset_returns_404(pool: PgPool) {
     let (_aid, email, pw) = common::seed_admin(&pool).await;
@@ -1269,7 +1269,7 @@ async fn upsert_configuration_item_against_an_unknown_asset_returns_404(pool: Pg
     );
 }
 
-/// PMS-1664: `POST /assets/{parent}/relationships` used to accept any
+/// `POST /assets/{parent}/relationships` used to accept any
 /// `child_asset_id`, including an id naming a foreign-tenant row (silent
 /// cross-tenant link via FK) or a missing one (23503 500); and would
 /// write `relationship_type` free-text, outside the closed set the DTO

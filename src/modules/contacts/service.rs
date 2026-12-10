@@ -17,12 +17,12 @@ use crate::utils::pagination::PaginationParams;
 
 use super::models::*;
 
-/// PMS-920: the alternative every company-delete refusal ends with.
+/// The alternative every company-delete refusal ends with.
 ///
 /// Phrased as the data change rather than as a UI gesture. The field has
 /// existed since migration 004 and `UpdateCompanyRequest` already accepts it,
 /// so this stays true regardless of whether a given client has caught up
-/// (MAPPS-575 is the SPA half).
+/// (the SPA half tracks this separately).
 const ARCHIVE_INSTEAD: &str =
     "archive it instead by setting its status to Inactive, which keeps its history \
      and takes it out of your active lists";
@@ -30,7 +30,7 @@ const ARCHIVE_INSTEAD: &str =
 /// Turn a `23503` on the company DELETE into a refusal that says which records
 /// blocked it and what to do about them.
 ///
-/// PMS-920: the previous message listed every table that could block and told
+/// The previous message listed every table that could block and told
 /// the operator to "remove them first". For half of them that is advice they
 /// must not take: deleting invoices, payments, contracts or time entries to
 /// tidy a client list destroys the financial and billing record the deletion
@@ -46,11 +46,11 @@ pub struct CompanyBlocker {
     /// The foreign key Postgres names when it fires. Empty for `tickets`, which
     /// has its own pre-flight guard and never reaches the 23503 arm.
     pub constraint: &'static str,
-    /// The table to count, for the deletion preview (PMS-926).
+    /// The table to count, for the deletion preview.
     pub table: &'static str,
     /// What to call it in a message a person reads.
     pub label: &'static str,
-    /// Whether these records exist to be KEPT. PMS-920: telling somebody to
+    /// Whether these records exist to be KEPT. Telling somebody to
     /// delete their invoices to tidy a client list destroys exactly the record
     /// the refusal is protecting, so retained blockers must never be phrased as
     /// something to clear first.
@@ -59,14 +59,14 @@ pub struct CompanyBlocker {
 
 /// Every record that can stop a company delete.
 ///
-/// PMS-926 lifted this out of `company_delete_blocked` so the refusal message
+/// Lifted out of `company_delete_blocked` so the refusal message
 /// and the deletion preview read the same table. Two lists that have to agree
 /// is how the CLIENT's hardcoded copy of these rules went stale within a week
-/// of PMS-919 changing them; a second copy on the server would go the same way.
+/// of the blocker set changing; a second copy on the server would go the same way.
 ///
 /// Anything NOT here either unlinks on delete (`projects`, `appointments`,
 /// `active_timers`, `rmm_device_mappings`, `parent_company_id`, and `contacts`
-/// via PMS-812) or cascades (`sites`, `contact_companies`,
+/// via the contact-unlink rule) or cascades (`sites`, `contact_companies`,
 /// `form_request_tokens`). See migration 113.
 // SPEC-15.40: the one blocker list; refusal and preview both read it
 pub const COMPANY_BLOCKERS: &[CompanyBlocker] = &[
@@ -135,7 +135,7 @@ pub const COMPANY_BLOCKERS: &[CompanyBlocker] = &[
 pub use mokosh_types::contacts::{CompanyDeletionPreview, DeletionRecords as BlockingRecords};
 
 /// What a delete would unlink rather than destroy. Mirrors migration 113 plus
-/// PMS-812's `contacts` rule.
+/// the `contacts` unlink rule.
 // SPEC-15.44: preview "unlinked" kinds
 const COMPANY_UNLINKED: &[(&str, &str)] = &[
     ("contacts", "contacts"),
@@ -187,7 +187,7 @@ fn company_delete_blocked(constraint: Option<&str>) -> AppError {
 }
 
 /// How long a portal setup link remains redeemable. Mirrors the
-/// password-reset redemption window (PMS-136).
+/// password-reset redemption window.
 // SPEC-15.57: setup token lifetime
 const PORTAL_SETUP_TOKEN_TTL_HOURS: i64 = 72;
 
@@ -198,12 +198,12 @@ pub struct ContactService {
     /// Base URL of the customer-facing SPA. The setup link is
     /// `{app_url}/portal/set-password?token=...`.
     app_url: String,
-    /// PMS-700: the setup mail is queued through the same `auth.welcome`
+    /// The setup mail is queued through the same `auth.welcome`
     /// dispatch the staff welcome mail uses, so both render one template and
     /// both get the worker's retries. `None` in fixtures built without a
     /// dispatcher, which then queue nothing.
     notifications: Option<NotificationsService>,
-    /// PMS-1369: `delete_contact` detaches every card the contact saved
+    /// `delete_contact` detaches every card the contact saved
     /// (`contact_payment_methods`) on the provider side before removing the
     /// row, mirroring the standalone portal removal path's contract so the
     /// `ON DELETE CASCADE` on that table never drops a local reference to a
@@ -225,9 +225,8 @@ impl ContactService {
 
     /// Construct with the SPA base URL (the setup-link prefix) and the
     /// notifications dispatcher, so granting portal access queues the
-    /// contact a setup link through the `auth.welcome` template
-    /// (PMS-136, PMS-700). The server uses this constructor in
-    /// `create_api_router`.
+    /// contact a setup link through the `auth.welcome` template.
+    /// The server uses this constructor in `create_api_router`.
     pub fn with_dispatcher(
         db: Database,
         app_url: String,
@@ -242,8 +241,8 @@ impl ContactService {
     }
 
     /// Attach the payment-methods service so `delete_contact` can detach a
-    /// contact's saved cards on the provider side before removing the row
-    /// (PMS-1369). The server uses this in `create_api_router`, where the
+    /// contact's saved cards on the provider side before removing the row.
+    /// The server uses this in `create_api_router`, where the
     /// same `PaymentMethodsService` instance already serves the portal's own
     /// payment-method routes.
     pub fn with_payment_methods(mut self, payment_methods: Arc<PaymentMethodsService>) -> Self {
@@ -290,8 +289,8 @@ impl ContactService {
     }
 
     /// Validate every named foreign id in ONE query inside ONE transaction,
-    /// rather than [`Self::validate_fk_opt`]'s one transaction per id
-    /// (PMS-1246). `checks` pairs each table with the id a request named for
+    /// rather than [`Self::validate_fk_opt`]'s one transaction per id.
+    /// `checks` pairs each table with the id a request named for
     /// it; a `None` id is skipped, matching `validate_fk_opt`. Reports the
     /// same `"Referenced {table} not found in this tenant"` error the
     /// per-key checks did, for the first table (in `checks` order) whose id
@@ -337,13 +336,13 @@ impl ContactService {
         Ok(())
     }
 
-    /// PMS-993: `validate_fk` proves a contact is in the tenant; this proves it
+    /// `validate_fk` proves a contact is in the tenant; this proves it
     /// is a contact OF this company. The billing contact is both the invoice
     /// recipient and the portal invoice grant, so a stranger in the pointer
     /// would address the bill to someone outside the account.
     ///
     /// Membership accepts either carrier, because both are live: the legacy
-    /// `contacts.company_id` scalar (PMS-806 keeps it as the mirror of the
+    /// `contacts.company_id` scalar (kept as the mirror of the
     /// primary link) and a `contact_companies` row for a multi-company contact.
     // SPEC-15.26: billing contact must belong to the company
     async fn assert_contact_of_company(
@@ -409,10 +408,9 @@ impl ContactService {
 
         // Mutation + audit row in one transaction so a rollback drops
         // both. CREATE: old = None, after captured by the new row id.
-        // PMS-117.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
 
-        // PMS-400: reject a duplicate name within the tenant
+        // Reject a duplicate name within the tenant
         // (case-insensitive, trimmed) before the INSERT so the common path
         // returns a friendly 409. The unique index added in migration 054
         // closes the TOCTOU race between two concurrent creates.
@@ -549,7 +547,7 @@ impl ContactService {
                     WHEN u.id IS NULL THEN NULL
                     ELSE u.first_name || ' ' || u.last_name
                 END AS account_manager_name,
-                -- PMS-806: count through the link table so a contact linked to
+                -- count through the link table so a contact linked to
                 -- this company as a secondary shows up, and one holding several
                 -- links to it (impossible today, UNIQUE) is still counted once.
                 (SELECT COUNT(DISTINCT cc.contact_id) FROM contact_companies cc
@@ -582,7 +580,7 @@ impl ContactService {
                 resp.open_ticket_count = Some(row.open_ticket_count);
             }
         }
-        // PMS-1491: the CASE above resolves `account_manager_name` to NULL
+        // The CASE above resolves `account_manager_name` to NULL
         // both when there is no account manager (`u.id IS NULL`, legitimate)
         // and when `u.first_name`/`u.last_name` themselves are NULL (a failed
         // lookup); `account_manager_id` distinguishes the two.
@@ -665,7 +663,7 @@ impl ContactService {
             data_idx += 1;
             count_idx += 1;
         } else {
-            // PMS-413: the default customer list excludes the tenant's internal
+            // The default customer list excludes the tenant's internal
             // own-company so it never appears as a fake client in pickers. An
             // explicit `company_type=internal` filter (above branch) still
             // surfaces it, and lookup-by-id (`get_company`) is unaffected.
@@ -765,11 +763,11 @@ impl ContactService {
 
         // PSA audit: validate any foreign id being set so an update cannot
         // re-link this company to another tenant's rows.
-        // PMS-993 / PMS-1186: assigning the billing contact IS the role grant
-        // again, so it is checked harder than a plain foreign id - tenant AND
-        // company. It stopped being one when PMS-1064 retired the portal
-        // router that read this column as the gate, and the grant below is
-        // what makes the sentence true a second time.
+        // Assigning the billing contact IS the role grant again, so it is
+        // checked harder than a plain foreign id - tenant AND company. It
+        // stopped being one when the old portal router that read this column
+        // as the gate was retired, and the grant below is what makes the
+        // sentence true a second time.
         self.validate_fks(
             tenant_id,
             &[
@@ -781,8 +779,6 @@ impl ContactService {
         )
         .await?;
         self.assert_contact_of_company(tenant_id, company_id, request.default_billing_contact_id)
-            .await?;
-        self.assert_no_parent_cycle(tenant_id, company_id, request.parent_company_id)
             .await?;
 
         // Build the dynamic UPDATE the same way update_site does. The
@@ -907,18 +903,18 @@ impl ContactService {
             updates.push(format!("portal_enabled = ${param_idx}"));
             param_idx += 1;
         }
-        // MAPPS-618: JSONB merge, matching the tenant branding pattern
-        // (PMS-758). A caller sends only the subset they own; an
+        // JSONB merge, matching the tenant branding pattern.
+        // A caller sends only the subset they own; an
         // explicit `null` clears that key so the resolver falls back
         // to the tenant default on the next fetch.
         // SPEC-15.28: validated patch, merged with ||
         if let Some(branding) = request.branding.as_ref() {
-            // PMS-1197: the same table `TenantService::update_tenant`
-            // already calls, minus the two tenant-only keys. The object
-            // check is folded into this: an unrecognised shape is
-            // refused the same way an invalid value is.
+            // The same table `TenantService::update_tenant` already calls,
+            // minus the two tenant-only keys. The object check is folded
+            // into this: an unrecognised shape is refused the same way an
+            // invalid value is.
             crate::modules::tenants::branding::validate_company_branding_patch(branding)?;
-            // PMS-1371: confirm the id following an accepted prefix is the
+            // Confirm the id following an accepted prefix is the
             // caller's own tenant or one of its own companies, not merely
             // that the prefix is legal.
             crate::modules::tenants::branding::assert_branding_patch_owned_by_tenant(
@@ -933,7 +929,7 @@ impl ContactService {
             // Invariant: every conditional SET advances `param_idx` so
             // the next field is numbered correctly. `branding` is the
             // last field today; keep the increment so the pattern
-            // stays copy-paste safe (PMS-197 mirror of PMS-758).
+            // stays copy-paste safe.
             #[allow(unused_assignments)]
             {
                 param_idx += 1;
@@ -1035,10 +1031,21 @@ impl ContactService {
         // Mutation + audit row in one transaction: snapshot the row
         // before and after (Postgres to_jsonb captures exact stored
         // state) and write the audit entry on the same tx so a rollback
-        // drops both. PMS-117 AC1.
+        // drops both.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
 
-        // PMS-400: when renaming, reject a name already held by ANOTHER
+        // Close a parent-cycle TOCTOU race: the cycle check has to run
+        // inside this same transaction, after locking both the company
+        // being updated and its proposed parent `FOR UPDATE`, or two
+        // concurrent requests that would together close a cycle (A's parent
+        // set to B, B's parent set to A) can each pass the check against
+        // the other's not-yet-committed state. Lock in ascending id order
+        // so the two concurrent requests wait on each other's lock in the
+        // same order instead of deadlocking.
+        self.assert_no_parent_cycle(&mut tx, tenant_id, company_id, request.parent_company_id)
+            .await?;
+
+        // When renaming, reject a name already held by ANOTHER
         // company in the tenant (case-insensitive, trimmed). Excluding this
         // company's own id lets a re-save with the name unchanged succeed.
         if let Some(ref name) = request.name {
@@ -1098,7 +1105,7 @@ impl ContactService {
             after,
         )
         .await?;
-        // PMS-1186: naming somebody the billing contact is what makes them one,
+        // Naming somebody the billing contact is what makes them one,
         // so it is also what lets them read the invoices they will be sent.
         // Inside this transaction, so a rolled-back update grants nothing.
         // SPEC-15.29: invoice read grant inside the update transaction
@@ -1113,7 +1120,7 @@ impl ContactService {
         self.get_company(tenant_id, company_id).await
     }
 
-    /// PMS-1187: the access requests a contact has open, newest first.
+    /// The access requests a contact has open, newest first.
     ///
     /// Resolved ones are kept and returned too: an MSP looking at a contact
     /// wants to see that they asked for invoices last month and it was
@@ -1151,7 +1158,7 @@ impl ContactService {
         Ok(rows)
     }
 
-    /// PMS-1187: answer one request.
+    /// Answer one request.
     ///
     /// Granting assigns the area's built-in role AND closes the request in one
     /// transaction, which is the point of the endpoint: the alternative is
@@ -1171,7 +1178,7 @@ impl ContactService {
         ctx: &AuditCtx,
     ) -> AppResult<PortalAccessRequestRow> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // PMS-1236: lock the row before deciding anything. Without this, a
+        // Lock the row before deciding anything. Without this, a
         // concurrent grant and decline both read `status = 'open'`, both pass
         // the check below, and both apply their side effects (the grant's
         // role INSERT included) before either commits its UPDATE - leaving
@@ -1275,11 +1282,11 @@ impl ContactService {
         Ok(row)
     }
 
-    /// PMS-926: what deleting this company would do, without doing it.
+    /// What deleting this company would do, without doing it.
     ///
     /// Exists because the CLIENT was keeping its own English copy of these
-    /// rules, and that copy went stale the moment PMS-919 changed which tables
-    /// block. Reporting the rules from the place that enforces them is the only
+    /// rules, and that copy went stale the moment the blocker set changed.
+    /// Reporting the rules from the place that enforces them is the only
     /// arrangement that cannot drift.
     ///
     /// Counts are read the way the delete reads them, in particular `tickets`
@@ -1371,7 +1378,7 @@ impl ContactService {
             }
         }
 
-        // Sub-companies unlink rather than block (PMS-919 promotes them to top
+        // Sub-companies unlink rather than block (promoted to top
         // level), and they hang off `parent_company_id` rather than a
         // `company_id`, so they need their own count.
         let children: i64 = sqlx::query_scalar(
@@ -1408,18 +1415,18 @@ impl ContactService {
         ctx: &AuditCtx,
     ) -> AppResult<()> {
         // Mutation + audit row in one transaction. DELETE: snapshot
-        // before, old = before, after = None. PMS-117. The pre-flight
-        // ticket guard runs inside the same tenant-scoped tx so the RLS
-        // GUC is set for it too.
+        // before, old = before, after = None. The pre-flight ticket guard
+        // runs inside the same tenant-scoped tx so the RLS GUC is set for
+        // it too.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
 
-        // PMS-919: the tenant's own company is refused here rather than by its
+        // The tenant's own company is refused here rather than by its
         // foreign key, because the FK is the wrong messenger twice over. It is
         // nullable, so it does not block on a fresh tenant at all: the delete
         // would succeed, `own_company_id` would go NULL, and the failure would
         // surface later as a NOT NULL violation on `time_entries` the next time
-        // someone logged overhead time (PMS-413 makes this the anchor for that,
-        // and MAPPS-243 sends it as the company). On a tenant that already has
+        // someone logged overhead time (this is the anchor for that, and the
+        // SPA sends it as the company). On a tenant that already has
         // overhead time it blocks, but as a generic related-records error
         // naming `time_entries`, which does not tell the operator that the real
         // problem is the company's role. Checked first because it is a
@@ -1452,7 +1459,7 @@ impl ContactService {
 
         // SPEC-15.36: any ticket blocks, open or closed
         if ticket_count > 0 {
-            // PMS-920: tickets are removable, so "delete them first" is advice
+            // Tickets are removable, so "delete them first" is advice
             // the operator can actually take, but it is rarely the one they
             // want. Name the alternative alongside it.
             return Err(AppError::BadRequest(format!(
@@ -1469,7 +1476,7 @@ impl ContactService {
         .fetch_optional(&mut *tx)
         .await?;
 
-        // PMS-1663: an id that names no row answered 200 and wrote an audit
+        // An id that names no row used to answer 200 and write an audit
         // row with a null before-snapshot, so the stale caller saw a successful
         // delete and the audit stream grew a bogus entry. Refuse before the
         // unlink + DELETE + audit sequence runs.
@@ -1477,9 +1484,9 @@ impl ContactService {
             return Err(AppError::NotFound("Company".to_string()));
         }
 
-        // PMS-812: unlink this company's contacts, never delete them. Runs
+        // Unlink this company's contacts, never delete them. Runs
         // BEFORE the company DELETE so `recompute_contact_mirrors` - the single
-        // writer of `contacts.company_id` (PMS-806) - leaves no mirror pointing
+        // writer of `contacts.company_id` - leaves no mirror pointing
         // at the row that is about to go. The `ON DELETE SET NULL` action added
         // in migration 110 is only the backstop for a direct SQL delete.
         // SPEC-15.37: contacts are unlinked, never deleted
@@ -1495,7 +1502,7 @@ impl ContactService {
         if !unlinked.is_empty() {
             // Same promotion rule as `write_contact_companies`: a contact that
             // just lost its primary gets its OLDEST remaining link, ordered by
-            // `(created_at, sort_order, id)` (PMS-815). `DISTINCT ON` picks one
+            // `(created_at, sort_order, id)`. `DISTINCT ON` picks one
             // row per contact and the `NOT EXISTS` skips contacts that still
             // have a primary, so the partial unique index cannot collide.
             sqlx::query(
@@ -1529,10 +1536,10 @@ impl ContactService {
         // The explicit ticket guard above only covers one of the tables that
         // foreign-key `companies`. The rest still default to NO ACTION, so the
         // DELETE raises Postgres `23503`; map it to a 400 instead of letting
-        // the generic `From<sqlx::Error>` turn it into a 500 (PMS-170, same
-        // shape as the PMS-149 ticket-delete fix).
+        // the generic `From<sqlx::Error>` turn it into a 500, same shape as
+        // the ticket-delete fix.
         //
-        // PMS-919 narrowed which tables can reach this. `projects`,
+        // Migration 113 narrowed which tables can reach this. `projects`,
         // `appointments`, `active_timers`, `rmm_device_mappings` and
         // `parent_company_id` are nullable and now `ON DELETE SET NULL`
         // (migration 113), so they unlink rather than block and must not be
@@ -1579,7 +1586,7 @@ impl ContactService {
     /// `{contact_id}.{secret}`; only the Argon2 hash of the secret is
     /// stored (mirrors the password-reset token shape in
     /// `auth::service`). Returns the full token to email after the
-    /// transaction commits. PMS-136.
+    /// transaction commits.
     // SPEC-15.57: token format, hashes and expiry
     async fn insert_setup_token(
         &self,
@@ -1612,7 +1619,7 @@ impl ContactService {
     /// the grant transaction commits, so a failed send never rolls back
     /// the flag flip / token row; the token is persisted and the link can
     /// be resent later. A contact with no email address is skipped (the
-    /// agent owns following up out of band). PMS-136.
+    /// agent owns following up out of band).
     ///
     /// Portal-setup email dispatched at contact create + update time when
     /// `is_portal_user` flips true. Delegates to `send_grant_email` (prompt
@@ -1732,7 +1739,7 @@ impl ContactService {
     /// (including the three built-ins seeded by migration 142 +
     /// `TenantService::seed_builtin_portal_roles`).
     ///
-    /// PMS-929 (prompt 012): `company_id = None` returns tenant-wide
+    /// Prompt 012: `company_id = None` returns tenant-wide
     /// roles only (the historical shape; every existing caller still
     /// passes `None`). `company_id = Some(cid)` returns the union of
     /// tenant-wide roles plus that Company's own scoped roles, ordered
@@ -1746,7 +1753,7 @@ impl ContactService {
         company_id: Option<Uuid>,
     ) -> AppResult<Vec<PortalRoleSummary>> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // MAPPS-635 E: the client's Settings > Contact Roles table has
+        // The client's Settings > Contact Roles table had
         // a CONTACTS column that read "-" on every row because the
         // SELECT projected only id/name/caps/is_builtin/company_id.
         // A per-role LATERAL subquery over `contact_role_assignments`
@@ -1871,7 +1878,7 @@ impl ContactService {
 
         // Portal access needs a company - the slug lives on the
         // companies row and every scoped query filters on
-        // company_id. Freeform-company contacts (PMS-402) do not
+        // company_id. Freeform-company contacts do not
         // have a company_id and cannot get portal access without
         // being linked to a real Company first.
         let Some(company_id) = contact.company_id else {
@@ -1884,7 +1891,7 @@ impl ContactService {
         // Refuse to grant on an own_company contact. Those rows are
         // internal bookkeeping (see `TenantService::ensure_own_company`)
         // and are never a real customer.
-        // SAFETY (PMS-285 / PMS-692): `tenants` is the RLS-exempt isolation
+        // SAFETY: `tenants` is the RLS-exempt isolation
         // root (migration 038 excludes `table_name != 'tenants'` from the
         // fail-closed policy), so this single-row read is safe on the
         // NOBYPASSRLS app pool with no `app.current_tenant` GUC.
@@ -1905,7 +1912,7 @@ impl ContactService {
         // scope-compatible with the target contact (tenant-wide, or
         // scoped to the SAME Company as the contact).
         //
-        // PMS-929 (prompt 012): parallel to the scope check in
+        // Prompt 012: parallel to the scope check in
         // `replace_portal_role_assignments`. A wrong-Company role
         // would let the contact hold a capability scoped to a Company
         // they don't belong to. Read the (id, company_id) pairs in
@@ -1948,7 +1955,7 @@ impl ContactService {
             }
         }
 
-        // mokosh-contact-login prompt 011 (PMS-928): ensure the Company
+        // mokosh-contact-login prompt 011: ensure the Company
         // has a numeric portal_id. Runs BEFORE the tenant-bound
         // transaction opens because it does its own UPDATE (with
         // UNIQUE-constraint retries) against `companies`; running it
@@ -1977,7 +1984,7 @@ impl ContactService {
             None => {
                 let mut candidate = crate::utils::crypto::generate_portal_slug();
                 for _ in 0..3 {
-                    // PMS-1663 F: `.ok().flatten()` used to discard a DB
+                    // `.ok().flatten()` used to discard a DB
                     // error here, so a real fault looked like "somebody
                     // else set the slug" and the loop fell to the
                     // re-read. The tx is already poisoned on a DB error
@@ -2074,7 +2081,7 @@ impl ContactService {
         .execute(&mut *tx)
         .await?;
 
-        // MAPPS-635 C: a role-only edit on an ALREADY granted contact
+        // A role-only edit on an ALREADY granted contact
         // (is_portal_user = TRUE, portal_password_hash set) must NOT
         // invalidate their existing password + mint a fresh setup
         // token + fire another portal-setup email. The pre-fix
@@ -2086,7 +2093,7 @@ impl ContactService {
         // role-assignment rewrite above + the audit line.
         // SPEC-15.100: role-only edit sends no token or email
         //
-        // PMS-1663 F: `.unwrap_or(false)` used to turn "row not found"
+        // `.unwrap_or(false)` used to turn "row not found"
         // into "not credentialled", which would mint a token and send
         // a setup email for a contact that no longer exists. By the
         // time this fn runs, the caller must have resolved a real
@@ -2183,7 +2190,7 @@ impl ContactService {
         })
     }
 
-    /// mokosh-contact-login prompt 011 (PMS-928): assign a 9-digit
+    /// mokosh-contact-login prompt 011: assign a 9-digit
     /// numeric Portal ID to the Company if one is not set. Fast-path
     /// returns the existing value; otherwise loops up to 5 attempts
     /// against `generate_portal_id`, UPDATE'ing only when
@@ -2295,7 +2302,7 @@ impl ContactService {
                 "contact has no email on file; add one before resending",
             ));
         }
-        // mokosh-contact-login prompt 011 (PMS-928): a resend on an
+        // mokosh-contact-login prompt 011: a resend on an
         // older Company (granted before the portal_id migration
         // landed) may still hold a NULL portal_id. Ensure one is
         // present so the resent email carries the Portal ID header
@@ -2392,7 +2399,7 @@ impl ContactService {
         .execute(&mut *tx)
         .await?;
         // Revoke live sessions so the pre-revoke access token dies on
-        // the next request (mirrors MAPPS-557 on the retired portal
+        // the next request (mirrors the retired portal
         // plane; prompt 004's contact-auth middleware re-checks this
         // on every hit).
         sqlx::query(
@@ -2447,7 +2454,7 @@ impl ContactService {
         unique.sort();
         unique.dedup();
 
-        // PMS-929 (prompt 012): every role must both exist in this
+        // Prompt 012: every role must both exist in this
         // tenant AND (be tenant-wide OR be scoped to the SAME Company
         // as the contact). Wrong-Company assignments would let a
         // contact hold a capability scoped to a Company they don't
@@ -2535,7 +2542,7 @@ impl ContactService {
         Ok(())
     }
 
-    /// mokosh-contact-login prompt 010 (PMS-918): the grant email
+    /// mokosh-contact-login prompt 010: the grant email
     /// changes shape from the prompt-003 single-CTA "Set your
     /// password" to a two-block "Sign in now via magic link (primary)
     /// + Prefer a password? (secondary)" template.
@@ -2592,7 +2599,7 @@ impl ContactService {
         };
 
         let Some(notify) = self.notifications.as_ref() else {
-            // PMS-1663: the setup link carries the live single-use secret;
+            // The setup link carries the live single-use secret;
             // CLAUDE.md invariant "a log line must not carry a usable
             // credential". Record the contact id only and let an operator
             // who needs the link re-mint one via the normal flow.
@@ -2604,14 +2611,14 @@ impl ContactService {
         };
         let mut context = serde_json::json!({
             "recipient_email": email,
-            // PMS-774: `contacts.first_name` is NOT NULL but may hold an empty
+            // `contacts.first_name` is NOT NULL but may hold an empty
             // string, so the greeting word comes from `salutation` rather than
             // from the name. `display_name` stays the bare name so a customised
             // tenant template that names it keeps rendering.
             "salutation": salutation(&contact.first_name),
             "display_name": contact.first_name,
             "password_setup_link": password_setup_link,
-            // mokosh-contact-login prompt 011 (PMS-928): the grant
+            // mokosh-contact-login prompt 011: the grant
             // email now surfaces the 9-digit Portal ID prominently so
             // the recipient can dictate it over the phone and future
             // logins (which take Portal ID + email + password) already
@@ -2634,7 +2641,7 @@ impl ContactService {
         {
             Ok(_) => tracing::info!(
                 contact_id = %contact.id,
-                // PMS-1663: the two URLs each carry a live single-use
+                // The two URLs each carry a live single-use
                 // secret; log only whether a magic-link accompanied the
                 // setup link, not the links themselves.
                 magic_link_included = magic_link_url.is_some(),
@@ -2648,7 +2655,7 @@ impl ContactService {
         }
     }
 
-    /// mokosh-contact-login prompt 010 (PMS-918): insert a fresh
+    /// mokosh-contact-login prompt 010: insert a fresh
     /// `portal_login_intents` row for the granted contact's email so
     /// the grant email's primary CTA drops them straight into the
     /// portal. TTL matches `ContactAuthService::LOGIN_INTENT_TTL_MIN`
@@ -2673,7 +2680,7 @@ impl ContactService {
         let secret = crate::utils::crypto::generate_token(32);
         let secret_hash = crate::utils::crypto::hash_password(&secret).await?;
         let expires_at = Utc::now() + Duration::minutes(LOGIN_INTENT_TTL_MIN);
-        // SAFETY (PMS-285): grant email is called post-commit from
+        // SAFETY: grant email is called post-commit from
         // `grant_portal_access` and there is no `app.current_tenant`
         // GUC set at this point (the grant tx has already committed).
         // Runs on the migrator pool; the tenant id is threaded
@@ -2702,13 +2709,13 @@ impl ContactService {
     }
 
     // ------------------------------------------------------------------
-    // PMS-806: contact child collections (`contact_phones`,
-    // `contact_companies`) and the mirror columns derived from them.
+    // Contact child collections (`contact_phones`, `contact_companies`)
+    // and the mirror columns derived from them.
     // ------------------------------------------------------------------
 
     /// Reject any `company_id` in a link list that does not belong to this
     /// tenant. Runs BEFORE the write transaction opens, so a foreign id never
-    /// reaches an INSERT. PMS-1246: every link is checked in the one query
+    /// reaches an INSERT. Every link is checked in the one query
     /// `validate_fks` builds, rather than one `validate_fk` transaction per
     /// link, so a contact linked to N companies costs one round trip.
     async fn validate_company_links(
@@ -2781,7 +2788,7 @@ impl ContactService {
     ///
     /// "Oldest" is `(created_at, sort_order)`, not `created_at` alone: NOW() is
     /// the transaction timestamp, so every link written by one call shares one
-    /// `created_at` and only `sort_order` separates them (PMS-815). It is set
+    /// `created_at` and only `sort_order` separates them. It is set
     /// on INSERT and left alone on conflict, so a surviving link keeps its
     /// original position.
     // SPEC-15.50: upsert links, delete the rest, one primary
@@ -2814,7 +2821,7 @@ impl ContactService {
         .await?;
 
         // SPEC-15.51: a dropped link clears the billing-contact pointer
-        // PMS-993: the DELETE above rewrites the whole link set, and
+        // The DELETE above rewrites the whole link set, and
         // `PUT /contacts/{id}` synthesizes a single-element set from the legacy
         // scalar `company_id`, so an unrelated edit can unlink this contact from
         // a company that still names it `default_billing_contact_id`. A pointer
@@ -2883,16 +2890,16 @@ impl ContactService {
         Ok(())
     }
 
-    /// THE one place that writes the derived `contacts` columns (PMS-806).
+    /// THE one place that writes the derived `contacts` columns.
     ///
     /// `phone` / `mobile` / `fax` / `company_id` are maintained mirrors of the
-    /// child tables, kept so every pre-PMS-806 query, index, seed fixture,
+    /// child tables, kept so every pre-mirror query, index, seed fixture,
     /// portal lookup and the current SPA keep working unchanged. Every create
     /// and update calls this inside its own transaction, right after writing
     /// the child rows.
     ///
     /// `company_name` (the freeform label) is cleared whenever a primary link
-    /// exists: the two are mutually exclusive (PMS-402), and the read side
+    /// exists: the two are mutually exclusive, and the read side
     /// resolves `COALESCE(co.name, c.company_name)` anyway.
     // SPEC-15.52: mirrors derived from the child rows
     async fn recompute_contact_mirrors(
@@ -2984,7 +2991,7 @@ impl ContactService {
         .fetch_all(&mut *conn)
         .await?;
 
-        // PMS-1260: provenance, one row per imported contact - its live link
+        // Provenance, one row per imported contact - its live link
         // if it has one, else its most recent - in the same pass.
         let origin_rows: Vec<(Uuid, String, String, bool, bool)> = sqlx::query_as(
             r#"
@@ -3030,7 +3037,7 @@ impl ContactService {
                     // five values, so the fallback is unreachable; it matches
                     // the `contact_type` / `status` handling above. A drift
                     // past the CHECK can only come from a hand-written row;
-                    // WARN (PMS-1663 finding) so it is findable.
+                    // WARN so it is findable.
                     phone_type: {
                         let raw = &row.phone_type;
                         let parsed = PhoneType::from_str(raw);
@@ -3063,7 +3070,7 @@ impl ContactService {
                 });
         }
 
-        // PMS-1481: portal role display names, batched, so the list stops
+        // Portal role display names, batched, so the list stops
         // the SPA from firing one `/contacts/{id}/portal-roles` per row.
         let role_rows: Vec<(Uuid, String)> = sqlx::query_as(
             r#"
@@ -3124,21 +3131,21 @@ impl ContactService {
             // SPEC-15.45: email is required on create
             return Err(AppError::validation_required("email"));
         }
-        // PMS-402: only verify a CRM company exists when one is linked. A
+        // Only verify a CRM company exists when one is linked. A
         // freeform or company-less contact skips the existence check.
         // SPEC-15.46: linked company must exist in the tenant
         if let Some(company_id) = request.company_id {
             self.get_company(tenant_id, company_id).await?;
         }
-        // PMS-806: every company named in the list is checked against this
+        // Every company named in the list is checked against this
         // tenant before any row is written.
         if let Some(links) = request.companies.as_deref() {
             self.validate_company_links(tenant_id, links).await?;
         }
 
-        // PMS-806: an explicit list is authoritative and the matching scalars
+        // An explicit list is authoritative and the matching scalars
         // in the same request are ignored; an absent list is materialized from
-        // those scalars, which is what keeps a pre-PMS-806 request creating
+        // those scalars, which is what keeps a pre-mirror request creating
         // exactly the same contact.
         // SPEC-15.47: explicit list wins over the scalars
         let phones = match request.phones.as_deref() {
@@ -3204,12 +3211,12 @@ impl ContactService {
             "create_contact: mirror-column diagnostic (MAPPS follow-up)"
         );
 
-        // PMS-402: the stored freeform name is mutually exclusive with the FK.
+        // The stored freeform name is mutually exclusive with the FK.
         // When company_id is set, the CRM name is authoritative (resolved via
         // the read-side join), so persist NULL; otherwise store the freeform
-        // label. An empty freeform string normalizes to NULL. PMS-806: a
-        // non-empty `companies` list makes a CRM name authoritative the same
-        // way (the request layer already rejects both at once).
+        // label. An empty freeform string normalizes to NULL. A non-empty
+        // `companies` list makes a CRM name authoritative the same way
+        // (the request layer already rejects both at once).
         // SPEC-15.53: freeform name only without a link
         let stored_company_name: Option<&str> = if request.company_id.is_some() || !links.is_empty()
         {
@@ -3220,7 +3227,6 @@ impl ContactService {
 
         // Mutation + audit row in one transaction so a rollback drops
         // both. CREATE: old = None, after captured by the new row id.
-        // PMS-117.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let (contact_id, setup_token) = self
             .insert_contact_in(
@@ -3249,7 +3255,7 @@ impl ContactService {
     /// all on the caller's transaction.
     ///
     /// Split out of [`Self::create_contact`] for the contact-sync importer
-    /// (PMS-1213, [`Self::import_contact_in`]). The caller has already
+    /// ([`Self::import_contact_in`]). The caller has already
     /// resolved and validated `phones` and `links` against the tenant, which
     /// `create_contact` does before it opens the transaction.
     // SPEC-15.54, SPEC-15.59: defaults; rows written on the caller transaction
@@ -3271,7 +3277,7 @@ impl ContactService {
             .clone()
             .unwrap_or_else(|| "UTC".to_string());
 
-        // MAPPS-637: when the create request also grants portal
+        // When the create request also grants portal
         // access, refuse a duplicate portal email under the same
         // Company BEFORE the INSERT so the caller gets a
         // field-level validation error on `email` instead of a raw
@@ -3340,7 +3346,7 @@ impl ContactService {
         .execute(&mut *conn)
         .await?;
 
-        // PMS-806: the child collections are authoritative; the scalar columns
+        // The child collections are authoritative; the scalar columns
         // written above are then recomputed from them in the same transaction,
         // so the audit `after` snapshot below already shows the mirrors.
         self.write_contact_phones(&mut *conn, tenant_id, contact_id, phones)
@@ -3350,8 +3356,8 @@ impl ContactService {
         self.recompute_contact_mirrors(&mut *conn, tenant_id, contact_id)
             .await?;
 
-        // PMS-19 / PMS-136: flip the contact's `is_portal_user` flag so the
-        // portal-login flow (PMS-26) treats it as a valid identity, and mint
+        // Flip the contact's `is_portal_user` flag so the
+        // portal-login flow treats it as a valid identity, and mint
         // a single-use setup token. We deliberately do NOT mint a
         // `portal_password_hash` here: the password-set step belongs to the
         // customer, who redeems the emailed `/portal/set-password` link. The
@@ -3395,11 +3401,11 @@ impl ContactService {
         Ok((contact_id, setup_token))
     }
 
-    /// Create an imported contact on the caller's transaction (PMS-1213).
+    /// Create an imported contact on the caller's transaction.
     ///
     /// The importer has to write the contact and its provenance link in ONE
     /// transaction: a contact committed without its link is imported again by
-    /// the next sync. It links no company (PSA-70 G: an organisation name from
+    /// the next sync. It links no company (an organisation name from
     /// the source is free text, never a `companies` row) and grants no portal
     /// access, so both are refused here rather than trusted to be absent.
     // SPEC-15.60: imports link no company and grant no access
@@ -3436,7 +3442,7 @@ impl ContactService {
     }
 
     /// Replace a contact's phone list on the caller's transaction and
-    /// recompute the mirrors from it (PMS-1213).
+    /// recompute the mirrors from it.
     // SPEC-15.61: phones replaced, mirrors recomputed
     pub(crate) async fn replace_contact_phones_in(
         &self,
@@ -3500,7 +3506,7 @@ impl ContactService {
         // + $3 offset → filter binds at $4+; count has $1 tenant only →
         // filter binds at $2+.
         // The data query joins companies (alias `co`) to resolve
-        // company_name (PMS-334), so its conditions and ORDER BY are
+        // company_name, so its conditions and ORDER BY are
         // qualified with the contacts alias `c` to stay unambiguous
         // (both tables expose tenant_id / status / created_at). The
         // count query has no JOIN, so its conditions stay unqualified.
@@ -3522,7 +3528,7 @@ impl ContactService {
             count_idx += 1;
         }
         if filter.company_id.is_some() {
-            // PMS-806: match through ANY link, not just the primary one that
+            // Match through ANY link, not just the primary one that
             // `contacts.company_id` mirrors. `contacts` is aliased `c` in the
             // data query and unaliased in the count query, hence the two forms.
             data_conds.push(format!(
@@ -3550,7 +3556,7 @@ impl ContactService {
             data_idx += 1;
             count_idx += 1;
         }
-        // PMS-1261: both were deserialized and never applied, so the list's
+        // Both were deserialized and never applied, so the list's
         // "Portal users only" filter returned everyone and said nothing.
         if filter.is_portal_user.is_some() {
             data_conds.push(format!("c.is_portal_user = ${data_idx}"));
@@ -3574,7 +3580,7 @@ impl ContactService {
             data_conds.push(format!("c.tags && ${data_idx}::text[]"));
             count_conds.push(format!("tags && ${count_idx}::text[]"));
         }
-        // PMS-1260: origin takes no bind - the provider is a closed enum, so
+        // Origin takes no bind - the provider is a closed enum, so
         // its literal is written from a match, never from the request.
         // SPEC-15.66: manual, google and vcard origins
         match filter.origin {
@@ -3604,7 +3610,7 @@ impl ContactService {
                         .to_string(),
                 );
             }
-            // PMS-1290: an uploaded vCard file, the same shape as Google.
+            // An uploaded vCard file, the same shape as Google.
             Some(ContactOriginFilter::Vcard) => {
                 data_conds.push(
                     "EXISTS (SELECT 1 FROM contact_sync_links sl \
@@ -3682,13 +3688,13 @@ impl ContactService {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let rows = query_builder.fetch_all(&mut *tx).await?;
         let total = count_builder.fetch_one(&mut *tx).await?;
-        // PMS-806: two more queries for the whole page, not one per row.
+        // Two more queries for the whole page, not one per row.
         let contacts = self.hydrate_contacts(&mut tx, tenant_id, rows).await?;
 
         Ok((contacts, total as u64))
     }
 
-    /// PMS-583: distinct non-empty values of a free-text contact field
+    /// Distinct non-empty values of a free-text contact field
     /// (title / department) for this tenant, powering the free-text
     /// autocomplete on the contact form. Ranked by frequency so the values
     /// the team already uses most surface first, then alphabetically, and
@@ -3735,7 +3741,7 @@ impl ContactService {
     }
 
     // ========================================================================
-    // PMS-601: company-industry lookup CRUD. Backs the company Industry
+    // Company-industry lookup CRUD. Backs the company Industry
     // combobox's suggestions; admin-managed from the Settings hub. The unique
     // (tenant_id, lower(name)) index keeps the list canonical - a duplicate
     // insert/update surfaces as 409 via the AppError From<sqlx::Error> mapping.
@@ -3893,9 +3899,19 @@ impl ContactService {
 
     /// Refuse a parent that is the company itself or one of its descendants,
     /// either of which would close a loop in the parent chain.
+    ///
+    /// Closes a parent-cycle TOCTOU race: runs on the caller's own update
+    /// transaction, not a transaction of its own, and locks both the
+    /// company and its proposed parent `FOR UPDATE` (ascending id order, to
+    /// avoid a deadlock between two concurrent callers locking the same two
+    /// rows in opposite order) before walking the ancestry. A concurrent
+    /// `update_company` on either row blocks on that lock until this
+    /// transaction commits or rolls back, so the check can no longer pass
+    /// against a sibling update's not-yet-committed state.
     // SPEC-15.25: parent must not be self or a descendant
     async fn assert_no_parent_cycle(
         &self,
+        tx: &mut sqlx::PgConnection,
         tenant_id: TenantId,
         company_id: Uuid,
         parent_company_id: Option<Uuid>,
@@ -3912,7 +3928,21 @@ impl ContactService {
         if parent_id == company_id {
             return Err(cycle_error());
         }
-        let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        let (first, second) = if company_id < parent_id {
+            (company_id, parent_id)
+        } else {
+            (parent_id, company_id)
+        };
+        sqlx::query("SELECT id FROM companies WHERE tenant_id = $1 AND id = $2 FOR UPDATE")
+            .bind(tenant_id)
+            .bind(first)
+            .fetch_optional(&mut *tx)
+            .await?;
+        sqlx::query("SELECT id FROM companies WHERE tenant_id = $1 AND id = $2 FOR UPDATE")
+            .bind(tenant_id)
+            .bind(second)
+            .fetch_optional(&mut *tx)
+            .await?;
         // Walk up from the proposed parent; reaching this company means the
         // proposed parent is one of its descendants. UNION (not UNION ALL)
         // stops the walk on any pre-existing loop.
@@ -3945,7 +3975,7 @@ impl ContactService {
         company_id: Uuid,
         pagination: &PaginationParams,
     ) -> AppResult<(Vec<Contact>, u64)> {
-        // PMS-806: a contact belongs to this company through ANY of its links,
+        // A contact belongs to this company through ANY of its links,
         // not only the primary one that `contacts.company_id` mirrors. The
         // EXISTS counts each contact once however many links it holds.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -3987,7 +4017,7 @@ impl ContactService {
         .bind(pagination.offset() as i64)
         .fetch_all(&mut *tx)
         .await?;
-        // PMS-806: batched hydration, one query per child table for the page.
+        // Batched hydration, one query per child table for the page.
         let contacts = self.hydrate_contacts(&mut tx, tenant_id, rows).await?;
 
         Ok((contacts, total as u64))
@@ -4006,7 +4036,7 @@ impl ContactService {
         let existing = self.get_contact(tenant_id, contact_id).await?;
 
         // Mutation + audit row in one transaction: snapshot before and
-        // after, write the audit entry on the same tx. PMS-117.
+        // after, write the audit entry on the same tx.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let before: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(c) FROM contacts c WHERE tenant_id = $1 AND id = $2",
@@ -4015,7 +4045,7 @@ impl ContactService {
         .bind(contact_id)
         .fetch_optional(&mut *tx)
         .await?;
-        // PMS-1214: a synced contact's edited fields stop following the
+        // A synced contact's edited fields stop following the
         // source. Captured before the write, locked after it, same transaction.
         let sync_before = crate::modules::contact_sync::locks::EditSnapshot::capture_if_linked(
             &mut tx, tenant_id, contact_id,
@@ -4026,7 +4056,7 @@ impl ContactService {
         // shape as the create-time validate_fk path above.
         self.validate_fk_opt(tenant_id, "companies", request.company_id)
             .await?;
-        // PMS-806: same check for every company named in the link list, before
+        // Same check for every company named in the link list, before
         // any row is written.
         if let Some(links) = request.companies.as_deref() {
             self.validate_company_links(tenant_id, links).await?;
@@ -4041,7 +4071,7 @@ impl ContactService {
         let mut updates = vec!["updated_at = NOW()".to_string()];
         let mut param_idx = 3;
 
-        // PMS-402: the FK and the freeform name are mutually exclusive.
+        // The FK and the freeform name are mutually exclusive.
         // Setting company_id makes the CRM name authoritative, so clear the
         // stored freeform name in the same statement (no bind needed, it is a
         // literal NULL). Otherwise, an explicit company_name is persisted
@@ -4124,7 +4154,7 @@ impl ContactService {
             updates.push(format!("status = ${param_idx}"));
             param_idx += 1;
         }
-        // PMS-136: persist the portal-access flag for any explicit value so a
+        // Persist the portal-access flag for any explicit value so a
         // grant (`true`) or revoke (`false`) round-trips. The setup-token mint
         // + email is gated on the false -> true transition below; flipping the
         // column here keeps a re-grant idempotent and a revoke effective.
@@ -4142,7 +4172,7 @@ impl ContactService {
         if let Some(cid) = request.company_id {
             q = q.bind(cid);
         } else if let Some(name) = stored_company_name {
-            // PMS-402: bind the normalized freeform name ($param after the
+            // Bind the normalized freeform name ($param after the
             // omitted company_id). `None` here means the caller passed an
             // empty string to clear it.
             q = q.bind(name);
@@ -4206,16 +4236,16 @@ impl ContactService {
 
         q.execute(&mut *tx).await?;
 
-        // PMS-806: rewrite the child collections, then recompute the mirrors
+        // Rewrite the child collections, then recompute the mirrors
         // from them in this same transaction.
         //
         // An explicit list is authoritative. With no list, a request that
         // touches any scalar phone field rebuilds the list from the resulting
         // scalars, and a request that sets `company_id` makes that company the
-        // contact's only link: both preserve the pre-PMS-806 semantics the
+        // contact's only link: both preserve the pre-mirror semantics the
         // current SPA relies on. A request that touches neither leaves the
         // child rows exactly as they are.
-        // PMS-1392: each scalar is doubly optional now, so "touched" (an
+        // Each scalar is doubly optional now, so "touched" (an
         // explicit value or an explicit `null` to clear) must win over the
         // existing row, and only an absent field falls back to it - a clear
         // must not be re-read as "unchanged" the way a single-level `Option`
@@ -4266,7 +4296,7 @@ impl ContactService {
             self.write_contact_companies(&mut tx, tenant_id, contact_id, links)
                 .await?;
         } else {
-            // PMS-1069: with no list in the request the recompute below derives
+            // With no list in the request the recompute below derives
             // `company_id` from links this edit never touched, so a contact
             // written outside the CRUD path (email intake, portal-admin
             // provisioning, the dev seeder, a direct INSERT) lost its company on
@@ -4282,7 +4312,7 @@ impl ContactService {
             .await?;
 
         // SPEC-15.74: scoped roles follow the contact's company
-        // PMS-1236: a company-scoped portal role assignment must be dropped
+        // A company-scoped portal role assignment must be dropped
         // when the contact's company changes, or the contact keeps a role
         // (and the capabilities it grants) scoped to a Company they no
         // longer belong to. `contact_role_assignments` only ever validated
@@ -4305,7 +4335,7 @@ impl ContactService {
         .execute(&mut *tx)
         .await?;
 
-        // PMS-136: a false -> true transition mints a single-use setup token
+        // A false -> true transition mints a single-use setup token
         // and (after commit) emails the contact a `/portal/set-password` link.
         // The prior `is_portal_user` is read off the `before` snapshot taken at
         // the top of this tx, so re-saving an already-portal contact does not
@@ -4406,7 +4436,7 @@ impl ContactService {
         ctx: &AuditCtx,
     ) -> AppResult<()> {
         // Mutation + audit row in one transaction. DELETE: snapshot
-        // before, old = before, after = None. PMS-117.
+        // before, old = before, after = None.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let before: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(c) FROM contacts c WHERE tenant_id = $1 AND id = $2",
@@ -4420,7 +4450,7 @@ impl ContactService {
             return Err(AppError::NotFound("Contact".to_string()));
         }
 
-        // PMS-1369: detach every saved card on the provider side BEFORE the
+        // Detach every saved card on the provider side BEFORE the
         // `DELETE FROM contacts` below, so `contact_payment_methods
         // .contact_id ON DELETE CASCADE` never removes a local row while the
         // card stays attached to the provider Customer. A detach failure
@@ -4498,7 +4528,6 @@ impl ContactService {
 
         // Mutation + audit row in one transaction so a rollback drops
         // both. CREATE: old = None, after captured by the new row id.
-        // PMS-117.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
 
         // If this is marked as primary, unmark other sites
@@ -4582,7 +4611,7 @@ impl ContactService {
         let current = self.get_site(tenant_id, site_id).await?;
 
         // Mutation + audit row in one transaction: snapshot before and
-        // after, write the audit entry on the same tx. PMS-117.
+        // after, write the audit entry on the same tx.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let before: Option<serde_json::Value> =
             sqlx::query_scalar("SELECT to_jsonb(s) FROM sites s WHERE tenant_id = $1 AND id = $2")
@@ -4792,7 +4821,7 @@ impl ContactService {
         ctx: &AuditCtx,
     ) -> AppResult<()> {
         // Mutation + audit row in one transaction. DELETE: snapshot
-        // before, old = before, after = None. PMS-117.
+        // before, old = before, after = None.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let before: Option<serde_json::Value> =
             sqlx::query_scalar("SELECT to_jsonb(s) FROM sites s WHERE tenant_id = $1 AND id = $2")
@@ -4801,7 +4830,7 @@ impl ContactService {
                 .fetch_optional(&mut *tx)
                 .await?;
 
-        // PMS-1663: an id that names no row answered 200 and wrote a bogus
+        // An id that names no row used to answer 200 and write a bogus
         // delete audit row. Refuse before the DELETE + audit runs.
         if before.is_none() {
             return Err(AppError::NotFound("Site".to_string()));
@@ -4834,7 +4863,7 @@ impl ContactService {
 // DATABASE ROW TYPES
 // ============================================================================
 
-/// PMS-601: company-industry lookup row.
+/// Company-industry lookup row.
 #[derive(sqlx::FromRow)]
 struct CompanyIndustryRow {
     id: Uuid,
@@ -4890,13 +4919,13 @@ struct CompanyRow {
     notes: Option<String>,
     logo_url: Option<String>,
     portal_enabled: bool,
-    // MAPPS-635 B: expose the assigned Portal ID + legacy slug so
+    // Expose the assigned Portal ID + legacy slug so
     // the Portal Access card can render "Portal ID: X" + a copy-link
     // affordance without hitting a fresh grant mutation to see them.
-    // Both are `Option` — they land only after a grant is issued.
+    // Both are `Option` - they land only after a grant is issued.
     portal_id: Option<i64>,
     portal_slug: Option<String>,
-    // MAPPS-617: per-Company branding overrides. `serde_json::Value` on
+    // Per-Company branding overrides. `serde_json::Value` on
     // the row so sqlx picks up whatever the JSONB column carries, then
     // deserialized into the typed `CompanyBranding` shape below. An
     // empty JSONB object (the migration default) deserializes cleanly
@@ -4909,7 +4938,7 @@ struct CompanyRow {
 
 impl From<CompanyRow> for Company {
     fn from(row: CompanyRow) -> Self {
-        // PMS-1663 finding: an unparseable stored enum used to map to
+        // An unparseable stored enum used to map to
         // the enum default with no trace, so corrupt data showed up as
         // a legitimate "prospect"/"active" value. A From impl cannot
         // propagate, so keep the default fallback and WARN with the
@@ -4979,7 +5008,7 @@ impl From<CompanyRow> for Company {
             portal_enabled: row.portal_enabled,
             portal_id: row.portal_id,
             portal_slug: row.portal_slug,
-            // MAPPS-617: branding column on a fresh Company row is `{}`
+            // Branding column on a fresh Company row is `{}`
             // (migration default); older code paths that hand in a
             // legacy row without the column will fail sqlx-decode
             // before we get here, so unwrap_or_default matches the
@@ -4989,7 +5018,7 @@ impl From<CompanyRow> for Company {
                 match serde_json::from_value(raw.clone()) {
                     Ok(v) => v,
                     Err(e) => {
-                        // PMS-1663 finding: a malformed stored branding
+                        // A malformed stored branding
                         // object used to render as the empty default
                         // with no trace. Keep the fallback (a From impl
                         // cannot propagate), WARN with the company id
@@ -5026,9 +5055,9 @@ struct CompanyRollupRow {
 struct ContactRow {
     id: Uuid,
     tenant_id: Uuid,
-    // PMS-402: nullable; None for a freeform or company-less contact.
+    // Nullable; None for a freeform or company-less contact.
     company_id: Option<Uuid>,
-    // PMS-334 / PMS-402: resolved via COALESCE(co.name, c.company_name) in
+    // Resolved via COALESCE(co.name, c.company_name) in
     // the read queries, so it carries the joined CRM name when company_id is
     // set and the stored freeform value otherwise.
     company_name: Option<String>,
@@ -5057,7 +5086,7 @@ struct ContactRow {
 
 impl From<ContactRow> for Contact {
     fn from(row: ContactRow) -> Self {
-        // PMS-1663 finding: unparseable `contact_type` / `status` /
+        // Unparseable `contact_type` / `status` /
         // `preferred_contact_method` used to map to the enum default
         // with no trace. Keep the fallback (a From impl cannot
         // propagate), WARN with the contact id + stored value.
@@ -5120,7 +5149,7 @@ impl From<ContactRow> for Contact {
             notes: row.notes,
             avatar_url: row.avatar_url,
             status,
-            // PMS-806: filled by `hydrate_contacts` in one batched query per
+            // Filled by `hydrate_contacts` in one batched query per
             // child table; a bare row conversion leaves them empty.
             phones: Vec::new(),
             companies: Vec::new(),
@@ -5133,7 +5162,7 @@ impl From<ContactRow> for Contact {
 }
 
 // ============================================================================
-// PMS-806: request -> child-row resolution
+// Request -> child-row resolution
 // ============================================================================
 
 /// A phone entry resolved from a request, ready to write to `contact_phones`.
@@ -5186,7 +5215,7 @@ fn resolve_phone_list(entries: &[ContactPhoneInput]) -> AppResult<Vec<ResolvedPh
 }
 
 /// Materialize the child rows implied by the legacy scalar fields, so a
-/// pre-PMS-806 request still ends up with a populated `contact_phones`.
+/// pre-mirror request still ends up with a populated `contact_phones`.
 ///
 /// Only the `phone` scalar becomes the primary entry. That is deliberate: if a
 /// contact carries a mobile but no `phone`, promoting the mobile would make the
@@ -5247,13 +5276,13 @@ fn resolve_company_list(entries: &[ContactCompanyLinkInput]) -> Vec<ResolvedLink
 }
 
 // ============================================================================
-// PMS-1069: the mirror and its child table cannot disagree
+// The mirror and its child table cannot disagree
 // ============================================================================
 
 /// Give a `contacts.company_id` written outside the CRUD path its matching
 /// primary `contact_companies` row.
 ///
-/// PMS-806 made `company_id` a MIRROR of the primary link and
+/// The mirror design made `company_id` a MIRROR of the primary link and
 /// [`ContactService::recompute_contact_mirrors`] re-derives it from
 /// `contact_companies` on every edit, so a contact holding a `company_id` with
 /// no link loses that company on the first edit of any field, silently. Three
@@ -5359,7 +5388,7 @@ impl From<SiteRow> for Site {
             notes: row.notes,
             // SPEC-15.84: coordinates returned as numbers
             //
-            // PMS-1663 finding: the old `.parse().unwrap_or(0.0)`
+            // The old `.parse().unwrap_or(0.0)`
             // turned an unparseable coordinate into (0, 0), a real
             // point in the Gulf of Guinea. The source is a stored
             // Decimal, so an unparseable value is a type-system
@@ -5394,11 +5423,11 @@ mod tests {
     // These live in the server crate, not `mokosh-types`, because `cargo test
     // --lib` (the pre-push and check.yml gate) only builds the root package's
     // lib target. The `mokosh-types` test target does not compile today, which
-    // is tracked separately; mirroring the PMS-806 rules here means they are
+    // is tracked separately; mirroring the mirror-column rules here means they are
     // actually enforced on every run.
 
     fn contact_req(body: serde_json::Value) -> CreateContactRequest {
-        // PMS-1329: email is required on create, so the helper mints a
+        // Email is required on create, so the helper mints a
         // unique fixture when the caller does not supply one.
         let mut full = serde_json::json!({
             "first_name": "Ada",
@@ -5568,7 +5597,7 @@ mod tests {
     #[test]
     fn scalars_materialize_child_rows_without_changing_the_mirror() {
         // Only `phone` is primary: promoting a lone mobile would make the
-        // mirror rule write it back into `contacts.phone`, which a pre-PMS-806
+        // mirror rule write it back into `contacts.phone`, which a pre-mirror
         // request never did.
         let resolved = phones_from_scalars(Some("+14155551234"), Some("+14155559999"), None);
         assert_eq!(resolved.len(), 2);
@@ -5588,7 +5617,7 @@ mod tests {
     }
 }
 
-/// PMS-1069: no fifth writer can put a mirror column on a `contacts` row and
+/// No fifth writer can put a mirror column on a `contacts` row and
 /// leave the child table it mirrors empty.
 #[cfg(test)]
 mod mirror_writers {
@@ -5596,7 +5625,7 @@ mod mirror_writers {
     /// the child rows that column is derived from.
     ///
     /// `contacts.company_id` / `phone` / `mobile` / `fax` are maintained mirrors
-    /// of `contact_companies` and `contact_phones` (PMS-806), and every contact
+    /// of `contact_companies` and `contact_phones`, and every contact
     /// update re-derives them from those tables. A writer that sets a mirror
     /// alone therefore does not write a slightly incomplete row: it writes a row
     /// whose company or phone number disappears on the first edit of any field,
@@ -5612,7 +5641,7 @@ mod mirror_writers {
     /// Scoped to INSERTs. An UPDATE that writes a mirror column has the same
     /// problem and a different shape (a partial `COALESCE` update rather than a
     /// whole row), and `ContactPortalService::update_self` is in that state
-    /// today: PMS-1107.
+    /// today.
     #[test]
     fn every_contacts_insert_writes_the_child_rows_its_mirrors_derive_from() {
         // Assembled so the needle is not its own hit. Prose in this file still

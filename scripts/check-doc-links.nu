@@ -1,6 +1,6 @@
 #!/usr/bin/env nu
 
-# Relative-link resolver for every tracked Markdown file (PMS-850).
+# Relative-link resolver for every tracked Markdown file.
 #
 # The 2026-07-01 docs move relocated docs/dev-docs/ without repointing its
 # relative links, leaving 72 `](../...)` targets one directory short of the

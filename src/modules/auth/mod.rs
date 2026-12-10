@@ -3,7 +3,7 @@
 //! Handles user authentication, session management, and authorization.
 //!
 // SPEC-5.1: absence of /google routes and login_with_google is deliberate; test in routes.rs pins it.
-//! # Retired: Google OAuth (PMS-837)
+//! # Retired: Google OAuth
 //!
 //! The `/google` and `/google/callback` mounts under `/api/v1/auth` (the
 //! popup + `postMessage` sign-in flow, its `google_login` glue module, the
@@ -27,22 +27,22 @@ pub mod bootstrap;
 // reach; contact branches gate on `require_capability` (DB-loaded).
 #[cfg(feature = "server")]
 pub mod caller_context;
-// PMS-998: receiver for Bunyip's OIDC back-channel logout, and the revoked
-// session set the bearer path consults. Wired outside the JWT auth chain,
-// beside the webhooks, and authenticated by the token's own signature.
+// Receiver for Bunyip's OIDC back-channel logout, and the revoked session
+// set the bearer path consults. Wired outside the JWT auth chain, beside
+// the webhooks, and authenticated by the token's own signature.
 #[cfg(feature = "server")]
 pub mod backchannel_logout;
-// PMS-1208: SaaS-mode Bunyip user-directory lookup for the grant-invite
-// invitee resolver. `BunyipMachineClient` + `BunyipDirectory` trait +
+// SaaS-mode Bunyip user-directory lookup for the grant-invite invitee
+// resolver. `BunyipMachineClient` + `BunyipDirectory` trait +
 // `NoBunyipDirectory` fallback so standalone mode compiles the same code
 // path.
 #[cfg(feature = "server")]
 pub mod bunyip_directory;
-// PMS-591: receiver for Bunyip's `account_deleted` webhook. Wired outside
-// the JWT auth chain in `create_api_router`.
+// Receiver for Bunyip's `account_deleted` webhook. Wired outside the JWT
+// auth chain in `create_api_router`.
 #[cfg(feature = "server")]
 pub mod bunyip_webhook;
-// PMS-1208: pending/accept/decline/expire lifecycle for Mokosh grants.
+// Pending/accept/decline/expire lifecycle for Mokosh grants.
 #[cfg(feature = "server")]
 pub mod grant_invitations;
 #[cfg(feature = "server")]
@@ -54,8 +54,8 @@ pub mod middleware;
 #[cfg(feature = "server")]
 pub mod mokosh_bunyip_grants;
 pub mod my_grants;
-// PMS-871: at-rest encryption of `users.mfa_secret`, plus the classification
-// that lets a pre-PMS-871 plaintext row upgrade itself on next use.
+// At-rest encryption of `users.mfa_secret`, plus the classification that
+// lets a legacy plaintext row upgrade itself on next use.
 #[cfg(feature = "server")]
 pub(crate) mod mfa_secret;
 mod models;
@@ -64,8 +64,8 @@ mod models;
 // See docs/new-auth/mokosh/03-mokosh-server-rs-cutover.md.
 #[cfg(feature = "server")]
 pub mod oidc_rs;
-// PMS-981: nameable authentication providers. `src/main.rs` installs the
-// boot-time selection via `install_selection`, and both decision points
+// Nameable authentication providers. `src/main.rs` installs the boot-time
+// selection via `install_selection`, and both decision points
 // (`middleware.rs`'s bunyip check and `service.rs`'s local-login check)
 // read it through `providers::is_enabled`, so an excluded provider is
 // skipped on both paths.
@@ -82,7 +82,7 @@ pub mod tenant;
 pub use caller_context::{load_contact_capabilities, CallerContext, RequireCallerContext};
 #[cfg(feature = "server")]
 pub use middleware::{
-    AdminRoles, AuthMiddleware, FinanceRoles, ManagerRoles, ModuleGate, RequireAdmin,
+    AdminRoles, AuthMiddleware, CallerScopes, FinanceRoles, ManagerRoles, ModuleGate, RequireAdmin,
     RequireAdminUser, RequireAssets, RequireAuth, RequireAuthState, RequireBilling,
     RequireCalendar, RequireContracts, RequireFinance, RequireKnowledgeBase, RequireManager,
     RequireModuleEnabled, RequireProjects, RequireReports, RequireRmm, RequireRole,
@@ -94,15 +94,15 @@ pub use models::*;
 pub use routes::auth_routes;
 #[cfg(feature = "server")]
 pub use service::AuthService;
-// PMS-693: exported for the parity test that pins the SQL lockout schedule
-// against the Rust one.
+// Exported for the parity test that pins the SQL lockout schedule against
+// the Rust one.
 #[cfg(feature = "server")]
 pub use service::{mfa_lock_seconds_sql, mfa_lockout_until};
-// PMS-729 finalize (MAPPS-334 parity): re-exported so the portal-side
-// JWT mint stamps the same `iss` / `aud` values as the agent side does.
+// Re-exported so the portal-side JWT mint stamps the same `iss` / `aud`
+// values as the agent side does.
 pub use service::{MOKOSH_JWT_AUDIENCE, MOKOSH_JWT_ISSUER};
-// PMS-743: tenant naming derives a personal tenant's display name from the
-// same email-to-name logic the JIT user insert uses, rather than growing a
+// Tenant naming derives a personal tenant's display name from the same
+// email-to-name logic the JIT user insert uses, rather than growing a
 // second copy of the UUID / placeholder rejection rules.
 #[cfg(feature = "server")]
 pub(crate) use service::{synthetic_name_from_email, SYNTHETIC_NAME_FALLBACK};

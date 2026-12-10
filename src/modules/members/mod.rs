@@ -1,4 +1,4 @@
-//! Unified members list (MAPPS-877 phase 1).
+//! Unified members list.
 //!
 //! One reader (`GET /api/v1/members`) that returns the merged list of native
 //! `users` + cross-account grantees (`mokosh_bunyip_grants`) so the SPA can

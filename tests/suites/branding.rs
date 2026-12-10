@@ -1,4 +1,4 @@
-//! MAPPS-617/618 integration tests for the branding surface.
+//! integration tests for the branding surface.
 //!
 //! Covers:
 //! - Staff PUT /contacts/companies/{id} with a `branding` block
@@ -16,10 +16,10 @@
 //! Multipart upload endpoints (PUT /companies/{id}/logo etc.) are
 //! covered by the module's own unit tests (`modules::branding::assets`)
 //! for the field-level behavior, and by `tests/upload_body_limit_branding.rs`
-//! (PMS-1233) at the HTTP level for the route's `DefaultBodyLimit` sizing,
+//! at the HTTP level for the route's `DefaultBodyLimit` sizing,
 //! which a pure-function unit test cannot exercise because it never builds
 //! an axum `Router`. The one exception covered here is the tenant logo
-//! (PMS-1234, below): it has a second, older entry point
+//! (below): it has a second, older entry point
 //! (`PUT /tenants/current/logo`) that must write the same object, so
 //! that convergence needs an HTTP-level test rather than a unit one.
 
@@ -32,7 +32,7 @@ use uuid::Uuid;
 
 /// Seed a Company + Contact + granted portal access. Returns
 /// `(company_id, contact_id, portal_slug, portal_id, set_password_token)`.
-/// The default seeded role is "Support Contact" — tests that need a
+/// The default seeded role is "Support Contact" - tests that need a
 /// specific cap grant swap it after this call.
 async fn seed_company_and_contact(pool: &PgPool, email: &str) -> (Uuid, Uuid, String, i64, String) {
     let company_id = Uuid::new_v4();
@@ -155,7 +155,7 @@ async fn grant_branding_cap(pool: &PgPool, contact_id: Uuid) {
     .expect("assign brand role");
 }
 
-/// MAPPS-617 read-side fix: PUT /companies/{id} with a branding
+/// read-side fix: PUT /companies/{id} with a branding
 /// block persists AND surfaces on the subsequent GET response. The
 /// pre-fix bug: `CompanyResponse` dropped the field on the wire, so
 /// the SPA editor looked like nothing had saved.
@@ -206,7 +206,7 @@ async fn staff_put_company_branding_round_trips(pool: PgPool) {
     assert_eq!(b["support_email"].as_str(), Some("help@widgets.example"));
 }
 
-/// MAPPS-618: PATCH /contact/companies/self/branding without the
+/// PATCH /contact/companies/self/branding without the
 /// `settings:manage_company_branding` cap must 403.
 #[mokosh_test]
 async fn contact_patch_branding_without_cap_is_forbidden(pool: PgPool) {
@@ -225,7 +225,7 @@ async fn contact_patch_branding_without_cap_is_forbidden(pool: PgPool) {
     assert_eq!(resp.status(), reqwest::StatusCode::FORBIDDEN);
 }
 
-/// MAPPS-618: with the cap, PATCH lands + GET returns the updated
+/// with the cap, PATCH lands + GET returns the updated
 /// Company block + the tenant/Company/effective triple.
 #[mokosh_test]
 async fn contact_with_cap_patches_own_company_branding(pool: PgPool) {
@@ -276,7 +276,7 @@ async fn contact_with_cap_patches_own_company_branding(pool: PgPool) {
     assert_eq!(body["effective"]["primary_color"].as_str(), Some("#c0ffee"));
 }
 
-/// MAPPS-617: GET /contact/portal/{portal_id}/host returns
+/// GET /contact/portal/{portal_id}/host returns
 /// `effective_branding` merged from tenant + Company (Company wins
 /// per-field where set). Pre-auth endpoint, no session needed.
 #[mokosh_test]
@@ -327,7 +327,7 @@ async fn portal_host_returns_merged_effective_branding(pool: PgPool) {
     );
 }
 
-/// PMS-1197: the contact-plane Company writer must go through the same
+/// the contact-plane Company writer must go through the same
 /// `validate_branding_patch` table the tenant PATCH already does, or a
 /// portal contact could write an arbitrary `primary_color` that then wins
 /// in `effective_branding` everywhere a client is shown it.
@@ -361,7 +361,7 @@ async fn contact_patch_branding_rejects_an_invalid_value(pool: PgPool) {
     );
 }
 
-/// PMS-1197: an unknown key on the same endpoint is refused and the
+/// an unknown key on the same endpoint is refused and the
 /// message names the known keys, matching the tenant PATCH's behaviour.
 #[mokosh_test]
 async fn contact_patch_branding_rejects_an_unknown_key(pool: PgPool) {
@@ -395,7 +395,7 @@ async fn contact_patch_branding_rejects_an_unknown_key(pool: PgPool) {
     );
 }
 
-/// PMS-1197: `portal_domain` and `invoice_template` are tenant-level
+/// `portal_domain` and `invoice_template` are tenant-level
 /// concepts and refused on the Company side.
 #[mokosh_test]
 async fn contact_patch_branding_rejects_a_tenant_only_key(pool: PgPool) {
@@ -416,7 +416,7 @@ async fn contact_patch_branding_rejects_a_tenant_only_key(pool: PgPool) {
     assert_eq!(resp.status(), reqwest::StatusCode::UNPROCESSABLE_ENTITY);
 }
 
-/// PMS-1197: the staff-plane company update (`PUT /contacts/companies/{id}`)
+/// the staff-plane company update (`PUT /contacts/companies/{id}`)
 /// refuses the identical payloads with the identical messages the contact
 /// endpoint does, since both writers now call
 /// `validate_company_branding_patch`.
@@ -486,7 +486,7 @@ async fn staff_put_company_branding_rejects_the_same_payloads_the_contact_endpoi
     );
 }
 
-/// MAPPS-807: with no branding name configured, the customer's brand names the
+/// with no branding name configured, the customer's brand names the
 /// MSP by the organization's own name, on the sign-in page and once signed in.
 ///
 /// Before this the portal sign-in page read "Mokosh Platform" under the MSP's
@@ -573,7 +573,7 @@ async fn a_configured_brand_name_still_wins(pool: PgPool) {
     );
 }
 
-/// PMS-1371: `logo_url`/`favicon_url`/`background_url` are legal on a
+/// `logo_url`/`favicon_url`/`background_url` are legal on a
 /// public tenant path or a public company path, but only when the id
 /// segment names the CALLER'S OWN tenant, or a company owned by the
 /// caller's own tenant. Before this fix `validate_branding_value` checked
@@ -603,7 +603,7 @@ async fn a_logo_url_naming_another_tenants_path_is_rejected(pool: PgPool) {
     );
 }
 
-/// PMS-1371: the same rule for the Company-scoped prefix (PMS-1197): a
+/// the same rule for the Company-scoped prefix: a
 /// company path is only legal when the company belongs to the caller's own
 /// tenant, not any company that currently exists.
 #[mokosh_test]
@@ -636,7 +636,7 @@ async fn a_logo_url_naming_another_tenants_company_path_is_rejected(pool: PgPool
     );
 }
 
-/// PMS-1371: the caller's own tenant path and the path of a company it owns
+/// the caller's own tenant path and the path of a company it owns
 /// stay accepted, unchanged from before this fix.
 #[mokosh_test]
 async fn a_logo_url_naming_the_callers_own_paths_is_accepted(pool: PgPool) {
@@ -680,7 +680,7 @@ async fn a_logo_url_naming_the_callers_own_paths_is_accepted(pool: PgPool) {
     );
 }
 
-/// PMS-1371: the same ownership check runs on `PUT /api/v1/tenants/{id}`'s
+/// the same ownership check runs on `PUT /api/v1/tenants/{id}`'s
 /// whole-document branding merge, not only the per-key settings write.
 #[mokosh_test]
 async fn a_tenant_branding_patch_naming_another_tenants_path_is_rejected(pool: PgPool) {
@@ -709,7 +709,7 @@ async fn a_tenant_branding_patch_naming_another_tenants_path_is_rejected(pool: P
     );
 }
 
-/// PMS-1371: the same check on the staff-plane Company writer
+/// the same check on the staff-plane Company writer
 /// (`PUT /contacts/companies/{id}`): a company row's own `logo_url` must not
 /// name another tenant's public path.
 #[mokosh_test]
@@ -746,7 +746,7 @@ async fn a_company_branding_patch_naming_another_tenants_path_is_rejected(pool: 
     );
 }
 
-/// PMS-1234: the branding route's tenant-logo write must land at the same
+/// the branding route's tenant-logo write must land at the same
 /// object the older `PUT /tenants/current/logo` route writes, so the public
 /// logo endpoint serves whichever upload happened last regardless of which
 /// route made it.

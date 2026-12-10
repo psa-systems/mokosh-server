@@ -1,5 +1,5 @@
-//! PMS-1290 (PSA-70, vCard addendum): an uploaded `.vcf` file, imported
-//! through the same preview, review queue and import run as Google Contacts.
+//! vCard file import: an uploaded `.vcf` file, imported through the same
+//! preview, review queue and import run as Google Contacts.
 //!
 //! # One source, many files
 //!
@@ -216,14 +216,13 @@ async fn parse(bytes: Vec<u8>) -> AppResult<VcardFile> {
 /// The stored upload, read and parsed. What the runner imports from.
 // SPEC-15.610
 pub async fn load_source(tenant_id: TenantId, file_id: Uuid) -> AppResult<VcardFileSource> {
-    // PMS-1663 finding: `.map_err(|_|...)` used to map every storage
-    // error (I/O fault, permission denied, backend outage) to the
-    // same 'no longer held' conflict with no log of the real cause.
-    // Distinguish NotFound (the one case the message actually names)
-    // from any other error: log the latter at warn with the file id
-    // and still return the same user-facing conflict, matching the
-    // error-visibility rule's "a lookup that found nothing is not a
-    // failed attempt" distinction (PMS-1477).
+    // `.map_err(|_|...)` used to map every storage error (I/O fault,
+    // permission denied, backend outage) to the same 'no longer held'
+    // conflict with no log of the real cause. Distinguish NotFound (the
+    // one case the message actually names) from any other error: log the
+    // latter at warn with the file id and still return the same
+    // user-facing conflict, matching the error-visibility rule's "a
+    // lookup that found nothing is not a failed attempt" distinction.
     let bytes = match crate::storage::shared()
         .read(&ObjectKey::contact_import(tenant_id.get(), file_id))
         .await
@@ -296,7 +295,7 @@ pub async fn discard_expired(db: &Database) -> AppResult<u64> {
                            WHERE r.import_file_id = f.id AND r.status IN ('queued', 'running')) \
          ORDER BY f.expires_at LIMIT 100",
     )
-    // SAFETY (PMS-285): the sweep spans every tenant, the way the runner's own
+    // SAFETY: the sweep spans every tenant, the way the runner's own
     // recovery does. Each discard then runs on its row's tenant.
     .fetch_all(db.migrator_pool())
     .await?;
@@ -393,7 +392,7 @@ impl ContactSyncService {
         let connection_id = self.vcard_source_id(tenant_id, ctx.user_id).await?;
         let file_id = Uuid::new_v4();
         // Bytes first, then the row naming them: a row pointing at an object
-        // that is not there is the one ordering that can lie (PMS-957).
+        // that is not there is the one ordering that can lie.
         crate::storage::shared()
             .put(
                 &ObjectKey::contact_import(tenant_id.get(), file_id),
@@ -616,7 +615,7 @@ impl ContactSyncService {
         chosen.sort();
         chosen.dedup();
         // An empty choice is "not chosen yet", never "the whole file"
-        // (PSA-70 E), the rule the Google selection keeps.
+        //, the rule the Google selection keeps.
         if chosen.is_empty() || chosen.iter().any(|g| !offered.contains(g)) {
             return Err(AppError::validation_field(
                 "group_ids",

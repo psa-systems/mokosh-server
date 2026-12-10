@@ -1,4 +1,4 @@
--- Roles the migrations grant to, created for a test cluster (PMS-988).
+-- Roles the migrations grant to, created for a test cluster.
 --
 -- Migration 207 (`app_secrets`) ends with `GRANT ... TO mokosh_app`, and
 -- Postgres rejects a GRANT to a role that does not exist (42704, `role

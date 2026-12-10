@@ -1,4 +1,4 @@
-//! PMS-979: per-customer invoice numbering.
+//! per-customer invoice numbering.
 //!
 //! An invoice number used to come from one counter per tenant, so it read
 //! `INV-000042`: it said nothing about whose invoice it was, and it told every

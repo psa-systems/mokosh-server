@@ -1,4 +1,4 @@
--- PMS-402: accept a freeform company on contacts.
+-- accept a freeform company on contacts.
 --
 -- A contact no longer has to point at an existing CRM `companies` row. It may
 -- instead carry a typed-in (freeform) company label, or neither (a bare name

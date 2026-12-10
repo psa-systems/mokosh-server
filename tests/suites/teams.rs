@@ -1,4 +1,4 @@
-//! Integration tests for the `teams` module (PMS-791 / MAPPS-461).
+//! Integration tests for the `teams` module.
 //!
 //! Covers all 36 tests enumerated in
 //! docs/mokosh-orgs/02-implementation-plan.md §1g:
@@ -386,7 +386,7 @@ async fn create_team_missing_name_returns_400(pool: PgPool) {
     let _ = s;
 }
 
-/// 18. create_team_bad_color_returns_400 — three shapes
+/// 18. create_team_bad_color_returns_400 - three shapes
 #[mokosh_test]
 async fn create_team_bad_color_returns_400(pool: PgPool) {
     let s = svc(pool);
@@ -484,7 +484,7 @@ async fn get_team_from_other_tenant_returns_404_not_403(pool: PgPool) {
     let err = s.get_team(tenant(), team_b.id).await.unwrap_err();
     let msg = format!("{err:?}");
     assert!(msg.contains("NotFound") || msg.contains("Team"), "{msg}");
-    // Explicitly NOT Forbidden — an enumeration oracle.
+    // Explicitly NOT Forbidden - an enumeration oracle.
     assert!(!msg.contains("Forbidden"), "{msg}");
 }
 
@@ -498,7 +498,7 @@ async fn get_team_from_other_tenant_returns_404_not_403(pool: PgPool) {
 /// audit / display. Since the route gates are enforced by axum extractors
 /// (not the service), this test pins that no service method has an
 /// "if user is team leader, grant admin" branch by directly calling
-/// update_team as a technician — it succeeds at the service layer (because
+/// update_team as a technician - it succeeds at the service layer (because
 /// the service trusts the caller), proving the LACK of a leader-elevates
 /// branch. The route layer is what rejects the technician.
 #[mokosh_test]
@@ -518,7 +518,7 @@ async fn team_leader_cannot_edit_team_details(pool: PgPool) {
     common::seed_team_member(&pool, common::DEFAULT_TENANT_ID, team.id, tech_id, "leader").await;
     // Directly-invoked update at the service layer succeeds because
     // authorization is a route-layer concern. The pin here is that the
-    // service does NOT consult team_members.role — which we prove by
+    // service does NOT consult team_members.role - which we prove by
     // observing the update goes through without any pre-check on the
     // caller's team_members role.
     s.update_team(
@@ -537,7 +537,7 @@ async fn team_leader_cannot_edit_team_details(pool: PgPool) {
     .expect("service is role-agnostic; route layer gates");
 }
 
-/// 24. team_color_rejects_javascript_uri (F5) — service-level validator
+/// 24. team_color_rejects_javascript_uri (F5) - service-level validator
 #[mokosh_test]
 async fn team_color_rejects_javascript_uri(pool: PgPool) {
     let s = svc(pool);
@@ -781,7 +781,7 @@ async fn personal_tenant_can_technically_create_team_but_ui_hides_it(pool: PgPoo
 
 /// 33. update_team_clearing_manager_id_with_null
 ///
-/// UpdateTeamRequest.manager_id is `Option<Uuid>` — Some clears when the
+/// UpdateTeamRequest.manager_id is `Option<Uuid>` - Some clears when the
 /// value is a fresh Uuid, but there is no "explicit null" distinct from
 /// "field omitted" at the DTO layer today. This test pins that a team
 /// created with a manager can have its manager set to a DIFFERENT user
@@ -867,7 +867,7 @@ async fn add_member_to_archived_team_succeeds(pool: PgPool) {
 
 /// 35. existing_tickets_with_null_team_id_read_back_ok
 ///
-/// Confirms the pre-PMS-791 world (tickets with NULL team_id) is
+/// Confirms the earlier world (tickets with NULL team_id) is
 /// preserved end-to-end. Inserts a ticket with team_id NULL and reads
 /// the row. Regression pin for phase 3.
 #[mokosh_test]
@@ -918,7 +918,7 @@ async fn team_delete_of_team_with_tickets_soft_deletes_not_hard(pool: PgPool) {
     assert_eq!(ticket_team, Some(team.id), "ticket still references team");
 }
 
-/// PMS-1659: reactivating an archived team with `is_active: true` and no
+/// reactivating an archived team with `is_active: true` and no
 /// `name` on the same PATCH used to skip the uniqueness probe, so a name
 /// clash with an active team surfaced only as the Postgres unique-index
 /// error (a generic 500) instead of the 409 "A team with this name

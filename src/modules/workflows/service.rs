@@ -1,4 +1,4 @@
-//! PMS-448: workflow-rule CRUD service.
+//! Workflow-rule CRUD service.
 
 use chrono::{DateTime, Utc};
 use sqlx::FromRow;
@@ -80,7 +80,7 @@ const RULE_SELECT: &str = "
     r.created_at, r.updated_at
 ";
 
-/// PMS-683: every query runs inside `Database::begin_with_tenant`, which sets
+/// Every query runs inside `Database::begin_with_tenant`, which sets
 /// the `app.current_tenant` GUC transaction-locally, so `workflow_rules` and
 /// `workflow_rule_runs` are safe under the fail-closed `tenant_isolation` RLS
 /// policy (migration 095). The only other path to these tables is the

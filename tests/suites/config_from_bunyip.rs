@@ -1,11 +1,11 @@
-//! PMS-1553: the Bunyip configuration provider, against the route bunyip
+//! the Bunyip configuration provider, against the route bunyip
 //! actually serves.
 //!
-//! PMS-987 shipped this provider against `POST /v1/oauth2/token` and
+//! An earlier change shipped this provider against `POST /v1/oauth2/token` and
 //! `GET /v1/config/{KEY}`, neither of which exists in bunyip, so it could not
 //! have resolved a key against a real one. Nothing noticed because no boot
 //! path can select it: `CONFIG_BACKEND` takes `environment` alone and
-//! `CONFIG_PROVIDERS` is read by the provider CLI. BUNYIP-1011 shipped
+//! `CONFIG_PROVIDERS` is read by the provider CLI. An earlier change shipped
 //! `GET /v1/host/config/{KEY}` and this suite is the proof that the client
 //! speaks it.
 //!
@@ -176,7 +176,7 @@ async fn a_401_names_the_credential_and_how_to_rotate_it() {
 }
 
 /// A 403 names the allow-list AND the trap: a host-secrets credential does not
-/// carry configuration keys, which is the entitlement split BUNYIP-855 D9
+/// carry configuration keys, which is the entitlement split an earlier change D9
 /// asked for and the mistake an operator is most likely to make here.
 #[tokio::test]
 async fn a_403_names_the_config_allow_list_and_the_two_registrations() {
@@ -189,7 +189,7 @@ async fn a_403_names_the_config_allow_list_and_the_two_registrations() {
     let message = error.to_string();
     assert!(message.contains("--config-key"), "{message}");
     assert!(
-        message.contains("host-SECRETS credential") || message.contains("BUNYIP-855"),
+        message.contains("host-SECRETS credential"),
         "and says the two registrations are separate: {message}"
     );
 }

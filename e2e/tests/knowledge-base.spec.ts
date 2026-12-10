@@ -3,7 +3,7 @@ import { MAX_PER_PAGE, routes } from '../lib/api';
 import { enableModule } from '../lib/factories';
 import { runSuffix } from '../lib/run';
 
-// Knowledge-base CRUD (PMS-155): category -> article, plus the auto-versioning
+// Knowledge-base CRUD: category -> article, plus the auto-versioning
 // path. The module is tenant-gated (RequireKnowledgeBase, default disabled),
 // enabled first via the admin settings route. Category and article deletes are
 // manager-gated; the E2E admin satisfies that.

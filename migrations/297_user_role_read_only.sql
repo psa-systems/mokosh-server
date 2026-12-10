@@ -1,6 +1,6 @@
--- MAPPS-877: promote `read_only` to a first-class `users.role` value.
+-- promote `read_only` to a first-class `users.role` value.
 --
--- BUNYIP-674's PMS-1162 grant-role vocabulary already includes
+-- An earlier change's an earlier change grant-role vocabulary already includes
 -- `read_only` (`admin | manager | technician | finance | read_only`),
 -- but mokosh's own `users.role` CHECK constraint never listed it, so
 -- `map_grant_role` (`src/modules/auth/mokosh_bunyip_grants.rs`)

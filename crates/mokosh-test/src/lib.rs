@@ -1,4 +1,4 @@
-//! PMS-1254: one migrated template per migration set, cloned per test.
+//! one migrated template per migration set, cloned per test.
 //!
 //! This crate is what `#[mokosh_test]` expands into, and it re-exports the
 //! attribute so a test binary names one dependency. The split is forced: a
@@ -21,7 +21,7 @@
 //! digest over the EMBEDDED migration set, the same one that fills it, so
 //! editing or adding a migration produces a different template rather than
 //! reusing a stale schema. A suite that silently ran against last week's
-//! schema would be worse than a slow one, and PMS-1398 is what happens when
+//! schema would be worse than a slow one, and an earlier change is what happens when
 //! the name and the contents are read from two places: the name came from a
 //! runtime walk of `migrations/` while the contents came from `sqlx::migrate!`,
 //! which embeds at compile time, so a binary that predated a new migration
@@ -99,10 +99,28 @@ pub fn finish(db: TestDatabase, passed: bool) {
 /// the application takes (`pg_advisory_lock` shares one space per cluster).
 const BUILD_LOCK_KEY: i64 = 0x6d6f6b6f_73685f31;
 
+/// Serialises CREATE DATABASE FROM TEMPLATE across the cluster. Postgres
+/// rejects a second clone with SQLSTATE 55006 ("source database is being
+/// accessed by other users") while the first one is still running. The
+/// retry-backoff loop alone is not enough: under nextest the second clone has
+/// already issued its CREATE DATABASE before the first finishes, and the
+/// exponential backoff exhausts its budget inside one slow clone. A
+/// session-level advisory lock makes the clones happen one at a time within
+/// the cluster, which is what Postgres enforces anyway; the retry loop stays
+/// as defense in depth for processes that have not yet taken the lock.
+const CLONE_LOCK_KEY: i64 = 0x6d6f6b6f_73685f32;
+
 /// How long a test database may take to appear before we give up. A clone is
 /// ~100ms; a template build is a second or two plus however long the caller
 /// waited for the lock.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(60);
+
+// Half of sqlx's default pool cap. Each test body uses one or two active
+// connections at a time; capping at 5 holds the per-shard peak at
+// 2 x 5 = 10 test backends plus a transient admin, well under Postgres'
+// default max_connections=100 and well clear of the pool-timeout window
+// the Alpine CI service exhausted under load.
+const TEST_POOL_MAX_CONNECTIONS: u32 = 5;
 
 /// How long the tidy-up waits for the last backend to go before it calls a
 /// still-occupied database a real leak. See [`TestDatabase::drop_database`]
@@ -199,6 +217,25 @@ impl TestDatabase {
             self.name, self.name
         );
     }
+
+    /// Emit a one-line pool-exhaustion diagnostic. Call from a test body
+    /// that hit `sqlx::Error::PoolTimedOut` so the log carries the pool
+    /// fill, admin-backend count, and nextest worker tag at the moment of
+    /// the failure. Takes `&self` rather than `&PgPool` so it can also hit
+    /// `pg_stat_activity` with the maintenance URL the pool was built from.
+    pub async fn pool_diag(&self, context: &str) {
+        let pool = &self.pool;
+        let backends = count_mokosh_backends(&self.admin_url).await;
+        eprintln!(
+            "MOKOSH_TEST_POOL_DIAG {context} db={} size={}/{} idle={} worker={} backends_by_db={:?}",
+            self.name,
+            pool.size(),
+            TEST_POOL_MAX_CONNECTIONS,
+            pool.num_idle(),
+            nextest_worker_tag(),
+            backends,
+        );
+    }
 }
 
 // SPEC-2.279
@@ -232,24 +269,66 @@ pub async fn acquire(test_path: &str) -> TestDatabase {
     let mut admin = PgConnection::connect(&admin_url)
         .await
         .expect("connect to the maintenance database");
+    // Serialise the clone across the cluster so peer processes queue on the
+    // lock instead of racing Postgres' own source-database guard.
+    sqlx::query("SELECT pg_advisory_lock($1)")
+        .bind(CLONE_LOCK_KEY)
+        .execute(&mut admin)
+        .await
+        .expect("take the template clone lock");
     let stmt = format!(r#"CREATE DATABASE "{name}" TEMPLATE "{template}""#);
     let mut attempt: u32 = 0;
-    loop {
+    let clone_result = loop {
         match admin.execute(stmt.as_str()).await {
-            Ok(_) => break,
+            Ok(_) => break Ok(()),
             Err(sqlx::Error::Database(e))
                 if e.code().as_deref() == Some("55006") && attempt + 1 < CLONE_RETRY_ATTEMPTS =>
             {
                 tokio::time::sleep(CLONE_RETRY_DELAY * (1u32 << attempt)).await;
                 attempt += 1;
             }
-            Err(e) => panic!("clone {name} from template {template}: {e}"),
+            Err(e) => break Err(e),
         }
+    };
+    let _ = sqlx::query("SELECT pg_advisory_unlock($1)")
+        .bind(CLONE_LOCK_KEY)
+        .execute(&mut admin)
+        .await;
+    if let Err(e) = clone_result {
+        panic!("clone {name} from template {template}: {e}");
     }
-    drop(admin);
+    // Close the admin connection synchronously before opening the test pool.
+    // `drop(admin)` only schedules a background close task; under nextest with
+    // 2 parallel test processes per shard the background task can race the
+    // next test's maintenance connection, and the backend lingers in
+    // pg_stat_activity against the maintenance DB long enough that CREATE
+    // DATABASE serialization queue times grow. Closing synchronously keeps
+    // peak maintenance-backend count at 1 per test process.
+    admin.close().await.ok();
 
+    let pool_name = name.clone();
     let pool = PgPoolOptions::new()
+        .max_connections(TEST_POOL_MAX_CONNECTIONS)
         .acquire_timeout(CONNECT_TIMEOUT)
+        // Diagnostic hook for pool-exhaustion flake investigation. Fires
+        // every time sqlx opens a new backend into the test pool; the log
+        // line captures (pool fill, worker id, test db). Enabled when
+        // MOKOSH_TEST_POOL_DIAG=1 to keep the normal suite quiet.
+        .after_connect(move |_conn, meta| {
+            let db = pool_name.clone();
+            Box::pin(async move {
+                if pool_diag_enabled() {
+                    eprintln!(
+                        "MOKOSH_TEST_POOL_DIAG after_connect db={} conn_age_ms={} idle_since_ms={:?} worker={}",
+                        db,
+                        meta.age.as_millis(),
+                        meta.idle_for.as_millis(),
+                        nextest_worker_tag(),
+                    );
+                }
+                Ok(())
+            })
+        })
         .connect_with(connect_options(&base, &name))
         .await
         .unwrap_or_else(|e| panic!("connect to test database {name}: {e}"));
@@ -261,6 +340,51 @@ pub async fn acquire(test_path: &str) -> TestDatabase {
     }
 }
 
+/// Whether to emit the pool-exhaustion diagnostic. Opt-in via
+/// `MOKOSH_TEST_POOL_DIAG=1` so the normal suite log stays quiet.
+fn pool_diag_enabled() -> bool {
+    matches!(
+        std::env::var("MOKOSH_TEST_POOL_DIAG").as_deref(),
+        Ok("1") | Ok("true") | Ok("yes")
+    )
+}
+
+/// A short tag identifying the nextest worker process that owns this test,
+/// for correlating pool-timeout failures across shards. nextest exports
+/// these env vars on each test process; outside nextest the fields fall
+/// back to the pid so the log line stays interpretable.
+fn nextest_worker_tag() -> String {
+    let pid = std::process::id();
+    let run_id = std::env::var("NEXTEST_RUN_ID").unwrap_or_default();
+    let test_group = std::env::var("NEXTEST_TEST_GROUP").unwrap_or_default();
+    match (run_id.is_empty(), test_group.is_empty()) {
+        (true, true) => format!("pid={pid}"),
+        (true, false) => format!("pid={pid},group={test_group}"),
+        (false, true) => format!("pid={pid},run={run_id}"),
+        (false, false) => format!("pid={pid},run={run_id},group={test_group}"),
+    }
+}
+
+/// Count mokosh-test backends currently connected to Postgres, split by
+/// their `datname`. Used by `TestDatabase::pool_diag` on a failure path.
+async fn count_mokosh_backends(admin_url: &str) -> Vec<(String, i64)> {
+    let Ok(mut conn) = PgConnection::connect(admin_url).await else {
+        return Vec::new();
+    };
+    let rows: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT datname, count(*) FROM pg_stat_activity \
+         WHERE datname LIKE 'mokosh\\_t\\_%' ESCAPE '\\' \
+            OR datname LIKE 'mokosh\\_tpl\\_%' ESCAPE '\\' \
+            OR datname = 'postgres' \
+         GROUP BY datname ORDER BY datname",
+    )
+    .fetch_all(&mut conn)
+    .await
+    .unwrap_or_default();
+    let _ = conn.close().await;
+    rows
+}
+
 /// Build the template if it is not there, under an advisory lock so only one
 /// process does it. Returns once a template of this exact name exists.
 async fn ensure_template(admin_url: &str, template: &str) {
@@ -269,6 +393,11 @@ async fn ensure_template(admin_url: &str, template: &str) {
         .expect("connect to the maintenance database");
 
     if database_exists(&mut admin, template).await {
+        // Explicit synchronous close on the hot path. The default
+        // `PgConnection::drop` schedules an async close task that may not
+        // run before the next step opens its own admin connection; closing
+        // here holds peak maintenance-backend count to one per test process.
+        admin.close().await.ok();
         return;
     }
 
@@ -332,6 +461,9 @@ async fn ensure_template(admin_url: &str, template: &str) {
         .bind(BUILD_LOCK_KEY)
         .execute(&mut admin)
         .await;
+    // Match the fast-path explicit close: release the maintenance backend
+    // before the caller opens its own.
+    admin.close().await.ok();
 }
 
 // SPEC-1.17 SPEC-2.281
@@ -372,7 +504,7 @@ async fn database_exists(admin: &mut PgConnection, name: &str) -> bool {
 // SPEC-2.275
 /// The migration set this binary carries. `sqlx::migrate!` embeds it at
 /// COMPILE time, and this is the only place it is named, so what fills the
-/// template and what names it come from one expansion (PMS-1398).
+/// template and what names it come from one expansion.
 fn embedded_migrations() -> Migrator {
     sqlx::migrate!("../../migrations")
 }
@@ -380,7 +512,7 @@ fn embedded_migrations() -> Migrator {
 /// The template's name, derived from the migration set this binary carries, so
 /// a template can never be named for a set it does not contain.
 ///
-/// It was derived from a runtime walk of `migrations/` until PMS-1398, which is
+/// It was derived from a runtime walk of `migrations/` until an earlier change, which is
 /// a second source of truth: `sqlx::migrate!` embeds at compile time and does
 /// not register the directory as a build dependency, so a run whose binary
 /// predated a new migration computed a name for the new set and filled the
@@ -493,7 +625,7 @@ mod tests {
         )
     }
 
-    /// PMS-1398: the name is a function of the SET, so the same set is always
+    /// the name is a function of the SET, so the same set is always
     /// the same template and any difference in the set is a different one.
     ///
     /// This is what makes `ensure_template`'s existence check sound. It trusts a
@@ -548,14 +680,14 @@ mod tests {
         );
     }
 
-    /// PMS-1398: the tripwire for the failure the naming rule alone cannot
+    /// the tripwire for the failure the naming rule alone cannot
     /// catch, which is the binary carrying a migration set that is not the
     /// tree's.
     ///
     /// The comparison is deliberately lopsided: the embedded set is read from
     /// this binary, and the directory is read from disk NOW. A stale binary
     /// therefore fails here rather than going quietly green against last week's
-    /// schema, which is the whole reason PMS-1254 named the template after its
+    /// schema, which is the whole reason an earlier change named the template after its
     /// contents in the first place. With `build.rs` doing its job this never
     /// fires; if it does, `cargo clean --package mokosh-test` and rebuild, and
     /// treat it as that script having stopped working.

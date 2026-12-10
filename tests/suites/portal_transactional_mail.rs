@@ -1,8 +1,8 @@
-//! PMS-1140: the two transactional mails that used to serve two audiences
+//! the two transactional mails that used to serve two audiences
 //! from one template.
 //!
 //! `auth.password_reset` and `auth.welcome` are staff-side and keep the
-//! `{{app_name}}` copy migration 116 gave them (PMS-789). The portal halves
+//! `{{app_name}}` copy migration 116 gave them. The portal halves
 //! are their own events, seeded and backfilled by migration 206:
 //! `auth.portal_password_reset` for a customer resetting their portal
 //! password, which names the MSP the way every other portal-only template
@@ -25,8 +25,8 @@ use mokosh_server::Database;
 use mokosh_test::mokosh_test;
 use sqlx::PgPool;
 
-// PMS-1343: the self-service reset mail had this case, pinning that a
-// customer-facing mail names the MSP and never the product (PMS-1140).
+// the self-service reset mail had this case, pinning that a
+// customer-facing mail names the MSP and never the product.
 // `auth.portal_password_reset` has no dispatch site now that the customer
 // cannot start a reset; the template row stays seeded (migrations are
 // immutable, and a future MSP-initiated reset mail would want it). The
@@ -34,7 +34,7 @@ use sqlx::PgPool;
 // `auth.portal_grant`, and is pinned in tests/msp_portal_password_reset.rs.
 
 /// The staff mail is untouched by the split: it still names the deployment,
-/// which is PMS-789's decision and the thing migration 204 restored.
+/// which is an earlier change's decision and the thing migration 204 restored.
 #[mokosh_test]
 async fn the_staff_password_reset_still_names_the_deployment(pool: PgPool) {
     let subject: Option<String> = sqlx::query_scalar(
@@ -49,13 +49,13 @@ async fn the_staff_password_reset_still_names_the_deployment(pool: PgPool) {
     assert_eq!(
         subject.as_deref(),
         Some("Reset your {{app_name}} password"),
-        "PMS-789's copy is what the staff mail keeps"
+        "the staff mail keeps its own copy"
     );
 }
 
 /// A tenant provisioned from now on can send both mails. `dispatch` iterates
 /// RULES, so a template copied without its rule is a message that is never
-/// sent (PMS-761).
+/// sent.
 #[mokosh_test]
 async fn a_new_tenant_can_send_both_portal_mails(pool: PgPool) {
     let svc = TenantService::new(Database::from_pool(pool.clone()));
@@ -63,7 +63,7 @@ async fn a_new_tenant_can_send_both_portal_mails(pool: PgPool) {
         .create_tenant(
             &CreateTenantRequest {
                 name: "Northwind IT".into(),
-                slug: "northwind-pms1140".into(),
+                slug: "northwind-tkt1140".into(),
                 billing_email: None,
                 billing_contact_name: None,
                 subscription_plan: None,

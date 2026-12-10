@@ -1,4 +1,4 @@
-//! MAPPS-998 slice 1: per-user saved views for the Tickets list.
+//! per-user saved views for the Tickets list.
 //!
 //! Covers the shape acceptance criteria pin: scope on (tenant_id, user_id),
 //! name-ascending list, unique name per user (409), cross-user id is 404
@@ -232,7 +232,7 @@ async fn a_cross_user_id_answers_404(pool: PgPool) {
 async fn a_whitespace_only_name_is_a_400_not_a_500(pool: PgPool) {
     // " " passes the untrimmed `length(min = 1)` check but trims to "",
     // which the column CHECK rejects; the request-layer validator must
-    // catch this before it ever reaches the database (PMS-1474).
+    // catch this before it ever reaches the database.
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
     let app = common::boot(pool).await;
     let token = common::login(&app, &email, &password).await;

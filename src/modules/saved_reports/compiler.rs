@@ -1,4 +1,4 @@
-//! PMS-477: saved-report execution-runtime compiler.
+//! saved-report execution-runtime compiler.
 //!
 //! Takes a stored `saved_reports` row (`entity_type` + `filters` +
 //! `columns` + `sort` JSONB) and emits a parameterised SELECT against
@@ -46,7 +46,7 @@ pub struct CompiledQuery {
     pub binds: Vec<BindValue>,
     /// Output row shape: ordered SQL output names. Derived from the
     /// `ticket_column` whitelist keys (never from caller input, see
-    /// PMS-690), so these are the keys `row_to_json` produces.
+    /// An earlier change), so these are the keys `row_to_json` produces.
     pub columns: Vec<String>,
     /// Display headers, positionally matching `columns`. The executor
     /// re-keys each row from `columns` to these before returning, so
@@ -72,6 +72,7 @@ pub enum BindValue {
     Int(i64),
     Bool(bool),
     Timestamp(chrono::DateTime<chrono::Utc>),
+    TimestampList(Vec<chrono::DateTime<chrono::Utc>>),
 }
 
 // SPEC-15.1615
@@ -328,7 +329,7 @@ fn compile_tickets(
                  See the saved-report column whitelist."
             )));
         };
-        // PMS-690: the SQL alias comes from the whitelisted field key,
+        // the SQL alias comes from the whitelisted field key,
         // never from the caller's header, so no `columns` payload can
         // reach the SQL text. The header travels in `aliases` only.
         let key = unique_output_key(&output_columns, field);
@@ -421,7 +422,7 @@ const MAX_HEADER_LEN: usize = 100;
 /// array is empty, fall back to a sensible default subset rather
 /// than emit `SELECT ` with no columns.
 ///
-/// The header is display-only (PMS-690) and never reaches the SQL
+/// The header is display-only and never reaches the SQL
 /// text, but an over-long header or one carrying a `"` is still
 /// rejected here so a hostile payload fails loudly rather than
 /// silently rendering under a different name.
@@ -588,7 +589,7 @@ fn coerce_bind_array(field: &str, ty: ColumnType, arr: &[Value]) -> AppResult<Bi
             }
             Ok(BindValue::UuidList(out))
         }
-        ColumnType::Text | ColumnType::Timestamp => {
+        ColumnType::Text => {
             let mut out = Vec::with_capacity(arr.len());
             for v in arr {
                 let s = v
@@ -597,6 +598,24 @@ fn coerce_bind_array(field: &str, ty: ColumnType, arr: &[Value]) -> AppResult<Bi
                 out.push(s.to_string());
             }
             Ok(BindValue::TextList(out))
+        }
+        ColumnType::Timestamp => {
+            let mut out = Vec::with_capacity(arr.len());
+            for v in arr {
+                let s = v
+                    .as_str()
+                    .ok_or_else(|| invalid(format!("Filter '{field}' values must be strings")))?;
+                out.push(
+                    chrono::DateTime::parse_from_rfc3339(s)
+                        .map(|d| d.with_timezone(&chrono::Utc))
+                        .map_err(|e| {
+                            invalid(format!(
+                                "Filter '{field}' expects an RFC 3339 timestamp; '{s}' is not one ({e})"
+                            ))
+                        })?,
+                );
+            }
+            Ok(BindValue::TimestampList(out))
         }
         ColumnType::Int | ColumnType::Bool => Err(invalid(format!(
             "Filter '{field}' does not support array values for its column type"
@@ -616,7 +635,7 @@ const TICKET_PERSON_COLUMNS: &[(&str, &str)] = &[
 ];
 
 // SPEC-15.1623
-/// PMS-1491: once per call (never per row), logs the person ids a
+/// once per call (never per row), logs the person ids a
 /// compiled report's `row_to_json` rows carried whose paired name
 /// column came back null, via the shared
 /// `crate::utils::unresolved_person` helper. `output_columns` is the
@@ -815,6 +834,33 @@ mod tests {
     }
 
     #[test]
+    fn timestamp_array_filter_binds_a_timestamp_list_and_rejects_garbage() {
+        let q = compile(
+            tenant(),
+            "tickets",
+            &json!({ "created_at": ["2026-01-02T03:04:05Z"] }),
+            &json!([{"field": "ticket_number"}]),
+            &json!([]),
+            50,
+            0,
+        )
+        .expect("ok");
+        assert!(matches!(q.binds[1], BindValue::TimestampList(ref v) if v.len() == 1));
+
+        let err = compile(
+            tenant(),
+            "tickets",
+            &json!({ "created_at": ["2026-01-02T03:04:05Z", "yesterday"] }),
+            &json!([{"field": "ticket_number"}]),
+            &json!([]),
+            50,
+            0,
+        )
+        .expect_err("not a timestamp");
+        assert!(matches!(err, AppError::Validation { .. }), "{err:?}");
+    }
+
+    #[test]
     fn scalar_filter_compiles_to_equality() {
         let q = compile(
             tenant(),
@@ -889,7 +935,7 @@ mod tests {
         assert!(q.sql.contains("ORDER BY t.updated_at DESC"));
     }
 
-    // PMS-690: the header never reaches the SQL text.
+    // the header never reaches the SQL text.
     #[test]
     fn header_with_double_quote_rejected() {
         let err = compile(

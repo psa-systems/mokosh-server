@@ -320,7 +320,7 @@ async fn replacing_a_logo_clears_the_pre_move_file(pool: PgPool) {
 
 /// The public route is still the only way in, and it still refuses a tenant id
 /// that has no logo, identically to one that does not exist. The layout moved;
-/// the PMS-941 bargain did not.
+/// the bargain did not.
 #[mokosh_test]
 async fn a_tenant_without_a_logo_is_indistinguishable_from_an_unknown_one(pool: PgPool) {
     common::storage_root();

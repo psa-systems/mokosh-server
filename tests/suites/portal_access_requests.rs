@@ -1,8 +1,8 @@
-//! PMS-1187: a portal contact can ask for access, and the MSP is told.
+//! a portal contact can ask for access, and the MSP is told.
 //!
 //! A contact who lacks a capability meets an empty screen and has no way to
 //! say so; the MSP hears nothing either way, because nothing records that a
-//! customer tried to reach something and could not. PMS-1186 closes the one
+//! customer tried to reach something and could not. An earlier change closes the one
 //! case where the MSP had already designated a billing contact; this is the
 //! path for every other one.
 
@@ -335,7 +335,7 @@ async fn a_resolved_request_cannot_be_resolved_twice(pool: PgPool) {
     }
 }
 
-/// MAPPS-780: saved payment methods is an area a customer can ask for, and
+/// saved payment methods is an area a customer can ask for, and
 /// granting it lets them manage their payment methods. Before this the page
 /// could only show them the capability's internal name, and a request naming
 /// the area was refused as unknown.

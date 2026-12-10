@@ -1,4 +1,4 @@
--- PMS-1237 finding 5: repair `body_html` rows migration 212 blanked.
+-- repair `body_html` rows migration 212 blanked.
 --
 -- Migration 212's UPDATE matched a row when EITHER its `body_text` carried
 -- the old footer sentence OR its `body_html` did:

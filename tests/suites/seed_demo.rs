@@ -1,15 +1,15 @@
-//! Integration test for PMS-157 / PMS-710: first-visit demo-data seeding.
+//! Integration test for an earlier change: first-visit demo-data seeding.
 //!
 //! `SeedService::ensure_demo_seeded` seeds the connected demo dataset (two
 //! companies, four contacts, one SLA, two projects, five tickets) into a fresh
 //! tenant, exactly once. These tests drive the service directly (rather than
 //! through the detached middleware spawn) so the assertions are deterministic,
-//! and pin the PMS-710 environment gate with `with_seed_enabled(true)` so they
+//! and pin the environment gate with `with_seed_enabled(true)` so they
 //! do not depend on the process `ENVIRONMENT`. The migrations seed the default
 //! tenant's ticket status/priority/queue defaults, which `create_ticket`
 //! requires.
 //!
-//! PMS-629: the demo baseline is the clean, un-prefixed demo data (`data.rs`,
+//! the demo baseline is the clean, un-prefixed demo data (`data.rs`,
 //! tagged `demo`). The `zQA`/`QA-` prefix belongs ONLY to the QA E2E fixtures
 //! (`qa.rs`, gated to `is_qa` tenants) and must never appear in demo data;
 //! `demo_seed_is_the_clean_baseline_with_no_qa_prefix` guards that separation.
@@ -27,7 +27,7 @@ use mokosh_server::modules::sla::SlaService;
 use mokosh_server::modules::tickets::TicketService;
 use mokosh_server::Database;
 
-/// The demo dataset the PMS-710 profile creates.
+/// The demo dataset the profile creates.
 const DEMO_COMPANIES: i64 = 2;
 const DEMO_CONTACTS: i64 = 4;
 const DEMO_TICKETS: i64 = 5;
@@ -204,7 +204,7 @@ async fn seeds_demo_data_once_for_a_fresh_tenant(pool: PgPool) {
     );
 }
 
-/// PMS-710: the automatic first-visit seed must do nothing when the environment
+/// the automatic first-visit seed must do nothing when the environment
 /// gate is off (staging / dev without the opt-in). Proves "staging seeds
 /// nothing" at the service level, complementing the `seed_enabled_for` unit
 /// tests.
@@ -243,7 +243,7 @@ async fn auto_seed_is_a_no_op_when_the_gate_is_off(pool: PgPool) {
 
 #[mokosh_test]
 async fn skips_seeding_the_shared_landing_tenant(pool: PgPool) {
-    // PMS-239: when the deployment funnels every user into one shared tenant
+    // when the deployment funnels every user into one shared tenant
     // (Bunyip JIT with no tenant claim), that tenant must never be auto-seeded
     // - otherwise all users share, and can edit, the same demo rows.
     let (admin_id, _email, _password) = common::seed_admin(&pool).await;
@@ -301,7 +301,7 @@ async fn skips_seeding_a_tenant_that_already_has_companies(pool: PgPool) {
     );
 }
 
-// PMS-679: the explicit, admin-triggered "Load demo data" path
+// the explicit, admin-triggered "Load demo data" path
 // (`load_demo_data`). Same underlying seed as the auto-seed, but it surfaces
 // its outcome and only ever loads into an empty tenant.
 
@@ -388,7 +388,7 @@ async fn load_demo_data_refuses_a_tenant_that_already_has_data(pool: PgPool) {
 
 #[mokosh_test]
 async fn load_demo_data_refuses_the_shared_landing_tenant(pool: PgPool) {
-    // PMS-239: the shared multi-user landing tenant must never receive
+    // the shared multi-user landing tenant must never receive
     // per-account demo rows, even on an explicit request.
     let (admin_id, _email, _password) = common::seed_admin(&pool).await;
     let tenant = common::DEFAULT_TENANT_ID;
@@ -409,7 +409,7 @@ async fn load_demo_data_refuses_the_shared_landing_tenant(pool: PgPool) {
     assert_eq!(ticket_count(&pool, tenant).await, 0, "no demo tickets");
 }
 
-/// PMS-629: a fresh tenant's first-visit seed must be the clean demo baseline,
+/// a fresh tenant's first-visit seed must be the clean demo baseline,
 /// never the `zQA`/`QA-` E2E fixtures. Those live only in the QA seeder
 /// (`qa.rs`), gated to `is_qa` tenants; demo data (`data.rs`) is un-prefixed and
 /// tagged `demo`. This locks in that separation so a future change cannot leak

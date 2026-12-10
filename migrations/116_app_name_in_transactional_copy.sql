@@ -1,4 +1,4 @@
--- PMS-789: the two transactional templates that name the product read the
+-- the two transactional templates that name the product read the
 -- deployment's app-name setting instead of the literal "Mokosh".
 --
 -- `auth.password_reset` and `auth.welcome` are the only seeded templates whose
@@ -7,7 +7,7 @@
 -- alternative, 106 rewrote the welcome bodies for {{salutation}}). Without this
 -- an operator who sets the app name to "PSA Systems" still sends password
 -- resets that say "Reset your Mokosh password", which is the exact mismatch
--- PMS-789 exists to remove.
+-- exists to remove.
 --
 -- `{{app_name}}` is supplied by `NotificationsService::render_event` for every
 -- template on every dispatch and preview, so it can never render as literal

@@ -1,4 +1,4 @@
--- MAPPS-1155: which vendor a Mokosh vendor is in the provider's own list.
+-- which vendor a Mokosh vendor is in the provider's own list.
 --
 -- A bill is an obligation to a VENDOR, so pushing one names a vendor over
 -- there the way pushing an invoice names a customer. `invoice_issuer_company
@@ -12,7 +12,7 @@
 -- uniqueness per (tenant, provider, subject), same fail-closed RLS. A second
 -- shape for the same job is a second thing to get wrong.
 --
--- PMS-1265: granted to `mokosh_app`, the role that serves.
+-- granted to `mokosh_app`, the role that serves.
 
 CREATE TABLE IF NOT EXISTS invoice_issuer_vendor_mappings (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

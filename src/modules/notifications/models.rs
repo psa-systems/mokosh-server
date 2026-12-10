@@ -110,7 +110,7 @@ pub struct NotificationInboxItemResponse {
     pub created_at: DateTime<Utc>,
     /// The row the notification is about (`ticket`, `invoice`, ...) and
     /// its id, when the dispatch context named one (migration 150,
-    /// written since PMS-1083), so an inbox can deep-link.
+    /// written since an earlier change), so an inbox can deep-link.
     pub entity_type: Option<String>,
     pub entity_id: Option<Uuid>,
 }
@@ -136,7 +136,7 @@ pub struct UpsertNotificationRuleRequest {
     pub conditions: serde_json::Value,
     pub channels: Vec<String>,
     pub recipients: serde_json::Value,
-    /// Required (PMS-701): a rule with no template has nothing to render,
+    /// Required: a rule with no template has nothing to render,
     /// and `dispatch` skips it instead of mailing a fallback body.
     #[validate(required)]
     pub template_id: Option<Uuid>,
@@ -149,7 +149,7 @@ pub struct UpsertNotificationRuleRequest {
 /// "test rule" button. Schedulers and the rules engine eventually call
 /// `NotificationsService::dispatch` directly.
 ///
-/// `POST /notifications/preview` (PMS-808) takes the same body: the
+/// `POST /notifications/preview` takes the same body: the
 /// preview answers "what would this dispatch say?", so asking for it
 /// with a different shape would only invite the two to drift.
 // SPEC-7.629: DispatchNotificationRequest derives Validate but declares no field-level #[validate(...)] attributes, so req.validate()? at both the dispatch and preview routes is a structural no-op.
@@ -161,7 +161,7 @@ pub struct DispatchNotificationRequest {
 }
 
 /// One message `dispatch` would queue, as returned by
-/// `POST /notifications/preview` (PMS-808): one entry per (rule,
+/// `POST /notifications/preview`: one entry per (rule,
 /// channel) pair that would fire, in dispatch order.
 ///
 /// `unresolved` names the `{{key}}` placeholders the context did not

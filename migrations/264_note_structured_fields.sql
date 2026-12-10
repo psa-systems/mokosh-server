@@ -1,8 +1,8 @@
--- PMS-1359: structured fields on a technician note, alongside the free-text body.
+-- structured fields on a technician note, alongside the free-text body.
 --
 -- Keeping AI out of the path is the point of this issue: a technician enters
 -- the fields directly in the note form rather than having a model parse the
--- body. The design proposal (PMS-1359 2026-09-25) names four:
+-- body. The design proposal (an earlier change 2026-09-25) names four:
 --
 --   time_minutes   INTEGER       - billable or non-billable minutes the work took.
 --                                  Unit matches `time_entries.duration_minutes` so a
@@ -36,10 +36,10 @@ ALTER TABLE ticket_notes
         );
 
 COMMENT ON COLUMN ticket_notes.time_minutes IS
-    'Minutes the work took, same unit as time_entries.duration_minutes (PMS-1359).';
+    'Minutes the work took, same unit as time_entries.duration_minutes.';
 COMMENT ON COLUMN ticket_notes.work_summary IS
-    'Short label of what was done, for list views where the content is too long (PMS-1359).';
+    'Short label of what was done, for list views where the content is too long.';
 COMMENT ON COLUMN ticket_notes.parts_used IS
-    'One string per part. NULL = not applicable, empty array = answered no (PMS-1359).';
+    'One string per part. NULL = not applicable, empty array = answered no.';
 COMMENT ON COLUMN ticket_notes.follow_up IS
-    '{ needed: bool, description: text|null, target_date: date|null } (PMS-1359).';
+    '{ needed: bool, description: text|null, target_date: date|null }.';

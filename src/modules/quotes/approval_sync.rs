@@ -1,11 +1,11 @@
-//! PMS-1624: an approvals decision on a quote moves the quote's status.
+//! an approvals decision on a quote moves the quote's status.
 //!
 //! `src/modules/approvals/` records sign-off for four targets and, by
 //! deliberate design, gates none of them: `ApprovalsService::decide` writes
 //! only `ticket_approvals`. For quotes that left two independent records of
 //! one idea, which could disagree in both directions - an `approved` approval
 //! row on a quote still sitting at `submitted`, or an `approved` quote with no
-//! approval row at all. PMS-1573 is where that came to light, as a defect
+//! approval row at all. An earlier change is where that came to light, as a defect
 //! report saying `approved` was unreachable.
 //!
 //! This module is the one place that writes `quotes.status` on behalf of an
@@ -80,7 +80,7 @@ pub(crate) fn outcome(current: QuoteStatus, pending: i64, rejected: i64) -> Opti
 /// Locks the quote row first: two approvers deciding the last two rows at
 /// once would otherwise both read `submitted` and both compute an outcome,
 /// and the pair "reject, approve" would land in whichever order the writes
-/// happened to commit. PMS-1236 closed the same race on the approval row.
+/// happened to commit. An earlier change closed the same race on the approval row.
 pub(crate) async fn apply_decision(
     conn: &mut PgConnection,
     tenant_id: Uuid,
@@ -104,7 +104,7 @@ pub(crate) async fn apply_decision(
             "quotes.status is not one of the known values on apply_decision; refusing"
         );
         AppError::Internal(format!(
-            "quote {quote_id} has an unknown stored status {current:?}"
+            "quote {quote_id} has an unknown stored status {current}"
         ))
     })?;
 

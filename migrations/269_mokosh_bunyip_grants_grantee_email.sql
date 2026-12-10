@@ -1,6 +1,6 @@
--- PMS-1208 finding 3: give the mirror a standalone-mode identity axis.
+-- give the mirror a standalone-mode identity axis.
 --
--- BUNYIP-674 shipped `mokosh_bunyip_grants` keyed on
+-- An earlier change shipped `mokosh_bunyip_grants` keyed on
 -- `grantee_bunyip_user_id`. In SaaS mode that value is the Bunyip
 -- sub, and `MembershipRepo::list_views_for_identity` UNIONs grant
 -- rows onto the identity's memberships by joining the sub to
@@ -20,13 +20,13 @@
 -- in SaaS mode (both axes are populated on every write from now on
 -- and either matches; the read prefers the sub when available).
 -- The column is nullable so pre-migration rows keep working, and
--- every write from PMS-1208's accept path onward fills it in.
+-- every write from an earlier change's accept path onward fills it in.
 
 ALTER TABLE mokosh_bunyip_grants
     ADD COLUMN grantee_email TEXT;
 
 COMMENT ON COLUMN mokosh_bunyip_grants.grantee_email IS
-    'PMS-1208: the grantee''s email at accept time. Populated by the accept path AND by the receiver''s granted branch (from the invitation row / webhook payload). Used by `MembershipRepo::list_views_for_identity` in standalone mode where no bunyip_user_id is set on the identity''s linked users row.';
+    'the grantee''s email at accept time. Populated by the accept path AND by the receiver''s granted branch (from the invitation row / webhook payload). Used by `MembershipRepo::list_views_for_identity` in standalone mode where no bunyip_user_id is set on the identity''s linked users row.';
 
 -- Read pattern the UNION uses. Case-insensitive to match the
 -- identity/users email join shape.

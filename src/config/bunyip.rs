@@ -1,9 +1,9 @@
-//! The Bunyip configuration provider (PMS-987, corrected by PMS-1553): read
+//! The Bunyip configuration provider (corrected by an earlier change): read
 //! the suite facts bunyip holds from its host-config route.
 //!
 //! ## What was wrong with it
 //!
-//! PMS-987 shipped this provider against two endpoints bunyip does not serve.
+//! An earlier change shipped this provider against two endpoints bunyip does not serve.
 //! It exchanged the machine credential at `POST /v1/oauth2/token` for a bearer
 //! and then read `GET /v1/config/{KEY}`: bunyip's token endpoint is root-level
 //! and implements `authorization_code` and `refresh_token` only, so it mints
@@ -12,7 +12,7 @@
 //! noticed because no boot path can select it (`CONFIG_BACKEND` takes
 //! `environment` alone, and `CONFIG_PROVIDERS` is read by the provider CLI).
 //!
-//! BUNYIP-1011 shipped the route it needed, so this now reads
+//! An earlier change shipped the route it needed, so this now reads
 //! `GET /v1/host/config/{KEY}` with the machine credential as HTTP Basic,
 //! which is how every machine endpoint over there authenticates.
 //!
@@ -34,7 +34,7 @@
 //! leaves that key unheld and logs it, because the provider itself is working
 //! and the next key may be fine. That is the same distinction the app-secret
 //! tier draws between a provider that could not be built and one that holds
-//! nothing (PMS-1537).
+//! nothing.
 //!
 //! `BUNYIP_CONFIG_URL` unset builds an empty provider silently, the way an
 //! absent `CONFIG_FILE_DIR` builds the file provider empty: this is
@@ -49,7 +49,7 @@ use async_trait::async_trait;
 use super::{ConfigProvider, Enumeration};
 use crate::utils::error::{AppError, AppResult};
 
-/// bunyip's host-config route (BUNYIP-1011). Not `/v1/config/`, which does
+/// bunyip's host-config route. Not `/v1/config/`, which does
 /// not exist there, and not under `/v1/oauth2/` either: there is no token to
 /// exchange, because bunyip mints no bearer for a machine caller.
 const HOST_CONFIG_PREFIX: &str = "/v1/host/config/";
@@ -114,7 +114,7 @@ impl BunyipConfig {
 // SPEC-6.24: the {NAME}_FILE form wins over the plain variable.
 /// A credential half, read file-first: `{NAME}_FILE` is the compose-secret
 /// form, because a plain value in a compose `environment:` block is visible to
-/// `docker inspect` and to every child process (PMS-1537 reads the host-secret
+/// `docker inspect` and to every child process (an earlier change reads the host-secret
 /// credential the same way).
 fn required(name: &'static str) -> AppResult<String> {
     let from_file = std::env::var(format!("{name}_FILE"))
@@ -181,6 +181,11 @@ impl BunyipProvider {
     /// Build against an explicit [`BunyipConfig`]. Public so a test can drive
     /// the network path against a stub base URL.
     pub async fn load(config: &BunyipConfig) -> AppResult<Self> {
+        Self::load_keys(config, SERVED_KEYS).await
+    }
+
+    /// `load` over an explicit key list, so a test can serve several keys.
+    async fn load_keys(config: &BunyipConfig, served_keys: &[(&str, &str)]) -> AppResult<Self> {
         let http = reqwest::Client::builder()
             .timeout(HTTP_TIMEOUT)
             .build()
@@ -189,7 +194,7 @@ impl BunyipProvider {
             })?;
 
         let mut values = BTreeMap::new();
-        for (local, remote) in SERVED_KEYS {
+        for (local, remote) in served_keys {
             match fetch_value(&http, config, remote).await {
                 Ok(Fetched::Value(value)) => {
                     values.insert((*local).to_string(), value);
@@ -321,7 +326,7 @@ async fn fetch_value(
                 "bunyip serves {key} but this registration may not read it (403). Add it to the \
                  registration's allow-list: `bunyip-api machine-client register --name \
                  mokosh-host-config --config-key {key}`. A host-SECRETS credential does not \
-                 carry configuration keys (BUNYIP-855 D9), so check which registration \
+                 carry configuration keys, so check which registration \
                  BUNYIP_CONFIG_CLIENT_ID names."
             ),
         ));
@@ -378,6 +383,61 @@ mod tests {
             .await
             .expect("transport failure must not fail the build");
         assert!(provider.values.is_empty());
+    }
+
+    /// Answers every key with its own name as the value, except a key ending
+    /// in `fail`, whose connection is dropped with no response.
+    async fn stub_bunyip() -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else {
+                    return;
+                };
+                tokio::spawn(async move {
+                    let mut buf = vec![0u8; 4096];
+                    let n = sock.read(&mut buf).await.unwrap_or(0);
+                    let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                    let path = req.split_whitespace().nth(1).unwrap_or("").to_string();
+                    if path.ends_with("fail") {
+                        return;
+                    }
+                    let key = path.rsplit('/').next().unwrap_or("");
+                    let body = format!(r#"{{"data":{{"key":"{key}","value":"{key}"}}}}"#);
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n\
+                         content-length: {}\r\nconnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = sock.write_all(resp.as_bytes()).await;
+                });
+            }
+        });
+        format!("http://{addr}")
+    }
+
+    /// A transport failure on one key of several leaves that key
+    /// unheld and the remaining keys are still fetched and held.
+    #[tokio::test]
+    async fn a_transport_failure_on_one_key_leaves_the_others_held() {
+        let config = BunyipConfig {
+            base_url: stub_bunyip().await,
+            client_id: "id".to_string(),
+            client_secret: "secret".to_string(),
+        };
+        let keys = [
+            ("FIRST", "mokosh/first"),
+            ("SECOND", "mokosh/second_fail"),
+            ("THIRD", "mokosh/third"),
+        ];
+        let provider = BunyipProvider::load_keys(&config, &keys)
+            .await
+            .expect("one key's transport failure must not fail the build");
+        assert_eq!(provider.get("FIRST").as_deref(), Some("first"));
+        assert_eq!(provider.get("SECOND"), None);
+        assert_eq!(provider.get("THIRD").as_deref(), Some("third"));
     }
 
     /// A blank / unset URL builds no config: `from_env` returns `Ok(None)`

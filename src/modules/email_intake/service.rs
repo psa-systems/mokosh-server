@@ -1,4 +1,4 @@
-//! PMS-450 phase 1: email-intake service.
+//! Email-intake service (phase 1).
 
 use chrono::{DateTime, Utc};
 use sha2::{Digest, Sha256};
@@ -23,18 +23,17 @@ pub struct ResolvedTenantToken {
     pub token_id: Uuid,
 }
 
-/// PMS-683: `email_intake_log` and `tenant_intake_tokens` reads/writes run
-/// through `Database::begin_with_tenant` (GUC-safe under the fail-closed
+/// `email_intake_log` and `tenant_intake_tokens` reads/writes run through
+/// `Database::begin_with_tenant` (GUC-safe under the fail-closed
 /// `tenant_isolation` RLS policy, migration 095). The one exception is the
 /// cross-tenant `resolve_token` hash lookup, which by design has no tenant
 /// context and runs on the BYPASSRLS migrator pool.
 ///
-/// PMS-692: the cross-table helper reads/writes (contacts / tickets / users /
-/// ticket_notes / tenant_settings) are ALSO RLS-covered (migration 038), so they
-/// too run through `begin_with_tenant` - the earlier note that they used
-/// `self.db.pool()` "as before" was wrong: on the NOBYPASSRLS serving connection
-/// they fail-closed (no creator found -> intake errors; contact lookup empty ->
-/// duplicate contacts).
+/// The cross-table helper reads/writes (contacts / tickets / users /
+/// ticket_notes / tenant_settings) are ALSO RLS-covered (migration 038), so
+/// they too run through `begin_with_tenant` - on the NOBYPASSRLS serving
+/// connection they fail-closed (no creator found -> intake errors; contact
+/// lookup empty -> duplicate contacts).
 // SPEC-7.375: every read/write to email_intake_log, contacts, tenant_settings, ticket_notes, and the non-auth-resolution paths of tenant_intake_tokens runs inside begin_with_tenant so the RLS tenant_isolation GUC is set; the one documented exception is the cross-tenant hash lookup (and its last_used_at bump) in resolve_token, which runs on the BYPASSRLS migrator pool.
 #[derive(Clone)]
 pub struct EmailIntakeService {
@@ -60,7 +59,7 @@ impl EmailIntakeService {
     /// can see at a glance which tokens are live.
     pub async fn resolve_token(&self, bearer: &str) -> AppResult<ResolvedTenantToken> {
         let hash = sha256_hex(bearer.as_bytes());
-        // SAFETY (PMS-683): resolve-by-hash is cross-tenant BY DESIGN - the
+        // SAFETY: resolve-by-hash is cross-tenant BY DESIGN - the
         // presented bearer is the only identity, so there is no tenant context
         // to set as the RLS GUC. This lookup, and the paired `last_used_at`
         // bump, run on the BYPASSRLS migrator pool. `tenant_intake_tokens` has
@@ -127,10 +126,10 @@ impl EmailIntakeService {
         tenant_id: TenantId,
         req: EmailIntakeRequest,
     ) -> AppResult<EmailIntakeResponse> {
-        // PMS-469: log the raw payload BEFORE any matching so even a
-        // hard error has an audit row to debug from. The row id is
-        // threaded into `intake_inner` and UPDATEd at the tail with
-        // `ticket_id` (success) or `error` (failure).
+        // Log the raw payload BEFORE any matching so even a hard error has an
+        // audit row to debug from. The row id is threaded into `intake_inner`
+        // and UPDATEd at the tail with `ticket_id` (success) or `error`
+        // (failure).
         // SPEC-7.362: every call to intake inserts an email_intake_log row before any dedup/threading/contact logic runs, so even a hard failure in later steps has an audit row.
         let log_id = self.record_intake_log(tenant_id, &req).await?;
         let result = self.intake_inner(tenant_id, &req).await;
@@ -158,13 +157,12 @@ impl EmailIntakeService {
                 attachments_stored: 0,
             });
         }
-        // Step 2: thread by References / In-Reply-To. PMS-469 phase 2:
-        // when we hit, append the body as a `public` note on the
-        // matched ticket attributed (via `created_by_contact_id`) to
-        // the resolved sender contact. The note's `created_by_id`
-        // (NOT NULL FK on users) falls back to a tenant admin -
-        // email-intake has no agent identity, so attribution mirrors
-        // the create path's "first active admin" pattern.
+        // Step 2: thread by References / In-Reply-To. When we hit, append the
+        // body as a `public` note on the matched ticket attributed (via
+        // `created_by_contact_id`) to the resolved sender contact. The note's
+        // `created_by_id` (NOT NULL FK on users) falls back to a tenant admin
+        // - email-intake has no agent identity, so attribution mirrors the
+        // create path's "first active admin" pattern.
         // SPEC-7.328: threading is only attempted when req.references is non-empty.
         if !req.references.is_empty() {
             if let Some((id, number)) = self.find_by_references(tenant_id, &req.references).await? {
@@ -176,11 +174,11 @@ impl EmailIntakeService {
                     .await
                     .ok()
                     .flatten();
-                // PMS-450 AC3: the reply body becomes a public note and
-                // its attachments hang off that note (so the SPA renders
-                // them in the reply, not loose on the ticket). When no
-                // contact resolves, the note is skipped and so are its
-                // attachments - there is no Customer to attribute either to.
+                // The reply body becomes a public note and its attachments
+                // hang off that note (so the SPA renders them in the reply,
+                // not loose on the ticket). When no contact resolves, the
+                // note is skipped and so are its attachments - there is no
+                // Customer to attribute either to.
                 // SPEC-7.336, SPEC-7.360: attachments are only stored on the threading path if the reply comment append succeeded, and are then attached with note_id=Some(note_id) so they render under the reply note.
                 let (comment_added, attachments_stored) = if let Some((contact_id, _)) =
                     resolved_contact
@@ -213,11 +211,11 @@ impl EmailIntakeService {
                 });
             }
         }
-        // Step 3: contact lookup (case-insensitive) + PMS-469 auto-
-        // create fallback. The Phase 1 posture (422 on unknown sender)
-        // is preserved when no fallback company is configured; when
-        // the `email_intake/default_company_id` setting is set, a new
-        // contact is inserted under that company before the create.
+        // Step 3: contact lookup (case-insensitive) with an auto-create
+        // fallback. The Phase 1 posture (422 on unknown sender) is preserved
+        // when no fallback company is configured; when the
+        // `email_intake/default_company_id` setting is set, a new contact is
+        // inserted under that company before the create.
         // SPEC-7.345: when contact resolution yields no contact at all (Ok(None)), intake fails with AppError::BadRequest and this exact message.
         let (contact_id, company_id) = self
             .resolve_or_create_contact(tenant_id, req)
@@ -270,9 +268,9 @@ impl EmailIntakeService {
             .await
         {
             Ok(ticket) => {
-                // PMS-450 AC3: store inbound attachments against the new
-                // ticket (note_id = None - they belong to the opening
-                // message, not a note). Attributed to the sender contact.
+                // Store inbound attachments against the new ticket (note_id =
+                // None - they belong to the opening message, not a note),
+                // attributed to the sender contact.
                 // SPEC-7.359: on the create-ticket path, attachments are attributed to the resolved sender contact and attached with note_id=None.
                 let attachments_stored = self
                     .store_attachments(tenant_id, ticket.id, None, contact_id, req)
@@ -319,28 +317,28 @@ impl EmailIntakeService {
         }
     }
 
-    /// PMS-469: contact lookup that auto-creates when the per-tenant
+    /// Contact lookup that auto-creates when the per-tenant
     /// `email_intake/default_company_id` setting is configured. Returns
-    /// `Ok(Some((contact_id, company_id)))` on lookup-or-create,
-    /// `Ok(None)` when the setting is unset AND no existing contact
-    /// matches. Errors surface only on SQL failures.
+    /// `Ok(Some((contact_id, company_id)))` on lookup-or-create, `Ok(None)`
+    /// when the setting is unset AND no existing contact matches. Errors
+    /// surface only on SQL failures.
     async fn resolve_or_create_contact(
         &self,
         tenant_id: TenantId,
         req: &EmailIntakeRequest,
     ) -> AppResult<Option<(Uuid, Uuid)>> {
         let from = req.from_email.to_lowercase();
-        // PMS-692: `contacts` and `tenant_settings` are RLS-covered, so the
-        // lookup, the default-company setting read, and the auto-create INSERT
-        // all run under one tenant-GUC transaction.
+        // `contacts` and `tenant_settings` are RLS-covered, so the lookup,
+        // the default-company setting read, and the auto-create INSERT all
+        // run under one tenant-GUC transaction.
         // SPEC-7.346: contact lookup, the default-company setting read, and the auto-create INSERT all run inside one begin_with_tenant (RLS tenant-GUC) transaction.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // `contacts.company_id` is nullable (PMS-402) and deleting a company
-        // now nulls it instead of deleting the contact (PMS-812), so decoding
-        // it as a bare `Uuid` turned a company-less sender into a decode error
-        // and a 500. A ticket still needs a company, so a company-less sender
-        // falls through to the same `email_intake/default_company_id` setting
-        // the auto-create path uses; with that unset the caller's explicit 400
+        // `contacts.company_id` is nullable and deleting a company now nulls
+        // it instead of deleting the contact, so decoding it as a bare `Uuid`
+        // turned a company-less sender into a decode error and a 500. A
+        // ticket still needs a company, so a company-less sender falls
+        // through to the same `email_intake/default_company_id` setting the
+        // auto-create path uses; with that unset the caller's explicit 400
         // fires instead.
         // SPEC-7.338: contact lookup matches contacts by tenant_id and lower(email), case-insensitive on both the stored and inbound address.
         let existing: Option<(Uuid, Option<Uuid>)> = sqlx::query_as(
@@ -387,11 +385,11 @@ impl EmailIntakeService {
         .bind(&from)
         .execute(&mut *tx)
         .await?;
-        // PMS-1069: `contacts.company_id` is a mirror of the primary
-        // `contact_companies` row (PMS-806), and an edit re-derives the mirror
-        // from that table. Writing the mirror alone left this contact one
-        // `PUT /contacts/contacts/{id}` away from losing the company its tickets
-        // hang off, silently. Same transaction, so a rollback takes both.
+        // `contacts.company_id` is a mirror of the primary `contact_companies`
+        // row, and an edit re-derives the mirror from that table. Writing the
+        // mirror alone left this contact one `PUT /contacts/contacts/{id}`
+        // away from losing the company its tickets hang off, silently. Same
+        // transaction, so a rollback takes both.
         // SPEC-7.344: after auto-creating a contact, ensure_primary_company_link is called in the same transaction so the primary contact_companies link matches the company_id mirror just written; a failure here rolls back the contact insert too.
         crate::modules::contacts::ensure_primary_company_link(&mut tx, tenant_id.get(), contact_id)
             .await?;
@@ -399,13 +397,12 @@ impl EmailIntakeService {
         Ok(Some((contact_id, company_id)))
     }
 
-    /// PMS-469: append the reply body to the matched ticket as a
-    /// `note_type='public'` row attributed to the sender contact.
-    /// `created_by_id` (NOT NULL FK on users) falls back to the
-    /// tenant's first active admin/manager - email-intake has no
-    /// agent identity. The SPA renders Customer when
-    /// `created_by_contact_id IS NOT NULL`, so the attribution is
-    /// surfaced even though a user row also hangs off the note.
+    /// Append the reply body to the matched ticket as a `note_type='public'`
+    /// row attributed to the sender contact. `created_by_id` (NOT NULL FK on
+    /// users) falls back to the tenant's first active admin/manager -
+    /// email-intake has no agent identity. The SPA renders Customer when
+    /// `created_by_contact_id IS NOT NULL`, so the attribution is surfaced
+    /// even though a user row also hangs off the note.
     async fn append_reply_comment(
         &self,
         tenant_id: TenantId,
@@ -434,8 +431,8 @@ impl EmailIntakeService {
             .as_deref()
             .filter(|s| !s.trim().is_empty())
             .unwrap_or("(reply body empty)");
-        // PMS-692: `ticket_notes` is RLS-covered; the INSERT's WITH CHECK needs
-        // the tenant GUC, so run it in a `begin_with_tenant` transaction.
+        // `ticket_notes` is RLS-covered; the INSERT's WITH CHECK needs the
+        // tenant GUC, so run it in a `begin_with_tenant` transaction.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         // SPEC-7.334: inserts into ticket_notes with note_type='public', content = the inbound body_text trimmed-and-checked (falling back to "(reply body empty)"), created_by_contact_id = the resolved contact, and created_by_id = the tenant's first active admin/manager, in a single begin_with_tenant transaction.
         // SPEC-7.337: a reply's own message_id is never persisted onto the ticket or this note (only the creating email's message_id is ever written to tickets.email_message_id), so a gateway retry of the identical reply re-threads and appends a second, duplicate public note.
@@ -455,12 +452,12 @@ impl EmailIntakeService {
         Ok(note_id)
     }
 
-    /// PMS-450 AC3: decode and persist every inbound attachment to the
-    /// shared `ticket_attachments` blob path, attributed to the sender
-    /// contact. Best-effort per part: a base64 payload that fails to
-    /// decode, or a blob that exceeds the storage size cap, is logged
-    /// and skipped rather than failing the whole intake (the ticket /
-    /// reply must still land). Returns the count actually stored.
+    /// Decode and persist every inbound attachment to the shared
+    /// `ticket_attachments` blob path, attributed to the sender contact.
+    /// Best-effort per part: a base64 payload that fails to decode, or a blob
+    /// that exceeds the storage size cap, is logged and skipped rather than
+    /// failing the whole intake (the ticket / reply must still land). Returns
+    /// the count actually stored.
     async fn store_attachments(
         &self,
         tenant_id: TenantId,
@@ -514,11 +511,11 @@ impl EmailIntakeService {
         stored
     }
 
-    /// PMS-469: insert the `email_intake_log` row at the top of the
-    /// flow with the raw payload. The row is later UPDATEd via
-    /// `finalise_intake_log` with `ticket_id` (success) or `error`
-    /// (failure) so an admin filter by `ticket_id IS NULL` plus
-    /// `error IS NOT NULL` surfaces the recent failures.
+    /// Insert the `email_intake_log` row at the top of the flow with the raw
+    /// payload. The row is later UPDATEd via `finalise_intake_log` with
+    /// `ticket_id` (success) or `error` (failure) so an admin filter by
+    /// `ticket_id IS NULL` plus `error IS NOT NULL` surfaces the recent
+    /// failures.
     async fn record_intake_log(
         &self,
         tenant_id: TenantId,
@@ -542,10 +539,10 @@ impl EmailIntakeService {
         Ok(log_id)
     }
 
-    /// PMS-469: settle the in-flight log row. On success, stamp
-    /// `ticket_id`. On failure, stamp `error` (truncated to fit the
-    /// TEXT column safely). Best-effort: a failed UPDATE here is
-    /// logged but does NOT mask the original intake outcome.
+    /// Settle the in-flight log row. On success, stamp `ticket_id`. On
+    /// failure, stamp `error` (truncated to fit the TEXT column safely).
+    /// Best-effort: a failed UPDATE here is logged but does NOT mask the
+    /// original intake outcome.
     async fn finalise_intake_log(
         &self,
         tenant_id: TenantId,
@@ -579,9 +576,8 @@ impl EmailIntakeService {
         Ok(())
     }
 
-    /// PMS-469: read one log row for the admin GET endpoint. Tenant-
-    /// scoped so an admin cannot read another tenant's log even with
-    /// a guessed UUID.
+    /// Read one log row for the admin GET endpoint. Tenant-scoped so an
+    /// admin cannot read another tenant's log even with a guessed UUID.
     pub async fn get_intake_log(
         &self,
         tenant_id: TenantId,
@@ -637,7 +633,7 @@ impl EmailIntakeService {
         Ok(row)
     }
 
-    // --- PMS-450 phase 2: admin-facing intake-token CRUD --------------------
+    // --- Phase 2: admin-facing intake-token CRUD ----------------------------
 
     /// List every intake token (active + revoked) for the caller's
     /// tenant. Operator-facing surface, so includes revoked rows
@@ -674,9 +670,9 @@ impl EmailIntakeService {
                 req.kind,
             )));
         }
-        // 32 random bytes URL-safe base64-encoded gives ~43 chars of
-        // bearer with 256 bits of entropy. Matches the OIDC client-
-        // secret minting pattern in mokosh-bootstrap.rs (PMS-122).
+        // 32 random bytes URL-safe base64-encoded gives ~43 chars of bearer
+        // with 256 bits of entropy. Matches the OIDC client-secret minting
+        // pattern in mokosh-bootstrap.rs.
         // SPEC-7.370: a minted token's plaintext is 32 cryptographically random bytes, URL-safe-base64-without-padding encoded; only its SHA-256 hex hash is persisted to tenant_intake_tokens.token_hash.
         let mut bytes = [0u8; 32];
         rand::rng().fill_bytes(&mut bytes);

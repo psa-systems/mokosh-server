@@ -1,7 +1,7 @@
--- PMS-1485: give `invitations.created` and `quote.sent` the greeting every
+-- give `invitations.created` and `quote.sent` the greeting every
 -- other personal, named-recipient template opens with.
 --
--- Migration 265 (PMS-1378) seeded both templates without a `{{salutation}},`
+-- Migration 265 seeded both templates without a `{{salutation}},`
 -- opening. Three prior migrations (203, 230, 255) exist solely to retrofit
 -- that greeting onto personal templates that shipped without one, so these
 -- two are the same defect. Both dispatch call sites
@@ -37,13 +37,13 @@ BEGIN
 
     GET DIAGNOSTICS matched = ROW_COUNT;
     PERFORM mokosh_assert_content_rows_matched(
-        matched, expected, 'invitations.created greeting (PMS-1485)');
+        matched, expected, 'invitations.created greeting');
 
     IF expected = 0 THEN
         RAISE EXCEPTION
             'no notification_templates row carries the invitations.created '
             'You have been invited... opening, so this migration would be a '
-            'silent no-op: the seeded text this guards on has moved (PMS-1485/PMS-1117)'
+            'silent no-op: the seeded text this guards on has moved'
             USING ERRCODE = 'check_violation';
     END IF;
 
@@ -62,13 +62,13 @@ BEGIN
 
     GET DIAGNOSTICS matched = ROW_COUNT;
     PERFORM mokosh_assert_content_rows_matched(
-        matched, expected, 'quote.sent greeting (PMS-1485)');
+        matched, expected, 'quote.sent greeting');
 
     IF expected = 0 THEN
         RAISE EXCEPTION
             'no notification_templates row carries the quote.sent has sent '
             'you a quote opening, so this migration would be a silent no-op: '
-            'the seeded text this guards on has moved (PMS-1485/PMS-1117)'
+            'the seeded text this guards on has moved'
             USING ERRCODE = 'check_violation';
     END IF;
 END $$;

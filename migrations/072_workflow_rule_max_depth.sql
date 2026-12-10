@@ -1,4 +1,4 @@
--- PMS-467 / PMS-448 phase 3: cycle-cap settings key for mutating
+-- cycle-cap settings key for mutating
 -- workflow rules on transition triggers.
 --
 -- Phase 3 lets a `ticket.status_changed` or `ticket.priority_changed`

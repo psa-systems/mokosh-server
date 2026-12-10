@@ -1,6 +1,6 @@
 #!/usr/bin/env nu
 
-# Documented-recipe guard for the entry-point docs (PMS-843).
+# Documented-recipe guard for the entry-point docs.
 #
 # These are the first commands a newcomer types, and they drifted from the
 # justfile: several sites invoked a `dev-down` recipe for a stop step that has
@@ -15,7 +15,7 @@
 # The entry points plus every page that tells a reader to run a recipe. A page
 # that gains a `just <recipe>` span belongs here, or its commands leave the
 # guard silently: this fails on a doc naming a missing recipe, never on a doc
-# leaving its scope (PMS-995 moved the README's commands onto four new pages).
+# leaving its scope (an earlier change moved the README's commands onto four new pages).
 # Not every doc: some legitimately name recipes from another repo
 # (`just e2e-bootstrap` in the docker repo, docs/e2e.md).
 const DOCS = [
@@ -37,7 +37,7 @@ const JUSTFILE = "justfile"
 # Recipe names `just --list` prints: every non-private recipe header. A header
 # is `name[ params][: deps]` at column 0; `:=` is a variable assignment.
 #
-# PMS-786: the textual scan below reads THIS file only, and since the root
+# the textual scan below reads THIS file only, and since the root
 # justfile imports `common/common.just` that is no longer the whole set. A doc
 # naming an imported recipe (`just pre-commit`, `just create-release`) was
 # reported as naming a recipe that does not exist, which is the opposite of this

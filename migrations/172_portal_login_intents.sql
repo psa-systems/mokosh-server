@@ -1,4 +1,4 @@
--- PMS-918 (mokosh-contact-login prompt 010): magic-link login intents.
+-- (mokosh-contact-login prompt 010): magic-link login intents.
 --
 -- One row per `POST /api/v1/contact/auth/login-link` call that resolves
 -- to a portal-enabled contact. The emailed link is `{intent.id}.{secret}`;

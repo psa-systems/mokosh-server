@@ -1,4 +1,4 @@
-//! First-visit demo-seeding middleware (PMS-157).
+//! First-visit demo-seeding middleware.
 //!
 //! Runs *inner* of the auth middleware so [`AuthState`] is already populated.
 //! For an authenticated request whose tenant this process has not yet

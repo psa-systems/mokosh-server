@@ -1,4 +1,4 @@
-//! PMS-450: email-intake DTOs.
+//! email-intake DTOs.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -6,7 +6,7 @@ use uuid::Uuid;
 use validator::Validate;
 
 /// Optional structured headers carried alongside the parsed fields.
-/// PMS-469: the email-intake log audit table persists these verbatim
+/// the email-intake log audit table persists these verbatim
 /// so a malformed sender can be debugged post-hoc without recovering
 /// the raw payload from the gateway side. Phase 1 ignored the field
 /// entirely; senders that omit it land an empty object.
@@ -49,19 +49,19 @@ pub struct EmailIntakeRequest {
     pub body_html: Option<String>,
     /// Concatenation of `In-Reply-To` + `References` headers. If any
     /// matches an existing ticket's `email_message_id`, the intake
-    /// treats this as a reply and (PMS-469) appends the body to that
+    /// treats this as a reply and appends the body to that
     /// ticket as a `note_type='public'` row attributed to the
     /// matched sender contact.
     // SPEC-7.314: references defaults to an empty list when omitted; it is the concatenation of In-Reply-To + References header values.
     #[serde(default)]
     pub references: Vec<String>,
-    /// PMS-469: structured header bag persisted into `email_intake_log`
+    /// structured header bag persisted into `email_intake_log`
     /// for debugging. Treated as opaque JSON; the gateway can ship
     /// whatever subset is convenient. Defaults to `{}` when absent.
     // SPEC-7.315: raw_headers defaults to {} when absent from the payload.
     #[serde(default = "default_empty_object")]
     pub raw_headers: RawHeaders,
-    /// PMS-450 AC3: inbound MIME attachments. The gateway decodes the
+    /// inbound MIME attachments. The gateway decodes the
     /// MIME parts and ships each as base64 so the JSON payload stays
     /// transport-safe. Stored against the created ticket (or the reply
     /// note on a threading hit) via the shared `ticket_attachments`
@@ -73,7 +73,7 @@ pub struct EmailIntakeRequest {
     pub attachments: Vec<EmailIntakeAttachment>,
 }
 
-/// PMS-450 AC3: one inbound email attachment. The bytes ride on the
+/// one inbound email attachment. The bytes ride on the
 /// JSON payload as standard (padded) base64; the service decodes and
 /// hands them to `AttachmentService`, which enforces the same on-disk
 /// layout and size cap as the interactive upload paths.
@@ -113,18 +113,18 @@ pub struct EmailIntakeResponse {
     pub deduplicated: bool,
     /// True when a `references` header matched a prior ticket's
     /// Message-Id and the intake was routed to that ticket as a
-    /// reply. PMS-469 phase 2 adds the reply as a public comment on
+    /// reply. An earlier change adds the reply as a public comment on
     /// the matched ticket; see `comment_added` for whether the
     /// comment actually landed.
     pub threaded: bool,
-    /// PMS-469: true when threading hit AND the reply body was
+    /// true when threading hit AND the reply body was
     /// appended to the matched ticket as a `note_type='public'` row
     /// attributed to the matched sender contact. False when threading
     /// did not hit, or when no contact could be resolved for the
     /// sender so the note had no Customer to attribute to.
     #[serde(default)]
     pub comment_added: bool,
-    /// PMS-450 AC3: count of inbound attachments persisted to the
+    /// count of inbound attachments persisted to the
     /// ticket (create path) or the reply note (threading path). Best-
     /// effort: a part that fails to decode or exceeds the size cap is
     /// skipped and not counted, so this can be less than the number of
@@ -134,7 +134,7 @@ pub struct EmailIntakeResponse {
     pub attachments_stored: u32,
 }
 
-/// PMS-469 phase 2: the audit row for one inbound email-intake. The
+/// the audit row for one inbound email-intake. The
 /// admin GET /email-intake-log/{id} endpoint serialises one of these.
 #[derive(Debug, Clone, Serialize)]
 pub struct EmailIntakeLogResponse {
@@ -149,7 +149,7 @@ pub struct EmailIntakeLogResponse {
     pub error: Option<String>,
 }
 
-/// PMS-450 phase 2: admin-listable intake token. The plaintext is
+/// admin-listable intake token. The plaintext is
 /// NEVER on this DTO - only the SHA-256 hash hits the DB and the
 /// plaintext lives only on the create response. List + get rows
 /// surface the metadata an operator needs to revoke a stale token

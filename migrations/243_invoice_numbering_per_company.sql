@@ -1,4 +1,4 @@
--- PMS-979: per-customer invoice numbering.
+-- per-customer invoice numbering.
 --
 -- Until now every invoice in a tenant drew from one counter
 -- (`invoice_sequences`, migration 010), so a number was `INV-000042` and said
@@ -47,7 +47,7 @@ ALTER TABLE companies ADD CONSTRAINT companies_invoice_prefix_alphabet
     CHECK (invoice_prefix IS NULL OR invoice_prefix ~ '^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$');
 
 COMMENT ON COLUMN companies.invoice_prefix IS
-    'PMS-979: the company''s stable invoice prefix, random rather than name-derived, assigned on its first invoice under the company_prefix scheme.';
+    'the company''s stable invoice prefix, random rather than name-derived, assigned on its first invoice under the company_prefix scheme.';
 
 -- One counter per customer. Seeded on first use by the service, the same
 -- seed-or-bump `invoice_sequences` takes.
@@ -58,7 +58,7 @@ CREATE TABLE invoice_company_sequences (
     PRIMARY KEY (tenant_id, company_id)
 );
 
--- PMS-1265: the app pool serves requests, and invoice creation writes here.
+-- the app pool serves requests, and invoice creation writes here.
 GRANT SELECT, INSERT, UPDATE, DELETE ON invoice_company_sequences TO mokosh_app;
 
 -- Which scheme produced this invoice's number. NULL means an invoice issued
@@ -73,4 +73,4 @@ ALTER TABLE invoices ADD CONSTRAINT invoices_number_scheme_known
     CHECK (number_scheme IS NULL OR number_scheme IN ('tenant_sequence', 'company_prefix'));
 
 COMMENT ON COLUMN invoices.number_scheme IS
-    'PMS-979: which numbering scheme produced invoice_number. NULL = issued before the column existed, from the tenant-wide counter.';
+    'which numbering scheme produced invoice_number. NULL = issued before the column existed, from the tenant-wide counter.';

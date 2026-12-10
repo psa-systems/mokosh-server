@@ -1,4 +1,4 @@
-//! PMS-453: integration test for saved dashboards CRUD.
+//! integration test for saved dashboards CRUD.
 //!
 //! Drives the real HTTP surface as a seeded admin: create two
 //! dashboards, promote the second to default, confirm GET /default

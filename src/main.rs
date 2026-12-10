@@ -16,7 +16,7 @@ pub struct AppConfig {
     /// explicitly-justified pre-auth / cross-tenant paths.
     pub database_url: String,
     /// Request-serving (`mokosh_app`, NOSUPERUSER NOBYPASSRLS) connection
-    /// string (PMS-285). Falls back to `database_url` when unset, which
+    /// string. Falls back to `database_url` when unset, which
     /// preserves the pre-split single-role behaviour (RLS does not bite
     /// because the single role bypasses it).
     pub app_database_url: String,
@@ -33,12 +33,12 @@ pub struct AppConfig {
     /// On both deployed environments this is the APEX, not the mokosh-apps
     /// SPA: bunyip-web hosts the login UI there, so this is the apex
     /// byte-for-byte
-    /// (staging `https://a8n.systems`, prod `https://psa.systems`). Do not
+    /// (staging `https://example.com`, prod `https://example.net`). Do not
     /// reuse it as a base for links to mokosh-apps pages - use
     /// [`AppConfig::spa_base_url`].
     pub client_origin: String,
-    /// MAPPS-425: browser origin of the mokosh-apps SPA
-    /// (`https://msp.a8n.systems`, `https://msp.psa.systems`), the base for
+    /// Browser origin of the mokosh-apps SPA
+    /// (`https://app.example.com`, `https://app.example.net`), the base for
     /// emailed links to pages that exist ONLY in mokosh-apps.
     ///
     /// Separate from [`AppConfig::client_origin`] and from `BASE_URL`, both of
@@ -50,15 +50,15 @@ pub struct AppConfig {
     /// Defaults to `client_origin`, so a single-origin dev stack (where the
     /// SPA and the shell are the same host) needs no new configuration.
     pub spa_base_url: String,
-    /// PMS-748: address a client can report an unwanted request-form email to.
+    /// Address a client can report an unwanted request-form email to.
     ///
     /// Per deployment rather than per tenant, because the whole point of an
     /// abuse channel is that it does NOT reach the sender. `None` when unset,
     /// and the email then carries no report-abuse line at all: a link that
     /// goes nowhere, or to a noreply address, is worse than no link.
     pub abuse_contact_email: Option<String>,
-    /// MAPPS-429: this deployment's own public API base
-    /// (`https://api.msp.a8n.systems`), used to make the tenant logo absolute
+    /// This deployment's own public API base
+    /// (`https://api.app.example.com`), used to make the tenant logo absolute
     /// for a mail client, which cannot resolve a relative `src`.
     ///
     /// Deliberately NOT derived from `base_url` or `spa_base_url`: on every
@@ -69,31 +69,31 @@ pub struct AppConfig {
     /// All origins permitted to make credentialed CORS requests against
     /// the API. Defaults to `[client_origin]` if `CORS_ORIGIN` is unset.
     /// Set via the `CORS_ORIGIN` env var as a comma-separated list (e.g.
-    /// staging `https://msp.a8n.systems,https://a8n.systems`, prod
-    /// `https://msp.psa.systems,https://psa.systems`).
+    /// staging `https://app.example.com,https://example.com`, prod
+    /// `https://app.example.net,https://example.net`).
     pub cors_origins: Vec<String>,
-    /// PMS-591: shared secret Bunyip signs its `account_deleted` webhook
+    /// Shared secret Bunyip signs its `account_deleted` webhook
     /// payload with. Bunyip signs every outbound webhook with ONE service-wide
     /// HMAC-SHA256 secret (see `bunyip crates/bunyip-domain/src/services/webhook.rs`
     /// `WebhookService::new(signing_secret)`), NOT a per-app value on any
     /// `applications` row - the model has no `webhook_secret` column. Both
     /// sides must hold the same value: bunyip reads it from
-    /// `BUNYIP_WEBHOOK_SIGNING_SECRET` (BUNYIP-332), mokosh reads it from
+    /// `BUNYIP_WEBHOOK_SIGNING_SECRET`, mokosh reads it from
     /// `BUNYIP_WEBHOOK_SECRET`.
     pub bunyip_webhook_secret: String,
-    /// PMS-657: path to the IP2Location LITE `.BIN` DB used to resolve a login's
+    /// Path to the IP2Location LITE `.BIN` DB used to resolve a login's
     /// client IP to a country for login-location alerts. `None` when unset: the
     /// alert feature is disabled (the server still boots normally).
     pub ip2location_db_path: Option<String>,
-    /// BUNYIP-475: path to the IP2Proxy PX `.BIN` used for advisory ASN / VPN
+    /// Path to the IP2Proxy PX `.BIN` used for advisory ASN / VPN
     /// enrichment of a client IP (the shared dunite-ipenrich signal). `None` when
     /// unset: the admin enrichment lookup reports nothing and the server boots
     /// normally.
     pub ip2proxy_db_path: Option<String>,
-    /// PMS-658: opt-in switch for the suspicious-login notify-and-approve gate
+    /// Opt-in switch for the suspicious-login notify-and-approve gate
     /// (`LOGIN_APPROVAL_ENABLED`). Off by default.
     pub login_approval_enabled: bool,
-    /// MAPPS-457: instance-wide hard cap on how many tenants a super-admin can
+    /// Instance-wide hard cap on how many tenants a super-admin can
     /// create. Unset leaves creation uncapped, matching production today. Set
     /// and malformed or non-positive is a boot error naming the variable and
     /// value. Positive integer rejects further `create_tenant` calls with 409
@@ -103,7 +103,7 @@ pub struct AppConfig {
     /// changing the ceiling on a running instance needs a restart to take
     /// effect.
     pub max_tenants: Option<usize>,
-    /// PMS-902 / PMS-904: whether this instance owns its platform identities
+    /// Whether this instance owns its platform identities
     /// (`self-hosted`, the default) or federates them to Bunyip SSO (`saas`).
     /// Read from `MOKOSH_DEPLOYMENT_MODE`; see [`DeploymentMode`].
     pub deployment_mode: DeploymentMode,
@@ -111,14 +111,14 @@ pub struct AppConfig {
 
 /// Dev-only fallback for `JWT_SECRET`. Accepted only in dev/test
 /// environments; in any other environment its presence (or an unset
-/// `JWT_SECRET`) is a fatal boot error (PMS-499).
+/// `JWT_SECRET`) is a fatal boot error.
 const DEV_JWT_SECRET: &str = "development-secret-change-in-production";
 /// Dev-only fallback for `ENCRYPTION_KEY`. Same production guard as
-/// [`DEV_JWT_SECRET`] (PMS-499).
+/// [`DEV_JWT_SECRET`].
 const DEV_ENCRYPTION_KEY: &str = "32-byte-key-for-dev-only-change!";
-/// Dev-only fallback for `BUNYIP_WEBHOOK_SECRET` (PMS-591). Accepted only
+/// Dev-only fallback for `BUNYIP_WEBHOOK_SECRET`. Accepted only
 /// in dev/test; production/staging must set a real value matching bunyip's
-/// service-wide `WebhookService` signing secret (BUNYIP-332), or boot fails.
+/// service-wide `WebhookService` signing secret, or boot fails.
 const DEV_BUNYIP_WEBHOOK_SECRET: &str = "development-bunyip-webhook-secret-change";
 
 // SPEC-2.27
@@ -133,14 +133,14 @@ fn env_allows_dev_secrets(environment: &str) -> bool {
 
 /// Minimum acceptable `JWT_SECRET` length outside dev/test. An HS256 key
 /// shorter than the 32-byte SHA-256 output is below the algorithm's own
-/// security margin (PMS-497).
+/// security margin.
 const MIN_JWT_SECRET_LEN: usize = 32;
 
 // SPEC-2.29
 // SPEC-6.40
 /// Outside dev/test, reject a `JWT_SECRET` below the HS256 32-byte security
-/// margin. `resolve_secret` already rejected the unset / dev-default cases
-/// (PMS-499); this adds the length floor (PMS-497).
+/// margin. `resolve_secret` already rejected the unset / dev-default cases;
+/// this adds the length floor.
 fn check_jwt_secret_len(secret: &str, environment: &str) -> Result<(), Box<dyn std::error::Error>> {
     if !env_allows_dev_secrets(environment) && secret.len() < MIN_JWT_SECRET_LEN {
         return Err(format!(
@@ -154,8 +154,8 @@ fn check_jwt_secret_len(secret: &str, environment: &str) -> Result<(), Box<dyn s
 
 // SPEC-2.30
 /// True when `s` is exactly 64 ASCII hex characters - the canonical
-/// `ENCRYPTION_KEY` form (32 bytes, hex-encoded) required outside dev/test
-/// (PMS-498). A raw 32-byte key is ambiguous and weaker to mistype, so it is
+/// `ENCRYPTION_KEY` form (32 bytes, hex-encoded) required outside dev/test.
+/// A raw 32-byte key is ambiguous and weaker to mistype, so it is
 /// accepted only in dev/test.
 fn is_hex64(s: &str) -> bool {
     s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())
@@ -169,7 +169,7 @@ fn is_hex64(s: &str) -> bool {
 /// migrator connection, `MOKOSH_DEPLOYMENT_MODE` selects the hosting profile
 /// defaults per capability, `MOKOSH_APP_DATABASE_URL` decides whether RLS
 /// bites at all, and the three URLs decide where emailed and browser links
-/// land). See PMS-1160.
+/// land).
 ///
 /// The reader is a `fn` rather than a `&'static ConfigKey` because
 /// `MOKOSH_DEPLOYMENT_MODE` is deliberately NOT in the config-provider
@@ -183,7 +183,7 @@ struct DeploymentRequirement {
     name: &'static str,
     /// Reads the current value of this variable. Returns `None` when the
     /// variable is unset OR when its value is a blank string (a
-    /// forwarded-but-unset compose key arrives as `""`, PMS-836).
+    /// forwarded-but-unset compose key arrives as `""`).
     reader: fn() -> Option<String>,
     /// One-sentence reason the operator gets in the failure message.
     purpose: &'static str,
@@ -198,7 +198,7 @@ struct DeploymentRequirement {
 // SPEC-2.25
 // SPEC-6.43
 /// The six deployment-shape variables mokosh-server refuses to start without
-/// outside dev/test (PMS-1160). The list is ORDERED by consequence: the first
+/// outside dev/test. The list is ORDERED by consequence: the first
 /// one that fails at boot is the first one printed, so an operator who lands
 /// on a fresh compose fills them in top-to-bottom.
 ///
@@ -239,7 +239,7 @@ const ESSENTIAL_DEPLOYMENT_REQUIREMENTS: &[DeploymentRequirement] = &[
                   makes the request pool fall back to DATABASE_URL (BYPASSRLS \
                   mokosh_migrator), so every RLS tenant_isolation policy is inert \
                   and tenant isolation depends entirely on the service layer. \
-                  PMS-1158 is the discovery of this state on production.",
+                  This state has been observed on a production deployment.",
         options: &[],
         example: "MOKOSH_APP_DATABASE_URL=postgres://mokosh_app:<pw>@<host>:5432/mokosh",
     },
@@ -250,7 +250,7 @@ const ESSENTIAL_DEPLOYMENT_REQUIREMENTS: &[DeploymentRequirement] = &[
                   invoice pay). An unset value falls to localhost and every emailed \
                   link lands nowhere.",
         options: &[],
-        example: "BASE_URL=https://a8n.systems",
+        example: "BASE_URL=https://example.com",
     },
     DeploymentRequirement {
         name: "CLIENT_ORIGIN",
@@ -260,7 +260,7 @@ const ESSENTIAL_DEPLOYMENT_REQUIREMENTS: &[DeploymentRequirement] = &[
                   origin check. Silently defaulting to localhost lets the popup \
                   round-trip fail in a way that reads as a login bug.",
         options: &[],
-        example: "CLIENT_ORIGIN=https://a8n.systems",
+        example: "CLIENT_ORIGIN=https://example.com",
     },
     DeploymentRequirement {
         name: "SPA_BASE_URL",
@@ -271,14 +271,14 @@ const ESSENTIAL_DEPLOYMENT_REQUIREMENTS: &[DeploymentRequirement] = &[
                   where bunyip serves - not mokosh-apps - so every one of these \
                   links lands on bunyip's 404.",
         options: &[],
-        example: "SPA_BASE_URL=https://msp.a8n.systems",
+        example: "SPA_BASE_URL=https://app.example.com",
     },
 ];
 
 // SPEC-2.25
 // SPEC-6.43
 /// Refuse to start when any essential deployment-shape variable is unset
-/// outside dev/test (PMS-1160). Runs after `AppConfig::from_env` returns so
+/// outside dev/test. Runs after `AppConfig::from_env` returns so
 /// the resolved `ENVIRONMENT` decides whether the check gates.
 ///
 /// Collects every missing variable and returns one combined error, so an
@@ -336,9 +336,9 @@ fn format_missing_requirement(req: &DeploymentRequirement, environment: &str) ->
 /// In dev/test an unset value falls back to `dev_value`. In every other
 /// environment an unset value - or one explicitly set to `dev_value` - is a
 /// fatal boot error, consistent with the other fail-loud startup checks
-/// (SMTP/migrations) (PMS-499).
+/// (SMTP/migrations).
 ///
-/// PMS-982: the value comes from the configuration provider. The rule is
+/// The value comes from the configuration provider. The rule is
 /// [`resolve_secret_value`], which takes the string, so the cases below are
 /// tested without mutating process-global environment behind a held
 /// generation.
@@ -387,7 +387,7 @@ fn resolve_secret_value(
 
 impl AppConfig {
     // SPEC-6.42 SPEC-6.45 SPEC-6.46
-    /// PMS-982: every value below comes from the configuration provider, which
+    /// Every value below comes from the configuration provider, which
     /// `main` has already initialised. Each field's own emptiness, trimming and
     /// default rule is unchanged; only where the string comes from moved.
     pub fn from_env() -> Result<Self, Box<dyn std::error::Error>> {
@@ -395,7 +395,7 @@ impl AppConfig {
         let environment =
             config::get(&keys::ENVIRONMENT).unwrap_or_else(|| "development".to_string());
 
-        // PMS-499: refuse the hardcoded dev fallbacks for the auth/crypto
+        // Refuse the hardcoded dev fallbacks for the auth/crypto
         // secrets outside dev/test. Resolved before the struct is built so a
         // production/staging/unknown environment fails loud at boot rather than
         // silently serving with a publicly-known JWT_SECRET / ENCRYPTION_KEY.
@@ -409,7 +409,7 @@ impl AppConfig {
             .map(|v| v.trim().to_string())
             .filter(|v| !v.is_empty())
             .unwrap_or_else(|| "http://localhost:4301".to_string());
-        // MAPPS-425: falls back to `client_origin` so a single-origin dev
+        // Falls back to `client_origin` so a single-origin dev
         // stack is unaffected. Deployed environments MUST set it, because
         // there `CLIENT_ORIGIN` is the apex and the SPA is a subdomain.
         // SPEC-2.233
@@ -417,7 +417,7 @@ impl AppConfig {
             .map(|v| v.trim().to_string())
             .filter(|v| !v.is_empty())
             .unwrap_or_else(|| client_origin.clone());
-        // PMS-748: optional on purpose. An unset value removes the line rather
+        // Optional on purpose. An unset value removes the line rather
         // than defaulting to the SMTP from-address, which is a noreply on every
         // deployed environment and would send abuse reports into a black hole.
         // SPEC-2.235
@@ -428,11 +428,11 @@ impl AppConfig {
         let public_api_base_url = config::get(&keys::PUBLIC_API_BASE_URL)
             .map(|v| v.trim().trim_end_matches('/').to_string())
             .filter(|v| !v.is_empty());
-        // PMS-591: shared secret for the BUNYIP-211 `account_deleted` webhook.
+        // Shared secret for the `account_deleted` webhook.
         // Same fail-loud posture as the other secrets: dev/test may fall back to
         // a hardcoded value, staging/production refuse to boot without a real
-        // secret. Matches bunyip-api's `BUNYIP_WEBHOOK_SIGNING_SECRET`
-        // (BUNYIP-332); bunyip signs every outbound webhook with a single
+        // secret. Matches bunyip-api's `BUNYIP_WEBHOOK_SIGNING_SECRET`;
+        // bunyip signs every outbound webhook with a single
         // service-wide secret, not a per-Application value.
         // SPEC-2.28
         let bunyip_webhook_secret = resolve_secret(
@@ -441,7 +441,7 @@ impl AppConfig {
             DEV_BUNYIP_WEBHOOK_SECRET,
         )?;
 
-        // PMS-498: outside dev/test the at-rest AES-256-GCM key must be the
+        // Outside dev/test the at-rest AES-256-GCM key must be the
         // unambiguous 64-hex form. resolve_secret already refuses an unset var
         // or the dev sentinel here; this additionally rejects a raw-ASCII or
         // mistyped key so production/staging cannot boot on a weak at-rest key.
@@ -456,12 +456,12 @@ impl AppConfig {
             .into());
         }
 
-        // PMS-1577: DATABASE_URL is `required` in the registry (PMS-1442), but
+        // DATABASE_URL is `required` in the registry, but
         // outside dev/test it must not silently fall back to a local
         // postgres:postgres URL that may not even exist on a deployed host.
         // The dev/test fallback stays, because that is the shape the
         // documented default has always had; everywhere else an unset value
-        // is left empty for `check_deployment_requirements` (PMS-1160) to
+        // is left empty for `check_deployment_requirements` to
         // name and refuse before anything tries to connect.
         // SPEC-2.31
         // SPEC-6.45
@@ -474,7 +474,7 @@ impl AppConfig {
                     String::new()
                 }
             });
-        // PMS-285: the request-serving role. Default to DATABASE_URL (now
+        // The request-serving role. Default to DATABASE_URL (now
         // itself already resolved above) so a dev box without the split
         // still boots (RLS stays inert until the app role is a NOBYPASSRLS
         // one).
@@ -492,7 +492,7 @@ impl AppConfig {
             config::get(&keys::RUN_MIGRATIONS),
         )?
         .unwrap_or(true);
-        // MAPPS-457: optional cap parsed from MOKOSH_MAX_TENANTS. Unset ->
+        // Optional cap parsed from MOKOSH_MAX_TENANTS. Unset ->
         // None (uncapped, as documented); set and a positive integer ->
         // Some(N); set and malformed or non-positive is now a boot error
         // naming the variable and value rather than a silent "uncapped".
@@ -535,29 +535,29 @@ impl AppConfig {
                 .filter(|v| !v.is_empty())
                 .unwrap_or_else(|| vec![client_origin.clone()]),
             bunyip_webhook_secret,
-            // PMS-657: optional IP2Location DB path for login-location alerts.
+            // Optional IP2Location DB path for login-location alerts.
             // SPEC-2.235
             ip2location_db_path: config::get(&keys::IP2LOCATION_DB_PATH)
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty()),
-            // BUNYIP-475: optional IP2Proxy PX DB path for ASN / VPN enrichment.
+            // Optional IP2Proxy PX DB path for ASN / VPN enrichment.
             // SPEC-2.235
             ip2proxy_db_path: config::get(&keys::IP2PROXY_DB_PATH)
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty()),
-            // PMS-658 / PMS-983: opt-in switch for the suspicious-login
+            // Opt-in switch for the suspicious-login
             // notify-and-approve gate. Default false because it can withhold
             // a login; enable per deployment for a staged rollout. Read
             // through `config::flags::LOGIN_APPROVAL_ENABLED` so the parse
             // rule and the default live with the flag rather than here.
             // SPEC-2.235
             login_approval_enabled: config::flags::LOGIN_APPROVAL_ENABLED.read(),
-            // MAPPS-457: optional cap parsed from MOKOSH_MAX_TENANTS above.
+            // Optional cap parsed from MOKOSH_MAX_TENANTS above.
             // Unset or empty -> None (uncapped, as documented). The value is
             // threaded into `TenantService` via its builder so the service
             // layer probes `COUNT(*)` before insert.
             max_tenants,
-            // PMS-902: self-hosted (default) or saas. Unset and unrecognised
+            // Self-hosted (default) or saas. Unset and unrecognised
             // both resolve to self-hosted, so a typo cannot silently stop a
             // self-hosted deployment's account email.
             // SPEC-2.235
@@ -577,7 +577,7 @@ impl AppConfig {
         matches!(self.environment.as_str(), "development" | "dev" | "test")
     }
 
-    // PMS-262: single-tenant mode removed. Multi-tenant is the only mode.
+    // Single-tenant mode removed. Multi-tenant is the only mode.
     // SPEC-1.1
     pub fn is_multi_tenant(&self) -> bool {
         true
@@ -608,7 +608,7 @@ fn resolve_env_filter() -> tracing_subscriber::EnvFilter {
 // SPEC-1.9
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // PMS-494: operator subcommands fold into this binary. When argv's first
+    // Operator subcommands fold into this binary. When argv's first
     // token selects one (`mokosh-server bootstrap-infisical|clients|qa-seed|
     // qa-teardown`), run that one-shot task and exit instead of starting the
     // long-running HTTP server. The server path continues below otherwise.
@@ -626,7 +626,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The env file has to land before ANYTHING reads a variable: the hosting
     // profile below chooses the configuration provider, and that provider then
     // resolves every declared key out of this process's environment.
-    // PMS-1577: a missing `.env` is the documented default (nothing to load);
+    // A missing `.env` is the documented default (nothing to load);
     // a malformed one silently discarded every variable it defined, with
     // nothing logged, so only the not-found case is ignored here.
     // SPEC-2.18
@@ -638,11 +638,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    // PMS-504 (M14): do not hardcode debug logging in every environment.
+    // Do not hardcode debug logging in every environment.
     // Honor RUST_LOG (the dev stack sets `info,mokosh_server=debug`) and fall
     // back to `info` when it is unset so production runs at info, not debug.
     // This also stops tower_http from logging request URIs (query strings can
-    // carry OAuth `code`/`state`) at info by default (PMS-504 L13).
+    // carry OAuth `code`/`state`) at info by default.
     // SPEC-2.16
     // SPEC-11.1 SPEC-6.64
     tracing_subscriber::fmt()
@@ -655,7 +655,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // SPEC-1.1
     tracing::info!("Running in multi-tenant mode");
 
-    // PMS-1011: the same variable, read strictly, because this answer chooses
+    // The same variable, read strictly, because this answer chooses
     // providers rather than gating mail. Read here so an unrecognised mode
     // ends startup before the database is touched, with a message naming the
     // legal values, instead of surfacing from whichever provider resolved
@@ -664,7 +664,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // SPEC-6.37
     let hosting_profile = DeploymentMode::from_env_for_providers()?;
 
-    // PMS-1443: the alias grace period for storage names is over. If a
+    // The alias grace period for storage names is over. If a
     // deployment is still forwarding `ATTACHMENT_DIR` or any of the bare
     // `S3_*` names, refuse to boot and name the replacement so an operator
     // can edit the compose file. This runs before any config read so a
@@ -677,7 +677,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err(msg.into());
     }
 
-    // PMS-982: pick the configuration provider and resolve the first
+    // Pick the configuration provider and resolve the first
     // generation, before `AppConfig` or any feature asks for a value. An
     // unrecognised CONFIG_BACKEND ends startup here naming the legal values,
     // rather than silently serving from the default.
@@ -685,14 +685,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config_selection =
         config::init_from_env(hosting_profile.default_provider_for(ProviderKind::Configuration)?)?;
 
-    // PMS-1577: a set-but-unparseable feature flag is a boot error naming the
+    // A set-but-unparseable feature flag is a boot error naming the
     // flag and value, not a silent fallback to its default. Runs once every
     // declared flag has a resolved generation to read.
     // SPEC-2.22
     // SPEC-6.32
     config::flags::check_boot()?;
 
-    // PMS-1577: OIDC_DEFAULT_TENANT_ID is read as a UUID by both the Bunyip
+    // OIDC_DEFAULT_TENANT_ID is read as a UUID by both the Bunyip
     // JIT-placement path (`auth::middleware::default_bunyip_tenant_id`) and
     // the demo-seed shared-tenant exclusion (`seed::service::shared_landing_tenant`),
     // neither of which goes through `AppConfig`. A typo there must still fail
@@ -703,7 +703,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // SPEC-2.24
     // SPEC-6.46
-    // PMS-1655 F1: a configuration refusal used to `.expect()` into
+    // A configuration refusal used to `.expect()` into
     // an exit-101 panic, while every other boot refusal above and
     // below this line returns `Err` and exits 1. The callers that
     // supervise the binary distinguish the two codes; a panic also
@@ -713,7 +713,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // on stderr in the same shape as the neighbouring checks.
     let config = AppConfig::from_env().map_err(|e| format!("Failed to load configuration: {e}"))?;
 
-    // PMS-1160: refuse to start when an essential deployment-shape variable
+    // Refuse to start when an essential deployment-shape variable
     // is unset outside dev/test. Two incidents in 48 hours came from this
     // class: MOKOSH_DEPLOYMENT_MODE unset (staging, 2026-09-10) rejected
     // every Bunyip bearer, and MOKOSH_APP_DATABASE_URL unset (both
@@ -723,7 +723,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // SPEC-2.25
     check_deployment_requirements(&config.environment)?;
 
-    // PMS-489: self-provision the split DB roles (mokosh_migrator / mokosh_app)
+    // Self-provision the split DB roles (mokosh_migrator / mokosh_app)
     // from MOKOSH_ADMIN_DATABASE_URL on first boot, before connecting the
     // request pools. Skipped entirely when the migrator role already logs in,
     // so prod can drop the admin credentials after the first start. Supersedes
@@ -736,7 +736,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let db = Database::new(&config.app_database_url, &config.database_url).await?;
 
     // A migration failure is fatal: exit non-zero rather than serve a
-    // half-migrated database (PMS-286). Warn-and-continue here once let a
+    // half-migrated database. Warn-and-continue here once let a
     // failed verification migration (040) boot a server that never became
     // healthy - the container went unhealthy and Traefik dropped its router,
     // so every request 404'd with no hint at the real cause. Fail loud at boot,
@@ -762,7 +762,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         tracing::warn!("Admin bootstrap failed: {}", e);
     }
 
-    // PMS-295: mokosh-auth (mechanism 2, mokosh's own OIDC OP) has been
+    // mokosh-auth (mechanism 2, mokosh's own OIDC OP) has been
     // removed. The server now authenticates exclusively via the bunyip-as-OP
     // Resource-Server path (OIDC_ISSUER / OIDC_AUDIENCE, wired below) and the
     // legacy HS256 cookie path. There is no second OP and no /oauth2/* surface
@@ -776,23 +776,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let encryption_key = mokosh_server::utils::crypto::parse_encryption_key(&config.encryption_key)
         .expect("ENCRYPTION_KEY must be 32 bytes (or 64 hex chars)");
 
-    // PMS-988: initialise the application-tier secret provider so the
+    // Initialise the application-tier secret provider so the
     // boot classification (Used / Missing / Shadowed / Misplaced) runs
     // against every declared governed secret. `enforce` is fatal only on
     // Misplaced - the case the epic exists for, where the declared
     // provider holds nothing while another provider does; every other
     // case is a warning that names the feature and lets boot continue.
     //
-    // The environment provider reads `{NAME}_FILE` only (BUNYIP-38's
-    // `docker inspect` protection); a plain `SMTP_PASSWORD` env var is
+    // The environment provider reads `{NAME}_FILE` only (`docker inspect`
+    // protection); a plain `SMTP_PASSWORD` env var is
     // therefore Missing from the app-tier survey, and MailerConfig still
     // reads it through `config::get` on the configuration-provider path.
     // Routing the SMTP READ through this provider is a follow-up: it
     // needs `{NAME}_FILE` (or a database/Infisical row) to exist on
-    // every deployment first, and the migrate CLI (PMS-1012) is the
+    // every deployment first, and the migrate CLI is the
     // path there. Landing the boot survey now catches a botched
     // migration between the two ends.
-    // PMS-1537: the profile's per-secret declarations travel with the
+    // The profile's per-secret declarations travel with the
     // process-wide one. On `saas` that is the Google client pair, which bunyip
     // serves for the whole suite.
     // SPEC-2.39
@@ -809,7 +809,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     )
     .await?;
 
-    // PMS-1430: the HOST's Google OAuth client, read through the seam above and
+    // The HOST's Google OAuth client, read through the seam above and
     // resolved once. A half-configured pair is a boot error naming the missing
     // key, which is why this is not `unwrap_or_default`: an operator who set an
     // id and forgot its secret must not discover it when a customer presses
@@ -822,7 +822,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         None => None,
     };
-    // MAPPS-1139: the deployment's Xero and Intuit applications, resolved
+    // The deployment's Xero and Intuit applications, resolved
     // here for the same reason the Google pair is. A host holding one half of
     // a pair is a boot error naming the missing key, raised where an operator
     // is present to read it rather than at a customer's first click.
@@ -836,18 +836,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         None => Default::default(),
     });
 
-    // PMS-1444: ONE handle, shared by the router's service, the worker's
+    // ONE handle, shared by the router's service, the worker's
     // service and the settings write path. A deployment operator setting the
     // pair from Settings swaps this, so the next Connect and the next token
-    // refresh use it without a restart, the way PMS-638 already swaps the live
-    // mailer. Separate values per service would have made the write take effect
+    // refresh use it without a restart, the way the live mailer swap already
+    // works. Separate values per service would have made the write take effect
     // in the API and not in the worker, which is the worst of the three
     // outcomes.
     // SPEC-2.41
     let google_client = std::sync::Arc::new(
         mokosh_server::modules::contact_sync::SharedGoogleClient::new(google_client),
     );
-    // MAPPS-1101: same posture as the Google client above. One Entra app
+    // Same posture as the Google client above. One Entra app
     // registration held by the deployment; a half-configured pair raises a
     // boot error naming the missing half. One shared handle swapped at
     // runtime so a Settings write takes effect in both the router and the
@@ -866,7 +866,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             microsoft_client,
         ),
     );
-    // PMS-1444: the router's deployment-wide Google client handler writes
+    // The router's deployment-wide Google client handler writes
     // through these. `init_from_env` above installed them, so `current()` is
     // Some; the error path exists because an `expect` in `main` would be a
     // panic with no sentence for an operator.
@@ -878,7 +878,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
     })?;
 
-    // PMS-789: load the deployment's product name into the process cache
+    // Load the deployment's product name into the process cache
     // before anything can render it. Warn-and-continue rather than hard-fail:
     // the consumers are display strings with a working default, and refusing to
     // boot over one would be a worse failure than showing "Mokosh".
@@ -887,14 +887,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         tracing::warn!(error = %e, "could not load the app-name setting; using the default");
     }
 
-    // Build the host-crate mailer. PMS-638: the config resolves from the
+    // Build the host-crate mailer. The config resolves from the
     // DB-backed system email setting when present, otherwise the SMTP_* env
     // vars (the unchanged fallback). Wrapped in a `SharedMailer` so the admin
     // email-settings endpoint can rebuild and swap it live. Hard-fail on
     // misconfiguration so an operator does not learn at 3am that a bad config
     // silently degraded to LogMailer.
     //
-    // PMS-1013: the email provider selection is named through `MAIL_PROVIDER`
+    // The email provider selection is named through `MAIL_PROVIDER`
     // (`log` or `smtp`), matching `SECRET_PROVIDER` / `STORAGE_PROVIDER` for the
     // adjacent seams. The hosting profile supplies the default; an explicit
     // choice overrides. `MAIL_PROVIDER=smtp` with no `SMTP_HOST` refuses to
@@ -928,7 +928,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
     // Verify the transport now, not on the first outbound: an unreachable
     // relay at 3am is a mail we never sent, and pushing the discovery to the
-    // first send is the failure mode PMS-1013 exists to remove. `LogMailer`'s
+    // first send is the failure mode this seam exists to remove. `LogMailer`'s
     // verify is trivially Ok(()), so this line adds a NOOP round-trip on the
     // SMTP path and nothing otherwise.
     // SPEC-2.46
@@ -947,8 +947,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // HS256 cookie path. See
     // docs/new-auth/mokosh/03-mokosh-server-rs-cutover.md.
     // SPEC-2.47
-    // PMS-1655 F2: every Err used to log at info "verifier disabled"
-    // and boot continued. The PMS-1577 rule says a set-but-invalid
+    // Every Err used to log at info "verifier disabled"
+    // and boot continued. The rule now is that a set-but-invalid
     // deployment variable ends boot; a verifier whose TTL did not
     // parse is set-but-invalid, as is an OIDC_ISSUER paired with no
     // OIDC_AUDIENCE. Only "both unset" is a legitimate disable.
@@ -986,10 +986,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
-    // PMS-981: resolve the authentication provider selection from
+    // Resolve the authentication provider selection from
     // `AUTH_PROVIDERS` (falling back to the hosting profile's default,
     // which enables both providers) and install it process-wide. Unset
-    // means byte-for-byte pre-PMS-981 behaviour. An explicit list that
+    // means byte-for-byte prior behaviour. An explicit list that
     // excludes a provider causes the two decision points (bearer verify
     // in `auth_middleware`, password login in `AuthService::login`) to
     // skip that provider as if its underlying capability were not
@@ -1012,7 +1012,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // their way past each other so it is safe to run several. The
     // tick interval is intentionally low (5s) so transactional
     // emails (password reset, welcome, ticket-note) feel synchronous
-    // from the operator's perspective. PMS-198: now runs on the shared
+    // from the operator's perspective. Now runs on the shared
     // Scheduler (registered below) instead of a raw `tokio::spawn`, so
     // it gets the same per-tick tracing span and missed-tick-skip
     // semantics as the other jobs.
@@ -1025,11 +1025,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // creates `assets`, and updates `sync_status` / `last_error`.
     // Tick is 60s so the worker fires at minute granularity; per-
     // connection cadence is enforced by the `sync_interval_minutes`
-    // gate in its query. PMS-198: migrated onto the shared Scheduler
+    // gate in its query. Migrated onto the shared Scheduler
     // (registered below) alongside the other jobs.
     let rmm_worker = mokosh_server::modules::rmm::RmmSyncWorker::new(db.clone(), encryption_key);
 
-    // Contract lifecycle worker (PMS-64). Sweeps `active` contracts past
+    // Contract lifecycle worker. Sweeps `active` contracts past
     // their `end_date` and renews (auto_renew) or expires them. Contract
     // end_dates are day-granular, so an hourly tick is ample; running it
     // on the shared Scheduler gives it the same per-job tracing span and
@@ -1038,7 +1038,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         mokosh_server::modules::contracts::ContractsService::new(db.clone()),
     );
 
-    // SLA sweep worker (PMS-106 follow-up). Scans open tickets with SLA
+    // SLA sweep worker. Scans open tickets with SLA
     // due times set and enqueues an at-risk / breach notification the
     // first time each milestone is crossed, deduped via the
     // `sla_notifications` ledger. It needs the notifications dispatcher,
@@ -1051,14 +1051,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             db.clone(),
             encryption_key,
         )
-        // PMS-1172: a worker's mail carries the same branded header as a
+        // A worker's mail carries the same branded header as a
         // request-path one, so it needs the same absolute logo URL.
         .with_public_api_base(config.public_api_base_url.clone());
     let sla_worker = mokosh_server::modules::sla::SlaSweepWorker::new(
         mokosh_server::modules::sla::SlaService::with_dispatcher(db.clone(), sla_notifications),
     );
 
-    // Recurring-invoicing worker (PMS-64 AC5). Each tick turns every
+    // Recurring-invoicing worker. Each tick turns every
     // active, recurring (non-one_time) contract that is due for its
     // current billing period into a draft invoice built from the
     // contract's recurring items, idempotently per period via the
@@ -1074,14 +1074,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ),
     );
 
-    // PMS-968: the secret provider, built once for the whole process. A
+    // The secret provider, built once for the whole process. A
     // misconfigured provider ends startup here rather than surfacing when a
     // customer tries to pay. Built before the scheduler because the credential
     // mover needs it, and shared with the router below so every reader of a
     // gateway credential is looking in the same place.
-    // The hosting profile's default is resolved HERE and handed in as a name
-    // (PMS-1011). `secrets` never holds the deployment shape, which is what
-    // keeps PMS-904's boundary intact.
+    // The hosting profile's default is resolved HERE and handed in as a name.
+    // `secrets` never holds the deployment shape, which is what
+    // keeps that boundary intact.
     // SPEC-2.49
     let (secrets, secrets_config) = mokosh_server::secrets::provider_from_env(
         db.clone(),
@@ -1092,7 +1092,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     )
     .expect("secret provider configuration");
 
-    // PMS-958: the object provider, built once for the whole process for the
+    // The object provider, built once for the whole process for the
     // same reason. Every service that keeps bytes reaches it through
     // `storage::shared()` rather than a constructor argument (there are
     // thirteen of those constructions across the router, the tenants routes,
@@ -1106,10 +1106,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (storage_provider, storage_source) = mokosh_server::storage::init_from_env(storage_default)
         .expect("storage provider configuration");
 
-    // PMS-1011: the boot record. Every provider kind, what serves it, and
+    // The boot record. Every provider kind, what serves it, and
     // whether the hosting profile's default stands or the operator overrode
     // it, so a provider left on by a default is in the log rather than
-    // assumed; PMS-989 reports the deviations from here.
+    // assumed; the provider-status report surfaces the deviations from here.
     //
     // The overrides are what the capabilities above already resolved, not a
     // re-read of their variables: each owns the one reader of its own setting,
@@ -1130,7 +1130,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             )
             // A mounted verifier is what makes bunyip the platform
             // authenticator, in either mode; the legacy path stays enabled
-            // behind it until PMS-981 deprecates it.
+            // behind it until the legacy path is deprecated.
             .with_opt(
                 ProviderKind::Authentication,
                 // SPEC-2.249
@@ -1146,7 +1146,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // SPEC-2.51
     provider_selection.record();
 
-    // PMS-1414: ONE feature-toggle snapshot, shared by the refresh job and both
+    // ONE feature-toggle snapshot, shared by the refresh job and both
     // routers. Separate handles would mean the interval tick updated a copy the
     // request paths never read, which is the failure mode that looks like the
     // toggles not working at all.
@@ -1166,7 +1166,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             mokosh_server::modules::features::job::REFRESH_INTERVAL_SECS,
         ),
     );
-    // PMS-1492 phase 3 MR3: REFRESH MATERIALIZED VIEW CONCURRENTLY on
+    // REFRESH MATERIALIZED VIEW CONCURRENTLY on
     // `asset_signature_candidates_mv` on a 60s cadence so the SPA's
     // signature banner surfaces hot patterns without a per-request COUNT
     // on the full assets table.
@@ -1177,7 +1177,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             mokosh_server::modules::asset_catalog::job::REFRESH_INTERVAL_SECS,
         ),
     );
-    // PMS-198: the notifications dispatcher (5s) and RMM sync (60s) workers
+    // The notifications dispatcher (5s) and RMM sync (60s) workers
     // now run on the Scheduler too; the intervals match their former raw
     // `tokio::spawn(run_forever(..))` cadences.
     // SPEC-2.133
@@ -1185,7 +1185,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // SPEC-2.134
     scheduler.register(rmm_worker, std::time::Duration::from_secs(60));
 
-    // PMS-1215: Google Contacts import runs. Every 60s the worker resumes runs
+    // Google Contacts import runs. Every 60s the worker resumes runs
     // whose process died, queues connections past their interval, and drains
     // the queue; the request that starts an import only inserts a row, so a
     // closed tab cannot stop one. Its own ContactSyncService, built from the
@@ -1202,7 +1202,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // with the same client the connection was made under, so it needs the
         // host client as much as the request path does.
         .with_host_client(google_client.clone())
-        // MAPPS-1101: the worker also refreshes Microsoft 365 access tokens.
+        // The worker also refreshes Microsoft 365 access tokens.
         .with_microsoft_client(microsoft_client.clone()),
     );
     let contact_sync_notifications =
@@ -1211,7 +1211,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             encryption_key,
         )
         .with_public_api_base(config.public_api_base_url.clone());
-    // PMS-1429: the interval below is the cadence for the sync nobody is
+    // The interval below is the cadence for the sync nobody is
     // watching. A person pressing Sync now IS watching, and waited up to a full
     // minute for six contacts because the request only inserts a row. The
     // router's service holds this handle and wakes the worker the moment a run
@@ -1244,7 +1244,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // SPEC-2.138
     scheduler.register(sla_worker, std::time::Duration::from_secs(60));
 
-    // Appointment-reminder worker (PMS-58 follow-up). Each 60s tick
+    // Appointment-reminder worker. Each 60s tick
     // enumerates appointment occurrences whose reminder fire-time has
     // arrived and dispatches `appointment.reminder` through the
     // notifications queue, deduping per occurrence+offset via the
@@ -1256,7 +1256,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             db.clone(),
             encryption_key,
         )
-        // PMS-1172: a worker's mail carries the same branded header as a
+        // A worker's mail carries the same branded header as a
         // request-path one, so it needs the same absolute logo URL.
         .with_public_api_base(config.public_api_base_url.clone());
     let calendar_reminder_worker = mokosh_server::modules::calendar::CalendarReminderWorker::new(
@@ -1268,13 +1268,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // SPEC-2.139
     scheduler.register(calendar_reminder_worker, std::time::Duration::from_secs(60));
 
-    // PMS-1208: hourly expiry sweep for pending grant invitations. The
+    // Hourly expiry sweep for pending grant invitations. The
     // service also lazy-checks expiry at read + accept + decline time, so
     // a late request never sees a stale row; this job is what removes
     // expired rows from the owner outbox and grantee inbox.
     let grant_invitations_sweep =
         mokosh_server::modules::auth::grant_invitations_worker::GrantInvitationsExpirySweep::new(
-            // SAFETY (PMS-285): no RLS on `mokosh_grant_invitations` (see
+            // SAFETY: no RLS on `mokosh_grant_invitations` (see
             // migration 267 header). The sweep is a cross-tenant job: it
             // UPDATEs every tenant's pending rows past expiry on a single
             // pass, so the bare pool is the correct one.
@@ -1286,7 +1286,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         mokosh_server::modules::auth::grant_invitations_worker::GRANT_INVITATIONS_SWEEP_INTERVAL,
     );
 
-    // PMS-478: scheduled-report worker. Ticks every 60s; the cadence
+    // Scheduled-report worker. Ticks every 60s; the cadence
     // matches the cron-expression granularity (cron crate parses
     // minute-level fields, so a sub-minute tick adds nothing). The
     // worker enqueues `email` notifications which the dispatcher
@@ -1301,7 +1301,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // SPEC-2.141
     scheduler.register(scheduled_reports_worker, std::time::Duration::from_secs(60));
 
-    // PMS-471: scheduled-dashboard worker. Same shape as the
+    // Scheduled-dashboard worker. Same shape as the
     // scheduled-report worker above but ranges over `scheduled_dashboards`
     // and renders a text snapshot of the dashboard layout.
     let scheduled_dashboards_worker =
@@ -1321,7 +1321,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // it in prompt 004+; export gets rebuilt if the operator still
     // needs it on the contact side.
 
-    // PMS-1320: three passes that correct where existing objects are stored,
+    // Three passes that correct where existing objects are stored,
     // run ONCE per process start rather than on an interval.
     //
     // Each was registered on the scheduler at an hour, which got them run at
@@ -1346,7 +1346,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // SPEC-2.128
     use mokosh_server::scheduler::one_shot::spawn_once;
 
-    // PMS-960: a KB attachment used to be stored at a flat `kb-articles/{id}`
+    // A KB attachment used to be stored at a flat `kb-articles/{id}`
     // with no tenant in the path, and is now under its tenant like every other
     // stored object. This walks the files already on the volume over.
     let kb_attachment_mover =
@@ -1366,7 +1366,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         async move { tenant_logo_mover.run_tick().await.map(|_| ()) },
     );
 
-    // PMS-1397: the five non-logo (scope, kind) pairs that still lived
+    // The five non-logo (scope, kind) pairs that still lived
     // in a directory shared across tenants (`tenant-favicons/`,
     // `tenant-backgrounds/`, `company-logos/`, `company-favicons/`,
     // `company-backgrounds/`) now serve under `{tenant}/branding/...`.
@@ -1377,7 +1377,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         db.clone(),
     );
 
-    // PMS-968: pre-existing gateway credentials out of their column and into
+    // Pre-existing gateway credentials out of their column and into
     // the configured secret provider.
     let gateway_credential_mover = mokosh_server::modules::billing::GatewayCredentialMover::new(
         db.clone(),
@@ -1388,7 +1388,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         mokosh_server::modules::billing::GatewayCredentialMover::ONE_SHOT_NAME,
         async move { gateway_credential_mover.run_tick().await.map(|_| ()) },
     );
-    // PMS-1430: the per-tenant Google client secrets that sat beside the client
+    // The per-tenant Google client secrets that sat beside the client
     // ids migration 258 deleted. SQL cannot reach them: they are in whichever
     // secret provider the deployment declared, which may be Infisical.
     let google_client_cleanup =
@@ -1398,7 +1398,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         async move { google_client_cleanup.run_tick().await.map(|_| ()) },
     );
 
-    // PMS-1037: overdue invoice reminders, hourly so each tenant's local
+    // Overdue invoice reminders, hourly so each tenant's local
     // sending hour is hit once a day. Built with delivery (the mailer and the
     // portal origin) because it mails, unlike the recurring generator above.
     let invoice_reminder_worker = mokosh_server::modules::billing::InvoiceReminderWorker::new(
@@ -1433,7 +1433,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // SPEC-2.130
     let _scheduler_handles = scheduler.start();
 
-    // PMS-657: build the IP -> country resolver for login-location alerts.
+    // Build the IP -> country resolver for login-location alerts.
     // Optional: an unset path or a failed .BIN load leaves it None and the
     // alerts stay disabled (login is never affected).
     // SPEC-2.53
@@ -1454,7 +1454,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
-    // BUNYIP-475: build the advisory ASN / VPN enrichment service (shared
+    // Build the advisory ASN / VPN enrichment service (shared
     // dunite-ipenrich crate). Optional and independent of geoip: an unset path or
     // a failed .BIN load leaves it None and the admin enrichment lookup reports
     // nothing (never fatal, mirroring geoip).
@@ -1535,17 +1535,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 // SPEC-2.59
-/// Run an operator subcommand folded into this binary (PMS-494) and exit,
+/// Run an operator subcommand folded into this binary and exit,
 /// mapping any error to a non-zero process exit. Mirrors the old
 /// `mokosh-bootstrap` CLI: load `.env.infisical` then `.env` so credentials can
 /// be read from the environment without exporting them onto the command line,
 /// and use a plain `info`-default tracing filter (not the server's `debug`
 /// one). Dispatch lives in [`mokosh_server::cli`].
 async fn run_cli(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
-    // PMS-1577: same rule as the server's own startup load above: a missing
+    // Same rule as the server's own startup load above: a missing
     // file is the documented default, a malformed one is not.
     //
-    // PMS-1656 finding 5: eprintln + process::exit matches the standalone
+    // eprintln + process::exit matches the standalone
     // `mokosh-bootstrap` binary's shape (one unquoted message on stderr,
     // exit 1), so both binaries report a malformed env file identically.
     // Returning the message as `Err` from main would make Rust print it
@@ -1577,7 +1577,7 @@ async fn run_cli(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
 mod tests {
     use super::*;
 
-    // PMS-499: the dev fallbacks for JWT_SECRET / ENCRYPTION_KEY are only
+    // The dev fallbacks for JWT_SECRET / ENCRYPTION_KEY are only
     // allowed in dev/test. Every other environment must supply a real secret.
     #[test]
     fn env_allows_dev_secrets_only_in_dev_test() {
@@ -1595,7 +1595,7 @@ mod tests {
         }
     }
 
-    // PMS-498: outside dev/test the ENCRYPTION_KEY must be the 64-hex form.
+    // Outside dev/test the ENCRYPTION_KEY must be the 64-hex form.
     #[test]
     fn is_hex64_accepts_only_64_hex_chars() {
         assert!(is_hex64(&"ab".repeat(32)), "64 hex chars must be accepted");
@@ -1612,7 +1612,7 @@ mod tests {
         );
     }
 
-    // PMS-982: the rule is driven with values rather than by mutating
+    // The rule is driven with values rather than by mutating
     // process-global environment. `resolve_secret` reads through the held
     // configuration generation now, so a `set_var` here would not have been
     // seen; taking the value also removes the per-test unique var names these
@@ -1621,7 +1621,7 @@ mod tests {
     fn resolve_secret_dev_env_falls_back() {
         let got = resolve_secret_value("A_SECRET", None, "development", "the-dev-value").unwrap();
         assert_eq!(got, "the-dev-value");
-        // A forwarded-but-unset variable arrives blank (PMS-836) and means the
+        // A forwarded-but-unset variable arrives blank and means the
         // same thing as absent.
         let blank =
             resolve_secret_value("A_SECRET", Some(String::new()), "dev", "the-dev-value").unwrap();
@@ -1661,7 +1661,7 @@ mod tests {
         assert_eq!(result.unwrap(), "a-real-production-secret");
     }
 
-    // PMS-497: outside dev/test a JWT_SECRET below the 32-byte HS256 margin is
+    // Outside dev/test a JWT_SECRET below the 32-byte HS256 margin is
     // rejected; dev/test accept any length.
     #[test]
     fn jwt_secret_len_dev_test_accepts_short() {
@@ -1683,7 +1683,7 @@ mod tests {
         assert!(check_jwt_secret_len(&ok, "production").is_ok());
     }
 
-    // PMS-1442: every essential requirement that is a registry key is marked
+    // Every essential requirement that is a registry key is marked
     // `required`, so docs/configuration.md says "yes" for what boot refuses.
     #[test]
     fn every_essential_registry_key_is_declared_required() {
@@ -1701,7 +1701,7 @@ mod tests {
         }
     }
 
-    // PMS-1160: the essential deployment-shape variables list is closed and
+    // The essential deployment-shape variables list is closed and
     // ordered. Its shape is source-tested here rather than at boot so the
     // gates below cannot be circumvented by adding a sixth entry that fails
     // to name its purpose or example.
@@ -1726,13 +1726,11 @@ mod tests {
         }
     }
 
-    // PMS-1160 (extended by PMS-1577 with `DATABASE_URL`): the six variables
-    // named by the two tickets are the exact ones the list carries. A seventh
-    // entry added without moving a ticket is a change the list intends to
-    // refuse; adding one deliberately means updating this test and the
-    // ticket in the same PR.
+    // The six variables above are the exact ones the list carries. A seventh
+    // entry added without justification is a change the list intends to
+    // refuse; adding one deliberately means updating this test in the same PR.
     #[test]
-    fn the_essential_set_is_exactly_the_pms_1160_five() {
+    fn the_essential_set_is_exactly_the_five() {
         let names: Vec<&str> = ESSENTIAL_DEPLOYMENT_REQUIREMENTS
             .iter()
             .map(|r| r.name)
@@ -1747,13 +1745,12 @@ mod tests {
                 "CLIENT_ORIGIN",
                 "SPA_BASE_URL",
             ],
-            "the essential requirements list must match PMS-1160 + PMS-1577 exactly; \
-             adding a new entry means updating this assertion and the ticket \
-             in the same PR"
+            "the essential requirements list must match the expected set exactly; \
+             adding a new entry means updating this assertion in the same PR"
         );
     }
 
-    // PMS-1160: a `MOKOSH_DEPLOYMENT_MODE` failure names both legal values so
+    // A `MOKOSH_DEPLOYMENT_MODE` failure names both legal values so
     // an operator does not have to look up `.env.example` to know what to
     // write. The two open-set URL requirements do not print an "Available
     // options" line at all.
@@ -1779,7 +1776,7 @@ mod tests {
         assert!(msg.contains("postgres://mokosh_app"), "{msg}");
     }
 
-    // PMS-1160: the gate is off in dev/test. A dev box that never touches
+    // The gate is off in dev/test. A dev box that never touches
     // these variables must still boot, or `just dev` breaks for everyone.
     #[test]
     fn check_deployment_requirements_no_op_in_dev_and_test() {

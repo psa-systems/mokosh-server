@@ -1,6 +1,6 @@
-//! PMS-759: server-side drafts for the request-form builder.
+//! server-side drafts for the request-form builder.
 //!
-//! The builder autosaves to `localStorage` too (PMS-754), and that tier needs
+//! The builder autosaves to `localStorage` too, and that tier needs
 //! no server test. What is covered here is the tier that makes a draft survive
 //! a different machine: it is stored, it is one row per user per form however
 //! many times autosave fires, it belongs to exactly one person, and saving the
@@ -261,7 +261,7 @@ async fn saving_the_form_clears_its_draft(pool: PgPool) {
 ///
 /// The other tenant's form is inserted directly rather than through the API:
 /// `POST /auth/login` resolves a tenant-less login against the default tenant
-/// (PMS-138), so there is no token for a second tenant's admin to be had, and
+///, so there is no token for a second tenant's admin to be had, and
 /// the test only needs an id that belongs somewhere else.
 #[mokosh_test]
 async fn a_draft_cannot_name_another_tenants_form(pool: PgPool) {
@@ -270,7 +270,7 @@ async fn a_draft_cannot_name_another_tenants_form(pool: PgPool) {
     let token = common::login(&app, &email, &password).await;
 
     let (other_tenant, other_user, _email, _password) =
-        common::seed_tenant_with_admin(&pool, "pms759-other").await;
+        common::seed_tenant_with_admin(&pool, "tkt759-other").await;
     let their_form = Uuid::new_v4();
     sqlx::query(
         "INSERT INTO form_definitions (id, tenant_id, name, slug, created_by_id) \

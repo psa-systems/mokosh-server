@@ -1,4 +1,4 @@
-//! `IntegrationsService`: the one writer of `integrations` (PMS-1310).
+//! `IntegrationsService`: the one writer of `integrations`.
 //!
 //! Three rules live here and nowhere else, because each is a way the subsystem
 //! could quietly become untrue.
@@ -13,8 +13,8 @@
 //! **A provider whose connection lives elsewhere is read-only here.** Google is
 //! still `contact_sync_connections` (see [`super::registry`]), so `connect`,
 //! `disconnect` and a capability change are refused for it and no row is ever
-//! written. That is what keeps one fact in one place while PMS-1315 is
-//! outstanding. Stripe and PayPal came over under PMS-1312 and are writable here
+//! written. That is what keeps one fact in one place while an earlier change is
+//! outstanding. Stripe and PayPal came over under an earlier change and are writable here
 //! now, with one difference covered below.
 //!
 //! **A credential never touches the row.** For a provider whose
@@ -34,7 +34,7 @@
 //! [`connection::set_payment_connection`], which is the single writer shared with
 //! that surface.
 //!
-//! # What is still reachable, after PMS-1571
+//! # What is still reachable, after an earlier change
 //!
 //! Only [`Self::list`]. The four per-provider routes were removed because the
 //! only credential home this surface can connect is
@@ -55,7 +55,7 @@
 //!
 //! Reads and writes go through [`Database::begin_with_tenant`], so the
 //! `tenant_isolation` policy on the table confines them and a missing GUC
-//! yields zero rows rather than another tenant's (PMS-285). Every statement
+//! yields zero rows rather than another tenant's. Every statement
 //! ALSO filters on `tenant_id` explicitly, the `PortalRoleService` posture: a
 //! superuser bypasses RLS however forced the policy is, and the integration
 //! harness's default `boot` hands the service exactly such a pool, so leaning
@@ -108,7 +108,7 @@ impl IntegrationsService {
                 .map_err(|e| AppError::Database(e.to_string()))?;
         tx.commit().await?;
 
-        // MAPPS-1122: every provider is listed, payment providers included.
+        // every provider is listed, payment providers included.
         // Changing one is still confined to its own surface
         // (`is_writable_on_integrations_page`); what the panel does here is
         // say what exists and what state it is in.
@@ -130,7 +130,7 @@ impl IntegrationsService {
 
     // SPEC-15.1512, SPEC-15.1513, SPEC-15.1514, SPEC-15.1515, SPEC-15.1516: contact-sync entries read from their own table
     /// The contact-sync connections this tenant holds, by provider
-    /// discriminator (MAPPS-1122).
+    /// discriminator.
     ///
     /// One query for the whole page rather than one per provider: three of the
     /// six registry entries are contact-sync sources, and a per-provider read
@@ -138,7 +138,7 @@ impl IntegrationsService {
     /// avoid.
     ///
     /// Read through `begin_with_tenant` like everything else here, so the
-    /// policy confines it (PMS-285), and projected to the four fields the
+    /// policy confines it, and projected to the four fields the
     /// panel renders rather than taking the module's row type across the
     /// boundary.
     async fn contact_sync_states(
@@ -159,7 +159,7 @@ impl IntegrationsService {
         let mut states = std::collections::HashMap::new();
         for row in rows {
             // The registry's providers only. `contact_sync_connections` also
-            // holds a `vcard` row per tenant since PMS-1290, which is an
+            // holds a `vcard` row per tenant since an earlier change, which is an
             // uploaded file rather than an integration: it has no registry
             // entry, nothing on this page looks it up, and it has no
             // tenant-wide switch to read.
@@ -198,7 +198,7 @@ impl IntegrationsService {
     /// `capability` is what the caller actually needs: `contact_sync_states`
     /// loops over all three contact-sync providers, each opening its own
     /// transaction, and every one of those reads is wasted on a caller that
-    /// only wants invoicing or bills-and-expenses state (PMS-1561 F4). Only a
+    /// only wants invoicing or bills-and-expenses state. Only a
     /// caller asking about `Capability::Contacts` pays for it; pass that
     /// value to keep the old full-response behaviour.
     pub async fn get(
@@ -237,7 +237,7 @@ impl IntegrationsService {
     ) -> AppResult<IntegrationResponse> {
         let descriptor = registry::descriptor(provider);
         assert_managed_here(descriptor)?;
-        // MAPPS-1121: a capability change is the same claim `connect` makes,
+        // a capability change is the same claim `connect` makes,
         // in smaller print. `disconnect` is deliberately NOT gated: a tenant
         // who connected one of these before this landed has a row and a stored
         // credential, and the way to be rid of both is the button that removes
@@ -418,7 +418,7 @@ impl IntegrationsService {
 
     // SPEC-15.1524, SPEC-15.1525, SPEC-15.1526, SPEC-15.1530: payment-gateway connect
     /// Connect a provider whose credential is entered on another surface
-    /// (PMS-1312).
+    ///.
     ///
     /// Today that is Stripe and PayPal, whose key, webhook signing secret,
     /// test-mode flag and per-provider display and partial-payment settings are
@@ -450,7 +450,7 @@ impl IntegrationsService {
             // Unreachable while Google is the only `ContactSync` entry and its
             // connection home is still elsewhere, so `assert_managed_here`
             // refuses first. Stated rather than silently falling through,
-            // because PMS-1315 flipping that entry without writing this arm
+            // because an earlier change flipping that entry without writing this arm
             // would otherwise connect a contact sync with no token.
             return Err(AppError::BadRequest(format!(
                 "{} cannot be connected here yet: its credential is keyed by the connection \
@@ -480,7 +480,7 @@ impl IntegrationsService {
 
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
 
-        // Both halves of "is there a credential" in one read: the pre-PMS-968
+        // Both halves of "is there a credential" in one read: the earlier
         // ciphertext still on the row, and whether the row says its credential
         // moved to the secret provider.
         let gateway: Option<(bool,)> = sqlx::query_as(
@@ -592,7 +592,7 @@ impl IntegrationsService {
     /// `connected` row would be an integration that looks fine and fails on
     /// first use.
     ///
-    /// PMS-1312: for a provider whose [`CredentialHome`] is the payments
+    /// for a provider whose [`CredentialHome`] is the payments
     /// surface the credential is left alone, because it is not this surface's to
     /// delete and an MSP switching payments off for a month should not have to
     /// find their Stripe keys again. `DELETE /api/v1/payment-gateways/{provider}`
@@ -697,7 +697,7 @@ impl IntegrationsService {
 
 /// The column list every read and every `RETURNING` shares, so a column added
 /// to [`IntegrationRow`] cannot be served by one path and not another (the
-/// `PRODUCT_COLUMNS` arrangement from PMS-1002).
+/// `PRODUCT_COLUMNS` arrangement from an earlier change).
 const ROW_COLUMNS: &str = "id, provider, status, config, enabled_capabilities, \
                            poll_interval_minutes, connected_at, disconnected_at, last_error";
 
@@ -709,7 +709,7 @@ const ROW_SELECT: &str = "SELECT id, provider, status, config, enabled_capabilit
 ///
 /// The method form ([`IntegrationsService::read_row`]) opens its own transaction,
 /// which is wrong for a write path: the `before` snapshot and the write have to
-/// see the same state, and PMS-1312's payment connect needs both plus the row it
+/// see the same state, and an earlier change's payment connect needs both plus the row it
 /// produced.
 async fn read_row_in_tx(
     conn: &mut sqlx::PgConnection,
@@ -734,7 +734,7 @@ fn compose(
     contact_sync: Option<&ContactSyncState>,
 ) -> IntegrationResponse {
     let mut response = IntegrationResponse::not_installed(descriptor);
-    // MAPPS-1122: a provider whose connection lives in another subsystem has
+    // a provider whose connection lives in another subsystem has
     // its status THERE, and this read it from the `integrations` row anyway.
     // There is no row for Google, so a tenant with Google Contacts connected
     // and syncing read "Not connected" on a page whose whole job is to say
@@ -744,7 +744,7 @@ fn compose(
         response.last_error = state.last_error.clone();
         response.connected_at = state.connected_at;
         response.disconnected_at = state.disconnected_at;
-        // MAPPS-1131: and the DELEGATION from there too. MAPPS-1122 moved the
+        // and the DELEGATION from there too. An earlier change moved the
         // status and stopped, so a tenant actively syncing Google Contacts was
         // listed as connected with nothing delegated to it: these providers
         // have no `integrations` row at all (`ConnectionHome::Elsewhere`, so
@@ -800,11 +800,11 @@ fn compose(
 
 // SPEC-15.1512: contact-sync status mapping
 /// A contact-sync connection's state, as one of the four statuses this
-/// surface speaks (MAPPS-1122).
+/// surface speaks.
 ///
 /// `reconnect_required` is an error and not a disconnection: the row is still
 /// there and the tenant still wants the integration, which is why contact sync
-/// gives it its own outcome rather than folding it into `failed` (PSA-70 J).
+/// gives it its own outcome rather than folding it into `failed`.
 /// `throttled` is the provider asking us to wait and must not read as broken.
 fn contact_sync_status(
     is_active: bool,
@@ -837,14 +837,14 @@ struct ContactSyncRow {
 }
 
 /// One contact-sync connection, reduced to what the panel renders
-/// (MAPPS-1122).
+///.
 ///
 /// A projection rather than the module's own row type: this is a read across a
 /// subsystem boundary, and taking the whole row would make every column of
 /// `contact_sync_connections` part of what integrations depends on.
 struct ContactSyncState {
     status: IntegrationStatus,
-    /// Whether the tenant-wide switch for this provider is on (MAPPS-1131).
+    /// Whether the tenant-wide switch for this provider is on.
     ///
     /// A second fact from a second table, and both are needed to answer what is
     /// delegated: the connection says the account is linked, and the switch
@@ -879,7 +879,7 @@ fn assert_managed_here(descriptor: &ProviderDescriptor) -> AppResult<()> {
 }
 
 // SPEC-15.1521: 409 for a planned provider
-/// Refuse a provider this build has nothing behind (MAPPS-1121).
+/// Refuse a provider this build has nothing behind.
 ///
 /// A 409 rather than a 400, the `assert_managed_here` reading: the request is
 /// well formed and the provider is really listed, and what is wrong is that
@@ -887,9 +887,6 @@ fn assert_managed_here(descriptor: &ProviderDescriptor) -> AppResult<()> {
 /// read, so nothing is ever written to the secret provider for a provider that
 /// cannot use it, and before the row, so the table never claims a delegation
 /// nothing can act on.
-///
-/// The message does not carry `tracked_by`: it reaches a tenant's screen, and
-/// an MSP admin has no use for our issue keys.
 fn assert_built(descriptor: &ProviderDescriptor) -> AppResult<()> {
     if descriptor.build.is_built() {
         return Ok(());
@@ -1018,7 +1015,7 @@ mod tests {
         registry::descriptor(IntegrationProvider::Xero)
     }
 
-    /// MAPPS-1121: a provider with nothing behind it is refused before any
+    /// a provider with nothing behind it is refused before any
     /// credential is read.
     ///
     /// The refusal is the whole fix. Before it, `connect` stored whatever
@@ -1029,15 +1026,13 @@ mod tests {
     /// act on, which is worse than the button failing.
     #[test]
     fn a_planned_provider_is_refused_and_a_built_one_is_not() {
-        // MAPPS-1153 flipped the last two planned entries, so the refusal
+        // An earlier change flipped the last two planned entries, so the refusal
         // is exercised against a descriptor built for it rather than
         // against whichever provider happened to be unfinished. The rule
         // outlives the providers that prompted it, and a test naming Xero
         // would have been deleted with the flip rather than kept.
         let planned = ProviderDescriptor {
-            build: registry::ProviderBuild::Planned {
-                tracked_by: "MAPPS-1099",
-            },
+            build: registry::ProviderBuild::Planned,
             ..*registry::descriptor(IntegrationProvider::Xero)
         };
         let error = assert_built(&planned).expect_err("planned, so refused");
@@ -1045,10 +1040,6 @@ mod tests {
         assert!(
             message.contains(planned.display_name),
             "the refusal names the provider: {message}"
-        );
-        assert!(
-            !message.contains("MAPPS-"),
-            "an MSP admin reading their own settings has no use for our issue keys: {message}"
         );
         for provider in [IntegrationProvider::Quickbooks, IntegrationProvider::Xero] {
             assert!(
@@ -1069,7 +1060,7 @@ mod tests {
     /// Microsoft 365 is refused on this surface for the OTHER reason, and the
     /// distinction matters to whoever reads the message.
     ///
-    /// Its client shipped (MAPPS-1101); what is true is that the connection is
+    /// Its client shipped; what is true is that the connection is
     /// the Entra consent round trip in `contact_sync`, so this is the wrong
     /// surface rather than an absent provider. `assert_managed_here` is what
     /// says so, and it names where the connection does live.
@@ -1146,14 +1137,14 @@ mod tests {
         assert!(error.to_string().contains("more than once"), "{error}");
     }
 
-    /// The guard that keeps one connection in one place while PMS-1315 is
+    /// The guard that keeps one connection in one place while an earlier change is
     /// outstanding.
     ///
-    /// Google, because PMS-1312 brought the payment providers over. The guard is
+    /// Google, because an earlier change brought the payment providers over. The guard is
     /// exercised against whichever provider is still outside rather than deleted
     /// with the last one that was: the message is what an operator gets back, and
     /// it is the only thing that tells them where to go instead.
-    /// PMS-1447: what the response SAYS about a provider's credential is what
+    /// what the response SAYS about a provider's credential is what
     /// `connect` actually does about it, for every provider in the registry.
     ///
     /// The two could drift trivially: `credential_elsewhere` is composed in
@@ -1210,7 +1201,7 @@ mod tests {
             (IntegrationProvider::Stripe, "Payment Gateways"),
             (IntegrationProvider::Paypal, "Payment Gateways"),
             (IntegrationProvider::Google, "Google Contacts"),
-            // MAPPS-1153: and the ones that made the per-home label a lie.
+            // and the ones that made the per-home label a lie.
             // `ContactSync` answered "Settings > Google Contacts" for all
             // three contact sources, so iCloud's card named Google's page;
             // `InvoiceIssuer` has no such string at all, because nothing is
@@ -1233,7 +1224,7 @@ mod tests {
         }
         // And one that takes its credential here, so the absence is asserted
         // rather than assumed from the loop above. No provider in the
-        // registry does since MAPPS-1153, so it is a descriptor built for
+        // registry does since an earlier change, so it is a descriptor built for
         // the case: the rule is about the home, not about who holds it.
         let arrives_here = registry::ProviderDescriptor {
             credential_home: registry::CredentialHome::Integration,
@@ -1260,12 +1251,12 @@ mod tests {
         );
         assert!(
             !message.contains("PMS-"),
-            "and names no issue, because the connection stays where it is (PMS-1315): {message}"
+            "and names no issue, because the connection stays where it is: {message}"
         );
 
         assert_managed_here(xero()).expect("Xero is managed here");
         assert_managed_here(registry::descriptor(IntegrationProvider::Stripe))
-            .expect("PMS-1312 moved Stripe's connection here");
+            .expect("An earlier change moved Stripe's connection here");
     }
 
     /// A poll interval on a provider nothing polls is a setting that would be
@@ -1284,7 +1275,7 @@ mod tests {
     /// The floor is the one the column enforces, so a value the service accepts
     /// can never be a constraint violation.
     ///
-    /// PMS-1583 set every real provider's `polling` to `None`, so this test
+    /// An earlier change set every real provider's `polling` to `None`, so this test
     /// builds its own polled descriptor to exercise the floor check that
     /// `assert_poll_interval` still owns for whichever provider polls next.
     #[test]

@@ -1,4 +1,4 @@
-//! PMS-922: a KB draft is in-progress text, and is never a revision.
+//! a KB draft is in-progress text, and is never a revision.
 //!
 //! The editor wants autosave. It cannot have it against `PUT /kb/articles/{id}`
 //! because `update_article` snapshots a version on every call, so a timer-driven
@@ -284,7 +284,7 @@ async fn a_draft_cannot_reach_another_tenants_article(pool: PgPool) {
 
     let app = common::boot(pool).await;
     let mine = common::login(&app, &email, &password).await;
-    // PMS-138: login binds the lookup to `(tenant_id, email)` and falls back to
+    // login binds the lookup to `(tenant_id, email)` and falls back to
     // the DEFAULT tenant when the client sends no hint, so signing in as
     // somebody outside it needs the hint the SPA's subdomain would supply.
     let theirs = {

@@ -1,10 +1,10 @@
-//! MAPPS-618/622 (mokosh-branding prompt 002): parameterized asset
+//! Parameterized asset
 //! store for branding uploads at both tenant + Company scope. Handles
 //! the three asset kinds (logo, favicon, background) uniformly per
 //! scope.
 //!
-//! Storage layout under `$ATTACHMENT_DIR` (PMS-1397 moves all five
-//! non-logo pairs under their tenant; PMS-1234 did the logo first):
+//! Storage layout under `$ATTACHMENT_DIR` (the tenant-first layout moves all five
+//! non-logo pairs under their tenant; the tenant logo was first):
 //!
 //! ```text
 //! attachments/
@@ -17,14 +17,14 @@
 //!
 //! The tenant logo write (`AssetScope::Tenant` + `BrandAssetKind::Logo`)
 //! converges on the same object key `src/modules/tenants/logo.rs` writes
-//! (PMS-1234): both entry points call through `ObjectKey::tenant_logo` and
+//! both entry points call through `ObjectKey::tenant_logo` and
 //! record the same `FileLedger` row, so a logo uploaded from either route is
 //! the same object.
 //!
-//! Legacy paths from before PMS-1397 (`tenant-favicons/{tenant}.{ext}`,
+//! Legacy paths from before the tenant-first move (`tenant-favicons/{tenant}.{ext}`,
 //! `company-logos/{company}.{ext}`, etc.) remain readable through the
-//! `legacy_path_for` fallback below until `BrandingAssetMover` (PMS-1320
-//! one-shot) walks the ledger-less files over to the tenant-first paths.
+//! `legacy_path_for` fallback below until `BrandingAssetMover` (a
+//! one-shot walks the ledger-less files over to the tenant-first paths.
 //! A write never falls back to legacy: an upload lands on the new path
 //! and the legacy copy is cleared.
 //!
@@ -73,7 +73,7 @@ pub type CompanyAssetKind = BrandAssetKind;
 /// level defaults every Company inherits; Company scope maps to the
 /// per-Company override.
 ///
-/// PMS-1397: `Company` carries its tenant alongside its id so the
+/// `Company` carries its tenant alongside its id so the
 /// storage layer can put the tenant first in the path without a second
 /// DB lookup at the write site. Public read routes resolve the tenant
 /// from `companies` before constructing the scope.
@@ -99,7 +99,7 @@ impl AssetScope {
     }
 
     /// The owning tenant for this scope. Used by the storage layer to
-    /// put the tenant first in every path (PMS-1318, PMS-1397).
+    /// put the tenant first in every path.
     fn tenant_id(self) -> Uuid {
         match self {
             Self::Tenant(id) => id,
@@ -117,7 +117,7 @@ impl BrandAssetKind {
         }
     }
 
-    /// PMS-1397: filename stem for a Tenant-scoped (non-logo) asset
+    /// Filename stem for a Tenant-scoped (non-logo) asset
     /// under the tenant-first layout. One file per kind per tenant, so
     /// the kind IS the filename: `{tenant}/branding/favicon.{ext}`.
     fn filename_stem(self) -> &'static str {
@@ -130,7 +130,7 @@ impl BrandAssetKind {
 
     /// The cap's configuration key. A closed match over the six
     /// `(scope, kind)` pairs, so all six are declarable in the registry
-    /// (PMS-982) even though the read site names none of them: this is exactly
+    /// even though the read site names none of them: this is exactly
     /// the computed-key read that a literal-only scan of `.env.example`
     /// parity could not see, and five of the six were reachable from nowhere.
     fn config_key(self, scope: AssetScope) -> &'static ConfigKey {
@@ -230,13 +230,13 @@ pub struct AssetMeta {
 #[derive(Clone, Debug)]
 pub struct BrandingAssetStore {
     root: PathBuf,
-    /// PMS-1234: where the tenant logo (only) actually goes. `ObjectKey` has
+    /// Where the tenant logo (only) actually goes. `ObjectKey` has
     /// no variant for the other five (scope, kind) pairs yet, so they stay on
     /// the `root`-relative layout below; this field exists solely to give the
     /// tenant logo the same writer `TenantLogoStore` uses.
     logo_store: Arc<dyn ObjectProvider>,
-    /// PMS-1234, PMS-957: one row per stored tenant logo, the same ledger
-    /// `TenantLogoStore::with_ledger` writes. PMS-1246: also read by
+    /// One row per stored tenant logo, the same ledger
+    /// `TenantLogoStore::with_ledger` writes. Also read by
     /// `stat`, so the public read router now attaches one too; `None` is
     /// still valid wherever a caller only stores or removes and never
     /// serves the tenant-logo pair.
@@ -249,13 +249,13 @@ pub type CompanyAssetStore = BrandingAssetStore;
 
 impl BrandingAssetStore {
     pub fn from_env() -> Self {
-        // PMS-1317: the root comes from `crate::storage`, the provider of
+        // The root comes from `crate::storage`, the provider of
         // record for it, rather than from a second read of the variable here.
         // That mattered the moment the variable was renamed: this reader would
         // have kept asking for `ATTACHMENT_DIR` while the provider moved to
         // `STORAGE_ROOT`, and a deployment setting only the new name would have
         // split its uploads across two roots inside one process - which is the
-        // exact defect PMS-910 was filed for, reintroduced by the rename meant
+        // exact defect the storage-seam rule was filed for, reintroduced by the rename meant
         // to make the setting clearer.
         Self {
             root: crate::storage::StorageConfig::from_env().root,
@@ -264,7 +264,7 @@ impl BrandingAssetStore {
         }
     }
 
-    /// PMS-1234: give this store a database to record tenant-logo uploads in.
+    /// Give this store a database to record tenant-logo uploads in.
     /// Mirrors `TenantLogoStore::with_ledger`.
     pub fn with_ledger(mut self, db: Database) -> Self {
         self.ledger = Some(FileLedger::new(db));
@@ -292,7 +292,7 @@ impl BrandingAssetStore {
     /// (the id inside `scope` is not read; `Uuid::nil()` is fine). One route
     /// accepts all three kinds through the `{asset}` path segment and only
     /// resolves which cap applies inside `store`, after axum has already
-    /// buffered the body, so the route's `DefaultBodyLimit` (PMS-1233) has to
+    /// buffered the body, so the route's `DefaultBodyLimit` has to
     /// cover whichever of the three this request turns out to name.
     pub fn max_bytes_for_scope(&self, scope: AssetScope) -> AppResult<u64> {
         [
@@ -306,7 +306,7 @@ impl BrandingAssetStore {
         .map(|caps| caps.into_iter().max().unwrap_or(0))
     }
 
-    /// PMS-1397: tenant-first layout.
+    /// Tenant-first layout.
     ///
     /// - Tenant/{favicon,background}: `{tenant}/branding/`
     /// - Company/*                  : `{tenant}/branding/company-{kind}/`
@@ -322,7 +322,7 @@ impl BrandingAssetStore {
         }
     }
 
-    /// PMS-1397: tenant-first path. The filename is the kind for a
+    /// Tenant-first path. The filename is the kind for a
     /// Tenant-scoped asset (one asset per tenant) and the company id for
     /// a Company-scoped asset.
     fn path_for(&self, scope: AssetScope, kind: BrandAssetKind, mime: &str) -> PathBuf {
@@ -334,7 +334,7 @@ impl BrandingAssetStore {
             .join(format!("{filename}.{}", extension_for(mime)))
     }
 
-    /// PMS-1397 legacy fallback: the pre-move layout `{scope-prefix}-
+    /// Legacy fallback: the pre-move layout `{scope-prefix}-
     /// {kind}/{id}.{ext}` shared one directory across tenants. Reads
     /// fall through to this when the new tenant-first path misses, so
     /// an asset uploaded before this ticket landed and not yet moved by
@@ -365,7 +365,7 @@ impl BrandingAssetStore {
         if bytes.len() as u64 > cap {
             return Err(oversized_upload_error("image", cap));
         }
-        // PMS-1238: write the new file first and clear the other formats
+        // Write the new file first and clear the other formats
         // after, so a failed write leaves the old asset in place.
         if let Some(tenant_id) = Self::tenant_logo_id(scope, kind) {
             let key = ObjectKey::tenant_logo(tenant_id, extension_for(mime));
@@ -424,7 +424,7 @@ impl BrandingAssetStore {
                 // legacy layout. A permission denied / backend outage used
                 // to be swallowed by `if let Ok(...)` and the caller saw a
                 // 404, which is the wrong signal to an operator debugging a
-                // storage mount. PMS-1657's fix to `LocalProvider::read`
+                // storage mount. The fix to `LocalProvider::read`
                 // means `NotFound` is now a clean kind here.
                 Err(AppError::NotFound(_)) => {}
                 Err(e) => return Err(e),
@@ -441,7 +441,7 @@ impl BrandingAssetStore {
                 .await;
         }
 
-        // PMS-1397: prefer the tenant-first path, fall through to the
+        // Prefer the tenant-first path, fall through to the
         // legacy shared-directory path until the one-shot mover reaches
         // it. Both reads use the same mime+ext.
         //
@@ -465,14 +465,14 @@ impl BrandingAssetStore {
     }
 
     /// Size and an ETag for the currently-stored asset, without reading its
-    /// bytes. PMS-1246: the public read needs this BEFORE it opens the blob,
+    /// bytes. The public read needs this BEFORE it opens the blob,
     /// so a matching `If-None-Match` never touches the file at all.
     ///
     /// Unlike a ticket or KB attachment, a branding asset is mutable in
     /// place: the same key is overwritten on every re-upload, so there is no
     /// fresh id to build a validator from. The size is what is cheaply
     /// available on both storage shapes here (a local `stat`, or the
-    /// `files` ledger row PMS-1234 already writes for the tenant logo), so
+    /// `files` ledger row the tenant-logo store already writes), so
     /// the ETag is a weak validator over it: two uploads that land on the
     /// exact same byte count within the asset's cache window are
     /// indistinguishable. That is an accepted tradeoff, not an oversight -
@@ -501,7 +501,7 @@ impl BrandingAssetStore {
             });
         }
 
-        // PMS-1397: prefer the tenant-first path, fall through to legacy.
+        // Prefer the tenant-first path, fall through to legacy.
         let meta = match tokio::fs::metadata(self.path_for(scope, kind, mime)).await {
             Ok(m) => m,
             Err(_) => tokio::fs::metadata(self.legacy_path_for(scope, kind, mime))
@@ -544,7 +544,7 @@ impl BrandingAssetStore {
                 .await;
         }
 
-        // PMS-1397: prefer the tenant-first path, fall through to legacy.
+        // Prefer the tenant-first path, fall through to legacy.
         let file = match tokio::fs::File::open(self.path_for(scope, kind, mime)).await {
             Ok(f) => f,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -607,7 +607,7 @@ impl BrandingAssetStore {
                 continue;
             }
             // Best-effort: same reasoning as above, for the local-path asset.
-            // PMS-1397: clear both the tenant-first path and the legacy
+            // Clear both the tenant-first path and the legacy
             // shared-directory path, so a re-upload that lands on the new
             // path alone cannot leave a stale legacy copy that a later
             // read falls back to.
@@ -688,7 +688,7 @@ mod tests {
         assert!(p.ends_with("/favicon"));
     }
 
-    /// PMS-1397 closed PMS-1318's gap: every (scope, kind) pair is
+    /// The tenant-first move closed the tenant-prefix gap: every (scope, kind) pair is
     /// tenant-first now, so this list is empty. Kept as a `const` + a
     /// dedicated test so a SIXTH pair re-introducing a tenant-less
     /// path cannot land quietly.
@@ -702,15 +702,15 @@ mod tests {
         }
     }
 
-    /// PMS-1397: no (scope, kind) pair stores under a tenant-less path
+    /// No (scope, kind) pair stores under a tenant-less path
     /// any more. Also pins that every pair's new path begins with the
     /// tenant id, so a future regression (returning to a shared root
     /// directory per kind) fails here.
     #[test]
-    fn the_unscoped_pairs_are_the_ones_pms_1318_found() {
+    fn the_unscoped_pairs_are_the_ones_found() {
         assert!(
             NOT_TENANT_SCOPED.is_empty(),
-            "PMS-1397 moved every pair under its tenant; a new entry here \
+            "the tenant-first move brought every pair under its tenant; a new entry here \
              re-introduces the pre-move shared-directory layout. Add an \
              ObjectKind or thread the tenant into the path instead."
         );
@@ -762,11 +762,11 @@ mod tests {
         }
     }
 
-    /// PMS-1397: the legacy fallback keeps pre-move files readable
+    /// The legacy fallback keeps pre-move files readable
     /// until `BrandingAssetMover` reaches them. Pins both path shapes
     /// so a change to either stays visible here.
     #[test]
-    fn legacy_path_matches_the_pre_pms_1397_layout() {
+    fn legacy_path_matches_the_pre_layout() {
         let tenant = Uuid::from_u128(1);
         let company = Uuid::from_u128(2);
         let s = store();

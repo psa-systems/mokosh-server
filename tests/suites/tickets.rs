@@ -6,7 +6,7 @@
 //! directly via SQL because the contacts CRUD path is covered in its own
 //! test file - this one keeps its assertions on the tickets surface.
 //!
-//! Beyond the happy path, this pins the PMS-11 / F3 fix: every ticket
+//! Beyond the happy path, this pins the fix: every ticket
 //! response must carry its JOINed name/color fields populated from the
 //! database, not the empty strings the route layer used to emit. Each
 //! returned DTO is run through `assert_joined_fields_populated`, and the
@@ -181,7 +181,7 @@ async fn ticket_lifecycle_happy_path(pool: PgPool) {
     );
 }
 
-/// PMS-182: editing a ticket's description records a change-history entry,
+/// editing a ticket's description records a change-history entry,
 /// and the per-record history endpoint exposes it to a normal tenant member
 /// with the changed field surfaced. Also pins that an unknown entity type is
 /// a 404 (the whitelist guard) rather than an empty 200.
@@ -247,7 +247,7 @@ async fn ticket_history_records_description_edit(pool: PgPool) {
         edit["timestamp"].as_str().is_some(),
         "history entry must carry a timestamp"
     );
-    // PMS-204: the entry must carry the before/after content of the change,
+    // the entry must carry the before/after content of the change,
     // not just the field name.
     let desc_change = edit["changes"]
         .as_array()
@@ -281,7 +281,7 @@ async fn ticket_history_records_description_edit(pool: PgPool) {
     );
 }
 
-/// PMS-1478: `EntityHistoryEntry.user_name` is resolved server-side by a
+/// `EntityHistoryEntry.user_name` is resolved server-side by a
 /// tenant-scoped JOIN on `users`, covering a named user, a user whose
 /// profile name is still blank (falls back to email), a user id that no
 /// longer resolves to any row ("deleted"), a NULL user id, and a user who
@@ -340,11 +340,11 @@ async fn ticket_history_resolves_actor_name(pool: PgPool) {
     // Another tenant's user: id exists, but not in this tenant, so the
     // tenant-scoped join must never resolve it.
     let (_other_tenant_id, other_tenant_user_id, _, _) =
-        common::seed_tenant_with_admin(&pool, "pms-1478-other-tenant").await;
+        common::seed_tenant_with_admin(&pool, "tkt-1478-other-tenant").await;
 
     // "Deleted" user: an id that resolves to no `users` row at all. The FK
     // on `audit_log.user_id` is RESTRICT, so a real row can never go stale
-    // in production (PMS-1478's invariant assumes the id is trustworthy);
+    // in production (an earlier change's invariant assumes the id is trustworthy);
     // drop it here, test-DB only, to exercise the defensive `None` fallback.
     let fk_name: String = sqlx::query_scalar(
         "SELECT conname FROM pg_constraint WHERE conrelid = 'audit_log'::regclass \
@@ -424,7 +424,7 @@ async fn ticket_history_resolves_actor_name(pool: PgPool) {
     );
 }
 
-/// PMS-370 (PMS-359 follow-up): a Status edit via the inline editor must show
+/// (an earlier change follow-up): a Status edit via the inline editor must show
 /// up in the change history with the humanised field name `status`, not the
 /// raw column `status_id`. The SPA capitalises for display, so a leaked `_id`
 /// suffix renders as `Updated: Status id`; stripping it server-side at the
@@ -555,7 +555,7 @@ async fn lookup_id_by_name(app: &common::TestApp, token: &str, path: &str, name:
         .to_string()
 }
 
-/// PMS-359: the ticket detail page edits status / priority / assignee inline
+/// the ticket detail page edits status / priority / assignee inline
 /// by PUTting each change to `PUT /api/v1/tickets/{id}`. This pins the
 /// server side of that workflow end to end:
 ///
@@ -732,7 +732,7 @@ async fn ticket_inline_status_priority_assignee_edits_persist_audit_and_recalc_s
 }
 
 // ============================================================================
-// PMS-321: ticket lookup management CRUD (statuses, priorities, types,
+// ticket lookup management CRUD (statuses, priorities, types,
 // queues, categories).
 // ============================================================================
 
@@ -1220,7 +1220,7 @@ async fn category_transitive_cycle_rejected(pool: PgPool) {
     );
 }
 
-/// PMS-321 schema hardening: the composite `(tenant_id, parent_id)` FK added
+/// schema hardening: the composite `(tenant_id, parent_id)` FK added
 /// in migration 047 rejects a cross-tenant parent at the database layer, even
 /// for a write that bypasses the service-layer `validate_fk` guard. Same-tenant
 /// parenting still works.
@@ -1269,7 +1269,7 @@ async fn category_parent_cross_tenant_blocked_at_db(pool: PgPool) {
     );
 }
 
-/// PMS-358: an explicit `priority_id` on POST /api/v1/tickets must round-trip
+/// an explicit `priority_id` on POST /api/v1/tickets must round-trip
 /// unchanged into the persisted row.
 ///
 /// External review reproduced "select Priority = High on New Ticket, ticket
@@ -1385,7 +1385,7 @@ async fn create_ticket_round_trips_every_priority(pool: PgPool) {
     }
 }
 
-/// PMS-406: the `team_id` ticket filter actually filters, a "my teams" scope
+/// the `team_id` ticket filter actually filters, a "my teams" scope
 /// returns the union of the caller's teams, and a cross-tenant `team_id` is
 /// rejected rather than leaking another tenant's (or team's) tickets.
 ///
@@ -1422,7 +1422,7 @@ async fn ticket_team_scope_filter(pool: sqlx::PgPool) {
     }
 
     // A team in a DIFFERENT tenant, to prove cross-tenant rejection.
-    let (other_tenant, _ou, _oe, _op) = common::seed_tenant_with_admin(&pool, "pms406-other").await;
+    let (other_tenant, _ou, _oe, _op) = common::seed_tenant_with_admin(&pool, "tkt406-other").await;
     let foreign_team = Uuid::new_v4();
     sqlx::query("INSERT INTO teams (id, tenant_id, name) VALUES ($1, $2, $3)")
         .bind(foreign_team)
@@ -1518,7 +1518,7 @@ async fn ticket_team_scope_filter(pool: sqlx::PgPool) {
 
 #[mokosh_test]
 async fn list_filters_by_contact_id(pool: PgPool) {
-    // MAPPS-311: the SQL builder previously ignored `filter.contact_id`,
+    // the SQL builder previously ignored `filter.contact_id`,
     // so the SPA's contact-detail "Recent Tickets" rail rendered every
     // tenant ticket instead of the contact's. Pin the round-trip.
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
@@ -1622,7 +1622,7 @@ async fn list_filters_by_contact_id(pool: PgPool) {
 
 use uuid::Uuid;
 
-/// Seed a company with a chosen name, for the PMS-894 search tests.
+/// Seed a company with a chosen name, for the search tests.
 async fn seed_named_company(pool: &PgPool, name: &str) -> Uuid {
     let id = Uuid::new_v4();
     sqlx::query("INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, $3)")
@@ -1635,11 +1635,11 @@ async fn seed_named_company(pool: &PgPool, name: &str) -> Uuid {
     id
 }
 
-/// PMS-894: `?q=` matches the company and the assignee, not only the title and
+/// `?q=` matches the company and the assignee, not only the title and
 /// the ticket number.
 ///
 /// The SPA's ticket list searches all four in the browser. Moving that search
-/// server-side so the list can be paged (MAPPS-546) would, on the old
+/// server-side so the list can be paged would, on the old
 /// predicate, have quietly stopped finding tickets by client name - the way
 /// most people look for a ticket.
 ///
@@ -1729,7 +1729,7 @@ async fn ticket_search_matches_company_and_assignee(pool: PgPool) {
     );
 }
 
-/// PMS-894: the columns the SPA's ticket list offers are sortable.
+/// the columns the SPA's ticket list offers are sortable.
 ///
 /// Before this, `order_by`'s allow-list held none of them, and an unknown field
 /// is dropped in favour of the default - so a client that started sending
@@ -1794,7 +1794,7 @@ async fn ticket_list_sorts_by_the_columns_the_client_offers(pool: PgPool) {
 
     // The guard the mapped allow-list exists for: the SQL expression is not
     // itself an accepted key, so a client cannot name a column.
-    // MAPPS-533 changed what that refusal looks like. PMS-894 asserted here
+    // An earlier change changed what that refusal looks like. An earlier change asserted here
     // that an unaccepted key "still returns the page", because `order_by`
     // silently sorted by the default. It is now a 422 that says so.
     let resp = app
@@ -1807,10 +1807,10 @@ async fn ticket_list_sorts_by_the_columns_the_client_offers(pool: PgPool) {
     assert_eq!(resp.status(), reqwest::StatusCode::UNPROCESSABLE_ENTITY);
 }
 
-/// PMS-1368: a parent's children are asked for, not filtered client-side.
+/// a parent's children are asked for, not filtered client-side.
 ///
 /// The parent is set here with SQL rather than through the create route,
-/// because that route takes `parent_ticket_id` only from PMS-737; what is
+/// because that route takes `parent_ticket_id` only from an earlier change; what is
 /// under test is the filter and the column on the list row.
 #[mokosh_test]
 async fn the_ticket_list_filters_by_parent(pool: PgPool) {
@@ -1904,7 +1904,7 @@ async fn the_ticket_list_filters_by_parent(pool: PgPool) {
     }
 }
 
-/// PMS-1565: `UpdateTicketRequest` accepted `type_id`, `category_id`,
+/// `UpdateTicketRequest` accepted `type_id`, `category_id`,
 /// `contact_id`, `site_id`, `team_id`, `contract_id`, `sla_id`,
 /// `scheduled_start`, `scheduled_end`, `estimated_hours`, `is_billable`,
 /// `billing_status`, `custom_fields` and `tags`, and `update_ticket`
@@ -2169,7 +2169,7 @@ async fn update_ticket_persists_every_accepted_field(pool: PgPool) {
     );
 }
 
-/// MAPPS-1223: PMS-1565 made `PUT /tickets/{id}` write `type_id`,
+/// An earlier change made `PUT /tickets/{id}` write `type_id`,
 /// `category_id`, `site_id`, `team_id`, `contract_id` and `sla_id`, but the
 /// response the detail page reads carried none of the ids and only two of the
 /// names, so a client could set a site and never see it again on reload.
@@ -2312,13 +2312,13 @@ async fn ticket_response_carries_every_editable_lookup(pool: PgPool) {
     }
 }
 
-/// PMS-1667: `priority_id`, `queue_id`, `source_kb_article_id` and
+/// `priority_id`, `queue_id`, `source_kb_article_id` and
 /// `procedure_kb_article_id` were left out of create_ticket's `validate_fks`
 /// call, so a request could point them at another tenant's row. The FK
 /// defeats RLS, so the DB either resolved the id against a foreign-tenant
 /// row (silent cross-tenant link) or raised 23503 and surfaced as a 500.
 ///
-/// After PMS-1667, the service refuses with a named 400 before the INSERT
+/// After an earlier change, the service refuses with a named 400 before the INSERT
 /// runs.
 #[mokosh_test]
 async fn create_ticket_rejects_a_foreign_tenant_priority_id(pool: PgPool) {
@@ -2360,7 +2360,7 @@ async fn create_ticket_rejects_a_foreign_tenant_priority_id(pool: PgPool) {
     );
 }
 
-/// PMS-1667: same shape for `status_id` on PATCH /tickets/{id}. Previously
+/// same shape for `status_id` on PATCH /tickets/{id}. Previously
 /// the `is_closed` lookup ran `fetch_one` on `ticket_statuses` filtered by
 /// id alone, so a foreign-tenant status id surfaced as a generic 404
 /// "Record" rather than a named 400. Now rejected by `validate_fks`.

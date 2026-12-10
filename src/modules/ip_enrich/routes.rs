@@ -1,4 +1,4 @@
-//! Routes for the admin IP enrichment lookup (BUNYIP-475).
+//! Routes for the admin IP enrichment lookup.
 
 use std::net::IpAddr;
 use std::sync::Arc;

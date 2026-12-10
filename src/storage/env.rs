@@ -1,12 +1,13 @@
-//! PMS-1317: the storage variables an operator sets.
+//! The storage variables an operator sets.
 //!
-//! Every storage setting is `STORAGE_`-prefixed. Before PMS-1317 they were
-//! `ATTACHMENT_DIR`, `STORAGE_BACKEND` and six bare `S3_*`; the rename landed
-//! together with a one-release alias grace period so a deployment whose
-//! compose file lived in another repository could migrate independently.
+//! Every storage setting is `STORAGE_`-prefixed. Before the convention landed
+//! they were `ATTACHMENT_DIR`, `STORAGE_BACKEND` and six bare `S3_*`; the
+//! rename landed together with a one-release alias grace period so a
+//! deployment whose compose file lived in another repository could migrate
+//! independently.
 //!
-//! PMS-1443: the alias grace is over. Setting an old name no longer silently
-//! supplies a value — the server refuses to boot and the error names the
+//! The alias grace is over. Setting an old name no longer silently
+//! supplies a value - the server refuses to boot and the error names the
 //! replacement so the operator can edit the compose file. The `deprecated`
 //! field on [`StorageVar`] is kept because `check_boot_env` reads it to
 //! build the refusal message; `resolve` only ever consults `var.name`.
@@ -106,7 +107,7 @@ pub fn deprecated() -> impl Iterator<Item = (&'static str, &'static str)> {
         .filter_map(|var| var.deprecated.map(|old| (old, var.name)))
 }
 
-/// Which name supplied a value. PMS-1443 removed the `Deprecated` variant
+/// Which name supplied a value. An earlier change removed the `Deprecated` variant
 /// because the alias is no longer a value source; a deprecated name set in
 /// the environment refuses boot in `check_boot_env` and is never resolved.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -115,14 +116,14 @@ pub enum SuppliedBy {
     Current,
 }
 
-/// Resolve one setting from a lookup. PMS-1443 removed the alias
+/// Resolve one setting from a lookup. An earlier change removed the alias
 /// fallback: a value only comes back when the current `STORAGE_`-prefixed
 /// name supplies one. A forwarded-but-unset variable arrives as `""`
-/// (PMS-836), so blank is unset here as it is everywhere else and the
+///, so blank is unset here as it is everywhere else and the
 /// value is trimmed before it is judged.
 ///
 /// Takes a lookup rather than reading the process environment, so the rule
-/// can be tested under a concurrent runner without `set_var` — the shape
+/// can be tested under a concurrent runner without `set_var` - the shape
 /// `S3Config::parse` already uses, and the reason both of them are testable
 /// at all.
 // SPEC-3.1024: a setting reads from its STORAGE_ variable only, trimmed; blank is unset.
@@ -158,7 +159,7 @@ pub fn supplied_by(var: StorageVar) -> SuppliedBy {
     resolve(var, |name| std::env::var(name).ok()).1
 }
 
-/// PMS-1443: boot-time check. If any deprecated storage name is set in
+/// Boot-time check. If any deprecated storage name is set in
 /// the environment, return a human-readable refusal naming every
 /// (old -> new) pair the operator needs to edit in the compose file.
 /// Called from `main` before any storage config is read; the server
@@ -186,13 +187,13 @@ pub fn check_boot_env(lookup: impl Fn(&str) -> Option<String>) -> Result<(), Str
         return Ok(());
     }
     let mut msg = String::from(
-        "PMS-1443: the following environment variables are no longer accepted \
+        "the following environment variables are no longer accepted \
          and the server refuses to boot. Rename each in your compose file:\n",
     );
     for (old, new) in offenders {
         msg.push_str(&format!("  - {old} -> {new}\n"));
     }
-    msg.push_str("The one-release alias grace period ended with PMS-1443; the new names have been accepted since v0.14.0.");
+    msg.push_str("The one-release alias grace period has ended; the new names have been accepted since v0.14.0.");
     Err(msg)
 }
 
@@ -201,7 +202,7 @@ pub fn check_boot_env_from_process() -> Result<(), String> {
     check_boot_env(|name| std::env::var(name).ok())
 }
 
-// PMS-1443: `warn_once` was the "keep working, log once" helper for the
+// `warn_once` was the "keep working, log once" helper for the
 // alias grace period. The aliases are gone; the OnceLock/Mutex/HashSet
 // imports went with it.
 
@@ -225,7 +226,7 @@ mod tests {
         assert_eq!(by, SuppliedBy::Current);
     }
 
-    /// PMS-1443: the deprecated name no longer supplies a value. A compose
+    /// The deprecated name no longer supplies a value. A compose
     /// file that still forwards it reads as unset here; the hard-fail is
     /// in `check_boot_env`.
     #[test]
@@ -259,7 +260,7 @@ mod tests {
         assert_eq!(by, SuppliedBy::Unset);
     }
 
-    /// PMS-1443: a deprecated name set in the environment refuses the
+    /// A deprecated name set in the environment refuses the
     /// boot and names the current replacement so the operator can edit
     /// the compose file.
     #[test]
@@ -268,7 +269,6 @@ mod tests {
             .expect_err("ATTACHMENT_DIR set must refuse boot");
         assert!(err.contains("ATTACHMENT_DIR"), "{err}");
         assert!(err.contains("STORAGE_ROOT"), "{err}");
-        assert!(err.contains("PMS-1443"), "{err}");
     }
 
     #[test]

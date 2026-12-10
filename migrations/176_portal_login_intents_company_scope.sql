@@ -1,4 +1,4 @@
--- PMS-928 (mokosh-contact-login prompt 011): optional per-Company
+-- (mokosh-contact-login prompt 011): optional per-Company
 -- scope for magic-link login intents.
 --
 -- When the finder call carries a `portal_id`, the redeem step must

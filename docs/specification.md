@@ -507,7 +507,7 @@ specified in section 9.
 - **SPEC-2.147**: `Database::pool()` must return the unprivileged app pool; a serving query that does not go through
   `begin_with_tenant` returns no rows from a row-level-security table.
 - **SPEC-2.148**: `Database::migrator_pool()` must return the privileged BYPASSRLS pool; every bare `.pool()` call
-  elsewhere in `src/` must carry a `SAFETY (PMS-285` note within the preceding 8 lines or `scripts/check-pool-safety.nu`
+  elsewhere in `src/` must carry a `SAFETY` note within the preceding 8 lines or `scripts/check-pool-safety.nu`
   fails (SPEC-10.171).
 - **SPEC-2.149**: `Database::begin_with_tenant(tenant_id)` (feature `multi-tenant`) must begin a transaction on the app
   pool and run `SELECT set_config('app.current_tenant', $1, true)` with the tenant id bound as a parameter; the `true`
@@ -521,6 +521,9 @@ specified in section 9.
 - **SPEC-2.152**: `Database::run_migrations` must apply the migrations embedded from `./migrations` on the migrator pool
   with `set_ignore_missing(true)` (so versions applied by another migrator are not an error), log `Database migrations
   completed` at info, and on failure return `AppError::Database("Migration failed: <cause>")`.
+- **SPEC-2.152.1**: Before applying migrations, `Database::run_migrations` must replace, in `_sqlx_migrations`, the
+  checksum of each migration listed in `src/db/checksum_repair.rs` whose stored value equals the listed pre-rewrite
+  checksum with the embedded one, logging each version at info. Any other mismatch must still fail the migration run.
 - **SPEC-2.153**: `Database::from_pool(pool)` must use the one pool as both the app and the migrator pool, so row-level
   security does not bite for the role that pool connected as.
 - **SPEC-2.154**: `Database::from_pools(app, migrator)` must keep the two pools distinct, so a test can connect the app
@@ -942,7 +945,7 @@ through a provider directly, and resolves from exactly one provider per secret.
   other input with an error naming every legal value; it never falls back to a default (src/app_secrets/mod.rs).
 - **SPEC-3.3**: `AppSecretProviderKind` has exactly 5 variants (`environment`, `file`, `database`, `infisical`,
   `bunyip`); `AppSecretsSelection::from_env` is the sole reader of `APP_SECRET_BACKEND`, independent of the tenant
-  tier's `SECRET_BACKEND` (split by PMS-1424 because the tenant tier accepts only write-capable providers); a blank
+  tier's `SECRET_BACKEND` (split by an earlier change because the tenant tier accepts only write-capable providers); a blank
   value takes the hosting profile's default, a set value is parsed strictly, and an unrecognised value is a hard
   error naming the legal list rather than a fallback (src/app_secrets/mod.rs).
 - **SPEC-3.4**: `classify_built` returns exactly one of five classifications per secret: `Used` (declared provider
@@ -953,7 +956,7 @@ through a provider directly, and resolves from exactly one provider per secret.
   secret's `feature()` sentence, and returns `AppError::Configuration` naming the secret and provider for `Misplaced`
   and `Unavailable`, which fails process boot (src/app_secrets/mod.rs).
 - **SPEC-3.5**: `AppSecrets::declared_for` resolves a secret's serving provider from its own per-secret declaration
-  first (PMS-1537, e.g. the Google OAuth pair declared to `bunyip`), falling back to the process-wide declared
+  first (e.g. the Google OAuth pair declared to `bunyip`), falling back to the process-wide declared
   provider only when the secret has no declaration of its own (src/app_secrets/mod.rs).
 - **SPEC-3.6**: `init_from_env` builds the environment provider unconditionally, the file provider only when
   `APP_SECRETS_DIR` resolves to a non-empty value, the database provider unconditionally, the Infisical provider only
@@ -1128,7 +1131,7 @@ A tenant-tier secret belongs to one MSP tenant: a payment-gateway credential, a 
   and is not enforced by any reaper; the test suite fails the moment a sweep/expire function appears, so this
   requirement states the current, deliberately advisory-only state (src/storage/mod.rs).
 - **SPEC-3.50**: every storage configuration variable name is `STORAGE_`-prefixed and declared centrally; as of
-  PMS-1443 the previously-deprecated aliases (`STORAGE_BACKEND`, `ATTACHMENT_DIR`, bare `S3_*`) no longer supply a
+  the previously-deprecated aliases (`STORAGE_BACKEND`, `ATTACHMENT_DIR`, bare `S3_*`) no longer supply a
   value at all, and `check_boot_env` instead refuses to boot if any of them is set to a non-blank value, naming every
   retired-to-replacement pair at once; a forwarded-but-blank variable is treated as unset by both checks
   (src/storage/env.rs).
@@ -1500,7 +1503,7 @@ and are not reused.
   and refuse the URL with `UrlGuardError::Blocked` if any resolved address is non-public per SPEC-4.8 and not covered
   by an allowlisted network; a resolution failure or a resolution to zero addresses must be reported as
   `UrlGuardError::Dns`. The guard is stateless, so a caller that follows redirects must call it again for every
-  hop's URL (the website probe and the automation webhook sender do).
+  hop's URL (the website probe does).
 - **SPEC-4.11**: `PrivateTargetAllowlist::parse` must treat an entry that parses as an IP address or CIDR as a network
   exemption and any other non-blank entry as an exact (case-insensitive) hostname exemption; an empty or all-blank
   input must produce an allowlist that exempts nothing (fail closed). An entry containing `/` that does not parse as a
@@ -2121,7 +2124,7 @@ model and migrations", which carries the authoritative SPEC-9.n requirements for
 - **SPEC-5.11**: `CallerContext` (in `src/modules/auth/caller_context.rs`) must carry exactly two variants, `Staff(AuthState)`
   and `Contact(ContactSession)`; the extractor `RequireCallerContext` must resolve the staff plane first and only fall
   back to the contact plane when no authenticated staff state is on the request.
-- **SPEC-5.12**: When an `AuthState` is present with `deleted == true` (MAPPS-348 tombstone-after-verify),
+- **SPEC-5.12**: When an `AuthState` is present with `deleted == true` (an earlier change tombstone-after-verify),
   `RequireCallerContext` must return `AppError::AccountDeleted` (410 Gone) without touching the contact plane.
 - **SPEC-5.13**: When neither plane is authenticated, `RequireCallerContext` must return `AppError::Unauthorized` (401).
 - **SPEC-5.14**: `CallerContext::tenant()` must return the caller's `TenantId`; for a staff caller whose `AuthState`
@@ -2195,7 +2198,7 @@ model and migrations", which carries the authoritative SPEC-9.n requirements for
   enumeration from error shapes is not possible.
 - **SPEC-5.33**: `AuthService::login` must resolve the caller's tenant in this order: a non-nil `request.tenant_id`
   wins; otherwise a non-blank `tenant_slug` must be resolved via `resolve_tenant_slug` (which 401s on unknown);
-  neither provided must return `Unauthorized` (PMS-728 AC1 removed the old default-tenant fallback at this call
+  neither provided must return `Unauthorized` (an earlier change AC1 removed the old default-tenant fallback at this call
   site).
 - **SPEC-5.34**: After tenant resolution, `AuthService::login` must call `find_user_by_email_for_tenant`, return
   `Unauthorized` when no row matches, and return `Forbidden("Account is not active")` when the row's `status` is not
@@ -2322,7 +2325,7 @@ model and migrations", which carries the authoritative SPEC-9.n requirements for
   and must resolve `mid` via `MembershipRepo::find_id_by_email_and_tenant` on the migrator pool (a `None`
   resolution is tolerated so bootstrap paths keep working); encoding must be HS256.
 - **SPEC-5.66**: `decode_token(token)` must set `Algorithm::HS256` explicitly (never any other algorithm), set
-  `validate_exp = true`, set `validate_aud = false` (deferred strict validation per MAPPS-334), and allow a
+  `validate_exp = true`, set `validate_aud = false` (deferred strict validation), and allow a
   30-second leeway.
 - **SPEC-5.67**: `refresh_token(refresh_token)` must require `claims.typ == "refresh"` (else `Unauthorized`), find a
   live session row via `get_session(claims.tid, claims.sid)` (else `Unauthorized`), load the user and reject a
@@ -2337,7 +2340,7 @@ model and migrations", which carries the authoritative SPEC-9.n requirements for
   missing or undecodable bearer must silently skip the DELETE but still run the audit row; both paths must
   return 200.
 - **SPEC-5.70**: `POST /logout` and `POST /logout-all` must write their audit rows on their own tenant-scoped
-  transactions (PMS-256), so RLS is satisfied; an audit commit failure must be logged (`error` on logout, `warn`
+  transactions, so RLS is satisfied; an audit commit failure must be logged (`error` on logout, `warn`
   on logout-all) but must not fail the response.
 - **SPEC-5.71**: `POST /switch-tenant/{tenant_id}` must require `RequireAuthState` and must verify the target tenant
   is in the caller's `AuthState.memberships` (the enriched middleware pass populated it); a missing match must
@@ -2355,11 +2358,11 @@ model and migrations", which carries the authoritative SPEC-9.n requirements for
   user lookup when the deployment is SSO-only, so a known and unknown address are not distinguishable in that
   mode; in other modes it must silently return `Ok(())` when the email is unknown (anti-enumeration).
 - **SPEC-5.75**: `request_password_reset` must generate a 64-character secret, store both a dual hash set
-  (`token_hash = argon2(secret)` and `lookup_hash = sha256_hex(secret)` per PMS-1244, so only one Argon2 verify
+  (`token_hash = argon2(secret)` and `lookup_hash = sha256_hex(secret)` per an earlier change, so only one Argon2 verify
   runs per attempt), compose the token as `{user_id}.{secret}`, set `expires_at = NOW() + 24 hours`, INSERT into
   `password_reset_tokens` under `begin_with_tenant(user.tenant_id)`, and dispatch the `"auth.password_reset"`
   notification template via the notifications dispatcher; a missing dispatcher must log at `warn` without a
-  direct-send fallback (body copy lives in the template, per PMS-700).
+  direct-send fallback (body copy lives in the template).
 - **SPEC-5.76**: `GET /set-password/context/{token}` must return `{tenant_name, tenant_slug}` for a valid
   unredeemed unexpired token and must return `NotFound("token")` for every failure mode (invalid shape, unknown
   lookup, expired, redeemed, Argon2 mismatch) so token enumeration is not possible. The handler must not mark
@@ -2369,15 +2372,15 @@ model and migrations", which carries the authoritative SPEC-9.n requirements for
   user-bound token (bad shape returns `BadRequest("Invalid or expired reset token")`), SELECT
   `(tenant_id, token_hash)` on the migrator pool filtered by `(user_id, lookup_hash, used_at IS NULL, expires_at >
   NOW())`, verify via `verify_password_or_dummy` to preserve timing (the verification error must be logged at
-  `warn` and treated as invalid per PMS-1577), and on success UPDATE `users` with the new hash,
+  `warn` and treated as invalid), and on success UPDATE `users` with the new hash,
   `status = 'active'`, `password_changed_at = NOW()`, mark every unused reset token for the user used, and
-  DELETE every `user_sessions` row for the user, all in ONE transaction under `begin_with_tenant` (PMS-681
+  DELETE every `user_sessions` row for the user, all in ONE transaction under `begin_with_tenant` (an earlier change
   fail-closed: a session-revoke failure must roll the password change back).
 - **SPEC-5.78**: `reset_password` and `change_password` must both set the session-local GUC
   `app.skip_users_identity_mirror = on` inside their transaction, as a belt-and-braces guard against the
-  users-to-identities mirror trigger firing on these specific writes (MAPPS-548).
+  users-to-identities mirror trigger firing on these specific writes.
 - **SPEC-5.79**: `change_password(tenant_id, user_id, request, ctx)` must refuse with `Forbidden("This account
-  has no local password set")` when the loaded `password_hash` is NULL (a bunyip-only user; PMS-1236), return a
+  has no local password set")` when the loaded `password_hash` is NULL (a bunyip-only user), return a
   validation error on `current_password` ("current password is incorrect") when the current password does not
   verify, and otherwise UPDATE the password hash, stamp `password_changed_at = NOW()`, and DELETE every
   `user_sessions` row for the user in the same transaction.
@@ -2393,7 +2396,7 @@ model and migrations", which carries the authoritative SPEC-9.n requirements for
   `UserResponse`. `PUT /me` must set both `request.role` and `request.status` to `None` before calling
   `AuthService::update_user` so a caller cannot change their own role or status through `/me`.
 - **SPEC-5.82**: `GET /memberships` must be a pure projection over `AuthState.memberships` populated by the
-  middleware's enrich pass (MAPPS-491 phase 2); the handler must not make a database query.
+  middleware's enrich pass; the handler must not make a database query.
 - **SPEC-5.83**: `POST /me/complete-onboarding` must accept an empty body (`Option<Json<_>>`) and delegate to
   `AuthService::mark_profile_completed(tenant_id, user_id, first_name, last_name)`; the service UPDATE must be
   gated on `profile_completed_at IS NULL` for the name writes (first completion wins the names, so a replay
@@ -2401,13 +2404,13 @@ model and migrations", which carries the authoritative SPEC-9.n requirements for
   NOW())` so the timestamp is idempotent.
 - **SPEC-5.84**: `POST /users` must require `user.role.is_admin()` (else `Forbidden("You do not have permission to
   do that")`) and `user.role.can_grant(request.role)` (else `Forbidden("Cannot create a user with a role above
-  your own")`, PMS-503 ceiling); it must then validate the body and call `AuthService::create_user`.
+  your own")`, an earlier change ceiling); it must then validate the body and call `AuthService::create_user`.
 - **SPEC-5.85**: `AuthService::create_user(tenant_id, request, ctx)` must run an EXISTS check on
   `(tenant_id, email)` before insert and return `conflict("A user with this email already exists")` on a hit; it
   must INSERT with `status = 'pending'`; it must capture the audit `after` snapshot with the password hash and
   MFA secret stripped (`to_jsonb(t) - 'password_hash' - 'mfa_secret'`) and write an `AuditAction::Create` row via
   `audit_write`; when `send_welcome_email && !sends_local_account_email()` it must suppress the welcome mail and
-  log at `info` (PMS-904); when `send_welcome_email && sends_local_account_email()` it must mint a user-bound
+  log at `info`; when `send_welcome_email && sends_local_account_email()` it must mint a user-bound
   welcome token (7-day expiry), persist it in `password_reset_tokens`, and dispatch the `"auth.welcome"`
   notification template (no dispatcher must log at `warn` and persist the token without mailing).
 - **SPEC-5.86**: `GET /users/{user_id}` must permit the request when the caller is admin OR
@@ -2415,12 +2418,12 @@ model and migrations", which carries the authoritative SPEC-9.n requirements for
   both `id` and `tenant_id` so a cross-tenant `user_id` returns `NotFound("User")`, not a leak.
 - **SPEC-5.87**: `PUT /users/{user_id}` must require `caller.role.is_admin()` (else `Forbidden("You do not have
   permission to do that")`); when `request.role` is `Some`, `caller.role.can_grant(role)` must hold (else
-  `Forbidden("Cannot create a user with a role above your own")`, PMS-625 mirror of the create-side ceiling); the
+  `Forbidden("Cannot create a user with a role above your own")`, an earlier change mirror of the create-side ceiling); the
   role check must run before body validation.
 - **SPEC-5.88**: `update_user(tenant_id, user_id, request, ctx)` must build the UPDATE dynamically from the
   Option fields; the settable set must be exactly `email`, `mobile`, `title`, `role`, `status`, `timezone`,
   `date_format_string`, `theme_base_mode`, `theme_accent_id`, `login_location_alerts`. `first_name`, `last_name`
-  and `phone` must not be writable here (PMS-512: bunyip owns names, phone has no mokosh-side source yet). An
+  and `phone` must not be writable here (bunyip owns names, phone has no mokosh-side source yet). An
   empty update must no-op and return the current user; the service must capture before and after snapshots with
   secret columns stripped and write one `AuditAction::Update` audit row.
 - **SPEC-5.89**: `GET /directory` must be gated on `RequireAuth` (not `RequireManager`); any authenticated user of
@@ -2430,7 +2433,7 @@ model and migrations", which carries the authoritative SPEC-9.n requirements for
   `log_unresolved_person_names("auth.directory", &unresolved_ids)` for any row whose name resolved to
   `"Unnamed User"`.
 - **SPEC-5.90**: `GET /users` must be gated on `RequireManager` and must call `list_users(tenant_id, filter,
-  pagination)`, which must exclude rows whose email matches `system+%@mokosh.local` (MAPPS-562 - hides the
+  pagination)`, which must exclude rows whose email matches `system+%@mokosh.local` (an earlier change - hides the
   auto-provisioned system attribution user) and must support optional `q` (ILIKE across email, first_name,
   last_name), `role` and `status` filters; the response must be the broader `UserResponse` projection.
 
@@ -2443,9 +2446,17 @@ model and migrations", which carries the authoritative SPEC-9.n requirements for
   snapshot, and return the raw key in the response exactly once.
 - **SPEC-5.92**: `list_api_keys(tenant_id, user_id, pagination)` must run under tenant GUC and must exclude the
   `key_hash` column from its row type and response.
-- **SPEC-5.93**: `revoke_api_key(tenant_id, user_id, key_id)` must DELETE the row matched by
-  `(id = $key_id AND tenant_id = $tenant_id AND user_id = $user_id)` and must return `NotFound("API key")` when
-  zero rows were affected.
+- **SPEC-5.93**: `revoke_api_key(tenant_id, user_id, key_id)` must soft-revoke the row matched by
+  `(id = $key_id AND tenant_id = $tenant_id AND user_id = $user_id)` (set `revoked_at`, keep the first timestamp on
+  a repeat, clear `is_active`) and must return `NotFound("API key")` when zero rows were affected.
+- **SPEC-5.572**: A `psa_` bearer must be authenticated by `authenticate_api_key`, never as a JWT. A bearer that is not
+  `psa_` plus exactly 40 ASCII alphanumerics must be refused with `Unauthorized` before any database read or hash
+  comparison. A key whose hash matches but whose `revoked_at` is set, `is_active` is false or `expires_at` has passed
+  must be refused with the same `Unauthorized`. A successful authentication must stamp `last_used_at` without blocking
+  the request.
+- **SPEC-5.573**: A route that must be limited by API-key scope must call `CallerScopes::require(scope)`. A key holding
+  `*`, the exact scope, or `<resource>:*` passes; any other key must be refused with `403 Forbidden`, not 401. A
+  session or OIDC caller carries no scope limit.
 
 ### 5.13 Identity-first login path
 
@@ -2454,10 +2465,10 @@ model and migrations", which carries the authoritative SPEC-9.n requirements for
   `MembershipRepo::list_views_for_identity`, and verify the password either against `identities.password_hash`
   (when the identity holds zero memberships, so no per-tenant users row exists yet) or against each matching
   `users.password_hash` under each membership's tenant; a verification error must be logged at `warn` and
-  treated as a mismatch (PMS-1577), and an empty match set must return `Unauthorized`.
+  treated as a mismatch, and an empty match set must return `Unauthorized`.
 - **SPEC-5.95**: When `identity.mfa_enabled` is true, `authenticate_identity_first` must require an `mfa_code` or
   must return `LoginResponse { mfa_required: true, ... }` with empty tokens and no user; it must decrypt
-  `identities.mfa_secret` via `mfa_secret::open` (PMS-1055 - same ciphertext as the users plane), verify the
+  `identities.mfa_secret` via `mfa_secret::open` (an earlier change - same ciphertext as the users plane), verify the
   code with a +/-1 step window, and on verify call `IdentityRepo::record_identity_mfa_success(id, step)` whose
   CAS semantics must refuse a replay with `Unauthorized`.
 - **SPEC-5.96**: `authenticate_identity_first` must branch on the resolved membership set: zero memberships must
@@ -2478,12 +2489,12 @@ model and migrations", which carries the authoritative SPEC-9.n requirements for
 - **SPEC-5.99**: `service.rs`'s test module must carry a source-scan test
   (`local_password_auth_closes_only_when_a_working_alternative_exists`) pinning the four-cell truth table of
   `(deployment_mode, sso_mounted)`: only `(Saas, true)` may close local password auth. A second source-scan test
-  (`attempt_counters_are_incremented_in_sql`) must fail if the pre-PMS-693 shapes `"SET mfa_failed_attempts = $"`,
+  (`attempt_counters_are_incremented_in_sql`) must fail if the earlier shapes `"SET mfa_failed_attempts = $"`,
   `"SET portal_failed_login_count = $"`, or `"SET attempts = $"` re-enter `service.rs`, and must fail if the
   historical `register_failed_mfa` / `register_failed_login` signatures reappear. A third test
   (`routes_do_not_reach_global_login_helpers`) must assert that `routes.rs` does not call the migrator-pool
   cross-tenant helpers `find_user_placement`, `find_bunyip_principal` or `find_bunyip_principal_in_tenant`; and a
-  fourth (`mirror_direction::no_writer_takes_the_identity_row_before_the_users_row`, PMS-1120) must source-scan
+  fourth (`mirror_direction::no_writer_takes_the_identity_row_before_the_users_row`) must source-scan
   the whole `src/` tree for `UPDATE identities` statements that touch mirrored columns and either require them to
   be inside `write_mfa_enabled` or `write_mfa_secret`, or require a preceding `UPDATE users` in the same
   function.
@@ -3894,7 +3905,7 @@ the value as given.
   unset value must take the hosting profile's configuration provider, and the only provider reachable through it is
   `environment`. A name of another kind (`file`, `database`, `bunyip`) must fail boot with a configuration error
   "CONFIG_BACKEND {name:?} names a provider the single-provider slot cannot yet construct (only 'environment' is
-  reachable that way); enable it through CONFIG_PROVIDERS instead once the chain wiring lands (PMS-987)". A name of no
+  reachable that way); enable it through CONFIG_PROVIDERS instead once the chain wiring lands". A name of no
   kind must fail boot with "configuration provider {name:?} is not a known kind; expected one of: environment, file,
   database, bunyip", and must not fall back to the default.
 - **SPEC-6.16**: `CONFIG_PROVIDERS` is a bootstrap key read only by the provider operator commands through
@@ -4182,7 +4193,7 @@ the value as given.
   boot into the authentication service, so a change needs a restart.
 - **SPEC-6.85**: `BUNYIP_API_BASE_URL`, `BUNYIP_DIRECTORY_CLIENT_ID` and `BUNYIP_DIRECTORY_CLIENT_SECRET` (application,
   since `v0.16.0`) must be set together or all left unset (SPEC-5.200, SPEC-5.201). A partial set must make router
-  construction log at warn "PMS-1208 Bunyip directory client disabled: partial configuration. Grant invitations will be
+  construction log at warn "An earlier change Bunyip directory client disabled: partial configuration. Grant invitations will be
   created without the SaaS-mode existence check." and boot must continue without the directory client.
 - **SPEC-6.86**: `BUNYIP_STATUS_CLIENT_ID` and `BUNYIP_STATUS_CLIENT_SECRET` (application, since `v0.14.0`) must enable
   the machine credential of the provider status endpoints only when both are non-empty; when either is empty the
@@ -4272,8 +4283,8 @@ Requirements for the service desk modules: `src/modules/tickets`, `ticket_templa
 - **SPEC-7.5**: The ticket insert, the audit row and the ticket.created workflow rules (run_ticket_created) run in one
   transaction, so an error in any of them rolls back all three. The ticket number, default lookups and foreign-id checks
   run before it, each in its own transaction.
-- **SPEC-7.6**: After commit and outside any transaction, create runs the on_create automation rules, then SLA
-  evaluation (a failure of either is logged at warn with the ticket id and does not fail the create), then, when SLA
+- **SPEC-7.6**: After commit and outside any transaction, create runs SLA
+  evaluation (a failure is logged at warn with the ticket id and does not fail the create), then, when SLA
   evaluation left sla_due_date NULL and the tenant's default due business days N is above 0, sets sla_due_date to now
   plus N business days. N = 0 disables the fallback.
 - **SPEC-7.7**: update_ticket issues one UPDATE per field present in the request and none for an omitted field (PATCH
@@ -4290,9 +4301,8 @@ Requirements for the service desk modules: `src/modules/tickets`, `ticket_templa
 - **SPEC-7.10**: run_ticket_status_changed fires only when status_id is present and differs from the stored value, and
   run_ticket_priority_changed only when priority_id is present and differs; each runs in the same transaction as the
   field UPDATE, and an error from either rolls the whole update back.
-- **SPEC-7.11**: After commit and outside any transaction, update runs the on_update automation rules (a failure is
-  logged at warn with tenant and ticket id and does not fail the request), then re-evaluates SLA unconditionally (a
-  failure is logged at warn); the response is read after both.
+- **SPEC-7.11**: After commit and outside any transaction, update re-evaluates SLA unconditionally (a
+  failure is logged at warn); the response is read after it.
 - **SPEC-7.12**: Deleting a ticket still referenced by a RESTRICT foreign key (time entries, child tickets, billing
   rows) answers 400 "Cannot delete ticket with related records (time entries, sub-tickets, or billing); remove them
   first" (SQLSTATE 23503) and rolls back, not a 500. An absent ticket answers 404 "Ticket", the delete and its audit row
@@ -4301,12 +4311,11 @@ Requirements for the service desk modules: `src/modules/tickets`, `ticket_templa
   rows are removed only after it commits. A removal failure is logged at warn with tenant and attachment id and does not
   fail the delete.
 - **SPEC-7.14**: assign_ticket requires the assignee to be a user of the tenant (400 "Referenced users not found in this
-  tenant"), then sets assigned_to_id, last_updated_by_id and updated_at. It writes no audit row and runs no automation
-  or SLA evaluation; an unknown ticket answers 404 from the re-read after the update.
+  tenant"), then sets assigned_to_id, last_updated_by_id and updated_at. It writes no audit row and runs no SLA evaluation; an unknown ticket answers 404 from the re-read after the update.
 - **SPEC-7.15**: TicketSlaResponse exposes only sla_due_date/first_response_due/first_response_at/resolution_due/resolved_at/closed_at/status/status_name; no policy id, escalation chain, or calendar is exposed.
 - **SPEC-7.16**: A ticket's SLA status is computed by the shared compute_sla_status helper in mokosh-types, both in the
   TicketResponse mapping (agent and portal list and detail) and in get_ticket_sla, so those views cannot disagree
-  (PMS-893). The SLA sweep worker does not call it; it shares only sla_at_risk_lead.
+  . The SLA sweep worker does not call it; it shares only sla_at_risk_lead.
 - **SPEC-7.17**: POST /tickets/{id}/reopen requires the TICKETS_REOPEN capability from a contact-plane caller and a
   ticket in the contact's company (else 404); a staff caller skips the capability check. Both reach
   reopen_portal_ticket, which moves a closed ticket to the tenant's is_default status (500 configuration error when
@@ -4336,7 +4345,7 @@ Requirements for the service desk modules: `src/modules/tickets`, `ticket_templa
   key answers 422 naming the allowed keys rather than being translated into an SQL expression; the default is
   created_at.
 - **SPEC-7.24**: The priority sort key orders by tp.sort_order (rank), never by id or name, because sorting by name would put "High" above "Urgent".
-- **SPEC-7.25**: These mapped keys must stay exactly equal, in order, to mokosh_types::sort::TICKETS, and no SQL expression may itself be an accepted wire key; enforced by the pms897_tests unit tests below, not the compiler.
+- **SPEC-7.25**: These mapped keys must stay exactly equal, in order, to mokosh_types::sort::TICKETS, and no SQL expression may itself be an accepted wire key; enforced by the ticket_sort_key_tests unit tests below, not the compiler.
 - **SPEC-7.26**: first_response_at is set via COALESCE(first_response_at, now()) only when a staff note of type public
   is added; internal, resolution and time_entry notes, every later public note and every note edit leave it untouched.
 - **SPEC-7.27**: A public note added with send_email true emails the ticket's contact after the note commits. A failure
@@ -4367,28 +4376,7 @@ Requirements for the service desk modules: `src/modules/tickets`, `ticket_templa
   otherwise; an unset tenant setting and a stored value that does not parse both read as AuthorOrAdmin, not as off.
 - **SPEC-7.38**: AuthorOrAdmin permits the author or a super_admin/admin, AuthorOrManager permits the author or anyone
   with can_manage_users (super_admin, admin, manager), Off never permits anyone including the author.
-- **SPEC-7.39**: set_status/set_priority/assign_to/set_queue/add_note run inside the one transaction that process_rules
-  opens for the whole automation run (rule fetch, ticket read and every DB-writing action), which starts after the
-  triggering ticket mutation has committed (PMS-1246). They update the ticket row directly: no audit row, no
-  closed_at/resolved_at handling and no workflow-rule triggers.
-- **SPEC-7.40**: webhook/send_notification are collected as DeferredAction values while that transaction is open and
-  dispatched only after it has committed, with no transaction open (PMS-1379); a dispatch failure is logged at warn and
-  never aborts the remaining actions.
-- **SPEC-7.41**: The outbound URL passes guard_outbound_url (SSRF guard) before the first request and again before
-  following each redirect hop. A refused target is logged at warn with the rule, host and blocked address, and the
-  action is not delivered.
-- **SPEC-7.42**: Redirect-following stops after WEBHOOK_MAX_HOPS (5) hops: the initial request plus 5 redirects are
-  sent, and a further redirect fails with "more than 5 redirects", logged at warn. A 3xx without a usable Location ends
-  the chain and its status is reported.
-- **SPEC-7.43**: An action with a missing or unusable required parameter is skipped without failing the run.
-  send_notification without a non-empty to, webhook without a url or with an unparsable url, add_note in a tenant with
-  no active admin or manager, and an unknown action type are each logged at warn; set_status, set_priority, assign_to
-  and set_queue with a missing or non-UUID id, and add_note without content, are skipped with no log.
-- **SPEC-7.44**: Supported condition operators are exactly equals/not_equals/contains/starts_with/ends_with/is_null/
-  is_not_null over status (name), priority (name), company_id, assigned_to_id, source and is_billable, compared as
-  strings. All conditions of a rule must hold; a rule with no conditions, or whose conditions JSON does not parse,
-  always matches. An unknown operator or field evaluates false without a log, and an unassigned ticket makes every
-  assigned_to_id condition false, is_null included.
+- **SPEC-7.39**: Ticket automation rules are retired: the ticket_automation_rules table is dropped and ticket create and update run no rules (see the PR that removed the engine).
 - **SPEC-7.45**: The attachment size cap is ATTACHMENT_MAX_BYTES, defaulting to DEFAULT_MAX_BYTES (25 MiB), and an
   inline image is capped at INLINE_MAX_BYTES (5 MiB) at most. An upload over the cap answers 413 "{what} exceeds the
   {cap} byte cap."; each upload route's body limit is its cap plus 64 KiB of multipart framing.
@@ -4426,7 +4414,7 @@ Requirements for the service desk modules: `src/modules/tickets`, `ticket_templa
   present (422 otherwise); is_active defaults to true (default_true) when the key is omitted on create.
 - **SPEC-7.62**: The nullable FK fields (category_id/priority_id/type_id) and description/body use double_option, so an absent key leaves the field untouched while an explicit null clears it.
 - **SPEC-7.63**: Get/update/delete all return 404 with the exact literal "Ticket template" when the row is absent or belongs to another tenant.
-- **SPEC-7.64**: Every TicketTemplatesService method opens its own Database::begin_with_tenant(tenant_id) transaction (PMS-683), never sharing the caller's; update
+- **SPEC-7.64**: Every TicketTemplatesService method opens its own Database::begin_with_tenant(tenant_id) transaction, never sharing the caller's; update
   therefore reads in one transaction and writes in a second.
 - **SPEC-7.65**: Update does a read-modify-write, merging each field via unwrap_or(current.field) before issuing one full UPDATE of every column.
 - **SPEC-7.66**: List orders results by name ASC and applies the active_only filter only when the caller passes true; false (the admin default) returns retired templates too.
@@ -4658,7 +4646,7 @@ Requirements for the service desk modules: `src/modules/tickets`, `ticket_templa
 - **SPEC-7.283**: Person_number is the first unspent use, computed as people - uses_remaining + 1.
 - **SPEC-7.284**: Submitting against a retired definition is rechecked here (not just at open time) and fails with Gone (410), guarding the race where the form is retired between GET and submit.
 - **SPEC-7.285**: The public submission is validated with the exact same validate_submission as the authenticated surface, so a client and an agent get identical rules and identical per-field errors.
-- **SPEC-7.286**: Submission is four separate transactions in order: insert the submission, claim the token's use (uses_remaining > 0 guard, moved ahead of ticket creation per PMS-1370 so a single-use link cannot produce two tickets), create the ticket in TicketService's own transaction, then stamp the submission with the ticket and token ids; a failure between the claim and the ticket commit leaves the use spent with no ticket, judged less harmful than two tickets for one use.
+- **SPEC-7.286**: Submission is four separate transactions in order: insert the submission, claim the token's use (uses_remaining > 0 guard, moved ahead of ticket creation per an earlier change so a single-use link cannot produce two tickets), create the ticket in TicketService's own transaction, then stamp the submission with the ticket and token ids; a failure between the claim and the ticket commit leaves the use spent with no ticket, judged less harmful than two tickets for one use.
 - **SPEC-7.287**: A token with nothing left to claim (no row updated) returns Gone before any ticket is created, which is what stops a single-use link from producing two tickets under concurrent submission; the error is Gone "This request link has already been submitted". The submission row already inserted for the losing attempt stays, with no ticket_id.
 - **SPEC-7.288**: The claim is an UPDATE guarded by uses_remaining > 0; it also stamps used_at when the use drains to zero and sets submission_id to this submission only if one is not already recorded (COALESCE), so a later resubmission attempt never overwrites the first submission's id.
 - **SPEC-7.289**: The ticket-service presence check happens AFTER the claim commits, so a missing ticket service (an internal error) still leaves the use spent rather than retried.
@@ -4936,7 +4924,7 @@ Requirements for the service desk modules: `src/modules/tickets`, `ticket_templa
 - **SPEC-7.487**: assigned_to_name is a tenant-scoped correlated subquery against users (NULLIF(TRIM(first || ' ' ||
   last), '')), NULL when unassigned or the user is gone.
 - **SPEC-7.488**: actual_hours and logged_hours are computed identically, summing duration_minutes/60.0 for every time
-  entry linked to the task whose approval_status is not 'rejected' (PMS-944: approval state is not a fact about whether
+  entry linked to the task whose approval_status is not 'rejected' (approval state is not a fact about whether
   the work happened), and are 0 with none.
 - **SPEC-7.489**: GET /projects/{id}/tasks lists tasks scoped to tenant_id and project_id, ordered by sort_order then
   created_at, paginated; an unknown project yields an empty page.
@@ -5054,7 +5042,7 @@ Requirements for the service desk modules: `src/modules/tickets`, `ticket_templa
 - **SPEC-7.544**: Cancel answers 403 "Only the requester may cancel" unless requested_by_id equals the caller's id, so a
   contact-filed row (requested_by_id NULL) is never cancellable by any staff caller through this route.
 - **SPEC-7.545**: The cancel lookup must decode requested_by_id as Option<Uuid>, not a bare Uuid, since it is NULL on a
-  contact-filed row (PMS-1236: decoding it non-optional made such a cancel 500 instead of the intended 403).
+  contact-filed row (decoding it non-optional made such a cancel 500 instead of the intended 403).
 - **SPEC-7.546**: Cancel sets status = 'cancelled' and decided_at = NOW() without touching any decided_by column; the row
   is retained, not deleted, and the route answers a bare {"cancelled": true} rather than an ApprovalResponse.
 - **SPEC-7.547**: Unlike the decide paths, the cancel UPDATE takes no row lock and is not reconditioned on status =
@@ -5336,7 +5324,7 @@ Requirements for the service desk modules: `src/modules/tickets`, `ticket_templa
   clearing of the other rows, so the tenant never loses its default type to a failed request.
 - **SPEC-7.1063**: Deleting a task status that a task still references is not mapped: the FK violation surfaces as a
   500, unlike project-type delete which answers 409.
-- **SPEC-7.1064**: The default task due date uses the caller's own-timezone today (PMS-1027), not the UTC day, and is
+- **SPEC-7.1064**: The default task due date uses the caller's own-timezone today, not the UTC day, and is
   computed before the project guard runs, so a cancelled or missing project still answers 409 or 404.
 - **SPEC-7.1065**: POST /approvals/{id}/decision validates the body before either plane runs: decision must be 4 to 16
   characters and decision_notes at most 4000 characters, else 422; a decision of other length (such as "no") is
@@ -5465,18 +5453,6 @@ Requirements for the service desk modules: `src/modules/tickets`, `ticket_templa
 - **SPEC-7.1108**: A saved view name is trimmed, 1-100 characters and not blank, and unique per user (409 "A saved view
   with that name already exists." on create and rename). Update changes only the supplied name, filter and sort; the
   list is ordered by name ASC; an absent or foreign view answers 404 "Saved view not found.".
-- **SPEC-7.1109**: process_rules loads the tenant's active rules for the trigger ordered by priority ASC, runs every
-  rule whose conditions all match, and increments run_count and sets last_run_at for each rule that ran. A database
-  error aborts the run and is logged at warn by the create or update caller.
-- **SPEC-7.1110**: An add_note action inserts a note of params.note_type (default internal) with params.content,
-  attributed to the tenant's first active admin or manager.
-- **SPEC-7.1111**: A send_notification action needs params.to, defaults the subject to the app name plus " ticket
-  update" and the body to "A ticket you watch has been updated.", and dispatches the ticket.automation.notify template
-  through the notifications queue or, without a dispatcher, sends through the mailer directly; a failure is logged at
-  warn.
-- **SPEC-7.1112**: A webhook action sends to params.url using params.method (default POST, upper-cased; GET and DELETE
-  send no body and an unknown method sends POST) and params.payload (default a JSON object naming tenant, ticket, rule
-  id and rule name) with a 10-second timeout; a non-2xx response is logged at warn with its status.
 - **SPEC-7.1113**: The agent attachment routes list, upload (multipart part named file; 400 "Missing 'file' part in
   multipart body" when absent), download and delete the attachments of a note. Each first requires the note to belong to
   the ticket in the tenant (404); download also requires the attachment to be on that note (404), and delete answers
@@ -5579,7 +5555,7 @@ Third-party HTTPS calls use `reqwest` with rustls; the SMTP transport uses the p
 
 ## 9. Data model and migrations
 
-Every migration under `migrations/` is embedded at compile time via `sqlx::migrate!` and runs once, in filename order, against `mokosh_migrator`. Committed migrations are immutable (`common/scripts/check-migration-immutability.nu` fails CI on any modification, rename or deletion), so every `SPEC-9.<n>` requirement sourced from a migration is enforced solely by that migration having already run; none of the 298 migration files below carry an inline `// SPEC-9.<n>` comment, and this section is their only citation. `scripts/test-db-roles.sql` and `scripts/wipe_demo_seed.sql` are the only two files in this section's scope that are not migrations and that do carry inline `// SPEC-9.<n>` comments at their implementing statements.
+Every migration under `migrations/` is embedded at compile time via `sqlx::migrate!` and runs once, in filename order, against `mokosh_migrator`. Committed migrations are immutable (`common/scripts/check-migration-immutability.nu` fails CI on any modification, rename or deletion; the one rewrite that removed tracker references is covered by SPEC-2.152.1), so every `SPEC-9.<n>` requirement sourced from a migration is enforced solely by that migration having already run; none of the 298 migration files below carry an inline `// SPEC-9.<n>` comment, and this section is their only citation. `scripts/test-db-roles.sql` and `scripts/wipe_demo_seed.sql` are the only two files in this section's scope that are not migrations and that do carry inline `// SPEC-9.<n>` comments at their implementing statements.
 
 ### Tenancy
 
@@ -5603,7 +5579,7 @@ Every migration under `migrations/` is embedded at compile time via `sqlx::migra
 - **SPEC-9.15**: `tenant_invitations` is created by migrations/035_tenant_invitations.sql; `users.date_format_string` is added by migrations/037.
 - **SPEC-9.16**: `users.profile_completed_at` is added by migrations/046; theme preferences are added by migrations/054.
 - **SPEC-9.17**: `users.mfa_last_used_step`, `mfa_failed_attempts`, `mfa_locked_until` are added by migrations/084_user_mfa_attempt_lockout.sql to provide TOTP anti-replay and lockout.
-- **SPEC-9.18**: migrations/085_mapps_330_backfill_users_to_admin.sql guardedly backfills `role = 'admin'` for every non-`super_admin`/`admin` user matching its WHERE clause; the UPDATE is idempotent (a second run matches zero rows).
+- **SPEC-9.18**: migrations/085_backfill_users_to_admin.sql guardedly backfills `role = 'admin'` for every non-`super_admin`/`admin` user matching its WHERE clause; the UPDATE is idempotent (a second run matches zero rows).
 - **SPEC-9.19**: `users.deleted_at` (migrations/087) is a tombstone column, not a hard delete.
 - **SPEC-9.20**: migrations/088_deferrable_fk_constraints.sql converts every then-existing non-deferrable FK to `DEFERRABLE INITIALLY IMMEDIATE`; a new FK added by a later migration is not automatically covered and must declare `DEFERRABLE INITIALLY IMMEDIATE` itself if it needs that posture (see migrations/271 for a case that does).
 - **SPEC-9.21**: `users.last_login_country` and `login_location_alerts` are added by migrations/089; `login_approvals` (migrations/090) and `user_login_devices` (migrations/091) are created with RLS attached inline at creation.
@@ -5632,7 +5608,7 @@ Every migration under `migrations/` is embedded at compile time via `sqlx::migra
 ### Contacts and the portal plane
 
 - **SPEC-9.43**: `companies`, `contacts`, `sites` are created by migrations/004_contacts.sql.
-- **SPEC-9.44**: migrations/043_pms196_fks_and_triggers.sql repairs forward-referenced FKs on `companies`'s columns; migrations/057_companies_tenant_name_unique.sql adds a company-name uniqueness constraint later narrowed by migrations/062 to exclude `internal`-type companies.
+- **SPEC-9.44**: migrations/043_fks_and_triggers.sql repairs forward-referenced FKs on `companies`'s columns; migrations/057_companies_tenant_name_unique.sql adds a company-name uniqueness constraint later narrowed by migrations/062 to exclude `internal`-type companies.
 - **SPEC-9.45**: migrations/060_contacts_freeform_company.sql makes `contacts.company_id` nullable and adds freeform `company_name`; mutual exclusivity between the two is enforced only at the application layer, not by a DB constraint.
 - **SPEC-9.46**: migrations/082_portal_login_lockout.sql adds `contacts.portal_failed_login_count` and `portal_locked_until` implementing portal account lockout, mirroring the `users` MFA lockout shape.
 - **SPEC-9.47**: migrations/108_contact_phones_and_companies.sql creates `contact_phones` and `contact_companies` with RLS attached inline, primary-flag partial unique indexes, and backfill from the legacy `phone`/`mobile`/`fax`/`company_id` columns via the `recompute_contact_mirrors` pattern.
@@ -5819,7 +5795,7 @@ Every migration under `migrations/` is embedded at compile time via `sqlx::migra
 - **SPEC-9.201**: migrations/230_request_link_greeting_repair.sql self-heals the `forms.request_link` greeting with no row-count assertion (zero matches is a legitimate outcome), operating on bare columns so a NULL `body_html` stays NULL.
 - **SPEC-9.202**: migrations/255_portal_grant_greeting.sql guardedly replaces the `auth.portal_grant` greeting fragment with `{{salutation}},`, asserting via `mokosh_assert_content_rows_matched` and raising on zero matched rows.
 - **SPEC-9.203**: migrations/265_notification_templates_invite_and_quote.sql seeds `invitations.created`/`quote.sent` template/rule pairs on the default tenant and fans them out; migrations/266_notification_templates_invite_and_quote_greeting.sql guardedly adds a `{{salutation}},` opening to both, identical guard shape to migrations/230/255.
-- **SPEC-9.204**: migrations/267_mokosh_grant_invitations.sql creates `mokosh_grant_invitations` deliberately without RLS (three route handlers read it cross-tenant by invitee, by token), scope instead pinned per-query and documented by `// SAFETY (PMS-285)` comments; migrations/268_grant_invitation_template.sql seeds and fans out the matching `auth.mokosh_grant_invite` template/rule pair; migrations/281_grant_invitation_salutation.sql guardedly adds the `{{salutation}},` greeting to it, asserting matched rows and raising on zero expected matches.
+- **SPEC-9.204**: migrations/267_mokosh_grant_invitations.sql creates `mokosh_grant_invitations` deliberately without RLS (three route handlers read it cross-tenant by invitee, by token), scope instead pinned per-query and documented by `// SAFETY` comments; migrations/268_grant_invitation_template.sql seeds and fans out the matching `auth.mokosh_grant_invite` template/rule pair; migrations/281_grant_invitation_salutation.sql guardedly adds the `{{salutation}},` greeting to it, asserting matched rows and raising on zero expected matches.
 
 ### Integrations and operations
 
@@ -5858,9 +5834,9 @@ Every migration under `migrations/` is embedded at compile time via `sqlx::migra
 
 ### Early schema split and incremental additions
 
-- **SPEC-9.231**: migrations/010_billing.sql creates `invoices` (status CHECK IN draft/pending/sent/paid/partially_paid/void/written_off, unique on `(tenant_id, invoice_number)`), `invoice_sequences`, `invoice_lines`, `payments` (payment_method CHECK IN check/credit_card/ach/wire/cash/other at creation, widened to add paypal by migrations/233), `payment_gateway_configs` (provider CHECK IN stripe/authorize_net/paypal, `config_encrypted` ciphertext) and `tax_rates`, as the PMS-128 split of the original monolithic billing schema.
-- **SPEC-9.232**: migrations/016_files.sql creates `files` (tenant_id, original_name, storage_path, mime_type, file_size, checksum, uploaded_by_id NOT NULL at creation, polymorphic entity_type/entity_id), the PMS-128 split's file-storage ledger table (left unwritten-to until migration 126).
-- **SPEC-9.233**: migrations/017_settings.sql creates `tenant_settings` (unique on `(tenant_id, category, key)`, JSONB `value`) and `module_config` (unique on `(tenant_id, module_name)`, `is_enabled` flag plus JSONB `config`), the PMS-128 split's generic per-tenant settings and optional-module-configuration tables.
+- **SPEC-9.231**: migrations/010_billing.sql creates `invoices` (status CHECK IN draft/pending/sent/paid/partially_paid/void/written_off, unique on `(tenant_id, invoice_number)`), `invoice_sequences`, `invoice_lines`, `payments` (payment_method CHECK IN check/credit_card/ach/wire/cash/other at creation, widened to add paypal by migrations/233), `payment_gateway_configs` (provider CHECK IN stripe/authorize_net/paypal, `config_encrypted` ciphertext) and `tax_rates`, as the of the original monolithic billing schema.
+- **SPEC-9.232**: migrations/016_files.sql creates `files` (tenant_id, original_name, storage_path, mime_type, file_size, checksum, uploaded_by_id NOT NULL at creation, polymorphic entity_type/entity_id), the earlier change split's file-storage ledger table (left unwritten-to until migration 126).
+- **SPEC-9.233**: migrations/017_settings.sql creates `tenant_settings` (unique on `(tenant_id, category, key)`, JSONB `value`) and `module_config` (unique on `(tenant_id, module_name)`, `is_enabled` flag plus JSONB `config`), the earlier change split's generic per-tenant settings and optional-module-configuration tables.
 - **SPEC-9.234**: migrations/042_portal_setup_tokens.sql creates `portal_setup_tokens`, mirroring `password_reset_tokens` but bound to a `contacts` row: the emailed token is `{contact_id}.{secret}`, only the Argon2 hash of the secret half is stored, the row expires after 72h, and the table gets the fail-closed FORCE'd `tenant_isolation` policy explicitly because the DO-block loops in 024/038 had already run and do not retroactively cover a table created later.
 - **SPEC-9.235**: migrations/058_tickets_tenant_team_idx.sql adds a composite `(tenant_id, team_id)` index on `tickets` so the team-scoped ticket filter and the team-scoped dashboard aggregates do not fall back to a per-tenant index plus a heap filter on the nullable `team_id`.
 - **SPEC-9.236**: migrations/064_saved_dashboards.sql creates `saved_dashboards` (owner `user_id`, SPA-opaque JSONB `layout`, `is_default` flag), with a partial unique index enforcing at most one `is_default = true` row per `(tenant_id, user_id)`; the application, not the database, is responsible for flipping a prior default's flag off in the same transaction as a new promotion.
@@ -5936,7 +5912,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 - **SPEC-10.16** `cargo-nextest` must be installed by downloading `https://get.nexte.st/0.9.145/linux`, verifying SHA-256 `32aa82416099eb12fffae9cf1a279ad201fecbd3f74826c613e32e9006b29867` via `sha256sum --check --strict`, then extracting to `${CARGO_HOME:-$HOME/.cargo}/bin`.
 - **SPEC-10.17** The build step must run `cargo nextest archive --archive-file nextest-archive.tar.zst`, sampling free disk space every 5 seconds to `/tmp/disk-samples-build.txt` for the duration, and must propagate the archive command's own exit status, never the sampler's.
 - **SPEC-10.18** The archive must be uploaded as artifact `nextest-archive` with `retention-days: 1` and `if-no-files-found: error`.
-- **SPEC-10.19** The `test` job must run a 3-way matrix (`shard: [1, 2, 3]`) on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}` with `fail-fast: false` and a 30-minute per-shard timeout, each with its own `postgres:18.2-alpine3.23` service (`POSTGRES_PASSWORD=postgres`, `POSTGRES_USER=postgres`, `POSTGRES_DB=postgres`, health-checked every 5 seconds up to 20 retries).
+- **SPEC-10.19** The `test` job must run a 3-way matrix (`shard: [1, 2, 3]`) on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}` with `fail-fast: false` and a 30-minute per-shard timeout, each with its own `postgres:18.2-alpine3.23` service (`POSTGRES_PASSWORD=postgres`, `POSTGRES_USER=postgres`, `POSTGRES_DB=postgres`, health-checked as common PSPEC-2.2.1 requires, with `pg_isready -U postgres` as its health command ahead of those flags (common PSPEC-2.2.3)).
 - **SPEC-10.20** Each shard must download the `nextest-archive` artifact, install the same pinned nextest (0.9.145, SHA-256 `32aa...867`), disable Postgres durability (`fsync`, `synchronous_commit`, `full_page_writes` all off via `ALTER SYSTEM SET` plus `pg_reload_conf()`), create the DB roles the migrations grant to by running `scripts/test-db-roles.sql` with `ON_ERROR_STOP=1`, set `TMPDIR=$HOME/.nextest-tmp`, build the template database by running `cargo nextest run --archive-file nextest-archive.tar.zst --profile ci --no-capture -E 'test(/^suites::template_database::/)'`, then run `cargo nextest run --archive-file nextest-archive.tar.zst --profile ci --partition hash:${shard}/3`.
 - **SPEC-10.21** The `summary` job must run on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}` with a 5-minute timeout, and must fail (`exit 1` with an `::error::` annotation) unless `needs.test.result == 'success'`.
 
@@ -6022,9 +5998,9 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 ### 10.11 `justfile`: dev stack recipes
 
 - **SPEC-10.80** `ensure-env` must be a no-op if `.env` already exists and must never overwrite it. On first run it must generate, via `openssl rand -hex 24` (pg/migrator/app passwords, Infisical Postgres password, MinIO root password), `openssl rand -hex 32` (`JWT_SECRET`, `ENCRYPTION_KEY`), `openssl rand -hex 16` (`INFISICAL_ENCRYPTION_KEY`) and `openssl rand -base64 32` (`INFISICAL_AUTH_SECRET`), substitute these into the named keys and the four rebuilt `postgres://` URL lines (`DATABASE_URL`, `MOKOSH_ADMIN_DATABASE_URL`, `MOKOSH_APP_DATABASE_URL`, `INFISICAL_DB_CONNECTION_URI`) while leaving `${MOKOSH_PG_HOST_PORT}` as literal unexpanded text in those URLs, write the result to `.env`, and print `ensure-env: created .env with freshly generated self-owned secrets`; third-party credential placeholders from `.env.example` must stay blank.
-- **SPEC-10.81** `dev *args` must depend on `ensure-env`, rewrite `.env` so exactly one `USER=<value>` line exists (from `whoami`, trimmed, replacing any prior `USER=` line), print `Starting the dev stack as <user>, routed at https://<user>-mokosh-api.<dev-domain>`, then run `docker compose --file compose.dev.yml up {{args}}`, passing trailing args through unmodified.
+- **SPEC-10.81** `dev *args` must depend on `ensure-env`, rewrite `.env` so exactly one `USER=<value>` line exists (from `whoami`, trimmed, replacing any prior `USER=` line), print `Starting the dev stack as <user>`, then run `docker compose --file compose.dev.yml up {{args}}`, passing trailing args through unmodified.
 - **SPEC-10.82** `dev-infisical *args` must depend on `ensure-env`, set `MOKOSH_SERVER_INFISICAL_ADDRESS=http://infisical:8080` in `.env` (replacing any prior line with that key), then run `docker compose --file compose.dev.yml --profile infisical up {{args}} infisical infisical-postgres`.
-- **SPEC-10.83** `dev-s3 *args` must depend on `ensure-env` and must error with `MINIO_ROOT_USER / MINIO_ROOT_PASSWORD are missing or blank in .env; copy both keys from .env.example and give the password a value (a .env generated before PMS-958 has neither)` if either key is empty or absent; otherwise it must fill, only when currently blank, exactly `STORAGE_S3_ENDPOINT=http://minio:9000`, `STORAGE_S3_BUCKET=mokosh`, `STORAGE_S3_REGION=us-east-1`, `STORAGE_S3_PATH_STYLE=true`, `STORAGE_S3_ACCESS_KEY_ID=<MINIO_ROOT_USER>`, `STORAGE_S3_SECRET_ACCESS_KEY=<MINIO_ROOT_PASSWORD>` (never `STORAGE_BACKEND`), then run `docker compose --file compose.dev.yml --profile s3 up {{args}} minio`.
+- **SPEC-10.83** `dev-s3 *args` must depend on `ensure-env` and must error with `MINIO_ROOT_USER / MINIO_ROOT_PASSWORD are missing or blank in .env; copy both keys from .env.example and give the password a value (a .env generated before an earlier change has neither)` if either key is empty or absent; otherwise it must fill, only when currently blank, exactly `STORAGE_S3_ENDPOINT=http://minio:9000`, `STORAGE_S3_BUCKET=mokosh`, `STORAGE_S3_REGION=us-east-1`, `STORAGE_S3_PATH_STYLE=true`, `STORAGE_S3_ACCESS_KEY_ID=<MINIO_ROOT_USER>`, `STORAGE_S3_SECRET_ACCESS_KEY=<MINIO_ROOT_PASSWORD>` (never `STORAGE_BACKEND`), then run `docker compose --file compose.dev.yml --profile s3 up {{args}} minio`.
 - **SPEC-10.84** `down` must depend on `ensure-env` and run `docker compose --file compose.dev.yml down --remove-orphans`, preserving named volumes.
 - **SPEC-10.85** `infisical-bootstrap` must depend on `ensure-env`; if `.env.infisical` exists it must parse it as `name=value` lines (skipping comments and blank lines) and inject them as environment, then run `cargo run --quiet --bin mokosh-server -- bootstrap-infisical` with that environment.
 - **SPEC-10.86** `dev-seed-portal` must depend on `ensure-env` and run, via `docker compose run --rm --no-deps -e SQLX_OFFLINE=true` in the `server` compose service, `DATABASE_URL="$MOKOSH_ADMIN_DATABASE_URL" cargo run --quiet --bin mokosh-bootstrap -- dev-seed-portal`, idempotently.
@@ -6098,16 +6074,16 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 
 ### 10.19 Dev stack compose (`compose.dev.yml`)
 
-- **SPEC-10.133** The compose project name must be `dev-mokosh-${USER}` and every `container_name`, named volume and the `private` network name must carry the `dev-mokosh-` prefix plus `-${USER}` suffix (only the shared external `network-traefik-public` is exempt), so two developers on one host never collide; `USER` has no default (`${USER:?USER missing - run via just dev}`).
+- **SPEC-10.133** The compose project name must be `dev-mokosh-${USER}` and every `container_name`, named volume and the `private` network name must carry the `dev-mokosh-` prefix plus `-${USER}` suffix so two developers on one host never collide; `USER` has no default (`${USER:?USER missing - run via just dev}`).
 - **SPEC-10.134** `infisical`, `infisical-postgres`, and `valkey` must start only under compose profile `infisical`; `minio` must start only under profile `s3`; no other service is profile-gated.
-- **SPEC-10.135** Every host-published port must bind to `127.0.0.1` only: `postgres`, `mailpit` (SMTP and web UI), `infisical` and `minio` (API and console); `infisical-postgres` and `valkey` only `expose` their ports on the `private` network and publish none; the `server` service must publish no host port at all, reaching ingress solely through the external `network-traefik-public` Traefik network via its `labels`.
+- **SPEC-10.135** Every host-published port must bind to `127.0.0.1` only: `postgres`, `mailpit` (SMTP and web UI), `infisical` and `minio` (API and console); `infisical-postgres` and `valkey` only `expose` their ports on the `private` network and publish none; the `server` service must publish its listen port on `127.0.0.1:${MOKOSH_HOST_PORT:-8080}`, and the stack must declare no external network.
 - **SPEC-10.136** `postgres`'s `PGDATA` must be pinned to `/var/lib/postgresql/data/pgdata`, a subdirectory of the named volume mount, to avoid both the Postgres-18 default-path change and the entrypoint's refusal to `initdb` into a non-empty directory.
 - **SPEC-10.137** The `server` service must build from `Dockerfile` with `context: .`, depend on `postgres` with `condition: service_healthy` and on `mailpit` with `condition: service_started`, and must not declare a `depends_on` for `infisical`, since a hard dependency on a profiled-out service makes compose reject the whole project.
 - **SPEC-10.138** `CARGO_BUILD_JOBS` must default to `1` inside the `server` container, serializing rustc to avoid earlyoom SIGTERM around roughly 1.5 GB free; an operator may override it in `.env`.
 - **SPEC-10.139** The `server` service's volumes must mount `./src`, `./crates`, `./Cargo.toml`, `./Cargo.lock`, `./build.rs`, `./migrations`, `./tests`, `./e2e:ro`, and `./.config` individually, plus named volumes `server-target:/app/target` and `attachments:/data/attachments`; a new top-level directory this list omits is invisible inside the dev container.
 - **SPEC-10.140** `STORAGE_ROOT` must default to `/data/attachments` in the `server` environment, matching the `attachments:/data/attachments` mount point.
-- **SPEC-10.141** The `server`'s `extra_hosts` must pin `${USER}-bunyip-api.<dev-domain>` to `${BUNYIP_OP_TRAEFIK_IP:-<traefik-ip>}` so the in-container OIDC discovery fetch reaches the local Traefik with a valid certificate rather than the host's public edge.
-- **SPEC-10.142** Traefik routing labels for `server` must use YAML list syntax, not map syntax, since Compose does not interpolate `${USER}` inside map keys, only inside string values.
+- **SPEC-10.141** _Retired._
+- **SPEC-10.142** _Retired._ SPEC-10.135 states how the `server` service is reached.
 - **SPEC-10.143** `minio`'s image must be pinned by digest `docker.io/bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c`, with its data volume mounted at `/bitnami/minio/data`, not `/data`, because the Bitnami non-root image cannot `chown` a freshly created volume mounted at `/data`.
 
 ### 10.21 Rust toolchain and workspace (`Cargo.toml`, `rust-toolchain.toml`, `.cargo/config.toml`)
@@ -6150,7 +6126,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 
 - **SPEC-10.169** `check-guarded-content-migrations.nu` must check only `migrations/*.sql` files whose numeric filename prefix is strictly greater than `209`; for such a file whose `UPDATE` matches `AND\s+<col>\s*(=|LIKE)\s*'` for any of `subject`, `body_text`, `body_html`, `name`, `description`, the file must also contain the literal `GET DIAGNOSTICS`, or the script exits 1 naming the file and the missing assertion; migrations numbered 209 or below are exempt unconditionally.
 - **SPEC-10.170** `check-migration-versions-against-base.nu migrations_dir base_ref` must union migration filenames from `base_ref` (default `origin/main`, via `git ls-tree -r --name-only`) and the current `migrations_dir` on disk, group them by leading numeric prefix, and exit 1 listing every prefix shared by two or more distinct filenames as a post-merge collision.
-- **SPEC-10.171** `check-pool-safety.nu` must scan every `src/**/*.rs` file except `src/db/pool.rs` for a non-comment line containing `.pool()` that is not a `migrator_pool` call; for each, it must look back up to 8 lines, and if none contain the substring `SAFETY (PMS-285`, record it as a violation and exit 1.
+- **SPEC-10.171** `check-pool-safety.nu` must scan every `src/**/*.rs` file except `src/db/pool.rs` for a non-comment line containing `.pool()` that is not a `migrator_pool` call; for each, it must look back up to 8 lines, and if none contain the substring `SAFETY`, record it as a violation and exit 1.
 - **SPEC-10.172** `check-create-update-validate-parity.nu` must pair every `Create*Request`/`Upsert*Request` struct with its `Update*Request`/`Patch*Request` counterpart by stripped struct name; for each same-named field present on both sides, the normalized `#[validate(...)]` attribute text must be identical unless the pair-and-field is listed in the script's `ALLOWED` constant (currently empty); any mismatch, or a stale `ALLOWED` entry whose two sides no longer differ, exits 1.
 - **SPEC-10.173** `check-no-duplicate-mail-copy.nu` must fail if any of the 8 seeded template phrases in its `PHRASES` constant (for example `"Welcome to {{app_name}}"`) appears as a substring anywhere under `src/`, and must separately fail unless the literal sentence `"has added an update to ticket"` appears verbatim in both `migrations/148_restore_ticket_note_org_identity.sql` and `src/modules/tickets/service.rs`.
 
@@ -6176,7 +6152,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 - **SPEC-10.185** `config-docs.nu check` must fail when the registry/`variables.toml` catalog has a duplicate variable name, a malformed `since`/`required_since`/`deprecated.release`/`removed.release` value, or a `required_since` without `required: true` at a release not after `since`; when any discovered env-var read in `src/**/*.rs` or `crates/**/*.rs` is absent from the registry, `variables.toml`, and the `NOT_SERVER_CONFIG` exemption list; when `docs/configuration.md`'s `## All variables` table disagrees with the catalog on `Required`/`Added in`, is malformed, or a variable has zero or more than one row; or when the generated `Recently added` block (between its fixed marker comments) is missing, out of order, or disagrees with the computed changelog for the covered release window.
 - **SPEC-10.186** `config-docs.nu generate` must rewrite only the text between the `Recently added` marker lines and the `## All variables` table rows, and running it twice in a row must be idempotent (byte-identical the second time).
 - **SPEC-10.187** `config-docs.nu since <version>` must print one row per catalog change released strictly after `<version>` (labelled `WON'T START`, `FEATURE OFF: <feature>`, or blank), sorted by release, then breaking-level, then name, or print exactly `No configuration changes after <version>.` when there are none.
-- **SPEC-10.188** A registry entry whose `required` flag becomes true in the same release it was added (other than the `v0.1.0` baseline) must have a matching `[[change]]` record naming an `issue` (`^[A-Z]+-\d+$`) and a non-empty `action`, or the catalog build fails; a `[[change]]` with `breaking: "feature-off"` must set a non-empty `feature`, or the catalog build fails.
+- **SPEC-10.188** A registry entry whose `required` flag becomes true in the same release it was added (other than the `v0.1.0` baseline) must have a matching `[[change]]` record with a non-empty `action`, or the catalog build fails; a `[[change]]` with `breaking: "feature-off"` must set a non-empty `feature`, or the catalog build fails.
 
 ### 10.30 CI gate scripts: environment-variable parity
 
@@ -6224,7 +6200,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 - **SPEC-10.212** `health-check.mjs` must `GET <apiBaseURL>/api/v1/health` once with a 30000ms timeout, exiting 0 on an ok response and 1 otherwise.
 - **SPEC-10.213** `wait-for-deploy.mjs` must resolve the expected SHA by walking `git log` back to the most recent commit touching one of the fixed build-trigger paths (`src`, `crates`, `migrations`, `.cargo`, `Cargo.toml`, `Cargo.lock`, `oci-build`, `.forgejo/workflows/build-oci-image.yml`, kept in lock-step with `build-oci-image.yml`'s own path filter, 10.39), self-healing with `git fetch --unshallow origin` (only when the clone is shallow) then `git fetch --refetch origin` if the walk finds nothing, then poll `GET <apiBaseURL>/api/v1/version` every 15000ms for up to 600000ms until `body.git_hash` prefix-matches; on total resolution failure it must warn and exit 0 rather than fail the job.
 - **SPEC-10.214** The suite must run under `bun` per the committed `bun.lock`, never `npm ci`; TypeScript compilation must target `ES2022`/`ESNext` modules with `strict: true` and `noEmit: true`; `node_modules/`, `.auth/`, `playwright-report/`, `blob-report/`, `test-results/`, `playwright/.cache/`, and `.env` must never be committed under `e2e/`.
-- **SPEC-10.215** `e2e/lib/api.ts`'s `MAX_PER_PAGE` constant must equal `src/utils/pagination.rs`'s `PaginationParams::MAX_PER_PAGE` (100); a Rust unit test under `pms1427_e2e_page_size` must fail the build if any `per_page` literal under `e2e/` exceeds that constant, so the two values cannot drift apart silently.
+- **SPEC-10.215** `e2e/lib/api.ts`'s `MAX_PER_PAGE` constant must equal `src/utils/pagination.rs`'s `PaginationParams::MAX_PER_PAGE` (100); a Rust unit test under `e2e_page_size` must fail the build if any `per_page` literal under `e2e/` exceeds that constant, so the two values cannot drift apart silently.
 - **SPEC-10.216** The `preflight` Playwright project (`e2e/tests/preflight.setup.ts`) must call `preflightRequiredEnv()` and run before every other project, so a missing required env var is reported once, naming every gap, rather than failing the first project that happens to read it.
 - **SPEC-10.217** The `setup` Playwright project (`e2e/tests/global.setup.ts`) must drive a real browser login against the SPA, capture the bearer token from the OIDC token-endpoint response as its primary signal and from the first `Authorization: Bearer`-carrying request as a backstop, and persist the token, the OP session cookie state, and the foreign-company id to the fixed `e2e/.auth/` files read by `e2e/lib/auth-state.ts` (10.199); it must prefer the response-body capture because it survives an SPA that never fires an authenticated request.
 
@@ -6499,12 +6475,12 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 - **SPEC-10.355**: `check-guarded-content-migrations.nu` must examine a migration only when its file name has a numeric
   prefix above 209 and its text contains the uppercase token `UPDATE`, and a guard matches only with an uppercase `AND`,
   so lowercase SQL is not examined. A violation must print `ERROR: guarded content UPDATE(s) with no zero-row assertion
-  (PMS-1117).` and a table of file and reason to stderr and exit 1; a clean run prints `guarded-content-migration OK:
+  .` and a table of file and reason to stderr and exit 1; a clean run prints `guarded-content-migration OK:
   <n> migration(s) checked above prefix 209` and exits 0.
 - **SPEC-10.356**: `check-pool-safety.nu` must skip lines whose trimmed text starts with `//` and lines containing
   `migrator_pool`, and for every other line containing `.pool()` in `src/**/*.rs` except `src/db/pool.rs` it must search
-  the 8 preceding lines, comment lines included, for `SAFETY (PMS-285`; without a match it must print `ERROR: bare
-  .pool() serving call(s) without a // SAFETY (PMS-285 note (PMS-692).` and a table of file, line and code to stderr and
+  the 8 preceding lines, comment lines included, for `SAFETY`; without a match it must print `ERROR: bare
+  .pool() serving call(s) without a // SAFETY note.` and a table of file, line and code to stderr and
   exit 1. A clean run prints `pool-safety OK: ...` and exits 0.
 - **SPEC-10.357**: `check-rate-limit-helper.nu` must scan `src/**/*.rs` and report each offending line once, with first
   match winning: `builds a 429 outside the shared helper` for a non-comment line containing `TOO_MANY_REQUESTS` outside
@@ -6536,7 +6512,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
   differently from: mode `release` with ref `v1.2.3` gives `v1.2.3`; mode `latest` with ref `main` gives `latest`; mode
   `dry-run` with ref `main` gives `latest`; mode `dry-run` with ref `main` and simulate tag `v9.9.9` gives `v9.9.9`; for
   an allow-listed branch, mode `branch` and a `dry-run` on that branch give that branch's tag; a branch outside the
-  allow-list must raise instead of resolving; and `branch-tag` of `feat/PMS-733-example` must be `feat-PMS-733-example`.
+  allow-list must raise instead of resolving; and `branch-tag` of `feat/example` must be `feat-An earlier change-example`.
   All errors are printed to stderr before exit 1; a clean run prints `OCI publish tags OK: ...`.
 - **SPEC-10.363**: `check-workspace-deps.nu` must read the `dependencies`, `dev-dependencies` and `build-dependencies`
   tables of every `workspace.members` manifest (`.` is the root `Cargo.toml`) and no target-specific table, and treat a
@@ -6577,7 +6553,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
   in-flight stall is reported; ignore runs created before the look-back window; take a workflow's bound as the smallest
   `timeout-minutes` among its jobs; and judge a run over its bound when its duration exceeds it.
 - **SPEC-10.371**: On a stall `check-ci-stalls.nu` must print `ERROR: <n> of <m> run(s) in the last <d> day(s) outlived
-  their job's timeout-minutes (PMS-906).`, group stalled runs that finished within the same minute into one drain event
+  their job's timeout-minutes.`, group stalled runs that finished within the same minute into one drain event
   (run count, earliest creation time, worst minutes, workflows), print per-run detail for a single-run event, and exit
   1; with no stall it prints `ci-stalls OK: ...` and exits 0. A workflow with no bound is named in a `NOTE` on stderr
   and not judged. Its `--self-test` must run on fixtures without a token and exit 1 on any failed case.
@@ -6637,7 +6613,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
   with the expected `yes` or `no`, or has an `Added in` cell other than `<since>` followed by `; required since <v>`, `;
   deprecated in <v>, use <replacement>` and `; removed in <v>` as they apply; when a catalog variable has no row or more
   than one; and when a `Recently added` entry is malformed, is not a recorded change, disagrees on the Required flag,
-  the breaking mark, the naming of its issue or (for feature-off) the leading `Feature: <feature>. `, links to an anchor
+  the breaking mark, or (for feature-off) the leading `Feature: <feature>. `, links to an anchor
   that is not a row anchor, or when a covered release, group and variable is missing. A clean run prints `config docs
   OK: <n> variables, <m> changelog entries`.
 - **SPEC-10.383**: The source guard of `config-docs.nu check` must recognize environment reads through `env::var`,
@@ -6648,7 +6624,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
   `NOT_SERVER_CONFIG` entry, a `variables.toml` entry nothing reads, and a `variables.toml` entry that is also a
   registry key.
 - **SPEC-10.384**: `config-docs.nu since <version>` must accept `--json`, printing a JSON array of records with
-  `release`, `group`, `variable`, `required`, `level` (`none` when unmarked), `feature`, `issue` and `action`; without
+  `release`, `group`, `variable`, `required`, `level` (`none` when unmarked), `feature` and `action`; without
   it, it must print the table followed by `<n> changes after <version>: <w> WON'T START (apply before restarting), <f>
   FEATURE OFF (review and acknowledge before restarting).`. Rows are sorted by release ascending, then breaking level
   (won't-start, feature-off, unmarked), then variable name.
@@ -6680,12 +6656,12 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 
 ### 10.49 Develop branch model
 
-Mokosh-server adopts the develop branch model (mirror storefront SF-1046 and bunyip SPEC-3.40): every change merges
+Mokosh-server adopts the develop branch model (mirror storefront an earlier change and bunyip SPEC-3.40): every change merges
 into `develop` by pull request, a person merges `develop` into `main` on their own cadence, and CI splits the work by
 trigger so a pull request runs only a fast minimal gate while a push to `develop` runs the full test gate. A push to
 `main` publishes `mokosh-server:latest` via `build-oci-image.yml`. Tag pushes `v*` publish `:vX.Y.Z` unchanged.
 
-Under the final shape of the model (PMS-1730, trim + flip + PR-into-main gating) `develop` is the fast-landing branch
+Under the final shape of the model (trim + flip + PR-into-main gating) `develop` is the fast-landing branch
 and `main` is where promotions pay the heavy test suite. A pull request INTO `develop` runs only the lightweight PR
 gate (`check` for fmt + clippy, `classify`, `guards`, `secrets`, `dependency-scan`). A pull request INTO `main` runs
 the same PR gate plus the heavy suite (`check-full`, `integration` tests across Postgres shards, `e2e`), so the
@@ -6698,7 +6674,7 @@ promotion PR already proved. Re-running the full test gate on both the promotion
 `dependency-scan` is the exception: it runs on every `pull_request` event, regardless of target branch, so a
 vulnerability shows up on the develop PR that introduces it instead of on the eventual develop -> main PR.
 
-SPEC-10.49 supersedes the earlier PMS-825 / DEV-612 position that `check.yml` must not carry a `push:` trigger. The
+SPEC-10.49 supersedes the earlier an earlier change position that `check.yml` must not carry a `push:` trigger. The
 `main`-side push remains at the workflow level so the lightweight jobs still run; the heavy jobs guard themselves on
 `github.base_ref == 'main'` and run only when the PR targets main.
 
@@ -6740,7 +6716,8 @@ SPEC-10.49 supersedes the earlier PMS-825 / DEV-612 position that `check.yml` mu
   `pull_request` against `develop` and `main`. A manual `workflow_dispatch` remains available for an operator-forced
   run from any ref.
 - **SPEC-10.49.11** The documentation publishing workflow `publish-docs.yml` must trigger on `push` to `develop` and
-  `main`. Both branches publish to the same `docs.a8n.systems` target in this section's intended state; splitting to
+  `main`. Both branches publish to the same target, the URL in the `DOCS_STOREFRONT_URL` Actions variable (the
+  workflow must fail when it is unset); splitting to
   a separate staging docs target is deferred.
 - **SPEC-10.49.12** The post-merge guards workflow `post-merge-guards.yml` (SPEC-10.2) must trigger on `push` to
   `main` only. The migration-immutability guard matters on the branch releases publish from; running it on develop
@@ -8052,7 +8029,7 @@ Normative requirements for `src/modules/billing/`, `src/modules/quotes/` and `sr
   one.
 - **SPEC-13.1030**: After a successful exchange, completing a connection must compute the access-token expiry as now
   plus `expires_in` seconds, write the credential blob to the tenant's integration secret key, record the connection,
-  and return `<app base without trailing slashes>/settings/integrations` as the destination.
+  and return `<app base without trailing slashes>/settings/integrations/<provider>?invoice_issuer=connected` as the destination.
 - **SPEC-13.1031**: Recording a connection must upsert the tenant's integration row for the provider with status
   `connected`, enabled capabilities exactly `invoicing` (replacing any previous capability set), the external
   organisation id, `connected_at` set to now and `last_error` cleared.
@@ -8086,9 +8063,10 @@ Normative requirements for `src/modules/billing/`, `src/modules/quotes/` and `sr
 - **SPEC-13.1040**: A `{provider}` path segment other than `xero` or `quickbooks` must fail with 404 `<raw> is not an
   invoice-issuer provider. The providers are: xero, quickbooks`.
 - **SPEC-13.1041**: `GET /api/v1/public/invoice-issuer/{provider}/callback` must require no session and must always
-  answer with a redirect to the SPA (never a JSON body): `<app base>/settings/integrations` after a successful
-  connection and `<app base>/settings/integrations?connect=failed` for every failure, without placing the provider's
-  error text in the URL.
+  answer with a redirect to the SPA (never a JSON body): `<app base>/settings/integrations/<provider>?invoice_issuer=connected`
+  after a successful connection and `<app base>/settings/integrations/<provider>?invoice_issuer=failed` for every
+  failure, or `<app base>/settings/integrations?invoice_issuer=failed` when the provider segment is unknown, without
+  placing the provider's error text in the URL.
 - **SPEC-13.1042**: The callback must redirect to the failure URL, without completing anything, when the provider
   segment is unknown, when the query carries `error` (logged at info with the provider and the reason), or when `code`
   or `state` is missing; when completing fails it must log at warn with the provider and the error and redirect to the
@@ -8240,7 +8218,7 @@ Normative requirements for `src/modules/billing/`, `src/modules/quotes/` and `sr
 - **SPEC-13.1089**: For an event naming no delegated invoice, the webhook must try a delegated bill of the tenant and
   result in `ignored` when there is none or when the provider does not hold the id as a bill; otherwise it must
   reconcile the provider's paid running total against the bill using today's UTC date and a system audit context,
-  resulting in `accepted` when a payment was recorded and `ignored` when already level.
+  resulting in `accepted` when a payment was recorded and `benign_redelivery` when already level.
 - **SPEC-13.1090**: When the provider reports a delegated bill voided, the webhook must not void the local bill, must
   log a warn carrying the bill id, and must result in `unreconciled`.
 - **SPEC-13.1091**: After each processed event a delivery row must be recorded for the tenant and provider with outcome
@@ -8275,7 +8253,7 @@ Normative requirements for `src/modules/billing/`, `src/modules/quotes/` and `sr
   contact-plane callers must have no access to them.
 - **SPEC-13.1307**: POST /contracts must reject with a validation error (422) a name outside 1..255 characters, a
   contract_type not in {managed_services, block_hours, time_and_materials, fixed_price, warranty}, a status not in
-  {draft, active, expired, cancelled, renewed}, and a billing_cycle not in {monthly, quarterly, annually, one_time,
+  {draft, active, expired, cancelled}, and a billing_cycle not in {monthly, quarterly, annually, one_time,
   weekly, bi_weekly}. Omitted status must default to "draft", billing_cycle to "monthly" and auto_renew to false.
 - **SPEC-13.1308**: POST /contracts must reject with a validation error keyed on end_date and message "end_date must be
   on or after start_date" when end_date is earlier than start_date; an equal end_date and an absent end_date must be
@@ -8394,10 +8372,10 @@ Normative requirements for `src/modules/billing/`, `src/modules/quotes/` and `sr
   processed before its tenant's local day has passed its end date.
 - **SPEC-13.1346**: A due contract with auto_renew false or null must be set to status "expired" with updated_at
   refreshed and counted in the expired total.
-- **SPEC-13.1347**: A due contract with auto_renew true must be set to status "renewed" with start_date the day after
+- **SPEC-13.1347**: A due contract with auto_renew true must stay status "active" with start_date the day after
   its old end_date and end_date the last day of a term starting then; the term length must be renewal_terms.term_months
   when that is a non-negative integer, else the whole-month difference between the old start_date and end_date (calendar
-  month difference, minimum 1), and the contract must be counted in the renewed total.
+  month difference, minimum 1), and the contract must be counted in the renewed total (a count only, not a status).
 - **SPEC-13.1348**: expire_due_contracts must drain each tenant in transactions of at most 200 contracts (ordered by id,
   rows locked), committing after every batch and stopping when a batch is empty, and each renewed or expired contract
   must get an Update audit row with before and after snapshots and a system actor, written in the same transaction as
@@ -11207,7 +11185,7 @@ Normative requirements for `src/modules/contacts/`, `contact_sync/`, `assets/`, 
   size, Cache-Control "public, max-age=3600" and the ETag, streaming the body and logging an error when a stream read
   fails; when If-None-Match lists the ETag (comma-separated, optional W/ prefix) or "*" it must answer 304 with the same
   Cache-Control and ETag and no body.
-- **SPEC-15.2100**: At boot the branding mover must run once as the one-shot "branding_mover_pms_1397" and move files
+- **SPEC-15.2100**: At boot the branding mover must run once as the one-shot "branding_mover" and move files
   from the legacy tenant-favicons, tenant-backgrounds, company-logos, company-favicons and company-backgrounds
   directories to the current layout, resolving a company file's tenant from the companies table; it must skip with a
   warning a file whose name is not a UUID or whose company does not exist, must delete the legacy file when the
@@ -11219,12 +11197,12 @@ Normative requirements for `src/modules/contacts/`, `contact_sync/`, `assets/`, 
 
 - **SPEC-15.2101**: The feature registry must define exactly the switches integrations_overview, assets_search_v2,
   assets_catalog, delegated_invoice_issuer and delegated_bills, each with a unique lowercase key made of a-z, 0-9 and
-  underscore starting with a letter, and a label, help text and tracker reference.
+  underscore starting with a letter, and a label and help text.
 - **SPEC-15.2102**: A feature must read as on only when a feature_toggles row for its key has enabled true; a missing
   row, an enabled false row, and a row whose key names no registered feature must all read as off, and the last must log
   one warning per key per process naming the key.
 - **SPEC-15.2103**: GET /settings/feature-toggles must be callable only by the deployment operator and must return every
-  registered feature in registry order with key, label, help, issue and enabled (false without a row), plus updated_at
+  registered feature in registry order with key, label, help and enabled (false without a row), plus updated_at
   and updated_by only when a row exists; a database failure must answer with a Database error "could not read
   feature_toggles: <cause>".
 - **SPEC-15.2104**: PUT /settings/feature-toggles/{key} (body {enabled}) must be callable only by the deployment
@@ -11232,7 +11210,7 @@ Normative requirements for `src/modules/contacts/`, `contact_sync/`, `assets/`, 
   key, writing nothing.
 - **SPEC-15.2105**: Setting a feature must upsert its row with enabled, updated_at now and updated_by the caller, and
   must write an audit row on the system tenant in the same transaction (action update, entity feature_toggles, old value
-  {key, enabled before, false when there was no row}, new value {event "feature_toggle.set", key, enabled, issue}); on
+  {key, enabled before, false when there was no row}, new value {event "feature_toggle.set", key, enabled}); on
   any failure nothing may be committed and the error must be a Database error "could not write the feature toggle:
   <cause>", and success must log an info line with key, enabled and previous state.
 - **SPEC-15.2106**: After a successful PUT the handler must reload every row and swap the process's snapshot before

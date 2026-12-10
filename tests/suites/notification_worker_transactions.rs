@@ -1,4 +1,4 @@
-//! PMS-782 (finding F9): the dispatcher worker must not hold a database
+//! (finding F9): the dispatcher worker must not hold a database
 //! transaction across an SMTP round trip.
 //!
 //! `run_tick` used to open one migrator-pool transaction, select the batch
@@ -13,7 +13,7 @@
 //!
 //!   * the mailer samples `pg_stat_activity` on every send and asserts that
 //!     nothing has been in a transaction longer than the issue's own
-//!     `max(now() - xact_start)` threshold. PMS-932: the AGE is the verdict and
+//!     `max(now() - xact_start)` threshold. the AGE is the verdict and
 //!     the COUNT is only context. Asserting the count was zero failed CI on a
 //!     transaction 8 ms old belonging to a backend this test does not own, and
 //!     failed it before the criterion the issue specifies was evaluated. The
@@ -56,18 +56,18 @@ use mokosh_server::Database;
 const RELAY_LATENCY: Duration = Duration::from_millis(500);
 
 /// No transaction held by the WORKER may be older than this while a send is in
-/// flight. The issue's own number (PMS-932), restored by PMS-1436.
+/// flight. The issue's own number, restored by an earlier change.
 ///
-/// It went to 400ms under PMS-1426, which was the wrong fix and is worth
+/// It went to 400ms under an earlier change, which was the wrong fix and is worth
 /// recording as such. That change tolerated the noise instead of excluding it:
 /// the probe measured every backend on the database, the test shares its pool
 /// with the worker, and a 188ms transaction belonging to something other than
 /// the worker failed a pull request that only touched PDF export. Widening the
 /// threshold made that stop happening and also made the test blind to a worker
 /// holding a transaction for a third of a second, which is the regression it
-/// exists to catch (PMS-782, PMS-1122).
+/// exists to catch.
 ///
-/// PMS-1436 scopes the probe to [`WORKER_APP_NAME`] instead, so the number can
+/// scopes the probe to [`WORKER_APP_NAME`] instead, so the number can
 /// go back to meaning what it says. A transaction held across the relay shows up
 /// at [`RELAY_LATENCY`] or more, five times this bound, so the discrimination is
 /// wide while the tolerance for noise is zero, which is the right way round.
@@ -174,7 +174,7 @@ impl Mailer for SlowProbingMailer {
         // Every backend with an open transaction has a non-null `xact_start`,
         // whether it is `active` or parked `idle in transaction`.
         //
-        // PMS-1436: scoped to the WORKER's connections by `application_name`.
+        // scoped to the WORKER's connections by `application_name`.
         // The old predicate was `datname = current_database()`, which is every
         // connection to this database including the harness's own, and that is
         // what made a 188ms transaction nobody owned fail a pull request about
@@ -226,7 +226,7 @@ impl Mailer for SlowProbingMailer {
 /// What one probe saw: how long the worker's oldest transaction had been open,
 /// and enough about the backend holding it to act on a failure.
 ///
-/// PMS-1436: the detail exists because the previous message was "188.552 ms (1
+/// the detail exists because the previous message was "188.552 ms (1
 /// backend(s) in a transaction)", which says a transaction existed and nothing
 /// about whose it was, so the first thing anyone had to do was reproduce it.
 #[derive(Debug, Clone)]
@@ -298,7 +298,7 @@ async fn a_tick_sends_with_no_transaction_open(pool: PgPool) {
         recorder: recorder.clone(),
         observations: Mutex::new(Vec::new()),
     });
-    // PMS-1436: the worker gets its OWN pool, tagged, so the probe can name it.
+    // the worker gets its OWN pool, tagged, so the probe can name it.
     // Derived from the test pool's options so it is the same per-test database
     // with nothing but `application_name` changed, the shape
     // `common::build_app_role_pool` already uses to swap a login role.
@@ -327,7 +327,7 @@ async fn a_tick_sends_with_no_transaction_open(pool: PgPool) {
         "the probe must have run once per send",
     );
     for observed in &observations {
-        // PMS-932: the AGE is the verdict. PMS-1436: and it is now the worker's
+        // the AGE is the verdict. and it is now the worker's
         // age, not the database's, so the number can be the issue's own again.
         //
         // The probe fires 500ms into a send, and a transaction genuinely held
@@ -367,7 +367,7 @@ async fn a_tick_sends_with_no_transaction_open(pool: PgPool) {
         "the non-sent outcomes must be written in one batched statement: {settle:#?}"
     );
 
-    // PMS-932: the flake-free half. Sampling `pg_stat_activity` is inherently
+    // the flake-free half. Sampling `pg_stat_activity` is inherently
     // racy; the statement log is not. If this process issues no statement
     // between the first send and the last, it cannot have had a transaction
     // open across one, and no timing is involved.

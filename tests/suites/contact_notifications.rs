@@ -1,9 +1,9 @@
-//! PMS-1083: a contact's notifications inbox on the contact plane.
+//! a contact's notifications inbox on the contact plane.
 //!
 //! Two halves. The dispatcher writes an `in_app` row against
 //! `notifications.contact_id` for a `recipient_contact_id` in the
 //! context or a `contacts` entry on the rule, honouring the contact's
-//! preferences (the write MAPPS-656 recorded as dropped). And the same
+//! preferences (the write an earlier change recorded as dropped). And the same
 //! `GET /notifications` and `POST /notifications/{id}/read` the staff
 //! SPA calls serve a contact holding `notifications:read` its own rows
 //! only: a sibling's and a staff user's never appear, and a foreign id

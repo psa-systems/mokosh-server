@@ -1,13 +1,13 @@
-//! PMS-1245 acceptance criterion 2: a concurrent-login latency test shows
+//! acceptance criterion 2: a concurrent-login latency test shows
 //! `/health` stays responsive under a concurrent Argon2 burst.
 //!
 //! `/api/v1/health` is a trivial, DB-free handler, so a gap in its
 //! completions is a clean signal that the async worker is stalled. This
 //! drives a burst of real `/api/v1/auth/login` requests (each one an Argon2
-//! verify, PMS-1245's `verify_password`, plus an Argon2 hash per seeded
+//! verify, an earlier change's `verify_password`, plus an Argon2 hash per seeded
 //! user) while a `/health` poller runs concurrently, and asserts the longest
 //! gap between consecutive successful `/health` completions stays short.
-//! Before PMS-1245 those hashes ran inline on the Tokio worker handling the
+//! Before an earlier change those hashes ran inline on the Tokio worker handling the
 //! request; on `spawn_blocking` they run on the blocking pool instead, so
 //! `/health` is unaffected by how many logins are in flight.
 //!
@@ -15,7 +15,7 @@
 //! (20/min, `AuthRateLimiter::new(20, 5)` in `src/modules/auth/routes.rs`)
 //! while each user's own 5/min cap is spent once.
 //!
-//! ## Why max-gap and not p99 (PMS-1283, PMS-1426, [the retry])
+//! ## Why max-gap and not p99 ([the retry])
 //!
 //! The previous forms asserted on p99 of per-sample latencies. That metric
 //! turned out to be unable to separate the two scenarios on a shared CI
