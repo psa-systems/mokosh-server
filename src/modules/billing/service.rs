@@ -4772,7 +4772,7 @@ impl BillingService {
                 "`skip_email` is no longer supported; use `delivery`",
                 vec![FieldError::new(
                     "skip_email",
-                    "`skip_email` was removed in PMS-1462; send `delivery: { method: \"postal\" | \"other\", note: \"...\" }` instead",
+                    "`skip_email` is no longer supported; send `delivery: { method: \"postal\" | \"other\", note: \"...\" }` instead",
                     "unknown_field",
                 )],
             ));

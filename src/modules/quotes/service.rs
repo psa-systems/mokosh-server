@@ -1924,7 +1924,7 @@ impl TryFrom<QuoteLineRow> for QuoteLineResponse {
                 "quote_lines.line_type is not one of the known values; refusing the read"
             );
             AppError::Internal(format!(
-                "quote line {} has an unknown stored line_type {:?}",
+                "quote line {} has an unknown stored line_type {}",
                 r.id, r.line_type
             ))
         })?;
@@ -1989,7 +1989,7 @@ impl QuoteRow {
                 "quotes.status is not one of the known values on row-to-response; refusing the read"
             );
             AppError::Internal(format!(
-                "quote {} has an unknown stored status {:?}",
+                "quote {} has an unknown stored status {}",
                 r.id, r.status
             ))
         })?;
@@ -2330,6 +2330,46 @@ mod tests {
         };
         assert!(QuoteLineResponse::try_from(row("service")).is_ok());
         let err = QuoteLineResponse::try_from(row("nonsense")).unwrap_err();
-        assert!(err.to_string().contains("nonsense"));
+        // The client message carries the bare value, not a Debug-quoted one.
+        assert!(err.to_string().ends_with("line_type nonsense"));
+    }
+
+    #[test]
+    fn unknown_status_fails_the_read_with_the_bare_value() {
+        let now = Utc::now();
+        let row = QuoteRow {
+            id: Uuid::nil(),
+            tenant_id: Uuid::nil(),
+            quote_number: None,
+            company_id: Uuid::nil(),
+            billing_contact_id: None,
+            title: "t".into(),
+            summary: None,
+            description: None,
+            status: "nonsense".into(),
+            valid_until: None,
+            subtotal: Decimal::ZERO,
+            tax_amount: Decimal::ZERO,
+            tax_rate_id: None,
+            tax_rate: None,
+            total: Decimal::ZERO,
+            currency: None,
+            requested_by_id: None,
+            sent_at: None,
+            decided_at: None,
+            decided_by_contact_id: None,
+            decision_notes: None,
+            converted_project_id: None,
+            created_at: now,
+            updated_at: now,
+            delivery_method: None,
+            delivery_note: None,
+            delivered_by_id: None,
+            emailed_to: None,
+            emailed_at: None,
+        };
+        let err = row.into_response(now.date_naive()).unwrap_err();
+        assert!(matches!(err, AppError::Internal(_)));
+        assert!(err.to_string().ends_with("unknown stored status nonsense"));
     }
 }

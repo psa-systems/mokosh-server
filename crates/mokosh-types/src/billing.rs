@@ -1,18 +1,18 @@
 //! Billing status vocabulary.
 //!
 //! The enums a billing document's wire format is written in, and the rules
-//! over them that both sides need. PMS-1375 moved them here because the
-//! client was holding a status as a `String` and re-implementing
-//! [`InvoiceStatus::is_frozen`] in string literals, which is the drift
-//! MAPPS-383 removed from time-tracking: nothing fails to compile when the
-//! server's vocabulary moves.
+//! over them that both sides need. They were moved here because the client
+//! was holding a status as a `String` and re-implementing
+//! [`InvoiceStatus::is_frozen`] in string literals, which is the drift the
+//! time-tracking split removed: nothing fails to compile when the server's
+//! vocabulary moves.
 //!
 //! The response and request structs deliberately stay in
 //! `mokosh_server::modules::billing::models`. Every billing page declares the
 //! documented subset it renders beside the fetch that reads it, so there is
 //! no second consumer for them here, and `overdue_days` stays server-side
-//! because PMS-1037 derives overdue in the TENANT's day and MAPPS-728 has the
-//! client render what it is told rather than compute from the browser clock.
+//! because overdue is derived in the TENANT's day and the client renders
+//! what it is told rather than compute from the browser clock.
 
 // These model enums expose `from_str(&str) -> Option<Self>` as a deliberate
 // infallible-style parser API; they intentionally do not implement
@@ -64,7 +64,7 @@ impl InvoiceStatus {
     /// Statuses that disallow header / line edits. Once an invoice has been
     /// sent the customer can quote the totals back at you, so we freeze writes.
     ///
-    /// PMS-953: correction goes through a credit note, and now actually can.
+    /// Correction goes through a credit note, and now actually can.
     /// This comment deferred that for long enough that `void` and
     /// `written_off` became statuses the model knew and no code path could
     /// reach; see `BillingService::create_credit_note`.
@@ -84,7 +84,7 @@ pub enum InvoiceLineType {
     Service,
     Product,
     TimeEntry,
-    /// Transportation reimbursement line (PMS-315). Sourced from
+    /// Transportation reimbursement line. Sourced from
     /// `mileage_entries` by the invoice builder.
     Mileage,
     Adjustment,
@@ -127,7 +127,7 @@ pub enum PaymentMethod {
     Ach,
     Wire,
     Cash,
-    /// PMS-1235: a gateway-confirmed PayPal payment. Distinct from
+    /// A gateway-confirmed PayPal payment. Distinct from
     /// `CreditCard`, which `record_gateway_payment` used to record for every
     /// gateway regardless of which one actually took the payment.
     Paypal,

@@ -5909,7 +5909,7 @@ Requirements are numbered `SPEC-10.<n>` and cited at their implementing or enfor
 - **SPEC-10.16** `cargo-nextest` must be installed by downloading `https://get.nexte.st/0.9.145/linux`, verifying SHA-256 `32aa82416099eb12fffae9cf1a279ad201fecbd3f74826c613e32e9006b29867` via `sha256sum --check --strict`, then extracting to `${CARGO_HOME:-$HOME/.cargo}/bin`.
 - **SPEC-10.17** The build step must run `cargo nextest archive --archive-file nextest-archive.tar.zst`, sampling free disk space every 5 seconds to `/tmp/disk-samples-build.txt` for the duration, and must propagate the archive command's own exit status, never the sampler's.
 - **SPEC-10.18** The archive must be uploaded as artifact `nextest-archive` with `retention-days: 1` and `if-no-files-found: error`.
-- **SPEC-10.19** The `test` job must run a 3-way matrix (`shard: [1, 2, 3]`) on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}` with `fail-fast: false` and a 30-minute per-shard timeout, each with its own `postgres:18.2-alpine3.23` service (`POSTGRES_PASSWORD=postgres`, `POSTGRES_USER=postgres`, `POSTGRES_DB=postgres`, health-checked every 5 seconds up to 20 retries).
+- **SPEC-10.19** The `test` job must run a 3-way matrix (`shard: [1, 2, 3]`) on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}` with `fail-fast: false` and a 30-minute per-shard timeout, each with its own `postgres:18.2-alpine3.23` service (`POSTGRES_PASSWORD=postgres`, `POSTGRES_USER=postgres`, `POSTGRES_DB=postgres`, health-checked as common PSPEC-2.2.1 requires, with `pg_isready -U postgres` as its health command ahead of those flags (common PSPEC-2.2.3)).
 - **SPEC-10.20** Each shard must download the `nextest-archive` artifact, install the same pinned nextest (0.9.145, SHA-256 `32aa...867`), disable Postgres durability (`fsync`, `synchronous_commit`, `full_page_writes` all off via `ALTER SYSTEM SET` plus `pg_reload_conf()`), create the DB roles the migrations grant to by running `scripts/test-db-roles.sql` with `ON_ERROR_STOP=1`, set `TMPDIR=$HOME/.nextest-tmp`, build the template database by running `cargo nextest run --archive-file nextest-archive.tar.zst --profile ci --no-capture -E 'test(/^suites::template_database::/)'`, then run `cargo nextest run --archive-file nextest-archive.tar.zst --profile ci --partition hash:${shard}/3`.
 - **SPEC-10.21** The `summary` job must run on `${{ vars.RUNS_ON_OPENSUSE_HEAVY }}` with a 5-minute timeout, and must fail (`exit 1` with an `::error::` annotation) unless `needs.test.result == 'success'`.
 
@@ -8025,7 +8025,7 @@ Normative requirements for `src/modules/billing/`, `src/modules/quotes/` and `sr
   one.
 - **SPEC-13.1030**: After a successful exchange, completing a connection must compute the access-token expiry as now
   plus `expires_in` seconds, write the credential blob to the tenant's integration secret key, record the connection,
-  and return `<app base without trailing slashes>/settings/integrations` as the destination.
+  and return `<app base without trailing slashes>/settings/integrations/<provider>?invoice_issuer=connected` as the destination.
 - **SPEC-13.1031**: Recording a connection must upsert the tenant's integration row for the provider with status
   `connected`, enabled capabilities exactly `invoicing` (replacing any previous capability set), the external
   organisation id, `connected_at` set to now and `last_error` cleared.
@@ -8059,9 +8059,10 @@ Normative requirements for `src/modules/billing/`, `src/modules/quotes/` and `sr
 - **SPEC-13.1040**: A `{provider}` path segment other than `xero` or `quickbooks` must fail with 404 `<raw> is not an
   invoice-issuer provider. The providers are: xero, quickbooks`.
 - **SPEC-13.1041**: `GET /api/v1/public/invoice-issuer/{provider}/callback` must require no session and must always
-  answer with a redirect to the SPA (never a JSON body): `<app base>/settings/integrations` after a successful
-  connection and `<app base>/settings/integrations?connect=failed` for every failure, without placing the provider's
-  error text in the URL.
+  answer with a redirect to the SPA (never a JSON body): `<app base>/settings/integrations/<provider>?invoice_issuer=connected`
+  after a successful connection and `<app base>/settings/integrations/<provider>?invoice_issuer=failed` for every
+  failure, or `<app base>/settings/integrations?invoice_issuer=failed` when the provider segment is unknown, without
+  placing the provider's error text in the URL.
 - **SPEC-13.1042**: The callback must redirect to the failure URL, without completing anything, when the provider
   segment is unknown, when the query carries `error` (logged at info with the provider and the reason), or when `code`
   or `state` is missing; when completing fails it must log at warn with the provider and the error and redirect to the

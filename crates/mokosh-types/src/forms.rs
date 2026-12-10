@@ -1,4 +1,4 @@
-//! Form definition, field, submission and public-link DTOs (PMS-731, PMS-898).
+//! Form definition, field, submission and public-link DTOs.
 //!
 //! Moved here from `mokosh-server/src/modules/forms/models.rs`, which was the
 //! last module whose wire types were hand-copied across the repo boundary -
@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use validator::Validate;
 
-/// The field types the MACD field list reviewed on PMS-731 needs, and no
+/// The field types the reviewed MACD field list needs, and no
 /// others. Adding a variant means adding its validation arm in
 /// [`super::validation`] and widening the `field_type` CHECK in a NEW
 /// migration (migrations are immutable once committed).
@@ -32,7 +32,7 @@ pub enum FieldType {
     Date,
     Select,
     Boolean,
-    /// PMS-898: a field type this build does not know.
+    /// A field type this build does not know.
     ///
     /// Same tolerant-read, strict-write split as [`FormRule::Unknown`], and for
     /// a sharper reason: the public request form is rendered for a client with
@@ -88,7 +88,7 @@ impl FieldType {
 /// when `mailbox_handling = forward`, which is conditional REQUIREDNESS, not
 /// conditional display. Modelling it as one form-level rule buys that single
 /// behaviour without a per-field condition engine; see migration 100 and the
-/// field-list review on PMS-731.
+/// field-list review.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum FormRule {
@@ -100,7 +100,7 @@ pub enum FormRule {
         when_field: String,
         equals: String,
     },
-    /// PMS-898: a rule kind this build does not know.
+    /// A rule kind this build does not know.
     ///
     /// On the READ path this is what keeps an older client rendering a form
     /// whose server has grown a new rule: the unknown rule deserialises here
@@ -142,12 +142,12 @@ pub struct FormDefinitionResponse {
     pub name: String,
     pub slug: String,
     pub description: Option<String>,
-    /// PMS-748: how a client reaches the MSP about this request.
+    /// How a client reaches the MSP about this request.
     #[serde(default)]
     pub contact_info: Option<String>,
     pub kb_article_id: Option<Uuid>,
     /// Resolved title for `kb_article_id`, so a client can render the
-    /// procedure link without a second fetch (the PMS-344 asset pattern).
+    /// procedure link without a second fetch (same asset pattern as elsewhere).
     pub kb_article_title: Option<String>,
     #[serde(default)]
     pub rules: Vec<FormRule>,
@@ -204,7 +204,7 @@ pub struct CreateFormDefinitionRequest {
     )]
     pub slug: String,
     pub description: Option<String>,
-    /// PMS-748: how a client reaches the MSP about this request, shown on the
+    /// How a client reaches the MSP about this request, shown on the
     /// form page and in the email. Optional; the MSP's NAME is shown either
     /// way, so a form without this is still attributable.
     #[validate(length(max = 200))]
@@ -231,10 +231,10 @@ pub struct UpdateFormDefinitionRequest {
     pub name: Option<String>,
     #[serde(default, deserialize_with = "double_option")]
     pub description: Option<Option<String>>,
-    /// PMS-748. Double-optioned like `description`, so a form's contact line
-    /// can be cleared as well as changed.
-    /// PMS-841: the same 200-character cap the create path carries. `length`
-    /// recurses through both `Option`s, so a null still clears.
+    /// Double-optioned like `description`, so a form's contact line
+    /// can be cleared as well as changed. The same 200-character cap the
+    /// create path carries. `length` recurses through both `Option`s, so a
+    /// null still clears.
     #[validate(length(max = 200))]
     #[serde(default, deserialize_with = "double_option")]
     pub contact_info: Option<Option<String>>,
@@ -293,7 +293,7 @@ where
 }
 
 // ============================================================================
-// PMS-730: REQUEST LINKS
+// REQUEST LINKS
 // ============================================================================
 
 /// Issue a magic link for a client to fill in a form. Either `contact_id` or
@@ -307,7 +307,7 @@ pub struct IssueRequestLinkRequest {
     pub contact_id: Option<Uuid>,
     #[validate(email)]
     pub recipient_email: Option<String>,
-    /// PMS-737: how many people this one request covers. Absent or 1 is the
+    /// How many people this one request covers. Absent or 1 is the
     /// single-use link that has always existed. More than one makes the link
     /// good for that many submissions and files them as children of one
     /// parent ticket, because every per-ticket mechanism (the SLA clock,
@@ -334,10 +334,10 @@ pub struct RequestLinkResponse {
     /// Stamped when the LAST submission is spent, so a single-use link reads
     /// exactly as it always has.
     pub used_at: Option<DateTime<Utc>>,
-    /// The FIRST submission this link produced (PMS-737: a multi-person link
+    /// The FIRST submission this link produced (a multi-person link
     /// produces several; this stays the one-to-one pointer it was).
     pub submission_id: Option<Uuid>,
-    /// PMS-737: how many people the link was issued for, and how many
+    /// How many people the link was issued for, and how many
     /// submissions are left.
     #[serde(default = "one")]
     pub people: i32,
@@ -351,7 +351,7 @@ pub struct RequestLinkResponse {
     pub parent_ticket_number: Option<String>,
 }
 
-/// A link with no `people` is a link from before PMS-737: one person.
+/// A link with no `people` is a link from before multi-person support: one person.
 fn one() -> i32 {
     1
 }
@@ -363,32 +363,32 @@ fn one() -> i32 {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct PublicFormResponse {
     pub name: String,
-    // PMS-898: every optional field below carries `#[serde(default)]`, which
+    // Every optional field below carries `#[serde(default)]`, which
     // the server-only copy did not need because it only ever serialised. The
     // client's copy had them deliberately: a build talking to a server that
-    // predates PMS-748 or MAPPS-429 renders the form unattributed rather than
-    // failing to render it. Moving the type without them would have turned a
-    // graceful degrade into a blank page.
+    // predates the contact-info and branding fields renders the form
+    // unattributed rather than failing to render it. Moving the type without
+    // them would have turned a graceful degrade into a blank page.
     #[serde(default)]
     pub description: Option<String>,
-    /// PMS-748: the MSP asking for this. A client arriving from an email link
+    /// The MSP asking for this. A client arriving from an email link
     /// otherwise reads a page of personal questions with no name on it. Always
     /// present: attribution is not optional.
     #[serde(default)]
     pub tenant_name: String,
-    /// PMS-748: how to reach that MSP, when the definition carries it.
+    /// How to reach that MSP, when the definition carries it.
     ///
-    /// MAPPS-429: falls back to the organisation's own contact, so a form that
+    /// Falls back to the organisation's own contact, so a form that
     /// defines nothing still tells the client who to ask.
     pub contact_info: Option<String>,
-    /// MAPPS-429: relative path to the MSP's logo, when it has one. Relative
+    /// Relative path to the MSP's logo, when it has one. Relative
     /// because the client renders it against the API base it already resolved
     /// to fetch this payload.
     #[serde(default)]
     pub logo_url: Option<String>,
     pub rules: Vec<FormRule>,
     pub fields: Vec<PublicFormField>,
-    /// PMS-737: how many people this link covers, and which submission this
+    /// How many people this link covers, and which submission this
     /// is. Both 1 for the ordinary single-person link, so a client sees
     /// nothing new.
     #[serde(default = "one")]
@@ -415,7 +415,7 @@ pub struct PublicFormField {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct PublicSubmissionReceipt {
     pub ticket_number: String,
-    /// PMS-737: submissions still open on this link, so the page can say
+    /// Submissions still open on this link, so the page can say
     /// "two more people to go" rather than leaving the client guessing
     /// whether the link still works. Zero for a spent link.
     #[serde(default)]

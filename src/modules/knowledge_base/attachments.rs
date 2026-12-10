@@ -740,6 +740,48 @@ mod tests {
         );
     }
 
+    /// `get_public_attachment` is unauthenticated, so the response its `?`
+    /// sends through `IntoResponse for AppError` on a storage fault must not
+    /// carry the fault's raw diagnostic text. Drives the same
+    /// `FaultingPrimaryStore` double the test above uses through the exact
+    /// conversion the handler relies on, rather than re-deriving it.
+    #[tokio::test]
+    async fn public_attachment_fault_does_not_leak_diagnostic_text() {
+        let tenant_id = Uuid::new_v4();
+        let id = Uuid::new_v4();
+        let primary = ObjectKey::kb_attachment(tenant_id, id);
+        let store = Arc::new(FaultingPrimaryStore {
+            primary: primary.clone(),
+        });
+        let service = test_service(store);
+        let row = PublicAttachmentRow {
+            id,
+            tenant_id,
+            mime_type: "image/png".to_string(),
+            file_size: 0,
+        };
+
+        let err = match service.open_public(&row).await {
+            Ok(_) => panic!("primary faults and legacy is absent, so this must not succeed"),
+            Err(e) => e,
+        };
+
+        let response = err.into_response();
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        let body = axum::body::to_bytes(response.into_body(), 64 * 1024)
+            .await
+            .expect("body");
+        let body = String::from_utf8(body.to_vec()).expect("utf8 body");
+        assert!(
+            !body.contains("simulated permission fault"),
+            "response body leaked the raw storage diagnostic: {body}"
+        );
+        assert!(
+            body.contains("Internal error"),
+            "expected the generic scrubbed message, got: {body}"
+        );
+    }
+
     /// The stored path is derived from the id alone, so a `file_name` carrying
     /// `../` cannot reach outside the upload directory.
     ///
