@@ -1735,10 +1735,7 @@ mod tests {
     #[test]
     fn bare_host_website_gains_https() {
         let req = create_req(serde_json::json!({ "website": "Example-Practice.com" }));
-        assert_eq!(
-            req.website.as_deref(),
-            Some("https://example-practice.com")
-        );
+        assert_eq!(req.website.as_deref(), Some("https://example-practice.com"));
         assert!(req.validate().is_ok());
     }
 
