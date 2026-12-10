@@ -700,7 +700,7 @@ mod tests {
     #[test]
     fn a_bill_to_block_has_the_address_and_the_contact() {
         let bill_to = BillTo {
-            name: "NiceGuy IT".to_string(),
+            name: "Example IT".to_string(),
             address_lines: postal_lines(
                 Some("1 Customer Way"),
                 Some(" "),
@@ -715,7 +715,7 @@ mod tests {
         assert_eq!(
             bill_to.lines(),
             vec![
-                "NiceGuy IT",
+                "Example IT",
                 "1 Customer Way",
                 "Springfield, OR 97477",
                 "USA",

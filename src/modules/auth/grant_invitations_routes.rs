@@ -454,7 +454,7 @@ async fn create_invitation(
     // dispatcher (`auth.mokosh_grant_invite` template, migration 223).
     // Best-effort: a mailer failure warns but does NOT roll back the
     // invitation row, because the owner can resend from the outbox and
-    // the created row is still cancelable / accepatable through the
+    // the created row is still cancelable / acceptable through the
     // token they can also copy-paste in dev. Skipping is loud, not
     // silent.
     match state.notifications.as_ref() {
