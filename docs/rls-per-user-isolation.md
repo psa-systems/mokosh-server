@@ -1,6 +1,6 @@
 # Per-user data isolation - implementation reference
 
-Authoritative working doc for the per-user data isolation epic. It exists because the epic is too broad to
+Authoritative working doc for the per-user-isolation epic. It exists because the epic is too broad to
 execute as one task: this doc carries the ground-truth schema inventory, the chosen
 model, the table classification, and the decomposition into runner-sized child issues.
 
@@ -29,13 +29,14 @@ in the 2026-06-12 draft had all moved by the time anyone followed them.
    read-only class is reserved for genuinely non-editable global rows (e.g. system statuses,
    maintenance windows); no current table is populated as system-shared, the class is
    structural room for the future. The classification and the seeding/system-shared mechanism
-   are covered under "Editable-lookup seeding" and "System-shared class" below.
+   are owned by the per-user lookup seeding work; see "Editable-lookup seeding" and "System-shared class"
+   below.
 
 ## Current state (what already exists)
 
 - **Provisioning is largely built.** `place_bunyip_user` (`src/modules/auth/middleware.rs`)
   provisions a personal tenant for new users via `TenantService::ensure_personal_tenant(sub)`,
-  and the default-tenant backfill (`is_stuck_in_default`, `rehome_user_between_tenants`) moves
+  and the stuck-in-default backfill (`is_stuck_in_default`, `rehome_user_between_tenants`) moves
   non-admin users off the shared default tenant `Uuid::from_u128(1)` into their own.
   `tests/suites/bunyip_login.rs` pins the three cases: a self-signup user is not placed in the shared
   default tenant, a non-admin already parked there is backfilled out, and a platform
@@ -87,7 +88,7 @@ in the 2026-06-12 draft had all moved by the time anyone followed them.
   way: an allowlisted table that has since gained RLS must be deleted from the list, so the
   list cannot rot back into cover.
 
-  An earlier incident is why an exemption belongs in that list and nowhere else.
+  Why an exemption belongs in that list and nowhere else:
   `tenant_membership_entitlements` was declared exempt in migration 154's header and again at
   the call site, and the one list that enforces anything was never told, so the guard read the
   table as an oversight rather than a decision. A rule recorded only in prose is not a rule.
@@ -108,7 +109,8 @@ authoritative inventory is the query in `tests/suites/rls_coverage.rs`, which re
 schema itself; read that rather than trusting the counts below.
 
 `tenant_id` = has the column (so the `024`/`038` RLS loops attach to it). `user cols` = direct
-user-ownership columns. `class` is the handling; the editable-lookup split is confirmed below.
+user-ownership columns. `class` is the handling; the editable-lookup split is confirmed by
+the seeding work (see below).
 
 Classes: `business` (user-created records), `lookup` (user-editable config, isolated + seeded
 per user), `auth` (identity/session), `seq` (per-tenant counters).
@@ -177,7 +179,7 @@ auth: `users`, `user_sessions` (user_id), `api_keys` (user_id), `password_reset_
 (user_id), `tenant_invitations` (invited_by, accepted_by), `teams` (manager_id), `team_members`
 (user_id).
 
-## Decomposition (child issues) and where each piece landed
+## Decomposition and where each piece landed
 
 The nine steps below were the original dependency-ordered breakdown, each a runner-sized PR.
 Each now names the artifact that carries it, so a reader can go read the code rather than the
@@ -300,12 +302,12 @@ Mechanism:
 1. **Sentinel**: `tenant_id IS NULL` means "global / system-shared".
 2. **Read (RLS)**: the `tenant_isolation` policy on a member table reads
    `tenant_id IS NULL OR tenant_id = <current-tenant match>`, so a global row is visible to
-   every tenant. (The fail-closed phase owns the fail-closed tenant match and the WITH CHECK; the `IS NULL`
+   every tenant. (The fail-closed tenant match and the WITH CHECK are owned by the `038` work; the `IS NULL`
    read clause is owned here.) `039` applied that shape with a one-shot loop over the tables
    that existed when it ran, which left every table created since (`094`, `095`, `105`, and
    every new-table migration, which copies the plain `038` block) carrying no `IS NULL`
    disjunct: opting one of them in would have stored global rows no tenant could read.
-   A later migration moved the read half into the opt-in function itself, so the disjunct is attached
+   Migration `127` later moved the read half into the opt-in function itself, so the disjunct is attached
    when a table joins the class rather than depending on when the table was created. Tables
    that never join keep the plain `038` policy, which is correct for them.
 3. **Write guard (DB)**: trigger function `mokosh_guard_system_shared_row()` rejects any
@@ -343,7 +345,7 @@ strict per-user isolation for everything editable.
 - **Portal identity.** Portal runs on a `contacts`-row identity (`CurrentContact`,
   company-scoped), a separate plane from `users`, with its own `portal_auth_middleware` and
   `RequirePortalAuth` extractor (`src/modules/portal/middleware.rs`, joined by
-  `RequirePortalBillingContact`, which adds the billing-contact role check on top of
+  `RequirePortalBillingContact`, added later to layer the billing-contact role check on top of
   it for the invoice routes) and its own credential
   lifecycle under `/api/v1/portal/auth/*`. Per-user isolation is deliberately NOT
   applied to portal contacts: the plane stays company-scoped and is revisited with the orgs
