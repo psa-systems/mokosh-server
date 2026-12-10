@@ -1,11 +1,11 @@
-# Per-user data isolation (PMS-255) - implementation reference
+# Per-user data isolation - implementation reference
 
-Authoritative working doc for PMS-255. It exists because the epic is too broad to
+Authoritative working doc for the per-user data isolation epic. It exists because the epic is too broad to
 execute as one task: this doc carries the ground-truth schema inventory, the chosen
 model, the table classification, and the decomposition into runner-sized child issues.
 
 Derived from a live read of `migrations/*.sql` and `src/` on 2026-06-12, and re-read
-against the working tree on 2026-08-22 (PMS-847), which corrected the enforcement
+against the working tree on 2026-08-22, which corrected the enforcement
 section: RLS is fail-closed, and the coverage invariant is tested with an empty
 allowlist. Keep it current as the child issues land.
 
@@ -29,19 +29,18 @@ in the 2026-06-12 draft had all moved by the time anyone followed them.
    read-only class is reserved for genuinely non-editable global rows (e.g. system statuses,
    maintenance windows); no current table is populated as system-shared, the class is
    structural room for the future. The classification and the seeding/system-shared mechanism
-   are owned by PMS-259; see "Editable-lookup seeding (PMS-259)" and "System-shared class
-   (PMS-259)" below.
+   are covered under "Editable-lookup seeding" and "System-shared class" below.
 
 ## Current state (what already exists)
 
 - **Provisioning is largely built.** `place_bunyip_user` (`src/modules/auth/middleware.rs`)
   provisions a personal tenant for new users via `TenantService::ensure_personal_tenant(sub)`,
-  and the PMS-243/245 backfill (`is_stuck_in_default`, `rehome_user_between_tenants`) moves
+  and the default-tenant backfill (`is_stuck_in_default`, `rehome_user_between_tenants`) moves
   non-admin users off the shared default tenant `Uuid::from_u128(1)` into their own.
   `tests/suites/bunyip_login.rs` pins the three cases: a self-signup user is not placed in the shared
   default tenant, a non-admin already parked there is backfilled out, and a platform
-  `super_admin` legitimately stays (the default tenant is infra-only, PMS-262).
-- **Enforcement is fail-closed.** `migrations/038_rls_fail_closed.sql` (PMS-257) replaced the
+  `super_admin` legitimately stays (the default tenant is infra-only).
+- **Enforcement is fail-closed.** `migrations/038_rls_fail_closed.sql` replaced the
   fail-open `024` policy on every `tenant_id` table with
 
   ```sql
@@ -56,7 +55,7 @@ in the 2026-06-12 draft had all moved by the time anyone followed them.
 
   The GUC is set transaction-locally by `Database::begin_with_tenant` (`src/db/pool.rs`), via
   `set_config('app.current_tenant', $1, true)`.
-- **The role split is what makes the policy bite (PMS-285).** `Database` holds two pools
+- **The role split is what makes the policy bite.** `Database` holds two pools
   (`src/db/pool.rs`): `app_pool` connects as `mokosh_app` (`NOSUPERUSER NOBYPASSRLS`) and
   serves every request, so a serving query that skips `begin_with_tenant` fail-closes to zero
   rows instead of leaking; `migrator_pool` connects as `mokosh_migrator` (`BYPASSRLS`) and is
@@ -67,7 +66,7 @@ in the 2026-06-12 draft had all moved by the time anyone followed them.
   `BYPASSRLS` role bypasses RLS unconditionally: role posture, not the policy, is what decides
   whether the backstop is live. `docs/public/operations/postgres-security.md` covers the role provisioning.
 - **Coverage of the invariant is tested, and the allowlist is where an exemption is decided.**
-  `tests/suites/rls_coverage.rs` (PMS-683) introspects the fully-migrated schema and lists every
+  `tests/suites/rls_coverage.rs` introspects the fully-migrated schema and lists every
   `public` table that has a `tenant_id` column but is missing RLS enabled, RLS forced, or a
   `tenant_isolation` policy. Its `ALLOWED_WITHOUT_RLS` allowlist holds two entries.
   `tenant_membership_entitlements`'s read is pre-auth and cross-tenant and so cannot
@@ -88,7 +87,7 @@ in the 2026-06-12 draft had all moved by the time anyone followed them.
   way: an allowlisted table that has since gained RLS must be deleted from the list, so the
   list cannot rot back into cover.
 
-  PMS-1040 is why an exemption belongs in that list and nowhere else.
+  An earlier incident is why an exemption belongs in that list and nowhere else.
   `tenant_membership_entitlements` was declared exempt in migration 154's header and again at
   the call site, and the one list that enforces anything was never told, so the guard read the
   table as an oversight rather than a decision. A rule recorded only in prose is not a rule.
@@ -99,7 +98,7 @@ in the 2026-06-12 draft had all moved by the time anyone followed them.
   that reaches the app role must still return its own tenant's rows rather than fail-closing
   to an empty 200. `tests/suites/per_user_isolation.rs` and `tests/suites/worker_tenant_isolation.rs` cover
   the request path and the background workers.
-- **Type-safe tenant threading is done (PMS-139).** Service methods take `TenantId`, only
+- **Type-safe tenant threading is done.** Service methods take `TenantId`, only
   constructible from an authenticated claim via `CurrentUser::tenant()`.
 
 ## Schema inventory (76 tables, snapshot of migrations at 2026-06-12)
@@ -109,13 +108,12 @@ authoritative inventory is the query in `tests/suites/rls_coverage.rs`, which re
 schema itself; read that rather than trusting the counts below.
 
 `tenant_id` = has the column (so the `024`/`038` RLS loops attach to it). `user cols` = direct
-user-ownership columns. `class` is the handling; the editable-lookup split is confirmed by
-PMS-259 (see below).
+user-ownership columns. `class` is the handling; the editable-lookup split is confirmed below.
 
 Classes: `business` (user-created records), `lookup` (user-editable config, isolated + seeded
 per user), `auth` (identity/session), `seq` (per-tenant counters).
 
-### Tables WITHOUT tenant_id - covered by migrations 041 (PMS-258) and 128 (PMS-874)
+### Tables WITHOUT tenant_id - covered by migrations 041 and 128
 
 The `024`/`038` loops select `WHERE column_name = 'tenant_id'`, so these tables were skipped.
 `migrations/041_rls_cover_tenantless_tables.sql` covers the five known then;
@@ -142,10 +140,10 @@ The gap this closed was not the missing policies but the missing sweep. A table 
 was invisible to `tests/suites/rls_coverage.rs`, whose query required a `tenant_id` column, and
 `tenantless_table_rls.rs` names tables rather than sweeping, so `quote_lines` (`092`) and
 `credit_note_lines` (`122`) were both added after `041` in exactly this shape and neither made
-a test go red. `every_tenantless_table_has_rls_or_is_exempt` (PMS-874) now sweeps the other
+a test go red. `every_tenantless_table_has_rls_or_is_exempt` now sweeps the other
 half of the schema and requires the policy on every tenantless table except the entries in its
 `TENANTLESS_WITHOUT_RLS` list, each carrying its reason: `tenants`, `_sqlx_migrations`, and
-(PMS-1040) `identities` and `platform_admins`, the two cross-tenant identity-plane tables that
+`identities` and `platform_admins`, the two cross-tenant identity-plane tables that
 have no tenant to scope to and no parent to join through.
 
 ### Tables WITH tenant_id (70)
@@ -163,7 +161,7 @@ business: `companies` (account_manager_id), `contacts` (portal_user_id), `sites`
 
 Note: `email_mailboxes` and `payment_gateway_configs` are confirmed **business**, not lookup
 (per-tenant credentials/secrets created at runtime; never seeded or shared). See "Borderline
-tables" under PMS-259 below.
+tables" below.
 
 lookup: `ticket_queues`, `ticket_statuses`, `ticket_priorities`, `ticket_types`,
 `ticket_categories`, `work_types`, `time_rounding_rules`,
@@ -179,7 +177,7 @@ auth: `users`, `user_sessions` (user_id), `api_keys` (user_id), `password_reset_
 (user_id), `tenant_invitations` (invited_by, accepted_by), `teams` (manager_id), `team_members`
 (user_id).
 
-## Decomposition (child issues of PMS-255) and where each piece landed
+## Decomposition (child issues) and where each piece landed
 
 The nine steps below were the original dependency-ordered breakdown, each a runner-sized PR.
 Each now names the artifact that carries it, so a reader can go read the code rather than the
@@ -189,21 +187,21 @@ plan. Status belongs in YouTrack, not here; follow the issue ids.
    `Database::begin_with_tenant` (`src/db/pool.rs`) opens the transaction and sets
    `app.current_tenant`. `scripts/check-pool-safety.nu` is the standing gate: a serving
    `.pool()` call needs an adjacent `// SAFETY (PMS-285` note saying why it legitimately
-   skips the GUC. PMS-256 / PMS-285 / PMS-692 lineage.
+   skips the GUC.
 2. **Flip RLS fail-closed + add `WITH CHECK` + `BYPASSRLS` migration role.**
-   `migrations/038_rls_fail_closed.sql` (PMS-257) for the policy;
-   `migrations/094_rls_quotes_backstop.sql` and `095_rls_deferred_tables.sql` (PMS-683) for
+   `migrations/038_rls_fail_closed.sql` for the policy;
+   `migrations/094_rls_quotes_backstop.sql` and `095_rls_deferred_tables.sql` for
    the tables added after the `038` loop ran. The role split is `Database`'s two pools, and
    the roles themselves are a deployment step (`docs/public/operations/postgres-security.md`), because roles are
    cluster-global and a migration cannot safely create them.
 3. **Cover the no-`tenant_id` tables.** `migrations/041_rls_cover_tenantless_tables.sql`
-   (PMS-258) and `migrations/128_rls_tenantless_child_tables.sql` (PMS-874), which also added
+   and `migrations/128_rls_tenantless_child_tables.sql`, which also added
    the sweep that makes the next such table fail a test rather than be found by audit; see the
    table above.
-4. **Per-user lookup seeding + system-shared class (PMS-259).** `TenantService::copy_default_config`
+4. **Per-user lookup seeding + system-shared class.** `TenantService::copy_default_config`
    (`src/modules/tenants/service.rs`) and `migrations/039_system_shared_class.sql`. Detailed in
    the two sections below.
-5. **Fix known cross-tenant leak points (PMS-260).** `AuthService::get_user_sessions` and
+5. **Fix known cross-tenant leak points.** `AuthService::get_user_sessions` and
    `AuthService::logout_all` take a `tenant_id` and run under the GUC.
    `AuthService::find_user_placement` still reads `users` across tenants by design (it resolves
    which tenant a `sub` belongs to, before any session exists) and runs on the migrator pool;
@@ -212,13 +210,13 @@ plan. Status belongs in YouTrack, not here; follow the issue ids.
    cross-tenant bridge, on the migrator pool and pinned by the same test.
    `TenantService::list_tenants` enumerates the RLS-exempt `tenants` root on the migrator pool
    and is gated on `super_admin` at the route. All three carry their `// SAFETY (PMS-285` note.
-6. **Audit background workers + `from_trusted` escape hatches (PMS-261).** The workers
+6. **Audit background workers + `from_trusted` escape hatches.** The workers
    enumerate tenants on the migrator pool, then bridge each unit of work through
    `TenantId::from_trusted`; `src/modules/audit/context.rs` documents that seam.
    `tests/suites/worker_tenant_isolation.rs` pins that a worker's per-tenant unit of work neither
    reads nor writes another tenant's rows.
 7. **Remove/redefine the `single-tenant` cargo feature + default-tenant landing audit.** The
-   feature is gone (PMS-262): `Cargo.toml` declares only `multi-tenant` and `server`, and
+   feature is gone: `Cargo.toml` declares only `multi-tenant` and `server`, and
    `AppConfig::is_multi_tenant` (`src/main.rs`) returns `true` unconditionally. The default
    tenant id is resolved in two places, neither of them under `src/db/` (which holds only
    `mod.rs`, `pool.rs` and `provision.rs`): `parse_seed_source_tenant_id` in
@@ -231,13 +229,13 @@ plan. Status belongs in YouTrack, not here; follow the issue ids.
    Resolved: no production data exists (the DB is wiped before go-live), so the backfill is a
    no-op; `migrations/040_backfill_comingled_default_tenant.sql` records that and asserts the
    zero-co-mingling invariant fail-loud. See the resolved decision below.
-9. **Per-user isolation integration test suite (PMS-264).** `tests/suites/per_user_isolation.rs`:
+9. **Per-user isolation integration test suite.** `tests/suites/per_user_isolation.rs`:
    two users in two personal tenants, driven through the real HTTP API, asserting cross-user
    read and write denial per module. The DB-engine face of the same guarantee (a write whose
    `tenant_id` differs from the GUC is rejected with SQLSTATE `42501`) is in
    `tests/suites/rls_isolation.rs`.
 
-## Editable-lookup seeding (PMS-259)
+## Editable-lookup seeding
 
 These tables are **editable-lookup** and are seeded per tenant by
 `TenantService::copy_default_config` (src/modules/tenants/service.rs), copying the
@@ -268,7 +266,7 @@ foreign keys are re-linked to the new tenant's freshly copied rows by name.
 
 The notification subset is the three worker events (`appointment.reminder`, `sla.at_risk`,
 `sla.breached`) plus the two transactional auth events (`auth.password_reset`, `auth.welcome`).
-The auth pair was added by PMS-700: the dispatcher is their only delivery path now that the
+The auth pair was added later: the dispatcher is their only delivery path now that the
 duplicate hard-coded bodies are gone from `Mailer`, so a tenant without those rows would get no
 password-reset or welcome mail. Migration `097` backfills the same pair into older tenants.
 
@@ -278,7 +276,7 @@ not at all. A retried provisioning never double-seeds.
 
 ### Borderline tables (confirmed classification)
 
-These resolve the "Lookup classification" open decision for PMS-255.4:
+These resolve the "Lookup classification" open decision:
 
 - `business_hours` - **editable-lookup**. Despite feeling like infrastructure it is per-tenant,
   user-editable (timezone, weekly schedule), and seeded. A future global maintenance-window
@@ -289,11 +287,11 @@ These resolve the "Lookup classification" open decision for PMS-255.4:
 - `email_mailboxes` - **business**, NOT a lookup. Per-tenant credentials / connection settings
   created at runtime; not seeded, not shared.
 
-## System-shared class (PMS-259, structural)
+## System-shared class (structural)
 
 Reserved for future non-editable global rows (e.g. system statuses, maintenance windows).
 Implemented by `migrations/039_system_shared_class.sql` and amended by
-`migrations/127_system_shared_policy_on_optin.sql` (PMS-875). **No table opts in yet and no
+`migrations/127_system_shared_policy_on_optin.sql`. **No table opts in yet and no
 system-shared row exists**; every lookup `tenant_id` column is still `NOT NULL`, so the
 mechanism is a no-op for current data.
 
@@ -302,12 +300,12 @@ Mechanism:
 1. **Sentinel**: `tenant_id IS NULL` means "global / system-shared".
 2. **Read (RLS)**: the `tenant_isolation` policy on a member table reads
    `tenant_id IS NULL OR tenant_id = <current-tenant match>`, so a global row is visible to
-   every tenant. (PMS-257 owns the fail-closed tenant match and the WITH CHECK; the `IS NULL`
+   every tenant. (The fail-closed phase owns the fail-closed tenant match and the WITH CHECK; the `IS NULL`
    read clause is owned here.) `039` applied that shape with a one-shot loop over the tables
    that existed when it ran, which left every table created since (`094`, `095`, `105`, and
    every new-table migration, which copies the plain `038` block) carrying no `IS NULL`
    disjunct: opting one of them in would have stored global rows no tenant could read.
-   PMS-875 moved the read half into the opt-in function itself, so the disjunct is attached
+   A later migration moved the read half into the opt-in function itself, so the disjunct is attached
    when a table joins the class rather than depending on when the table was created. Tables
    that never join keep the plain `038` policy, which is correct for them.
 3. **Write guard (DB)**: trigger function `mokosh_guard_system_shared_row()` rejects any
@@ -333,25 +331,25 @@ strict per-user isolation for everything editable.
 
 ## Open decisions to confirm (do not block the analysis, but resolve before the affected issue)
 
-- ~~**Legacy co-mingled data ownership (PMS-255.8).**~~ Resolved with the product owner
+- ~~**Legacy co-mingled data ownership.**~~ Resolved with the product owner
   (2026-06-13): Mokosh is not in production and the database is wiped before go-live, so there is
   no legacy co-mingled business data to re-home or quarantine. The backfill
   (`migrations/040_backfill_comingled_default_tenant.sql`) is intentionally a no-op; it instead
   asserts the end-state invariant fail-loud (no business row sits in the default tenant
   `00000000-0000-0000-0000-000000000001`; lookup/auth/seq rows are excluded). The standalone
   verification query is `docs/dev-docs/pms-263-verify-no-comingled-business-rows.sql`. This also
-  sidesteps the unsafe one-shot path: personal tenants are provisioned lazily on login
-  (PMS-243/245), so a bulk SQL backfill would have no tenant to resolve most owners to.
-- **Portal identity (PMS-255.6).** Portal runs on a `contacts`-row identity (`CurrentContact`,
+  sidesteps the unsafe one-shot path: personal tenants are provisioned lazily on login,
+  so a bulk SQL backfill would have no tenant to resolve most owners to.
+- **Portal identity.** Portal runs on a `contacts`-row identity (`CurrentContact`,
   company-scoped), a separate plane from `users`, with its own `portal_auth_middleware` and
   `RequirePortalAuth` extractor (`src/modules/portal/middleware.rs`, joined by
-  `RequirePortalBillingContact` in PMS-993, which adds the billing-contact role check on top of
+  `RequirePortalBillingContact`, which adds the billing-contact role check on top of
   it for the invoice routes) and its own credential
-  lifecycle under `/api/v1/portal/auth/*` (PMS-820). Per-user isolation is deliberately NOT
+  lifecycle under `/api/v1/portal/auth/*`. Per-user isolation is deliberately NOT
   applied to portal contacts: the plane stays company-scoped and is revisited with the orgs
   work. `PortalService::login` is a pre-auth `(tenant_slug, email)` resolve on the migrator
   pool with the `// SAFETY (PMS-285` note pointing back at this section; keep the two in step
   if the decision changes.
-- ~~**Lookup classification.**~~ Resolved by PMS-259: see "Borderline tables (confirmed
+- ~~**Lookup classification.**~~ Resolved: see "Borderline tables (confirmed
   classification)" above. `business_hours` is editable-lookup; `payment_gateway_configs` and
   `email_mailboxes` are business.
