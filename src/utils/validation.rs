@@ -23,7 +23,7 @@ pub fn validate_email(email: &str) -> Result<(), ValidationError> {
 
 /// Validate a phone number (E.164 format).
 ///
-/// PMS-924: normalizes before matching. A trailing U+200B is invisible, so a
+/// Normalizes before matching. A trailing U+200B is invisible, so a
 /// number that looks exactly right fails the regex and the user is told it
 /// "must be a valid phone number" with nothing on screen to act on. The JSON
 /// middleware already strips one from a request body; doing it here too means a
@@ -41,7 +41,7 @@ pub fn validate_phone(phone: &str) -> Result<(), ValidationError> {
 
 /// Validate a URL slug.
 ///
-/// PMS-898: delegates to `mokosh_types::validation`, which owns the grammar
+/// Delegates to `mokosh_types::validation`, which owns the grammar
 /// now that the forms DTOs validate a slug on the wire. Kept as a wrapper so
 /// the server's existing call sites and `#[validate(custom(...))]` paths do not
 /// all have to move at once.
@@ -98,13 +98,13 @@ pub fn validate_cron(expr: &str) -> Result<(), ValidationError> {
 /// model client interactions / status updates. Kept in sync with the DB so a
 /// request carrying an out-of-set value is rejected with a 422 at the request
 /// layer instead of hitting the constraint and surfacing as a 500
-/// DATABASE_ERROR (PMS-403).
+/// DATABASE_ERROR.
 pub const SCHEDULING_TEMPLATE_KINDS: [&str; 2] = ["dispatch", "calendar"];
 
 /// Validate a scheduling-template kind against the set the DB CHECK constraint
 /// allows. The `kind` field deserializes as a free `String`, so an unknown
 /// value passes deserialization but violates the DB constraint; rejecting it
-/// here turns an unhandled 500 into a clear 422 (PMS-403).
+/// here turns an unhandled 500 into a clear 422.
 // SPEC-4.44: accept only a value in SCHEDULING_TEMPLATE_KINDS, matching the DB CHECK.
 pub fn validate_scheduling_template_kind(value: &str) -> Result<(), ValidationError> {
     if SCHEDULING_TEMPLATE_KINDS.contains(&value) {
@@ -126,7 +126,7 @@ pub fn validate_scheduling_template_kind(value: &str) -> Result<(), ValidationEr
 /// constraint (migration `009_contracts.sql`). Kept in sync with the DB
 /// so a request carrying an out-of-set value is rejected with a 422 at
 /// the request layer instead of hitting the constraint and surfacing as a
-/// 500 DATABASE_ERROR (PMS-299).
+/// 500 DATABASE_ERROR.
 pub const CONTRACT_TYPES: [&str; 5] = [
     "managed_services",
     "block_hours",
@@ -139,7 +139,7 @@ pub const CONTRACT_TYPES: [&str; 5] = [
 /// allows. The `contract_type` field deserializes as a free `String`, so
 /// values such as `recurring` or `retainer` pass deserialization but
 /// violate the DB constraint; rejecting them here turns an unhandled 500
-/// into a clear 422 (PMS-299).
+/// into a clear 422.
 // SPEC-4.44: accept only a value in CONTRACT_TYPES, matching the DB CHECK.
 pub fn validate_contract_type(value: &str) -> Result<(), ValidationError> {
     if CONTRACT_TYPES.contains(&value) {
@@ -161,13 +161,13 @@ pub fn validate_contract_type(value: &str) -> Result<(), ValidationError> {
 /// (migration `009_contracts.sql`). Kept in sync with the DB so a request
 /// carrying an out-of-set value is rejected with a 422 at the request layer
 /// instead of hitting the constraint and surfacing as a 500 DATABASE_ERROR
-/// (PMS-337).
+///
 pub const CONTRACT_STATUSES: [&str; 4] = ["draft", "active", "expired", "cancelled"];
 
 /// Validate a contract status against the set the DB CHECK constraint allows.
 /// The `status` field deserializes as a free `String`, so an unknown value
 /// passes deserialization but violates the DB constraint; rejecting it here
-/// turns an unhandled 500 into a clear 422 (PMS-337).
+/// turns an unhandled 500 into a clear 422.
 // SPEC-4.44: accept only a value in CONTRACT_STATUSES, matching the DB CHECK.
 pub fn validate_contract_status(value: &str) -> Result<(), ValidationError> {
     if CONTRACT_STATUSES.contains(&value) {
@@ -184,7 +184,7 @@ pub fn validate_contract_status(value: &str) -> Result<(), ValidationError> {
 /// (migration `009_contracts.sql`). Kept in sync with the DB so a request
 /// carrying an out-of-set value is rejected with a 422 at the request layer
 /// instead of hitting the constraint and surfacing as a 500 DATABASE_ERROR
-/// (PMS-337).
+///
 pub const BILLING_CYCLES: [&str; 6] = [
     "monthly",
     "quarterly",
@@ -197,7 +197,7 @@ pub const BILLING_CYCLES: [&str; 6] = [
 /// Validate a billing cycle against the set the DB CHECK constraint allows.
 /// The `billing_cycle` field deserializes as a free `String`, so an unknown
 /// value passes deserialization but violates the DB constraint; rejecting it
-/// here turns an unhandled 500 into a clear 422 (PMS-337).
+/// here turns an unhandled 500 into a clear 422.
 // SPEC-4.44: accept only a value in BILLING_CYCLES, matching the DB CHECK.
 pub fn validate_billing_cycle(value: &str) -> Result<(), ValidationError> {
     if BILLING_CYCLES.contains(&value) {
@@ -224,8 +224,7 @@ const MONEY_AMOUNT_MAX_EXCLUSIVE: i64 = 10_000_000_000;
 /// Validate that a money amount fits the `DECIMAL(12, 2)` columns used for
 /// invoice / payment money fields. Without this bound an oversized amount
 /// (e.g. `1e15`) reaches Postgres and triggers a numeric field overflow that
-/// surfaces as a 500 `DATABASE_ERROR` instead of a clear 422 (PMS-306, same
-/// class as PMS-297). The check is on the absolute value so signed amounts
+/// surfaces as a 500 `DATABASE_ERROR` instead of a clear 422. The check is on the absolute value so signed amounts
 /// (refunds, credits) are bounded symmetrically; the sign itself is allowed
 /// (see the field-level docs on `CreatePaymentRequest::amount`).
 // SPEC-4.45: reject a magnitude of 10,000,000,000 or more.
@@ -245,14 +244,14 @@ pub fn validate_money_amount(value: &Decimal) -> Result<(), ValidationError> {
     }
 }
 
-/// Validate a payment `amount` against its `DECIMAL(12, 2)` column (PMS-373).
+/// Validate a payment `amount` against its `DECIMAL(12, 2)` column.
 ///
 /// A payment must be strictly positive: a zero or negative amount distorts
 /// invoice balances, customer statements, and revenue reporting, so it is
 /// rejected with a 422 field error before any row is created (refunds /
 /// reversals are modelled separately, not as negative payments). More than two
 /// decimal places would be silently rounded by the column, and an oversized
-/// magnitude would overflow it and surface as a 500 (same class as PMS-306).
+/// magnitude would overflow it and surface as a 500.
 /// A `payments_amount_positive` CHECK constraint backstops this at the DB.
 // SPEC-4.45: strictly positive, at most 2 decimal places, under the column limit.
 pub fn validate_payment_amount(value: &Decimal) -> Result<(), ValidationError> {
@@ -288,10 +287,10 @@ const BUDGET_AMOUNT_MAX_EXCLUSIVE: i64 = 10_000_000_000;
 /// stored in a `DECIMAL(10, 2)` column (largest holdable value `99_999_999.99`).
 const BUDGET_HOURS_MAX_EXCLUSIVE: i64 = 100_000_000;
 
-/// Shared budget rule (PMS-324): reject negatives, more than two decimal
+/// Shared budget rule: reject negatives, more than two decimal
 /// places, and magnitudes that would overflow the backing `DECIMAL` column.
 /// Without the range check an oversized value reaches Postgres and surfaces as
-/// a 500 numeric-overflow rather than a clear 422 (same class as PMS-306);
+/// a 500 numeric-overflow rather than a clear 422;
 /// without the scale check a value like `1.234` is silently rounded to `1.23`
 /// by the column. `column` names the backing type in the message only.
 // SPEC-4.45: non-negative, at most 2 decimal places, under the column limit.
@@ -335,7 +334,7 @@ pub fn validate_budget_hours(value: &Decimal) -> Result<(), ValidationError> {
 const SLA_HOURS_MAX_EXCLUSIVE: i64 = 100_000_000;
 
 /// Validate an SLA target hours value (`first_response_hours` /
-/// `resolution_hours`) against its `DECIMAL(10, 2)` column (PMS-338).
+/// `resolution_hours`) against its `DECIMAL(10, 2)` column.
 ///
 /// SLA targets previously accepted negative, zero, and over-precise hours at
 /// every layer. We require a strictly-positive value: a blank/`None` field
@@ -343,7 +342,7 @@ const SLA_HOURS_MAX_EXCLUSIVE: i64 = 100_000_000;
 /// deadline) is never the intent and is rejected. More than two decimal places
 /// would be silently rounded by the column, and an oversized magnitude would
 /// overflow it and surface as a 500 instead of a clear 422 (same class as
-/// PMS-324). Applied per field via `#[validate(custom(...))]`; on an
+/// Applied per field via `#[validate(custom(...))]`; on an
 /// `Option<Decimal>` the validator runs on the inner value and skips `None`.
 // SPEC-4.45: strictly positive, at most 2 decimal places, under 100,000,000.
 pub fn validate_sla_target_hours(value: &Decimal) -> Result<(), ValidationError> {
@@ -371,7 +370,7 @@ pub fn validate_sla_target_hours(value: &Decimal) -> Result<(), ValidationError>
     Ok(())
 }
 
-/// Inclusive upper bound on a tax rate, expressed as a percentage (PMS-339).
+/// Inclusive upper bound on a tax rate, expressed as a percentage.
 /// The stored value is the percentage as-typed (e.g. 8.25, not 0.0825), so a
 /// single rate above 100% is almost certainly a data-entry error and is
 /// rejected. The backing column is `DECIMAL(7, 4)` (max magnitude 999.9999),
@@ -379,7 +378,7 @@ pub fn validate_sla_target_hours(value: &Decimal) -> Result<(), ValidationError>
 /// >= 10% fits; this bound stays well inside it.
 const TAX_RATE_MAX_INCLUSIVE: i64 = 100;
 
-/// Validate a tax rate percentage against its `DECIMAL(7, 4)` column (PMS-339).
+/// Validate a tax rate percentage against its `DECIMAL(7, 4)` column.
 ///
 /// `UpsertTaxRateRequest.rate` deserializes as a free `Decimal`, so before this
 /// check a rate >= 10 overflowed the old `DECIMAL(5, 4)` column and surfaced as
@@ -387,7 +386,7 @@ const TAX_RATE_MAX_INCLUSIVE: i64 = 100;
 /// DB unchecked. We require `0 <= rate <= 100` (a percentage, not a fraction)
 /// and at most 4 decimal places, matching the column scale; more than 4 dp
 /// would be silently rounded by the column. This turns the DB 500 into a clean
-/// 422 with a field-level message (same class as PMS-306 / PMS-324).
+/// 422 with a field-level message.
 // SPEC-4.45: non-negative, at most 100, at most 4 decimal places.
 pub fn validate_tax_rate(value: &Decimal) -> Result<(), ValidationError> {
     if value.is_sign_negative() {
@@ -434,7 +433,7 @@ pub fn validate_ip_address(value: &str) -> Result<(), ValidationError> {
 }
 
 /// Parse a MAC address (colon or hyphen separated) ahead of the Postgres
-/// `::macaddr` cast; same rationale as `validate_ip_address` (PMS-1488).
+/// `::macaddr` cast; same rationale as `validate_ip_address`.
 // SPEC-4.46: empty or a colon/hyphen-separated six-octet hex address.
 pub fn validate_mac_address(value: &str) -> Result<(), ValidationError> {
     if value.is_empty() {
@@ -488,7 +487,7 @@ pub fn truncate(s: &str, max_len: usize) -> String {
 /// Param key used to carry the form field a schema-level (cross-field)
 /// validation error should attach to. `From<ValidationErrors> for AppError`
 /// reads this param to re-key the error off validator-crate's `__all__`
-/// bucket and onto a real field (PMS-364).
+/// bucket and onto a real field.
 pub const CROSS_FIELD_TARGET_PARAM: &str = "field";
 
 /// Build a schema-level (cross-field) `ValidationError` that names the form
@@ -497,7 +496,7 @@ pub const CROSS_FIELD_TARGET_PARAM: &str = "field";
 /// validator-crate keys every `#[validate(schema(...))]` error under the
 /// special `__all__` bucket, which the client cannot bind to a form field, so
 /// the message degrades to a generic banner instead of an inline field error
-/// (PMS-364). Recording the target field as a param lets the
+/// Recording the target field as a param lets the
 /// `From<ValidationErrors> for AppError` conversion re-key the error onto that
 /// field so the form renders it inline, the same as a single-field error.
 // SPEC-4.48: carries a "field" param so a schema-level error re-keys onto a named field.
@@ -532,7 +531,7 @@ mod tests {
         assert!(validate_phone("abc123").is_err());
     }
 
-    /// PMS-924: an invisible character must not decide whether a number is
+    /// An invisible character must not decide whether a number is
     /// valid, and a value that is only invisibles is "no phone", not a bad one.
     #[test]
     fn validate_phone_normalizes_invisible_characters_first() {
@@ -562,7 +561,7 @@ mod tests {
 
     #[test]
     fn test_validate_contract_type() {
-        // PMS-299: only the DB CHECK set is accepted.
+        // Only the DB CHECK set is accepted.
         assert!(validate_contract_type("managed_services").is_ok());
         assert!(validate_contract_type("block_hours").is_ok());
         assert!(validate_contract_type("time_and_materials").is_ok());
@@ -576,7 +575,7 @@ mod tests {
 
     #[test]
     fn test_validate_contract_status() {
-        // PMS-337: only the DB CHECK set is accepted.
+        // Only the DB CHECK set is accepted.
         assert!(validate_contract_status("draft").is_ok());
         assert!(validate_contract_status("active").is_ok());
         assert!(validate_contract_status("expired").is_ok());
@@ -590,12 +589,12 @@ mod tests {
 
     #[test]
     fn test_validate_billing_cycle() {
-        // PMS-337: only the DB CHECK set is accepted.
+        // Only the DB CHECK set is accepted.
         assert!(validate_billing_cycle("monthly").is_ok());
         assert!(validate_billing_cycle("quarterly").is_ok());
         assert!(validate_billing_cycle("annually").is_ok());
         assert!(validate_billing_cycle("one_time").is_ok());
-        // PMS-404: sub-month cycles are now accepted.
+        // Sub-month cycles are now accepted.
         assert!(validate_billing_cycle("weekly").is_ok());
         assert!(validate_billing_cycle("bi_weekly").is_ok());
         // Values that passed deserialization but caused a 500 before.
@@ -611,7 +610,7 @@ mod tests {
         assert!(validate_money_amount(&Decimal::from_str("0").unwrap()).is_ok());
         assert!(validate_money_amount(&Decimal::from_str("9999999999.99").unwrap()).is_ok());
         assert!(validate_money_amount(&Decimal::from_str("-9999999999.99").unwrap()).is_ok());
-        // PMS-306: oversized amount (e.g. 1e15) must be rejected here instead
+        // Oversized amount (e.g. 1e15) must be rejected here instead
         // of overflowing the column and surfacing as a 500.
         assert!(validate_money_amount(&Decimal::from_str("10000000000").unwrap()).is_err());
         assert!(validate_money_amount(&Decimal::from_str("1000000000000000").unwrap()).is_err());
@@ -625,7 +624,7 @@ mod tests {
         assert!(validate_payment_amount(&Decimal::from_str("50.00").unwrap()).is_ok());
         assert!(validate_payment_amount(&Decimal::from_str("0.01").unwrap()).is_ok());
         assert!(validate_payment_amount(&Decimal::from_str("9999999999.99").unwrap()).is_ok());
-        // PMS-373: zero and negative amounts are rejected (no longer "refunds").
+        // Zero and negative amounts are rejected (no longer "refunds").
         assert!(validate_payment_amount(&Decimal::from_str("0").unwrap()).is_err());
         assert!(validate_payment_amount(&Decimal::from_str("-50.00").unwrap()).is_err());
         // More than 2 decimal places rejected (would be silently rounded).
@@ -642,7 +641,7 @@ mod tests {
         assert!(validate_budget_amount(&Decimal::from_str("9999999999.99").unwrap()).is_ok());
         assert!(validate_budget_hours(&Decimal::from_str("99999999.99").unwrap()).is_ok());
         assert!(validate_budget_hours(&Decimal::from_str("8.50").unwrap()).is_ok());
-        // Negative rejected (PMS-324).
+        // Negative rejected.
         assert!(validate_budget_amount(&Decimal::from_str("-1").unwrap()).is_err());
         assert!(validate_budget_hours(&Decimal::from_str("-0.01").unwrap()).is_err());
         // More than 2 decimal places rejected (would be silently rounded by the column).
@@ -662,7 +661,7 @@ mod tests {
         assert!(validate_sla_target_hours(&Decimal::from_str("4").unwrap()).is_ok());
         assert!(validate_sla_target_hours(&Decimal::from_str("0.25").unwrap()).is_ok());
         assert!(validate_sla_target_hours(&Decimal::from_str("99999999.99").unwrap()).is_ok());
-        // Zero rejected: blank/None already means "no target" (PMS-338).
+        // Zero rejected: blank/None already means "no target".
         assert!(validate_sla_target_hours(&Decimal::from_str("0").unwrap()).is_err());
         // Negative rejected.
         assert!(validate_sla_target_hours(&Decimal::from_str("-1").unwrap()).is_err());
@@ -675,7 +674,7 @@ mod tests {
     #[test]
     fn test_validate_tax_rate() {
         use std::str::FromStr;
-        // Boundaries valid: 0 and 100 (PMS-339).
+        // Boundaries valid: 0 and 100.
         assert!(validate_tax_rate(&Decimal::from_str("0").unwrap()).is_ok());
         assert!(validate_tax_rate(&Decimal::from_str("100").unwrap()).is_ok());
         // Real-world rates that overflowed the old DECIMAL(5, 4) column.
@@ -734,7 +733,7 @@ mod tests {
 
     #[test]
     fn test_truncate_multibyte_no_panic() {
-        // PMS-196: 'ñ' is two bytes, so an odd byte budget lands inside a code
+        // 'ñ' is two bytes, so an odd byte budget lands inside a code
         // point. The old byte-slice (`&s[..n]`) panicked here.
         // "ñññññ" is 10 bytes / 5 chars; budget 5 snaps back to byte 4.
         let s = "ñññññ";

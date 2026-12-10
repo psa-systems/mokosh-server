@@ -1,8 +1,8 @@
-//! PMS-451 phase 1 + PMS-470 phase 2: approvals service.
+//! Approvals service (phases 1 and 2).
 //!
 //! Phase 1 shipped per-ticket sign-off; phase 2 widens the surface to
-//! `(target, entity_id)` so change_requests / quotes / time_entries
-//! share the same request / decide / cancel machinery. Existing
+//! `(target, entity_id)` so change_requests / quotes / time_entries share
+//! the same request / decide / cancel machinery. Existing
 //! `list_for_ticket` / `create` (ticket-only) call sites stay
 //! compile-compatible as thin wrappers over the generic
 //! `(target, entity_id)` variants.
@@ -18,7 +18,7 @@ use crate::db::Database;
 use crate::modules::audit::{audit_write, AuditAction, AuditCtx};
 use crate::modules::auth::TenantId;
 
-/// PMS-1624: what `decide` locks and reads off the approval row.
+/// What `decide` locks and reads off the approval row.
 ///
 /// A struct rather than a five-field tuple because `target` and `entity_id`
 /// joined it for the quote sync, and a tuple that wide stops saying which
@@ -44,11 +44,10 @@ struct ApprovalRow {
     entity_label: Option<String>,
     requested_by_id: Option<Uuid>,
     requested_by_name: Option<String>,
-    /// PMS-937: portal-contact requester attribution. Populated when
-    /// the approval was filed via the contact plane's
-    /// `POST /tickets/{id}/approvals/request` surface; NULL on every
-    /// legacy staff-originated row (which populates `requested_by_id`
-    /// instead - see migration 152's XOR CHECK).
+    /// Portal-contact requester attribution. Populated when the approval was
+    /// filed via the contact plane's `POST /tickets/{id}/approvals/request`
+    /// surface; NULL on every legacy staff-originated row (which populates
+    /// `requested_by_id` instead - see migration 152's XOR CHECK).
     requested_by_contact_id: Option<Uuid>,
     requested_by_contact_name: Option<String>,
     approver_user_id: Option<Uuid>,
@@ -135,13 +134,13 @@ const SELECT_FIELDS: &str = "
     a.requested_at, a.decided_at
 ";
 
-/// PMS-940: the four parent joins resolve the approval's subject the
-/// same way the three `users` joins resolve its people. Each carries
-/// its own `a.target` predicate so exactly one can match a row, and an
-/// explicit `tenant_id = a.tenant_id` so the parent stays tenant-scoped
-/// whether or not the connecting role is subject to RLS. LEFT, so an
-/// approval whose parent has since been deleted still reads (both
-/// resolved columns land NULL) instead of vanishing from the queue.
+/// The four parent joins resolve the approval's subject the same way the
+/// three `users` joins resolve its people. Each carries its own `a.target`
+/// predicate so exactly one can match a row, and an explicit
+/// `tenant_id = a.tenant_id` so the parent stays tenant-scoped whether or
+/// not the connecting role is subject to RLS. LEFT, so an approval whose
+/// parent has since been deleted still reads (both resolved columns land
+/// NULL) instead of vanishing from the queue.
 // SPEC-7.1072: the four parent joins are LEFT joins gated on a.target and tenant_id
 const SELECT_JOINS: &str = "
     LEFT JOIN users rb ON rb.id = a.requested_by_id
@@ -160,11 +159,11 @@ const SELECT_JOINS: &str = "
            ON a.target = 'time_entry' AND te.id = a.entity_id AND te.tenant_id = a.tenant_id
 ";
 
-/// PMS-1491: each of these three logical fields is requested/approved/decided
-/// by either a user OR a contact (the XOR the DB enforces on the id columns),
-/// so one unresolved id per row comes from whichever side is populated, never
-/// both. Grouping the two columns into one surface per logical field keeps a
-/// full response to at most three log calls instead of six.
+/// Each of these three logical fields is requested/approved/decided by
+/// either a user OR a contact (the XOR the DB enforces on the id columns),
+/// so one unresolved id per row comes from whichever side is populated,
+/// never both. Grouping the two columns into one surface per logical field
+/// keeps a full response to at most three log calls instead of six.
 // SPEC-7.556: an id whose resolved name column came back NULL is collected here and
 // logged per call site; this never changes the HTTP response.
 fn unresolved_requested_by_ids(rows: &[ApprovalRow]) -> Vec<Uuid> {
@@ -205,8 +204,8 @@ fn unresolved_decided_by_ids(rows: &[ApprovalRow]) -> Vec<Uuid> {
         .collect()
 }
 
-/// PMS-683: every query runs inside `Database::begin_with_tenant`, which sets
-/// the `app.current_tenant` GUC transaction-locally, so `ticket_approvals` and
+/// Every query runs inside `Database::begin_with_tenant`, which sets the
+/// `app.current_tenant` GUC transaction-locally, so `ticket_approvals` and
 /// `change_requests` are safe under the fail-closed `tenant_isolation` RLS
 /// policy (migration 095).
 // SPEC-7.553: begin_with_tenant sets app.current_tenant locally for RLS. SPEC-7.557:
@@ -221,16 +220,16 @@ impl ApprovalsService {
         Self { db }
     }
 
-    /// PMS-470/PMS-683: expose the `Database` so the route layer can run its
-    /// own tenant-scoped parent-existence checks (against `time_entries`,
-    /// `change_requests`, `quotes`) through `begin_with_tenant`, keeping them
-    /// GUC-safe now that those tables are RLS-enabled.
+    /// Expose the `Database` so the route layer can run its own
+    /// tenant-scoped parent-existence checks (against `time_entries`,
+    /// `change_requests`, `quotes`) through `begin_with_tenant`, keeping
+    /// them GUC-safe now that those tables are RLS-enabled.
     pub fn db(&self) -> &Database {
         &self.db
     }
 
-    /// PMS-470: list approvals for any `(target, entity_id)` parent.
-    /// The legacy `list_for_ticket(ticket_id)` is a thin wrapper.
+    /// List approvals for any `(target, entity_id)` parent. The legacy
+    /// `list_for_ticket(ticket_id)` is a thin wrapper.
     // SPEC-7.548: returns every approval for (tenant, target,
     // entity_id) ordered requested_at DESC, no status filter, no pagination.
     pub async fn list_for_entity(
@@ -267,9 +266,9 @@ impl ApprovalsService {
         Ok(rows.into_iter().map(Into::into).collect())
     }
 
-    /// Pending approval queue for the given user. PMS-470 widens it
-    /// to span every target; the SPA can filter client-side or via a
-    /// future `?target=` query param.
+    /// Pending approval queue for the given user. Widened to span every
+    /// target; the SPA can filter client-side or via a future `?target=`
+    /// query param.
     // SPEC-7.549: status pending and (approver_user_id = caller OR
     // approver_role = ANY(roles_held)), ordered requested_at ASC.
     pub async fn pending_for_user(
@@ -359,11 +358,11 @@ impl ApprovalsService {
         Ok(count)
     }
 
-    /// PMS-1084: the contact arm of `GET /approvals/pending`. Only the
-    /// rows addressed to this contact (`approver_contact_id`), pending
-    /// only, the same shape and order as the staff queue so the SPA's
-    /// one page serves both planes. The contact id comes from the
-    /// session, never from the request.
+    /// The contact arm of `GET /approvals/pending`. Only the rows addressed
+    /// to this contact (`approver_contact_id`), pending only, the same
+    /// shape and order as the staff queue so the SPA's one page serves
+    /// both planes. The contact id comes from the session, never from the
+    /// request.
     // SPEC-7.552: filters strictly on status pending and
     // approver_contact_id = contact_id, the id taken only from the session.
     pub async fn pending_for_contact(
@@ -399,16 +398,15 @@ impl ApprovalsService {
         Ok(rows.into_iter().map(Into::into).collect())
     }
 
-    /// PMS-937: contact-initiated approval request against a ticket.
-    /// The route layer enforces cap gate + Company-scope before
-    /// calling in - this service trusts the ticket and writes the row.
-    /// `requested_by_id` is NULL and `requested_by_contact_id` carries
-    /// the portal contact who filed the request (see migration 152's
-    /// XOR CHECK on the requester columns). Approver defaults to the
-    /// tenant's `admin` role so any MSP admin can decide; a
-    /// requester-specified approver is intentionally not honoured on
-    /// the contact plane because the contact does not know the MSP's
-    /// user set.
+    /// Contact-initiated approval request against a ticket. The route
+    /// layer enforces cap gate + Company-scope before calling in - this
+    /// service trusts the ticket and writes the row. `requested_by_id`
+    /// is NULL and `requested_by_contact_id` carries the portal contact
+    /// who filed the request (see migration 152's XOR CHECK on the
+    /// requester columns). Approver defaults to the tenant's `admin`
+    /// role so any MSP admin can decide; a requester-specified approver
+    /// is intentionally not honoured on the contact plane because the
+    /// contact does not know the MSP's user set.
     // SPEC-7.522: inserts requested_by_id NULL, requested_by_contact_id = contact_id,
     // approver_role fixed to 'admin'; a caller-specified approver is never honoured here.
     pub async fn create_contact_request(
@@ -437,13 +435,12 @@ impl ApprovalsService {
         self.get(tenant_id, insert).await
     }
 
-    /// PMS-937: staff-initiated approval-request shortcut. Same URL
-    /// as the contact-plane surface (`POST
-    /// /tickets/{id}/approvals/request`) so the SPA can drive both
-    /// planes through one call. Body carries only a `note`; the
-    /// approver defaults to the `admin` role so any MSP admin can
-    /// decide, matching the contact-plane default. Staff who need to
-    /// target a specific approver keep using the phase-1
+    /// Staff-initiated approval-request shortcut. Same URL as the
+    /// contact-plane surface (`POST /tickets/{id}/approvals/request`) so
+    /// the SPA can drive both planes through one call. Body carries only
+    /// a `note`; the approver defaults to the `admin` role so any MSP
+    /// admin can decide, matching the contact-plane default. Staff who
+    /// need to target a specific approver keep using the phase-1
     /// `/approvals` endpoint with `CreateApprovalRequest`.
     // SPEC-7.523: 404s ("Ticket") when the ticket is absent from
     // the caller's tenant, then delegates with the same fixed admin default.
@@ -480,13 +477,13 @@ impl ApprovalsService {
         .await
     }
 
-    /// PMS-470: create an approval against any `(target, entity_id)`.
-    /// The route layer enforces parent-entity existence in the
-    /// caller's tenant before calling in - this service trusts the
-    /// parent and only validates the approver XOR and writes the row.
+    /// Create an approval against any `(target, entity_id)`. The route
+    /// layer enforces parent-entity existence in the caller's tenant
+    /// before calling in - this service trusts the parent and only
+    /// validates the approver XOR and writes the row.
     /// `legacy_ticket_id` is set ONLY when target is Ticket so the
-    /// legacy `ticket_id` column stays populated for phase-1 reads;
-    /// for non-ticket targets it lands NULL.
+    /// legacy `ticket_id` column stays populated for phase-1 reads; for
+    /// non-ticket targets it lands NULL.
     pub async fn create_for_entity(
         &self,
         tenant_id: Uuid,
@@ -512,10 +509,9 @@ impl ApprovalsService {
             _ => None,
         };
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // PMS-1084: a contact approver must be a portal user of this
-        // tenant. Checked here rather than left to the FK, because the
-        // FK bypasses RLS and would let a foreign tenant's contact id
-        // link silently (the PMS-333 reason).
+        // A contact approver must be a portal user of this tenant. Checked
+        // here rather than left to the FK, because the FK bypasses RLS and
+        // would let a foreign tenant's contact id link silently.
         // SPEC-7.517,7.525: a non-null approver_contact_id must name a portal contact of
         // this tenant; checked here (not left to the FK) because the FK bypasses RLS.
         if let Some(contact_id) = req.approver_contact_id {
@@ -600,9 +596,9 @@ impl ApprovalsService {
         caller_id: Uuid,
         caller_role: &str,
         req: DecideApprovalRequest,
-        // PMS-1624: a decision that moves a quote's status writes an audit
-        // row for it, so the context comes in from the route rather than
-        // being invented as `AuditCtx::system`.
+        // A decision that moves a quote's status writes an audit row for
+        // it, so the context comes in from the route rather than being
+        // invented as `AuditCtx::system`.
         ctx: &AuditCtx,
     ) -> AppResult<ApprovalResponse> {
         // SPEC-7.526: only "approve"/"reject" are accepted;
@@ -619,15 +615,14 @@ impl ApprovalsService {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         // SPEC-7.527: lock the row before authorization so two
         // concurrent decisions cannot both read pending and both pass.
-        // PMS-1236: lock the row before deciding. Without this, two
-        // concurrent decisions (e.g. two role-holders both approving/
-        // rejecting) both read `status = 'pending'`, both pass the
-        // authorisation check, and the docstring's "a race cannot double-
-        // decide" claim did not hold: only the UPDATE was unconditional, and
-        // with no lock on the read the second decision could still land
-        // after the first, overwriting it. The lock serializes the second
-        // caller behind the first's commit.
-        // PMS-1624: `target` and `entity_id` come back too, so a decision on
+        // Lock the row before deciding. Without this, two concurrent
+        // decisions (e.g. two role-holders both approving / rejecting) both
+        // read `status = 'pending'`, both pass the authorisation check, and
+        // the docstring's "a race cannot double-decide" claim did not hold:
+        // only the UPDATE was unconditional, and with no lock on the read
+        // the second decision could still land after the first, overwriting
+        // it. The lock serializes the second caller behind the first's
+        // commit. `target` and `entity_id` come back too, so a decision on
         // a quote can move the quote's own status in this transaction.
         let scope: Option<DecideScopeRow> = sqlx::query_as(
             "SELECT status, approver_user_id, approver_role, target, entity_id \
@@ -682,8 +677,8 @@ impl ApprovalsService {
             ));
         }
 
-        // PMS-1624: a quote's own status follows its staff approvals. After
-        // the UPDATE above, so the count inside sees this decision; in this
+        // A quote's own status follows its staff approvals. After the
+        // UPDATE above, so the count inside sees this decision; in this
         // transaction, so the approval and the status it implies commit
         // together or not at all.
         //
@@ -730,14 +725,13 @@ impl ApprovalsService {
         self.get(tenant_id, id).await
     }
 
-    /// PMS-1084: the contact arm of `POST /approvals/{id}/decision`.
-    /// The lookup is keyed on `approver_contact_id`, so a row that is
-    /// not addressed to this contact (another contact's, a staff
-    /// user's, an unknown id) is a 404 and never a 403: the route
-    /// confirms nothing about an approval the contact cannot see. An
-    /// already-decided row answers the same 400 the staff arm gives.
-    /// The decision records `decided_by_contact_id` (migration 197)
-    /// and writes a `portal.approval_{status}` audit row.
+    /// The contact arm of `POST /approvals/{id}/decision`. The lookup is
+    /// keyed on `approver_contact_id`, so a row that is not addressed to
+    /// this contact (another contact's, a staff user's, an unknown id) is a
+    /// 404 and never a 403: the route confirms nothing about an approval
+    /// the contact cannot see. An already-decided row answers the same 400
+    /// the staff arm gives. The decision records `decided_by_contact_id`
+    /// (migration 197) and writes a `portal.approval_{status}` audit row.
     pub async fn decide_as_contact(
         &self,
         tenant_id: Uuid,
@@ -759,8 +753,8 @@ impl ApprovalsService {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         // SPEC-7.535: scoped by (tenant_id, id, approver_contact_id); a row not addressed
         // to this contact is 404, never 403. SPEC-7.536: locks with FOR UPDATE first.
-        // PMS-1236: lock the row before deciding, the same race the staff
-        // arm (`decide`) closes - see its comment.
+        // Lock the row before deciding, the same race the staff arm
+        // (`decide`) closes - see its comment.
         let status: Option<String> = sqlx::query_scalar(
             "SELECT status FROM ticket_approvals \
              WHERE tenant_id = $1 AND id = $2 AND approver_contact_id = $3 FOR UPDATE",
@@ -822,12 +816,11 @@ impl ApprovalsService {
     /// cancel; other paths surface 403.
     pub async fn cancel(&self, tenant_id: Uuid, id: Uuid, caller_id: Uuid) -> AppResult<()> {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // PMS-1236: `requested_by_id` is NULL for a contact-filed approval
-        // (those carry `requested_by_contact_id` instead), so it must decode
-        // as `Option<Uuid>`. Decoding it as a bare `Uuid` made a
-        // contact-filed row fail with a 500 on every cancel attempt instead
-        // of the intended 403 (a staff caller is never the contact who
-        // filed it).
+        // `requested_by_id` is NULL for a contact-filed approval (those
+        // carry `requested_by_contact_id` instead), so it must decode as
+        // `Option<Uuid>`. Decoding it as a bare `Uuid` made a contact-filed
+        // row fail with a 500 on every cancel attempt instead of the
+        // intended 403 (a staff caller is never the contact who filed it).
         // SPEC-7.545: requested_by_id must decode as Option<Uuid>, since it is NULL on
         // a contact-filed row; decoding it non-optional made such a cancel 500, not 403.
         let row: Option<(String, Option<Uuid>)> = sqlx::query_as(
@@ -882,10 +875,9 @@ impl ApprovalsService {
             .await
     }
 
-    /// PMS-470: phase-1 ticket-only create wrapper. Confirms the
-    /// ticket exists in the caller's tenant (mirrors the pre-phase-2
-    /// guard) before delegating to the generic
-    /// `create_for_entity(Ticket, ticket_id)`.
+    /// Phase-1 ticket-only create wrapper. Confirms the ticket exists in
+    /// the caller's tenant (mirrors the pre-phase-2 guard) before
+    /// delegating to the generic `create_for_entity(Ticket, ticket_id)`.
     // SPEC-7.514: 404 ("Ticket") when no row matches (id, tenant_id), before any approver
     // validation. SPEC-7.521: this check and the insert run as separate, non-atomic txs.
     pub async fn create(

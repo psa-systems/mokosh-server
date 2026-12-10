@@ -15,11 +15,11 @@ use super::models::*;
 
 /// Max contracts processed per transaction in [`ContractsService::expire_due_contracts`].
 /// Bounds the row-lock footprint and audit-row count per commit so the
-/// lifecycle sweep never holds a long table-wide lock (PMS-194).
+/// lifecycle sweep never holds a long table-wide lock.
 const EXPIRE_BATCH: i64 = 200;
 
 /// One billing-period step, expressed in the unit the cycle requires
-/// (PMS-404). Sub-month cycles (`weekly`, `bi_weekly`) advance by whole
+///. Sub-month cycles (`weekly`, `bi_weekly`) advance by whole
 /// days; month-or-longer cycles advance by whole months so end-of-month
 /// overflow clamps (e.g. Jan 31 + 1 month -> Feb 28/29).
 ///
@@ -66,7 +66,7 @@ impl ContractsService {
         Self { db }
     }
 
-    // PMS-66 contracts CRUD ---------------------------------------------------
+    // Contracts CRUD ---------------------------------------------------
     // SPEC-13.1304
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_contracts(
@@ -146,9 +146,9 @@ impl ContractsService {
     ) -> AppResult<ContractResponse> {
         let id = Uuid::new_v4();
         // Mutation + audit row in one transaction. CREATE: old = None,
-        // after captured by the new contract id. PMS-117.
+        // after captured by the new contract id.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        // PMS-1661 F13: company_id, sla_id and signed_by_contact_id are
+        // Company_id, sla_id and signed_by_contact_id are
         // plain `REFERENCES` on `contracts` (migration 009), so without
         // these checks a cross-tenant id in the request body would be
         // written. RLS hides the row on read-back, but the link is a
@@ -237,7 +237,7 @@ impl ContractsService {
         ctx: &AuditCtx,
     ) -> AppResult<ContractResponse> {
         // Mutation + audit row in one transaction: snapshot before and
-        // after, write the audit entry on the same tx. PMS-117.
+        // after, write the audit entry on the same tx.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let before: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM contracts t WHERE tenant_id = $1 AND id = $2",
@@ -247,12 +247,12 @@ impl ContractsService {
         .fetch_optional(&mut *tx)
         .await?;
 
-        // PMS-1661 F14: the create path validates `end_date >= start_date`
+        // The create path validates `end_date >= start_date`
         // via `validate_contract_date_range` on `CreateContractRequest`,
         // but `UpdateContractRequest` carries no `start_date`, so PUT
         // could set `end_date` before the stored `start_date`. Reject
         // that here, matching the create-time cross-field check and the
-        // PMS-306 shape.
+        // Oversize-amount shape.
         if let Some(end) = request.end_date {
             let start: Option<NaiveDate> = sqlx::query_scalar(
                 "SELECT start_date FROM contracts WHERE tenant_id = $1 AND id = $2",
@@ -270,7 +270,7 @@ impl ContractsService {
             }
         }
 
-        // PMS-1661 F13: see create_contract. These FKs are plain
+        // See create_contract. These FKs are plain
         // REFERENCES, so verify any new link is in-tenant before the
         // UPDATE. Only check fields the request actually sets so a
         // partial PUT does not re-check existing stored links.
@@ -348,7 +348,7 @@ impl ContractsService {
         ctx: &AuditCtx,
     ) -> AppResult<()> {
         // Mutation + audit row in one transaction. DELETE: snapshot
-        // before, old = before, after = None. PMS-117.
+        // before, old = before, after = None.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let before: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM contracts t WHERE tenant_id = $1 AND id = $2",
@@ -381,7 +381,7 @@ impl ContractsService {
         Ok(())
     }
 
-    // PMS-67 contract items ---------------------------------------------------
+    // Contract items ---------------------------------------------------
     // SPEC-13.1312
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_contract_items(
@@ -432,7 +432,7 @@ impl ContractsService {
         ctx: &AuditCtx,
     ) -> AppResult<ContractItemResponse> {
         let total = request.quantity * request.unit_price;
-        // PMS-956: omitted means "what this type has always done", so an
+        // Omitted means "what this type has always done", so an
         // existing client sees no change; stating it is how a product on a
         // contract becomes a licence that bills every period.
         let billing_rule = request
@@ -440,7 +440,7 @@ impl ContractsService {
             .unwrap_or_else(|| BillingRule::derive(&request.item_type));
         let id = Uuid::new_v4();
         // Mutation + audit row in one transaction. CREATE: old = None,
-        // after captured by the new item id. PMS-117.
+        // after captured by the new item id.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         sqlx::query(
             r#"INSERT INTO contract_items (id, tenant_id, contract_id, name, description, item_type,
@@ -511,7 +511,7 @@ impl ContractsService {
         ctx: &AuditCtx,
     ) -> AppResult<ContractItemResponse> {
         let total = request.quantity * request.unit_price;
-        // PMS-1661 F7: on UPDATE, an omitted `billing_rule` must preserve
+        // On UPDATE, an omitted `billing_rule` must preserve
         // the stored one, not re-derive from `item_type`. The create path
         // still derives (nothing to preserve). The old code did
         // `unwrap_or_else(|| BillingRule::derive(...))` here too, which
@@ -520,7 +520,7 @@ impl ContractsService {
         // any edit that did not re-send the field.
         let billing_rule = request.billing_rule.map(|r| r.as_str().to_string());
         // Mutation + audit row in one transaction: snapshot before and
-        // after, write the audit entry on the same tx. PMS-117.
+        // after, write the audit entry on the same tx.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let before: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM contract_items t WHERE tenant_id = $1 AND id = $2",
@@ -529,11 +529,11 @@ impl ContractsService {
         .bind(id)
         .fetch_optional(&mut *tx)
         .await?;
-        // PMS-956: `billed_at` comes back from the UPDATE rather than being
+        // `billed_at` comes back from the UPDATE rather than being
         // assumed. An edit to a `once` item that has already billed must not
         // report it as unbilled, or the record would say it is still owed.
         //
-        // PMS-1661 F7: `billing_rule` also comes back from the UPDATE so the
+        // `billing_rule` also comes back from the UPDATE so the
         // response reflects the stored value when COALESCE kept the prior
         // one.
         let updated: Option<(Uuid, Option<chrono::DateTime<Utc>>, String)> = sqlx::query_as(
@@ -620,7 +620,7 @@ impl ContractsService {
         ctx: &AuditCtx,
     ) -> AppResult<()> {
         // Mutation + audit row in one transaction. DELETE: snapshot
-        // before, old = before, after = None. PMS-117.
+        // before, old = before, after = None.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let before: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM contract_items t WHERE tenant_id = $1 AND id = $2",
@@ -653,7 +653,7 @@ impl ContractsService {
         Ok(())
     }
 
-    // PMS-68 hour balances ----------------------------------------------------
+    // Hour balances ----------------------------------------------------
     // SPEC-13.1320
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn get_hour_balance(
@@ -688,7 +688,7 @@ impl ContractsService {
         Ok((rows.into_iter().map(Into::into).collect(), total as u64))
     }
 
-    // PMS-69 rate cards -------------------------------------------------------
+    // Rate cards -------------------------------------------------------
     // SPEC-13.1321
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_rate_cards(
@@ -766,7 +766,7 @@ impl ContractsService {
         .await?;
 
         // Audit row in the same transaction. CREATE: old = None, after
-        // captured by the new rate-card id. PMS-117.
+        // captured by the new rate-card id.
         let after: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM rate_cards t WHERE tenant_id = $1 AND id = $2",
         )
@@ -805,7 +805,7 @@ impl ContractsService {
         ctx: &AuditCtx,
     ) -> AppResult<RateCardResponse> {
         // Mutation + audit row in one transaction. UPDATE: snapshot
-        // before, then after. PMS-117 / PMS-194.
+        // before, then after.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let before: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM rate_cards t WHERE tenant_id = $1 AND id = $2",
@@ -877,7 +877,7 @@ impl ContractsService {
         ctx: &AuditCtx,
     ) -> AppResult<()> {
         // Mutation + audit row in one transaction. DELETE: snapshot
-        // before, old = before, after = None. PMS-117.
+        // before, old = before, after = None.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let before: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM rate_cards t WHERE tenant_id = $1 AND id = $2",
@@ -910,7 +910,7 @@ impl ContractsService {
         Ok(())
     }
 
-    // PMS-70 rate card items --------------------------------------------------
+    // Rate card items --------------------------------------------------
     // SPEC-13.1326
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
     pub async fn list_rate_card_items(
@@ -972,7 +972,7 @@ impl ContractsService {
             return Err(AppError::NotFound("Rate card".to_string()));
         }
 
-        // Mutation + audit row in one transaction. PMS-117.
+        // Mutation + audit row in one transaction.
         // `rate_card_items` has no `tenant_id` column (it is tenant-scoped
         // through its parent `rate_cards` row, validated above), so the
         // snapshot predicates key on the natural `(rate_card_id,
@@ -1057,7 +1057,7 @@ impl ContractsService {
         ctx: &AuditCtx,
     ) -> AppResult<()> {
         // Mutation + audit row in one transaction. DELETE: snapshot
-        // before, old = before, after = None. PMS-117 / PMS-194.
+        // before, old = before, after = None.
         // `rate_card_items` has no `tenant_id` column; it is tenant-scoped
         // through its parent `rate_cards` row, so the snapshot joins on it.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -1097,7 +1097,7 @@ impl ContractsService {
         Ok(())
     }
 
-    // PMS-64 hour consumption -------------------------------------------------
+    // Hour consumption -------------------------------------------------
 
     // SPEC-13.1338
     /// Draw `hours` against a contract's block-hours allotment for the
@@ -1137,7 +1137,7 @@ impl ContractsService {
 
     // SPEC-13.1338
     /// The draw half of [`Self::consume_hours`], against a transaction the
-    /// caller already holds open (PMS-1220).
+    /// caller already holds open.
     ///
     /// `TimeTrackingService::consume_for_entry` is the reason this exists:
     /// the candidate read, this draw, and the entry's billing-status stamp
@@ -1184,7 +1184,7 @@ impl ContractsService {
         let overage_rate = item.overage_rate.unwrap_or(Decimal::ZERO);
         let billing_cycle = item.billing_cycle.as_deref().unwrap_or("monthly");
         let when_date = when.date_naive();
-        // PMS-1232: `period_for` walks forward from the contract's
+        // `period_for` walks forward from the contract's
         // `start_date` with no upper bound and falls back to the first
         // window for a `when` before the anchor, so a `when` outside the
         // contract's own coverage would otherwise seed a synthetic balance
@@ -1206,7 +1206,7 @@ impl ContractsService {
         // 2. find or create the balance row for this period.
         // SPEC-13.1337
         //
-        // PMS-1660 F11: the old pattern `SELECT FOR UPDATE`, then
+        // The old pattern `SELECT FOR UPDATE`, then
         // INSERT when the row did not exist, was racey: two concurrent
         // first draws in a fresh period both missed the SELECT and the
         // second INSERT hit `uq_contract_hour_balances_period`
@@ -1284,7 +1284,7 @@ impl ContractsService {
     }
 
     // SPEC-13.1339, SPEC-13.1340
-    /// PMS-951: give back hours a time entry had drawn.
+    /// Give back hours a time entry had drawn.
     ///
     /// The counterpart to [`Self::consume_hours`], and the reason an edit to a
     /// consumed entry can be correct. `applied` is the APPLIED hours the entry
@@ -1315,7 +1315,7 @@ impl ContractsService {
 
     // SPEC-13.1339, SPEC-13.1340
     /// The give-back half of [`Self::release_hours`], against a transaction
-    /// the caller already holds open (PMS-1220), for the same reason
+    /// the caller already holds open, for the same reason
     /// [`Self::consume_hours_in_tx`] exists: `TimeTrackingService::release_for_entry`
     /// claims the entry's stamp and gives the hours back in one commit
     /// instead of two.
@@ -1342,7 +1342,7 @@ impl ContractsService {
         // A balance the contract took with it is not an error: the entry has
         // nothing to give back to, which is the right answer.
         //
-        // PMS-1661 F9: that answer used to leave no trace, so a stale
+        // That answer used to leave no trace, so a stale
         // `balance_id` (a bug upstream, or a period that was purged while
         // a time entry still referenced it) silently lost the give-back
         // and the hours stayed `used` on the row that WAS there. Keep
@@ -1387,7 +1387,7 @@ impl ContractsService {
     /// `hours_included` / `hours_remaining` are bumped by the rolled
     /// amount. Returns the hours actually rolled.
     ///
-    /// # Called twice, this rolls once (PMS-1572)
+    /// # Called twice, this rolls once
     ///
     /// The doc here used to say "Idempotency: the next-period row is
     /// UPSERTed", which is true of creating the row and was read as true of
@@ -1539,13 +1539,13 @@ impl ContractsService {
     ///
     /// Sub-month cycles (`weekly`/`bi_weekly`) step by whole days via
     /// [`chrono::Days`]; month-or-longer cycles step via
-    /// [`chrono::Months`] so end-of-month overflow clamps (PMS-404).
+    /// [`chrono::Months`] so end-of-month overflow clamps.
     ///
     /// `period_end` is the last day of the window (the day before the
     /// next window's start), matching the DATE columns' inclusive
     /// `period_start`/`period_end` semantics.
     ///
-    /// `pub(crate)` since PMS-1572: the recurring-invoicing run anchors its
+    /// `pub(crate)` for cross-module use: the recurring-invoicing run anchors its
     /// periods with its own `current_billing_period`, and the roll it now
     /// performs lands on the window this function names. The two walking the
     /// same windows is load-bearing, so
@@ -1584,7 +1584,7 @@ impl ContractsService {
         }
     }
 
-    // PMS-64 rate resolution --------------------------------------------------
+    // Rate resolution --------------------------------------------------
 
     // SPEC-13.1330
     /// Resolve the effective hourly rate for a `work_type` on a rate card.
@@ -1627,7 +1627,7 @@ impl ContractsService {
         Ok(rate)
     }
 
-    // PMS-64 lifecycle --------------------------------------------------------
+    // Lifecycle --------------------------------------------------------
 
     // SPEC-13.1349
     /// Transition `active` contracts whose `end_date` has passed as of
@@ -1648,12 +1648,12 @@ impl ContractsService {
     /// lock: it resolves the tenants with due contracts up front, then
     /// drains each tenant a [`EXPIRE_BATCH`]-sized batch at a time,
     /// committing after every batch so the row-lock footprint stays small
-    /// on large datasets (PMS-194). Each renew/expire writes a per-contract
+    /// on large datasets. Each renew/expire writes a per-contract
     /// audit row in the same transaction via `audit_write(AuditCtx::system)`
-    /// (PMS-117). Pass a specific `now` for deterministic tests.
+    ///. Pass a specific `now` for deterministic tests.
     #[tracing::instrument(skip_all)]
     pub async fn expire_due_contracts(&self, now: DateTime<Utc>) -> AppResult<(u64, u64)> {
-        // PMS-1030: a contract ends on a date in ITS tenant's day, so the
+        // A contract ends on a date in ITS tenant's day, so the
         // candidate scan uses the latest date any zone can be on (UTC's day
         // plus one; no zone is further east than +14) and each tenant is then
         // drained against its own today, read below. A contract ending
@@ -1666,7 +1666,7 @@ impl ContractsService {
         // SAFETY (PMS-285): the contract-lifecycle sweep runs across EVERY
         // tenant's `contracts` (the worker owns the cadence), so it cannot set a
         // single tenant GUC and runs on the migrator (BYPASSRLS) pool. The
-        // per-tenant drain below preserves PMS-194's bounded transactions while
+        // per-tenant drain below preserves the bounded-transactions invariant while
         // routing every statement through that pool.
         // Tenants with at least one due contract. Resolved up front so the
         // per-tenant drain below never holds a lock spanning all tenants.
@@ -1699,7 +1699,7 @@ impl ContractsService {
             loop {
                 // SPEC-13.1348
                 let mut tx = self.db.migrator_pool().begin().await?;
-                // PMS-779: `to_jsonb(contracts)` rides along on the locked
+                // `to_jsonb(contracts)` rides along on the locked
                 // batch read, so the audit `before` snapshot costs no extra
                 // round trip and is taken from the same read as the update.
                 let due = sqlx::query_as::<_, DueContractRow>(
@@ -1733,7 +1733,7 @@ impl ContractsService {
 
                     // `RETURNING to_jsonb(contracts)` yields the post-update
                     // row, so the audit `after` snapshot rides on the write
-                    // instead of a follow-up read (PMS-779).
+                    // instead of a follow-up read.
                     // SPEC-13.1346, SPEC-13.1347
                     let after: Option<serde_json::Value> = if c.auto_renew.unwrap_or(false) {
                         // Renewal length: explicit term_months override, else
@@ -1802,12 +1802,12 @@ impl ContractsService {
         Ok((renewed, expired))
     }
 
-    // PMS-33 billing feed -----------------------------------------------------
+    // Billing feed -----------------------------------------------------
 
     // SPEC-13.1319
     /// Return a contract's recurring billing line items (the
     /// `recurring_service` / `retainer` items that carry a billing
-    /// frequency) for the downstream billing engine (PMS-33) to turn
+    /// frequency) for the downstream billing engine to turn
     /// into invoice lines. Tenant-scoped.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id, contract_id = %contract_id))]
     pub async fn list_recurring_items(
@@ -2072,7 +2072,7 @@ struct RateTierRow {
 }
 
 /// Contract fields needed by the lifecycle sweep, including the pre-update
-/// whole-row snapshot the audit log records as `old_values` (PMS-779).
+/// whole-row snapshot the audit log records as `old_values`.
 #[derive(sqlx::FromRow)]
 struct DueContractRow {
     id: Uuid,
@@ -2101,7 +2101,7 @@ async fn assert_contract_in_tenant(
         .ok_or_else(|| AppError::NotFound("Contract".to_string()))
 }
 
-/// PMS-1661 F13: assert the `company_id` the request body names is a
+/// Assert the `company_id` the request body names is a
 /// row in the caller's tenant before linking it on an INSERT/UPDATE.
 /// `contracts.company_id` is a plain `REFERENCES`, so a cross-tenant
 /// id would otherwise persist until a read-back blurred by RLS.

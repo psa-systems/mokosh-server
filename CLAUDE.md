@@ -11,10 +11,11 @@ Mokosh Server: PSA (Professional Services Automation) REST API for MSPs. Rust + 
 
 ### Branch model
 
-Changes merge into `develop` by PR. Push to `develop` publishes
-`mokosh-server:latest`; push to `main` dry-runs the image. PRs run
-fmt + clippy only. See SPEC-10.49. Post-bump: `just install-hooks`
-and set `INTERNAL_NAMES_PROJECT_KEYS` in the dev shell (PSTD-1.2.8).
+Changes merge into `develop` by PR; PRs run fmt + clippy; a PR into
+`main` runs the full suite. Push to `main` only publishes
+`mokosh-server:latest`; `workflow_dispatch` dry-runs it. See
+SPEC-10.49. Post-bump: `just install-hooks` and set
+`INTERNAL_NAMES_PROJECT_KEYS` in the dev shell (PSTD-1.2.8).
 
 ## Common commands
 
@@ -198,7 +199,7 @@ One line per rule, or per group of rules answering one subject, linking its full
 - A secret may be declared to its own provider, which is not a fallback ([PMS-1537](docs/invariants/config-providers.md#per-secret-declaration-pms-1537))
 - A selectable implementation is a provider ([PMS-1010](docs/invariants/config-providers.md#provider-naming-pms-1010))
 - The deployment mode supplies default providers ([PMS-1011](docs/invariants/config-providers.md#deployment-mode-pms-1011))
-- The hosted deployments declare the database secret provider ([PMS-1440](docs/providers.md#what-the-hosted-deployments-actually-declare-pms-1440))
+- The hosted deployments declare the database secret provider ([PMS-1440](docs/providers.md#what-the-hosted-deployments-actually-declare))
 - SMTP when `SMTP_HOST` is set, else `LogMailer` ([details](docs/invariants/config-providers.md#email-backend))
 - Untrusted outbound URLs pass `guard_outbound_url` ([PMS-805, PMS-809](docs/invariants/config-providers.md#outbound-urls-pms-805-pms-809))
 - `integrations.status` has one writer ([PMS-1312](docs/invariants/config-providers.md#payment-status-pms-1312))

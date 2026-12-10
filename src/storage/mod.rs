@@ -1,10 +1,9 @@
-//! PMS-910: the seam between "a feature has bytes to keep" and "where bytes
-//! live".
+//! The seam between "a feature has bytes to keep" and "where bytes live".
 //!
 //! Before this, three modules each answered that question for themselves:
 //! ticket attachments, the tenant logo, and KB article attachments all read
 //! `ATTACHMENT_DIR` directly and each assembled its own path. The pattern was
-//! still spreading - KB was the third and arrived after PMS-910 was written -
+//! still spreading - KB was the third and arrived after this seam was drafted -
 //! and it had already produced two defects that only a shared owner can prevent:
 //!
 //! - **Two roots.** Tickets and the logo fell back to `./attachments` when
@@ -19,18 +18,19 @@
 //! A caller cannot assemble one, because it is not the sort of thing any method
 //! here accepts, and the layout is decided in exactly one file.
 //!
-//! PMS-910 changed no path at all, deliberately: a storage refactor that also
-//! moves files is two risky changes wearing one commit. PMS-960 is the second
-//! of the two, and closes the third bullet above. A KB attachment is now
-//! addressed as `{tenant}/kb-articles/{id}` like everything else, and
-//! [`ObjectKind::LegacyKbAttachment`] is the flat path it came from, kept
-//! addressable so a file the mover has not reached yet is still served.
+//! This change left paths alone, deliberately: a storage refactor that also
+//! moves files is two risky changes wearing one commit. The follow-up move
+//! is the second of the two, and closes the third bullet above. A KB
+//! attachment is now addressed as `{tenant}/kb-articles/{id}` like everything
+//! else, and [`ObjectKind::LegacyKbAttachment`] is the flat path it came
+//! from, kept addressable so a file the mover has not reached yet is still
+//! served.
 //!
 //! [`LocalProvider::path_for`] is where every layout decision lives, and the test
 //! below pins each of them, so a future change is a deliberate edit to a stated
 //! expectation rather than an accident that orphans a customer's attachments.
 //!
-//! PMS-958 found the seam documented and not built: `dyn ObjectProvider`
+//! A follow-up found the seam documented and not built: `dyn ObjectProvider`
 //! appeared nowhere, six structs held a `LocalProvider` by name and four free
 //! functions constructed one inline, so "selected by configuration" had nowhere
 //! to plug in. Every caller now holds an `Arc<dyn ObjectProvider>` from
@@ -42,15 +42,15 @@
 //! owns a connection pool that is only useful if it is shared; `utils::net` and
 //! `utils::client_ip` hold their env-derived configuration the same way.
 //!
-//! PMS-1010 settled the word: a selectable implementation of a capability is a
+//! Naming settled the word: a selectable implementation of a capability is a
 //! PROVIDER, here as in [`crate::secrets`] and as
-//! [`crate::modules::billing::provider::PaymentProvider`] already was. PMS-1317
-//! renamed the operator-facing variable to `STORAGE_PROVIDER`; the retired
-//! `STORAGE_BACKEND` alias refuses boot (PMS-1443), naming the replacement.
+//! [`crate::modules::billing::provider::PaymentProvider`] already was. The
+//! operator-facing variable was renamed to `STORAGE_PROVIDER`; the retired
+//! `STORAGE_BACKEND` alias refuses boot, naming the replacement.
 
-// PMS-1317: the `STORAGE_`-prefixed variables an operator sets. PMS-1443
-// retired the older alias names; a non-blank value on one now fails boot
-// instead of being honoured.
+// The `STORAGE_`-prefixed variables an operator sets. The older alias names
+// were retired; a non-blank value on one now fails boot instead of being
+// honoured.
 pub mod env;
 mod ledger;
 pub mod s3;
@@ -76,8 +76,8 @@ use crate::utils::error::{AppError, AppResult};
 /// This one survives, and not because it is the prettier of the pair. A
 /// compiled-in default is reached ONLY by something that configured nothing -
 /// a test, a bare `cargo run`, a bare `docker run` - because every real
-/// deployment sets the variable (`compose.dev.yml` line 328, and PMS-836 makes
-/// a compose line mandatory for anything the code reads). And
+/// deployment sets the variable (`compose.dev.yml` line 328, and a compose
+/// line is mandatory for anything the code reads). And
 /// `oci-build/Dockerfile` is built around this exact value: it says
 /// "`ATTACHMENT_DIR` defaults to `./attachments` against WORKDIR /app, so this
 /// path is also what a bare `docker run` uses", and it `mkdir -p
@@ -86,9 +86,9 @@ use crate::utils::error::{AppError, AppResult};
 ///
 /// So an absolute default is not a tidier choice, it is a broken one: it points
 /// at a directory the image never creates and the non-root user cannot make,
-/// and the failure is a 500 on the first upload. PMS-910 picked the wrong
-/// survivor of the two and CI caught it on the tenant-logo upload, which
-/// configures no root at all.
+/// and the failure is a 500 on the first upload. An earlier revision picked
+/// the wrong survivor of the two and CI caught it on the tenant-logo upload,
+/// which configures no root at all.
 // SPEC-3.48: must remain a relative path, never an absolute one,
 // because the container image's working directory and non-root user
 // depend on relativity.
@@ -102,7 +102,8 @@ const DEFAULT_ROOT: &str = "./attachments";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ObjectKind {
     /// A file attached to a ticket or a ticket note. Stored per tenant since
-    /// PMS-19, which is why this one already had isolation in its path.
+    /// the earliest tickets work, which is why this one already had isolation
+    /// in its path.
     TicketAttachment { id: Uuid },
     /// The tenant's live logo, under its own tenant directory. The extension
     /// comes from the validated mime type, and is the only caller-supplied
@@ -110,7 +111,7 @@ pub enum ObjectKind {
     ///
     /// It was `tenant-logos/{tenant}.{ext}` until this change: a shared
     /// directory with the tenant in the FILENAME, which is the last kind still
-    /// shaped that way after PMS-960 moved KB attachments out of it. The tenant
+    /// shaped that way after KB attachments moved out of it. The tenant
     /// was never missing from that path, so this is not an isolation fix; it is
     /// that one directory per tenant is the layout every other kind already
     /// has, and a per-tenant prefix is what a per-tenant bucket or quota is
@@ -123,9 +124,9 @@ pub enum ObjectKind {
     /// attachment beside it, which is `{tenant}/{uuid}`, because `logo` is not
     /// a UUID.
     TenantLogo { extension: String },
-    /// An image embedded in a KB article (PMS-923).
+    /// An image embedded in a KB article.
     ///
-    /// Under its tenant since PMS-960, in a `kb-articles/` subdirectory beside
+    /// Under its tenant since the KB move, in a `kb-articles/` subdirectory beside
     /// the tenant's ticket attachments. No collision with those, which are
     /// `{tenant}/{id}`, because `kb-articles` is not a UUID.
     ///
@@ -136,7 +137,7 @@ pub enum ObjectKind {
     /// B's object, which is true of every other kind and is now true of this
     /// one.
     KbAttachment { id: Uuid },
-    /// PMS-959: the PDF of a financial document, as it was issued.
+    /// The PDF of a financial document, as it was issued.
     ///
     /// One per invoice or credit note, keyed on that document's own id. Written
     /// once, inside the transaction that freezes the document, and never
@@ -144,21 +145,21 @@ pub enum ObjectKind {
     /// rendering again.
     ///
     /// Stored rather than regenerated for one reason, which is narrower than it
-    /// looks. Branding is frozen (PMS-911) and `crate::pdf::render` is a pure
+    /// looks. Branding is frozen and `crate::pdf::render` is a pure
     /// function of its input, so a re-render from the snapshot agrees with what
     /// was sent - until somebody edits the renderer or the document layout, at
     /// which point every past invoice quietly reprints differently. These bytes
     /// are insurance against this codebase changing, not against the data
     /// changing.
     FinancialDocument { id: Uuid },
-    /// PMS-911: a copy of a logo, frozen at the moment an invoice was sent.
+    /// A copy of a logo, frozen at the moment an invoice was sent.
     ///
     /// Content-addressed by a digest of its own bytes, for a reason particular
     /// to what it is for. The live tenant logo is written to ONE key per tenant
     /// and overwritten on replace (`TenantLogoStore` says so outright), so an
     /// invoice snapshot that held its ADDRESS would re-render with whatever
     /// logo is current: replacing a logo would silently change every invoice
-    /// already sent, which is the thing PMS-911 exists to prevent. Holding the
+    /// already sent, which is the thing this variant exists to prevent. Holding the
     /// bytes instead makes the snapshot immutable, and addressing them by
     /// digest means one object is shared by every invoice sent while that logo
     /// was current rather than a megabyte copied per invoice.
@@ -166,13 +167,13 @@ pub enum ObjectKind {
     /// Where a KB attachment used to live: flat, with no tenant anywhere in the
     /// path.
     ///
-    /// Every file uploaded before PMS-960 is at one of these, on volumes this
+    /// Every file uploaded before the KB move is at one of these, on volumes this
     /// code cannot reach, so the path has to stay addressable until the mover
     /// has been everywhere. It is its own variant rather than a flag on the one
     /// above so that reaching it means saying the word "legacy" at the call
     /// site: a fallback hidden inside `LocalProvider` would apply to every read
     /// and would be reachable from any tenant's key, which is precisely the
-    /// hole PMS-960 closes.
+    /// hole the KB move closes.
     ///
     /// Two constructors exist and both derive the tenant from a database row
     /// rather than from a request: the mover, and the public read's fallback.
@@ -191,7 +192,7 @@ pub enum ObjectKind {
     ///
     /// Delete this variant once no deployment can still hold a file under it.
     LegacyTenantLogo { extension: String },
-    /// PMS-1290: an uploaded `.vcf` file, held between its upload and the end
+    /// An uploaded `.vcf` file, held between its upload and the end
     /// of the import that reads it.
     ///
     /// Personal data kept only as long as it is needed: the contact-sync
@@ -203,7 +204,7 @@ pub enum ObjectKind {
     ContactImport { id: Uuid },
 }
 
-/// How long an object has to be kept (PMS-959).
+/// How long an object has to be kept.
 ///
 /// **Declared, not enforced.** Nothing in this codebase deletes a stored object
 /// on a schedule: there is no reaper, and this enum does not add one. What it
@@ -221,7 +222,7 @@ pub enum Retention {
     /// row's own lifetime decides, and deleting the row deletes the object.
     WhileReferenced,
     /// Keep for a fixed period regardless of what references it, because the
-    /// law rather than the product decides. PMS-910 recorded seven years for
+    /// law rather than the product decides. Seven years is recorded for
     /// financial documents, shortened only against a stated legal requirement
     /// and never by default.
     Years(u32),
@@ -283,7 +284,7 @@ impl ObjectKey {
         }
     }
 
-    /// PMS-959: the issued PDF of an invoice or a credit note.
+    /// The issued PDF of an invoice or a credit note.
     pub fn contact_import(tenant_id: Uuid, id: Uuid) -> Self {
         Self {
             tenant_id,
@@ -298,7 +299,7 @@ impl ObjectKey {
         }
     }
 
-    /// PMS-911: a frozen copy of a logo, named by a digest of its bytes.
+    /// A frozen copy of a logo, named by a digest of its bytes.
     pub fn branding_logo(tenant_id: Uuid, digest: impl Into<String>) -> Self {
         Self {
             tenant_id,
@@ -308,7 +309,7 @@ impl ObjectKey {
         }
     }
 
-    /// The pre-PMS-960 location of a KB attachment. See
+    /// The legacy location of a KB attachment. See
     /// [`ObjectKind::LegacyKbAttachment`] for who may call this.
     pub fn legacy_kb_attachment(tenant_id: Uuid, id: Uuid) -> Self {
         Self {
@@ -332,10 +333,10 @@ impl ObjectKey {
 /// A handle to an object's bytes that has not read them yet.
 ///
 /// `AsyncRead` rather than a `Vec<u8>`, because the ticket-attachment download
-/// streams: PMS-783 F6 removed a `tokio::fs::read` of a whole file into memory
+/// streams: an earlier change removed a `tokio::fs::read` of a whole file into memory
 /// and this interface must not put it back. `ReaderStream` wraps this directly,
 /// and an object store's response body adapts to it, so the shape survives the
-/// second provider (PMS-958).
+/// second provider.
 pub type ObjectReader = Pin<Box<dyn AsyncRead + Send>>;
 
 /// What a feature can ask of storage.
@@ -359,12 +360,12 @@ pub trait ObjectProvider: Send + Sync + std::fmt::Debug {
     async fn exists(&self, key: &ObjectKey) -> AppResult<bool>;
     /// Move an object from one key to another, atomically.
     ///
-    /// Exists for the PMS-960 mover, and is a primitive rather than a
+    /// Exists for the KB mover, and is a primitive rather than a
     /// `read` + `put` + `delete` at the call site for one reason: a crash
     /// part-way through the `put` leaves a truncated object at the
     /// destination, and nothing afterwards can tell that from a completed
     /// move, so a corrupt image would be served forever. A rename cannot
-    /// half-happen. The S3 provider (PMS-958) has its own atomic answer
+    /// half-happen. The S3 provider has its own atomic answer
     /// (server-side copy, then delete), which is exactly why the choice
     /// belongs to the provider and not to the caller.
     ///
@@ -393,10 +394,9 @@ impl StorageConfig {
     /// The ONE reader of the storage root. Three modules used to have their
     /// own, with two different fallbacks between them.
     ///
-    /// PMS-1317 renamed the variable to `STORAGE_ROOT`; as of PMS-1443 the
-    /// deprecated alias `ATTACHMENT_DIR` no longer supplies a value and a
-    /// non-blank value on it instead fails boot. [`env::resolve`] is the
-    /// rule.
+    /// The variable was renamed to `STORAGE_ROOT`; the deprecated alias
+    /// `ATTACHMENT_DIR` no longer supplies a value and a non-blank value
+    /// on it instead fails boot. [`env::resolve`] is the rule.
     pub fn from_env() -> Self {
         let root = env::from_env(env::ROOT).unwrap_or_else(|| DEFAULT_ROOT.to_string());
         Self {
@@ -427,8 +427,8 @@ impl Default for StorageConfig {
 
 /// The local-filesystem provider, and the only one self-hosting needs.
 ///
-/// It stays the default with nothing configured; an S3-compatible sibling is
-/// PMS-958 and is selected by configuration rather than assumed.
+/// It stays the default with nothing configured; an S3-compatible sibling
+/// is provided and is selected by configuration rather than assumed.
 #[derive(Clone, Debug)]
 pub struct LocalProvider {
     config: StorageConfig,
@@ -449,7 +449,7 @@ impl LocalProvider {
 
     /// The layout, in one place.
     ///
-    /// Each arm reproduces exactly what its module did before PMS-910, and the
+    /// Each arm reproduces exactly what its module did before the seam, and the
     /// test at the bottom of this file pins all three. Changing one is then a
     /// visible edit to a pinned expectation rather than a line in a module that
     /// silently orphans everything already stored under the old shape.
@@ -462,12 +462,12 @@ impl ObjectKey {
     /// Where this object lives BELOW the root, which is the half of a path that
     /// is a property of the object rather than of the deployment.
     ///
-    /// PMS-957 needs it separately from [`LocalProvider::path_for`], because the
-    /// file ledger records where a file is and the root is not part of that: it
+    /// The file ledger needs it separately from [`LocalProvider::path_for`], because it
+    /// records where a file is and the root is not part of that: it
     /// is runtime configuration that differs between a dev container and a
     /// production volume, and an absolute path baked into a row goes stale the
     /// first time it moves. That is the same lesson `ticket_attachments`
-    /// learned, whose absolute `storage_path` PMS-910 stopped reading.
+    /// learned, whose absolute `storage_path` the seam stopped reading.
     ///
     /// It is also what makes a backfill possible: a relative path is derivable
     /// in SQL from the ids a feature table already holds, where an absolute one
@@ -581,7 +581,7 @@ impl ObjectProvider for LocalProvider {
     // open (below) returns AppError::Internal for the same condition;
     // this asymmetry is deliberate, not a bug to unify.
     //
-    // PMS-1657: `read` used to map EVERY I/O error (permission denied,
+    // `read` used to map EVERY I/O error (permission denied,
     // a bad mount, an interrupted read) to AppError::NotFound, so a
     // caller that then fell back on NotFound (branding/assets, KB
     // attachments, ...) silently reached for the legacy path on a real
@@ -621,7 +621,7 @@ impl ObjectProvider for LocalProvider {
         }
     }
 
-    // PMS-1657: `exists` collapsed every error (permission denied, a
+    // `exists` collapsed every error (permission denied, a
     // bad mount) into `false`, so an upload that then wrote to the
     // same path could stomp a file the caller cannot see. Report real
     // I/O faults as Internal; only ErrorKind::NotFound is a true
@@ -656,7 +656,7 @@ impl ObjectProvider for LocalProvider {
 
     fn location(&self, key: &ObjectKey) -> AppResult<String> {
         // Byte-identical to what `AttachmentService` wrote into
-        // `storage_path` before PMS-958, because every existing row holds
+        // `storage_path` before the S3 provider, because every existing row holds
         // that shape and a reader that comes back for the column should find
         // one value, not two.
         Ok(self.path_for(key)?.to_string_lossy().into_owned())
@@ -669,8 +669,7 @@ pub enum StorageProviderKind {
     /// The filesystem under `ATTACHMENT_DIR`. The default, and the only one
     /// self-hosting needs.
     Local,
-    /// An S3-compatible object store, configured by the `S3_*` variables
-    /// (PMS-958).
+    /// An S3-compatible object store, configured by the `S3_*` variables.
     S3,
 }
 
@@ -685,15 +684,15 @@ impl StorageProviderKind {
     /// The ONE reader of `STORAGE_PROVIDER`, the way [`StorageConfig::from_env`]
     /// is the only reader of the root.
     ///
-    /// Returns the source alongside the provider (PMS-1011), because "nobody
+    /// Returns the source alongside the provider, because "nobody
     /// configured this and the hosting profile chose local" and "the operator
     /// asked for local" are different facts and the boot record reports both.
     /// The hosting profile's own strictness is the startup wiring's business:
     /// it hands in an already-resolved provider name.
     ///
-    /// PMS-1317 renamed the variable from `STORAGE_BACKEND`; as of PMS-1443
-    /// that alias no longer supplies a value and a non-blank value on it
-    /// fails boot instead; see [`env`].
+    /// The variable was renamed from `STORAGE_BACKEND`; that alias no longer
+    /// supplies a value and a non-blank value on it fails boot instead;
+    /// see [`env`].
     pub fn from_env(profile_default: &str) -> AppResult<(Self, EnablementSource)> {
         Self::resolve(
             profile_default,
@@ -703,12 +702,12 @@ impl StorageProviderKind {
 
     /// An unset or blank value takes `profile_default`, the hosting profile's
     /// provider for [`ProviderKind::Storage`], which is `local` in both modes:
-    /// a forwarded-but-unset variable arrives as `""` (PMS-836) and the
+    /// a forwarded-but-unset variable arrives as `""` and the
     /// default has to be the one that needs no other service, since no
     /// integration is a hard requirement.
     ///
     /// The default arrives as a NAME rather than as the deployment shape, so
-    /// this module never holds that knowledge (PMS-904 confines it to the auth
+    /// this module never holds that knowledge (it is confined to the auth
     /// service and the startup wiring) and only needs to know which provider
     /// it got.
     pub fn resolve(profile_default: &str, raw: &str) -> AppResult<(Self, EnablementSource)> {
@@ -752,7 +751,7 @@ impl StorageProviderKind {
 /// cannot fail to build, but the S3 one refuses a half-configured deployment
 /// here rather than on the first upload.
 ///
-/// Returns the resolution alongside the provider (PMS-1011) so the boot record
+/// Returns the resolution alongside the provider so the boot record
 /// can report what serves storage and whether the hosting profile or the
 /// operator chose it, without a second reader of `STORAGE_BACKEND`.
 pub fn provider_from_env(
@@ -779,7 +778,7 @@ static SHARED: OnceLock<Arc<dyn ObjectProvider>> = OnceLock::new();
 /// what makes a misconfigured provider a boot failure rather than a 500 on the
 /// first upload. A second call after the first succeeded returns the provider
 /// already built and reads no configuration.
-/// Returns the selection it made (PMS-1011), so the boot record reports what
+/// Returns the selection it made, so the boot record reports what
 /// serves storage and who chose it without reading `STORAGE_BACKEND` a second
 /// time.
 // SPEC-3.1022: builds the shared provider once; shared() with none installed builds local.
@@ -808,7 +807,7 @@ pub fn init_from_env(profile_default: &str) -> AppResult<(StorageProviderKind, E
 /// [`init_from_env`], which is the test and CLI path; a configuration that
 /// cannot build is a panic there, because there is no request to answer with a
 /// 500 and no startup to end.
-/// PMS-1238: remove the blobs and ledger rows of attachments whose rows a
+/// Remove the blobs and ledger rows of attachments whose rows a
 /// cascade delete (ticket, KB article) already took, best effort after commit.
 // SPEC-3.1023: best-effort blob and ledger delete; each failure logged at warn, nothing returned.
 pub async fn purge_attachment_blobs(
@@ -884,7 +883,7 @@ mod tests {
                 .unwrap(),
             PathBuf::from(format!("/data/attachments/{TENANT}/{OBJECT}"))
         );
-        // Under its tenant since PMS-960's follow-up; the shared directory it
+        // Under its tenant since the follow-up move; the shared directory it
         // came from is still addressable, because every logo uploaded before
         // that release is sitting at it until the mover reaches it.
         assert_eq!(
@@ -896,7 +895,7 @@ mod tests {
                 .unwrap(),
             PathBuf::from(format!("/data/attachments/tenant-logos/{TENANT}.png"))
         );
-        // PMS-960 moved this one under its tenant. The path it came from is
+        // The KB move put this one under its tenant. The path it came from is
         // still addressable, because every KB image uploaded before that
         // release is sitting at it until the mover reaches it.
         assert_eq!(
@@ -914,16 +913,16 @@ mod tests {
                 .unwrap(),
             PathBuf::from(format!("/data/attachments/{TENANT}/branding/{DIGEST}"))
         );
-        // PMS-959: the PDF of a document as it was issued. Absent from this
-        // list until PMS-1318, which is the gap an enumeration test closes
-        // that a hand-written one cannot: nothing failed, the arm was simply
-        // never named here.
+        // The PDF of a document as it was issued. Absent from this
+        // list until the isolation property was added, which is the gap
+        // an enumeration test closes that a hand-written one cannot: nothing
+        // failed, the arm was simply never named here.
         assert_eq!(
             s.path_for(&ObjectKey::financial_document(TENANT, OBJECT))
                 .unwrap(),
             PathBuf::from(format!("/data/attachments/{TENANT}/documents/{OBJECT}"))
         );
-        // PMS-1290: an uploaded vCard file, under its tenant.
+        // An uploaded vCard file, under its tenant.
         assert_eq!(
             s.path_for(&ObjectKey::contact_import(TENANT, OBJECT))
                 .unwrap(),
@@ -976,20 +975,20 @@ mod tests {
     /// can still hold a file under one.
     ///
     /// Nothing else belongs here. An entry that is not a `Legacy*` read path
-    /// is an isolation gap wearing an exemption, which is the thing PMS-1318
-    /// went looking for.
+    /// is an isolation gap wearing an exemption, which is the thing the
+    /// isolation property went looking for.
     const NOT_TENANT_SCOPED: &[(&str, &str)] = &[
         (
             "LegacyKbAttachment",
-            "pre-PMS-960 flat `kb-articles/{id}`, read and move only",
+            "pre-move flat `kb-articles/{id}`, read and move only",
         ),
         (
             "LegacyTenantLogo",
-            "pre-PMS-1234 shared `tenant-logos/{tenant}.{ext}`, read and move only",
+            "pre-move shared `tenant-logos/{tenant}.{ext}`, read and move only",
         ),
     ];
 
-    /// PMS-1318: the property David asked for, rather than a list of paths.
+    /// The property to assert, rather than a list of paths.
     ///
     /// Tenant isolation has to hold at the STORAGE layer and not only in the
     /// database, because a shared directory is what makes one tenant's file
@@ -1119,7 +1118,7 @@ mod tests {
 
     /// Isolation is a property of the address, not of the caller remembering.
     /// Two tenants asking for "their" object of the same kind cannot land on
-    /// one file. Since PMS-960 that is every kind a feature can address, which
+    /// one file. Since the KB move that is every kind a feature can address, which
     /// is the whole of what that issue asked for.
     #[test]
     fn two_tenants_cannot_address_the_same_object() {
@@ -1216,12 +1215,12 @@ mod tests {
     fn there_is_one_default_root() {
         // Asserted as BEHAVIOUR rather than by counting strings in this file.
         // The rule this replaced counted the reads of `ATTACHMENT_DIR` here,
-        // and PMS-1317 moved those to `storage::env`, which resolves each
+        // and the rename moved those to `storage::env`, which resolves each
         // setting's current name and its deprecated alias together; the
         // one-reader property went with them. What is still worth proving is
         // what the test was named for: a deployment that sets nothing gets ONE
         // default, not the two (`./attachments` and `/data/attachments`) that
-        // three modules disagreed about before PMS-910.
+        // three modules disagreed about before this seam.
         let unset = |_: &str| None;
         assert_eq!(
             StorageConfig::resolve(unset).root,
@@ -1232,11 +1231,11 @@ mod tests {
             StorageConfig::resolve(|_| Some(String::new())).root,
             PathBuf::from(DEFAULT_ROOT),
             "and so does one whose compose forwards the variable unset, which \
-             arrives as an empty string (PMS-836)"
+             arrives as an empty string"
         );
     }
 
-    /// PMS-1316: nothing outside this module carries a root of its own.
+    /// Nothing outside this module carries a root of its own.
     ///
     /// The defect was three subsystems each reading `ATTACHMENT_DIR` and
     /// supplying their own fallback, two of which disagreed: the tenant logo
@@ -1246,10 +1245,10 @@ mod tests {
     /// the symptom is a 404 for a file that is genuinely on disk, just not
     /// under the root the reader looked in.
     ///
-    /// PMS-910 gave the layout one owner and PMS-1317 removed the last second
+    /// The seam gave the layout one owner and the rename removed the last second
     /// reader, which was branding. What was missing either time is the thing
     /// that stops it coming back, and it did nearly come back: branding's copy
-    /// survived PMS-910 untouched and was only caught because renaming the
+    /// survived the seam untouched and was only caught because renaming the
     /// variable would have left it asking for the old name.
     ///
     /// Two mechanisms could reintroduce it and both are now closed. A second
@@ -1310,7 +1309,7 @@ mod tests {
             offenders.is_empty(),
             "the storage root has one fallback and it lives in crate::storage; \
              these carry their own, which is how one unset variable came to \
-             split a process's uploads across two roots (PMS-1316): {offenders:?}"
+             split a process's uploads across two roots: {offenders:?}"
         );
     }
 
@@ -1342,8 +1341,8 @@ mod tests {
             return;
         }
 
-        // Both names, because PMS-1317 renamed the variable and left the old
-        // one as a deprecated alias: a guard that watched only `ATTACHMENT_DIR`
+        // Both names, because the variable was renamed and the old one was
+        // left as a deprecated alias: a guard that watched only `ATTACHMENT_DIR`
         // would have let the very next suite name `STORAGE_ROOT` instead and
         // go back to a fixed path under a world-writable directory, which is
         // the defect this exists to have stopped. Assembled so this file is
@@ -1403,7 +1402,7 @@ mod tests {
 
     /// A move is one operation, so nothing can observe a half-moved object.
     ///
-    /// This is the property the PMS-960 mover depends on and the reason
+    /// This is the property the KB mover depends on and the reason
     /// `rename` is on the trait at all: a `read` + `put` + `delete` at the call
     /// site can be interrupted between the write and the unlink, and what it
     /// leaves behind at the destination is indistinguishable from a finished
@@ -1424,7 +1423,7 @@ mod tests {
         assert_eq!(s.read(&to).await.expect("read"), b"bytes".to_vec());
     }
 
-    /// PMS-1657: `read` and `exists` must distinguish ErrorKind::NotFound
+    /// `read` and `exists` must distinguish ErrorKind::NotFound
     /// from any other I/O error. A truly-absent object returns the shape
     /// each method already documents (`NotFound` / `Ok(false)`); an I/O
     /// fault (permission, bad mount, interrupted read) surfaces as
@@ -1462,7 +1461,7 @@ mod tests {
         );
     }
 
-    /// PMS-1657: `exists` must not swallow I/O errors into `false`.
+    /// `exists` must not swallow I/O errors into `false`.
     #[tokio::test]
     async fn exists_distinguishes_missing_from_other_io_errors() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -1563,7 +1562,7 @@ mod tests {
     /// somewhere the non-root user owns. An absolute default points at a
     /// directory the image never creates, and the symptom is a 500 on the first
     /// upload from anything that configured no root: a test, a bare run, CI.
-    /// This assertion exists because that is exactly the change PMS-910 made
+    /// This assertion exists because that is exactly the change the seam made
     /// and had to take back.
     #[test]
     fn the_default_root_is_relative_because_the_image_depends_on_it() {
@@ -1614,10 +1613,10 @@ mod tests {
         assert!(StorageProviderKind::parse("").is_err());
     }
 
-    /// PMS-1317 / PMS-1443: the root comes from `STORAGE_ROOT` or from the
-    /// compiled-in default. The deprecated-alias branch was removed with
-    /// PMS-1443; `check_boot_env` catches a compose file still forwarding
-    /// one before this resolver runs.
+    /// The root comes from `STORAGE_ROOT` or from the compiled-in default.
+    /// The deprecated-alias branch was removed when the alias was retired;
+    /// `check_boot_env` catches a compose file still forwarding one before
+    /// this resolver runs.
     #[test]
     fn the_root_comes_from_storage_root_or_the_default() {
         let lookup = |pairs: Vec<(&'static str, &'static str)>| {
@@ -1633,7 +1632,7 @@ mod tests {
             StorageConfig::resolve(lookup(vec![("STORAGE_ROOT", "/new")])).root,
             PathBuf::from("/new")
         );
-        // PMS-1443: the deprecated name no longer supplies the root; the
+        // The deprecated name no longer supplies the root; the
         // boot check refuses the compose file at startup instead. The
         // resolver here sees nothing.
         assert_eq!(
@@ -1647,7 +1646,7 @@ mod tests {
         );
     }
 
-    /// PMS-1443: the deprecated provider alias is gone. Setting
+    /// The deprecated provider alias is gone. Setting
     /// `STORAGE_BACKEND` reads as unset here; the boot check in
     /// `env::check_boot_env` refuses the compose file at startup instead.
     #[test]
@@ -1664,7 +1663,7 @@ mod tests {
         assert_eq!(by, env::SuppliedBy::Unset);
     }
 
-    /// No storage variable is read by NAME outside `storage::env` (PMS-1317).
+    /// No storage variable is read by NAME outside `storage::env`.
     ///
     /// The rule this replaced counted `env::var("STORAGE_BACKEND")` in this
     /// file, which stopped meaning anything once each setting became a pair of

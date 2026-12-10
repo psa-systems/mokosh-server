@@ -31,12 +31,12 @@ pub enum UserRole {
     Sales,
     /// Billing and invoicing
     Finance,
-    /// MAPPS-877: view-only role. Cannot POST, PUT, or DELETE
+    /// View-only role. Cannot POST, PUT, or DELETE
     /// against the API - `can_write` returns false and the
     /// `RequireWriteAccess` extractor refuses at the router
-    /// boundary. Backing the BUNYIP-674 `read_only` grant role,
-    /// which used to project onto `Technician` because mokosh had
-    /// no first-class read-only tier.
+    /// boundary. Backs the `read_only` grant role, which used to
+    /// project onto `Technician` because mokosh had no first-class
+    /// read-only tier.
     ReadOnly,
 }
 
@@ -52,7 +52,7 @@ impl UserRole {
     }
 
     /// Privilege rank used to enforce a role ceiling when one user grants a
-    /// role to another (PMS-503). A caller may only grant roles whose rank is
+    /// role to another. A caller may only grant roles whose rank is
     /// `<=` their own, so `super_admin` (the only rank-3 role) can only be
     /// granted by an existing `super_admin`.
     pub fn privilege_rank(&self) -> u8 {
@@ -65,8 +65,8 @@ impl UserRole {
     }
 
     /// Whether a caller holding `self` may grant `target` to another user.
-    /// Enforces the role ceiling from PMS-503: a role may only be granted by
-    /// a caller of equal or higher privilege.
+    /// Enforces the role ceiling: a role may only be granted by a caller of
+    /// equal or higher privilege.
     pub fn can_grant(&self, target: Self) -> bool {
         self.privilege_rank() >= target.privilege_rank()
     }
@@ -84,7 +84,7 @@ impl UserRole {
         matches!(self, Self::SuperAdmin | Self::Admin | Self::Finance)
     }
 
-    /// MAPPS-877: whether this role may make mutating requests
+    /// Whether this role may make mutating requests
     /// (POST / PUT / PATCH / DELETE). Every existing role passes;
     /// only `ReadOnly` fails. Consumed by the `RequireWriteAccess`
     /// extractor on write endpoints and by the SPA to hide creation
@@ -174,12 +174,12 @@ impl std::fmt::Display for AuthRequired {
 
 impl std::error::Error for AuthRequired {}
 
-/// MAPPS-491 (MAPPS-474 phase 2): one active seat an identity holds in a tenant.
+/// One active seat an identity holds in a tenant.
 ///
 /// Returned by `GET /api/v1/auth/memberships` and populated on `AuthState`
 /// so extractors can inspect the caller's full membership set without a
 /// second round-trip. Client redefines the same shape locally in
-/// `mokosh-apps/src/hooks/auth.rs` until phase 3 consolidates.
+/// `mokosh-apps/src/hooks/auth.rs` until a later phase consolidates.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct MembershipView {
     pub tenant_id: Uuid,
@@ -189,11 +189,11 @@ pub struct MembershipView {
     pub role: String,
     pub status: String,
     pub is_active: bool,
-    /// PMS-1393: the live `mokosh_bunyip_grants` row this seat came from, or
+    /// The live `mokosh_bunyip_grants` row this seat came from, or
     /// `None` for a seat the identity holds in its own right.
     ///
     /// It is here because it is the ONLY id that makes
-    /// `DELETE /api/v1/my-grants/{id}` callable (PMS-1210): that endpoint keys
+    /// `DELETE /api/v1/my-grants/{id}` callable: that endpoint keys
     /// on `mokosh_bunyip_grants.id`, and nothing else on the wire carried it, so
     /// a client could see "you are in this account by grant" and still not
     /// construct the request to leave it. Its presence is also the answer to
@@ -203,11 +203,11 @@ pub struct MembershipView {
     /// offered for a grant that is already gone.
     ///
     /// `#[serde(default)]` keeps the wire shape backward-compatible, the rule
-    /// every field added to this struct since MAPPS-348 has followed: a client
+    /// every field added to this struct has followed: a client
     /// pinned to an older `mokosh-types` still deserializes the payload.
     #[serde(default)]
     pub mokosh_bunyip_grant_id: Option<Uuid>,
-    /// PMS-1208 finding 4: `Some(bunyip_grant_id)` alongside the
+    /// `Some(bunyip_grant_id)` alongside the
     /// mokosh mirror id above whenever the row came from a mirror.
     /// This is the id bunyip's `mokosh_account_grants` table holds
     /// (the source-of-truth primary key), NOT the mokosh-side mirror
@@ -232,29 +232,29 @@ pub struct AuthState {
     pub user: Option<CurrentUser>,
     /// The current tenant ID
     pub tenant_id: Option<Uuid>,
-    /// MAPPS-348: JWT verified successfully but the user's row was
+    /// JWT verified successfully but the user's row was
     /// found to be soft-deleted (Bunyip account_deleted webhook
     /// tombstoned them). Extractors surface this as a 410 Gone
     /// (`ACCOUNT_DELETED`) instead of the generic 401. `#[serde(default)]`
     /// keeps the wire shape backward-compatible for any consumer that
-    /// still deserializes a pre-348 payload.
+    /// still deserializes an older payload.
     #[serde(default)]
     pub deleted: bool,
-    /// MAPPS-491 (phase 2): identities.id for the authenticated caller,
+    /// identities.id for the authenticated caller,
     /// resolved from the loaded user's email at middleware time. Distinct
     /// from `user.id` (per-tenant projection) when an email is shared
     /// across tenants (backfill collapsed both users rows to one identity).
     /// `#[serde(default)]` keeps legacy wire shape compatible.
     #[serde(default)]
     pub identity_id: Option<Uuid>,
-    /// MAPPS-491 (phase 2): tenant_memberships.id the current session
+    /// tenant_memberships.id the current session
     /// is scoped to. Sourced from `JwtClaims.mid` when present, otherwise
-    /// resolved from `(identity_id, tenant_id)`. Phase 5 uses this to
-    /// power the switcher; phase 3 does not depend on it.
+    /// resolved from `(identity_id, tenant_id)`. A later phase uses this to
+    /// power the switcher; the current phase does not depend on it.
     #[serde(default)]
     pub active_membership_id: Option<Uuid>,
-    /// MAPPS-491 (phase 2): every active membership the identity holds.
-    /// Powers `GET /api/v1/auth/memberships` and phase 3's tenant picker.
+    /// Every active membership the identity holds.
+    /// Powers `GET /api/v1/auth/memberships` and the tenant picker.
     #[serde(default)]
     pub memberships: Vec<MembershipView>,
 }
@@ -273,7 +273,7 @@ impl AuthState {
         }
     }
 
-    /// MAPPS-348: JWT verified but the target user's row is tombstoned.
+    /// JWT verified but the target user's row is tombstoned.
     /// The middleware sets this on the request extensions so the
     /// `RequireAuth` extractor can return 410 Gone (`ACCOUNT_DELETED`)
     /// instead of a plain 401, letting the SPA distinguish "your account
@@ -332,28 +332,28 @@ pub struct CurrentUser {
     /// onboarding.
     #[serde(default = "crate::default_true")]
     pub profile_completed: bool,
-    /// PMS-253: per-user date/time format string (mokosh-apps token
+    /// Per-user date/time format string (mokosh-apps token
     /// grammar). `None` means "use browser locale" - the legacy
     /// rendering behaviour. Capped server-side at 64 chars.
     #[serde(default)]
     pub date_format_string: Option<String>,
-    /// PMS-410: per-user theme base mode. One of `light`, `dark`,
+    /// Per-user theme base mode. One of `light`, `dark`,
     /// `system`. `None` = unset; the client treats it as `system`.
     #[serde(default)]
     pub theme_base_mode: Option<String>,
-    /// PMS-410: per-user accent id (opaque; the accent catalog lives in
+    /// Per-user accent id (opaque; the accent catalog lives in
     /// the SPA). `None` = unset; the client falls back to its default
     /// accent. Capped server-side at 32 chars.
     #[serde(default)]
     pub theme_accent_id: Option<String>,
-    /// PMS-413: the tenant's own-company id, used by the SPA to attribute
+    /// The tenant's own-company id, used by the SPA to attribute
     /// general / overhead time entries (no customer to bill). Tenant-scoped
     /// (same for every user in the tenant). `None` only on a tenant that
     /// predates the backfill and has not yet been provisioned; the default
     /// `None` keeps old responses / fixtures deserialising cleanly.
     #[serde(default)]
     pub own_company_id: Option<Uuid>,
-    /// PMS-791 / MAPPS-462: the owning tenant's `kind` column, one of
+    /// The owning tenant's `kind` column, one of
     /// `"org"` or `"personal"`. Threaded onto the session bootstrap so
     /// the SPA can gate org-only features (Teams nav, invitation flows)
     /// without a second round-trip. `#[serde(default)]` keeps the wire
@@ -395,25 +395,25 @@ pub struct User {
     pub avatar_url: Option<String>,
     pub timezone: String,
     pub locale: String,
-    /// PMS-253: per-user date/time format string. See [`CurrentUser::date_format_string`].
+    /// Per-user date/time format string. See [`CurrentUser::date_format_string`].
     #[serde(default)]
     pub date_format_string: Option<String>,
-    /// PMS-410: per-user theme base mode. See [`CurrentUser::theme_base_mode`].
+    /// Per-user theme base mode. See [`CurrentUser::theme_base_mode`].
     #[serde(default)]
     pub theme_base_mode: Option<String>,
-    /// PMS-410: per-user accent id. See [`CurrentUser::theme_accent_id`].
+    /// Per-user accent id. See [`CurrentUser::theme_accent_id`].
     #[serde(default)]
     pub theme_accent_id: Option<String>,
     pub role: UserRole,
     pub status: UserStatus,
     pub email_verified_at: Option<DateTime<Utc>>,
     pub last_login_at: Option<DateTime<Utc>>,
-    /// PMS-657: ISO 3166-1 alpha-2 country of the user's last geolocatable
+    /// ISO 3166-1 alpha-2 country of the user's last geolocatable
     /// login, or `None` until the first one. Compared against the current
     /// login's country to detect a significant location change.
     #[serde(default)]
     pub last_login_country: Option<String>,
-    /// PMS-657: per-user opt-out for the new-login-location alert (default true).
+    /// Per-user opt-out for the new-login-location alert (default true).
     #[serde(default = "crate::default_true")]
     pub login_location_alerts: bool,
     pub mfa_enabled: bool,
@@ -423,7 +423,7 @@ pub struct User {
     pub settings: serde_json::Value,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
-    /// PMS-681: wall-clock time of the last password change (reset or
+    /// Wall-clock time of the last password change (reset or
     /// self-service). The auth middleware rejects any access token whose `iat`
     /// predates it, so a stolen token dies the moment the password changes.
     /// NULL = never changed since the column existed (no cutoff). Never
@@ -436,13 +436,13 @@ pub struct User {
     /// `first_name` and `last_name`. See migration
     /// `046_users_profile_completed_at.sql`.
     pub profile_completed_at: Option<DateTime<Utc>>,
-    /// PMS-413: the owning tenant's own-company id (a tenant-level attribute
+    /// The owning tenant's own-company id (a tenant-level attribute
     /// surfaced on the user payload so the SPA reads it without an extra
     /// round-trip). Populated by a correlated subquery against `tenants` in the
     /// user-load queries. See [`CurrentUser::own_company_id`].
     #[serde(default)]
     pub own_company_id: Option<Uuid>,
-    /// PMS-791 / MAPPS-462: the owning tenant's `kind` column, populated by
+    /// The owning tenant's `kind` column, populated by
     /// the same correlated-subquery pattern as `own_company_id` above. See
     /// [`CurrentUser::tenant_kind`].
     #[serde(default)]
@@ -488,11 +488,11 @@ pub struct LoginRequest {
     /// matched hash is removed from
     /// `users.mfa_recovery_codes_hashes`.
     pub recovery_code: Option<String>,
-    /// PMS-658: single-use 6-digit code from the "approve this sign-in"
+    /// Single-use 6-digit code from the "approve this sign-in"
     /// email, supplied on the re-POST after a suspicious-login challenge
     /// (`LoginResponse::approval_required`). Mirrors `mfa_code`.
     pub approval_code: Option<String>,
-    /// PMS-658: stable per-browser device identifier generated and
+    /// Stable per-browser device identifier generated and
     /// persisted by the SPA. Hashed server-side into the known-device
     /// set; a login from an unseen device is a suspicious-login signal.
     /// Absent (older clients) means the device signal is inactive for
@@ -504,10 +504,10 @@ pub struct LoginRequest {
     /// -> tenant_id). Required to disambiguate multi-tenant
     /// deployments where the same email exists under multiple
     /// tenants; omitted clients fall back to
-    /// `00000000-0000-0000-0000-000000000001`. PMS-138.
+    /// `00000000-0000-0000-0000-000000000001`.
     #[serde(default)]
     pub tenant_id: Option<Uuid>,
-    /// MAPPS-396: alternative to `tenant_id` for the standalone SPA
+    /// Alternative to `tenant_id` for the standalone SPA
     /// login form, where the operator types the tenant slug (e.g.
     /// `acme`) rather than a UUID. The server resolves the slug against
     /// `tenants.slug WHERE status = 'active'` before running the
@@ -531,44 +531,43 @@ pub struct LoginResponse {
     pub user: Option<CurrentUser>,
     /// Whether MFA is required to complete login
     pub mfa_required: bool,
-    /// PMS-658: whether an "approve this sign-in" email challenge must be
+    /// Whether an "approve this sign-in" email challenge must be
     /// cleared to finish login. Like `mfa_required`, the tokens are empty
     /// and `user` is None while this is true; the client re-POSTs the same
     /// login with `approval_code` to complete it.
     #[serde(default)]
     pub approval_required: bool,
-    /// MAPPS-492 (MAPPS-474 phase 3): the identity authenticated but
-    /// holds MORE THAN ONE active membership. Client renders the tenant
-    /// picker, then POSTs `/auth/select-tenant` with `identity_token` +
-    /// the chosen `tenant_id` to complete the login. Tokens are empty
-    /// and `user` is None on this branch, mirroring the mfa/approval
-    /// shape. Emitted on every response so the client sees an explicit
-    /// boolean rather than `undefined`; the field is new but adding a
-    /// key with a `false` default is backward-compatible.
+    /// The identity authenticated but holds MORE THAN ONE active
+    /// membership. Client renders the tenant picker, then POSTs
+    /// `/auth/select-tenant` with `identity_token` + the chosen
+    /// `tenant_id` to complete the login. Tokens are empty and `user`
+    /// is None on this branch, mirroring the mfa/approval shape.
+    /// Emitted on every response so the client sees an explicit boolean
+    /// rather than `undefined`; the field is new but adding a key with
+    /// a `false` default is backward-compatible.
     #[serde(default)]
     pub needs_selection: bool,
-    /// MAPPS-492 (phase 3): the identity authenticated but holds ZERO
-    /// active memberships. Client routes to the "create your
-    /// organization" landing (phase 4 wires the self-serve create-org
-    /// form). Tokens are empty and `user` is None on this branch too.
+    /// The identity authenticated but holds ZERO active memberships.
+    /// Client routes to the "create your organization" landing (a
+    /// later phase wires the self-serve create-org form). Tokens are
+    /// empty and `user` is None on this branch too.
     #[serde(default)]
     pub needs_setup: bool,
-    /// MAPPS-492 (phase 3): short-lived JWT (typ="identity", 5 min TTL)
-    /// scoped to the identity only. Present ONLY on `needs_selection`
-    /// and `needs_setup` branches. Unusable as a bearer for the
-    /// general API; `auth_middleware` accepts only `typ="access"`.
-    /// Client stores it in-memory, submits it to
-    /// `/auth/select-tenant` or `/tenants` (phase 4).
+    /// Short-lived JWT (typ="identity", 5 min TTL) scoped to the
+    /// identity only. Present ONLY on `needs_selection` and
+    /// `needs_setup` branches. Unusable as a bearer for the general
+    /// API; `auth_middleware` accepts only `typ="access"`. Client
+    /// stores it in-memory, submits it to `/auth/select-tenant` or
+    /// `/tenants`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub identity_token: Option<String>,
-    /// MAPPS-492 (phase 3): the identity's active memberships when
+    /// The identity's active memberships when
     /// `needs_selection` is true. Empty on every other branch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memberships: Option<Vec<MembershipView>>,
 }
 
-/// MAPPS-492 (MAPPS-474 phase 3): request body for
-/// `POST /api/v1/auth/select-tenant`.
+/// Request body for `POST /api/v1/auth/select-tenant`.
 #[derive(Debug, Clone, Deserialize, Validate)]
 pub struct SelectTenantRequest {
     /// The short-lived JWT returned in `LoginResponse.identity_token`
@@ -580,10 +579,9 @@ pub struct SelectTenantRequest {
     pub tenant_id: Uuid,
 }
 
-/// MAPPS-493 (MAPPS-474 phase 4): request body for
-/// `POST /api/v1/tenants/self-serve`. Called by the SPA `needs_setup`
-/// panel to trade an identity_token for a new organization + a full
-/// session scoped to it.
+/// Request body for `POST /api/v1/tenants/self-serve`. Called by the
+/// SPA `needs_setup` panel to trade an identity_token for a new
+/// organization + a full session scoped to it.
 #[derive(Debug, Clone, Deserialize, Validate)]
 pub struct SelfServeTenantRequest {
     /// The short-lived JWT returned in `LoginResponse.identity_token`
@@ -600,10 +598,10 @@ pub struct SelfServeTenantRequest {
     pub tenant_slug: Option<String>,
 }
 
-/// MAPPS-494 (MAPPS-474 phase 5): request body for
-/// `POST /api/v1/tenants/additional`. Called by the in-app "Create new
-/// organization" switcher item when the caller is already authenticated;
-/// no identity_token needed because a bearer session is required.
+/// Request body for `POST /api/v1/tenants/additional`. Called by the
+/// in-app "Create new organization" switcher item when the caller is
+/// already authenticated; no identity_token needed because a bearer
+/// session is required.
 #[derive(Debug, Clone, Deserialize, Validate)]
 pub struct AdditionalTenantRequest {
     /// Display name for the new organization.
@@ -635,7 +633,7 @@ pub struct RefreshTokenResponse {
 pub struct ForgotPasswordRequest {
     #[validate(email(message = "Invalid email address"))]
     pub email: String,
-    /// Same shape + semantics as `LoginRequest::tenant_id`. PMS-138.
+    /// Same shape + semantics as `LoginRequest::tenant_id`.
     #[serde(default)]
     pub tenant_id: Option<Uuid>,
 }
@@ -688,7 +686,7 @@ fn validate_digits(code: &str) -> Result<(), validator::ValidationError> {
     }
 }
 
-/// PMS-410: validate that a theme base mode is one of the allowed values.
+/// Validate that a theme base mode is one of the allowed values.
 /// The `users.theme_base_mode` check constraint also enforces this set, but
 /// catching it here turns a bad value into a clean 422 instead of a 500
 /// from the database CHECK violation.
@@ -743,14 +741,14 @@ pub struct CreateUserRequest {
     pub title: Option<String>,
     pub role: UserRole,
     pub timezone: Option<String>,
-    /// PMS-253: optional date/time format pref. Capped at 64 chars to
+    /// Optional date/time format pref. Capped at 64 chars to
     /// match the users.date_format_string check constraint.
     #[validate(length(
         max = 64,
         message = "Date format string must be 64 characters or fewer"
     ))]
     pub date_format_string: Option<String>,
-    /// PMS-410: optional theme base mode (`light` | `dark` | `system`).
+    /// Optional theme base mode (`light` | `dark` | `system`).
     /// Validated against the allowed set (mirrors the
     /// users.theme_base_mode check constraint) so a bad value returns a
     /// 422 rather than a 500 from the database CHECK.
@@ -759,7 +757,7 @@ pub struct CreateUserRequest {
         message = "Theme base mode must be one of light, dark, system"
     ))]
     pub theme_base_mode: Option<String>,
-    /// PMS-410: optional opaque accent id. Capped at 32 chars to match
+    /// Optional opaque accent id. Capped at 32 chars to match
     /// the users.theme_accent_id check constraint.
     #[validate(length(max = 32, message = "Accent id must be 32 characters or fewer"))]
     pub theme_accent_id: Option<String>,
@@ -770,7 +768,7 @@ pub struct CreateUserRequest {
 
 /// Update user request.
 ///
-/// PMS-512: `first_name`, `last_name`, and `phone` are deliberately absent.
+/// `first_name`, `last_name`, and `phone` are deliberately absent.
 /// Bunyip is the identity source of truth for the names (mokosh keeps them as
 /// a read-only cache refreshed on every login, see
 /// `AuthService::upsert_user_from_oidc`), and `phone` is an inert cache with
@@ -784,14 +782,14 @@ pub struct UpdateUserRequest {
     pub role: Option<UserRole>,
     pub status: Option<UserStatus>,
     pub timezone: Option<String>,
-    /// PMS-253: optional date/time format pref. Capped at 64 chars to
+    /// Optional date/time format pref. Capped at 64 chars to
     /// match the users.date_format_string check constraint.
     #[validate(length(
         max = 64,
         message = "Date format string must be 64 characters or fewer"
     ))]
     pub date_format_string: Option<String>,
-    /// PMS-410: optional theme base mode (`light` | `dark` | `system`).
+    /// Optional theme base mode (`light` | `dark` | `system`).
     /// Validated against the allowed set (mirrors the
     /// users.theme_base_mode check constraint) so a bad value returns a
     /// 422 rather than a 500 from the database CHECK.
@@ -800,11 +798,11 @@ pub struct UpdateUserRequest {
         message = "Theme base mode must be one of light, dark, system"
     ))]
     pub theme_base_mode: Option<String>,
-    /// PMS-410: optional opaque accent id. Capped at 32 chars to match
+    /// Optional opaque accent id. Capped at 32 chars to match
     /// the users.theme_accent_id check constraint.
     #[validate(length(max = 32, message = "Accent id must be 32 characters or fewer"))]
     pub theme_accent_id: Option<String>,
-    /// PMS-657: per-user opt-out for the new-login-location email alert.
+    /// Per-user opt-out for the new-login-location email alert.
     /// Absent leaves it unchanged; `true`/`false` sets it.
     pub login_location_alerts: Option<bool>,
 }
@@ -821,8 +819,8 @@ pub struct UpdateUserRequest {
 /// Names are written ONLY on first completion (server guards with a
 /// `WHERE profile_completed_at IS NULL` clause): a replay after the row
 /// already carries a real bunyip-refreshed name must not overwrite it.
-/// PMS-512 keeps bunyip as the identity source of truth for names on
-/// the OIDC path; this endpoint is the standalone bootstrap fallback.
+/// Bunyip stays the identity source of truth for names on the OIDC
+/// path; this endpoint is the standalone bootstrap fallback.
 #[derive(Debug, Clone, Default, Deserialize, Validate)]
 pub struct CompleteOnboardingRequest {
     #[validate(length(min = 1, max = 100, message = "First name must be 1-100 characters"))]
@@ -844,7 +842,7 @@ pub struct ListUsersFilter {
     pub status: Option<UserStatus>,
 }
 
-/// PMS-921: the minimum needed to name a colleague, readable by any
+/// The minimum needed to name a colleague, readable by any
 /// authenticated user of the tenant.
 ///
 /// Deliberately NOT a subset of [`UserResponse`] built by trimming fields.
@@ -881,13 +879,13 @@ pub struct UserResponse {
     pub title: Option<String>,
     pub avatar_url: Option<String>,
     pub timezone: String,
-    /// PMS-253: per-user date/time format. See [`CurrentUser::date_format_string`].
+    /// Per-user date/time format. See [`CurrentUser::date_format_string`].
     #[serde(default)]
     pub date_format_string: Option<String>,
-    /// PMS-410: per-user theme base mode. See [`CurrentUser::theme_base_mode`].
+    /// Per-user theme base mode. See [`CurrentUser::theme_base_mode`].
     #[serde(default)]
     pub theme_base_mode: Option<String>,
-    /// PMS-410: per-user accent id. See [`CurrentUser::theme_accent_id`].
+    /// Per-user accent id. See [`CurrentUser::theme_accent_id`].
     #[serde(default)]
     pub theme_accent_id: Option<String>,
     pub role: UserRole,
@@ -898,18 +896,18 @@ pub struct UserResponse {
     /// `true` once first + last name were confirmed via onboarding.
     /// SPAs gate their non-onboarding routes on this.
     pub profile_completed: bool,
-    /// PMS-413: the owning tenant's own-company id. Returned on
+    /// The owning tenant's own-company id. Returned on
     /// `GET /api/v1/auth/me` (which serialises this type) so the SPA can
     /// attribute general / overhead time entries without an extra round-trip.
     /// See [`CurrentUser::own_company_id`].
     #[serde(default)]
     pub own_company_id: Option<Uuid>,
-    /// MAPPS-495 (MAPPS-476 fix): the owning tenant's `kind` ('org' or
-    /// 'personal'). Serialised on `/auth/me` so the SPA can gate
-    /// org-only features (Teams nav, invitation-to-team flow) without a
-    /// second round-trip. Was added to [`CurrentUser`] in PMS-791 phase
-    /// 1.5 (MAPPS-462) but never propagated onto `UserResponse`, which
-    /// is what `/auth/me` actually returns; that oversight was MAPPS-476.
+    /// The owning tenant's `kind` ('org' or 'personal'). Serialised on
+    /// `/auth/me` so the SPA can gate org-only features (Teams nav,
+    /// invitation-to-team flow) without a second round-trip. Was added
+    /// to [`CurrentUser`] earlier but never propagated onto
+    /// `UserResponse`, which is what `/auth/me` actually returns; that
+    /// oversight was corrected later.
     #[serde(default)]
     pub tenant_kind: String,
 }
@@ -1014,7 +1012,7 @@ pub struct JwtClaims {
     pub role: UserRole,
     /// Issued at
     pub iat: i64,
-    /// MAPPS-334: not before. Mirrors `iat` at mint time so the token's
+    /// Not before. Mirrors `iat` at mint time so the token's
     /// intended start of validity is explicit. `#[serde(default)]` keeps
     /// the deserializer compatible with tokens minted before this field
     /// was added (no rolling-deploy 401 storm).
@@ -1022,26 +1020,26 @@ pub struct JwtClaims {
     pub nbf: i64,
     /// Expiration
     pub exp: i64,
-    /// MAPPS-334: token issuer. Set to the mokosh-server self-identifier
-    /// on mint so a future strict-validation flip can pin issuer +
-    /// audience and prevent cross-protocol token confusion against other
+    /// Token issuer. Set to the mokosh-server self-identifier on mint
+    /// so a future strict-validation flip can pin issuer + audience
+    /// and prevent cross-protocol token confusion against other
     /// services that share `JWT_SECRET`. `#[serde(default)]` keeps
     /// already-issued tokens deserializing during the rolling refresh
-    /// window. Strict-validation flip is a follow-up ticket once every
+    /// window. Strict-validation flip is a later follow-up once every
     /// minted refresh token has rotated through (~30 days).
     #[serde(default)]
     pub iss: String,
-    /// MAPPS-334: token audience. Same shape as `iss`; future strict
-    /// validation will pin both. `#[serde(default)]` for back-compat.
+    /// Token audience. Same shape as `iss`; future strict validation
+    /// will pin both. `#[serde(default)]` for back-compat.
     #[serde(default)]
     pub aud: String,
     /// Token type (access/refresh)
     pub typ: String,
     /// Session ID
     pub sid: Uuid,
-    /// MAPPS-491 (MAPPS-474 phase 2): active `tenant_memberships.id`
-    /// for the session's tenant scope. Optional so legacy tokens
-    /// minted before phase 2 still decode (`serde(default)` returns
+    /// Active `tenant_memberships.id` for the session's tenant scope.
+    /// Optional so legacy tokens minted before this field existed
+    /// still decode (`serde(default)` returns
     /// `None`); on verify the middleware falls back to a repo lookup
     /// by `(identity_id, tenant_id)` when this is absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1061,7 +1059,7 @@ mod tests {
         assert!(!UserRole::ReadOnly.is_admin());
     }
 
-    /// MAPPS-877: `can_write` is the single source of truth for the
+    /// `can_write` is the single source of truth for the
     /// mutation-gate middleware, so pin it explicitly. Every existing
     /// role passes; only `ReadOnly` fails. `from_str` + `as_str`
     /// round-trip through the `read_only` wire value so the DB
@@ -1099,7 +1097,7 @@ mod tests {
 
     #[test]
     fn test_user_role_can_grant_ceiling() {
-        // super_admin may only be granted by an existing super_admin (PMS-503).
+        // super_admin may only be granted by an existing super_admin.
         assert!(UserRole::SuperAdmin.can_grant(UserRole::SuperAdmin));
         assert!(!UserRole::Admin.can_grant(UserRole::SuperAdmin));
         assert!(!UserRole::Manager.can_grant(UserRole::SuperAdmin));

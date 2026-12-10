@@ -181,6 +181,11 @@ impl BunyipProvider {
     /// Build against an explicit [`BunyipConfig`]. Public so a test can drive
     /// the network path against a stub base URL.
     pub async fn load(config: &BunyipConfig) -> AppResult<Self> {
+        Self::load_keys(config, SERVED_KEYS).await
+    }
+
+    /// `load` over an explicit key list, so a test can serve several keys.
+    async fn load_keys(config: &BunyipConfig, served_keys: &[(&str, &str)]) -> AppResult<Self> {
         let http = reqwest::Client::builder()
             .timeout(HTTP_TIMEOUT)
             .build()
@@ -189,7 +194,7 @@ impl BunyipProvider {
             })?;
 
         let mut values = BTreeMap::new();
-        for (local, remote) in SERVED_KEYS {
+        for (local, remote) in served_keys {
             match fetch_value(&http, config, remote).await {
                 Ok(Fetched::Value(value)) => {
                     values.insert((*local).to_string(), value);
@@ -378,6 +383,61 @@ mod tests {
             .await
             .expect("transport failure must not fail the build");
         assert!(provider.values.is_empty());
+    }
+
+    /// Answers every key with its own name as the value, except a key ending
+    /// in `fail`, whose connection is dropped with no response.
+    async fn stub_bunyip() -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else {
+                    return;
+                };
+                tokio::spawn(async move {
+                    let mut buf = vec![0u8; 4096];
+                    let n = sock.read(&mut buf).await.unwrap_or(0);
+                    let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                    let path = req.split_whitespace().nth(1).unwrap_or("").to_string();
+                    if path.ends_with("fail") {
+                        return;
+                    }
+                    let key = path.rsplit('/').next().unwrap_or("");
+                    let body = format!(r#"{{"data":{{"key":"{key}","value":"{key}"}}}}"#);
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n\
+                         content-length: {}\r\nconnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = sock.write_all(resp.as_bytes()).await;
+                });
+            }
+        });
+        format!("http://{addr}")
+    }
+
+    /// A transport failure on one key of several leaves that key
+    /// unheld and the remaining keys are still fetched and held.
+    #[tokio::test]
+    async fn a_transport_failure_on_one_key_leaves_the_others_held() {
+        let config = BunyipConfig {
+            base_url: stub_bunyip().await,
+            client_id: "id".to_string(),
+            client_secret: "secret".to_string(),
+        };
+        let keys = [
+            ("FIRST", "mokosh/first"),
+            ("SECOND", "mokosh/second_fail"),
+            ("THIRD", "mokosh/third"),
+        ];
+        let provider = BunyipProvider::load_keys(&config, &keys)
+            .await
+            .expect("one key's transport failure must not fail the build");
+        assert_eq!(provider.get("FIRST").as_deref(), Some("first"));
+        assert_eq!(provider.get("SECOND"), None);
+        assert_eq!(provider.get("THIRD").as_deref(), Some("third"));
     }
 
     /// A blank / unset URL builds no config: `from_env` returns `Ok(None)`
