@@ -114,7 +114,7 @@ jobs:
 
       - name: Classify diff
         id: classify
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/classify-diff@main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/classify-diff@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
 
   build:
     needs: classify
