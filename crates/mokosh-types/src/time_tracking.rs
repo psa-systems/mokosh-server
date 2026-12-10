@@ -86,7 +86,7 @@ pub struct UpsertWorkTypeRequest {
 pub struct TimeEntryResponse {
     pub id: Uuid,
     pub user_id: Uuid,
-    /// PMS-1481: resolved display name for `user_id`, via a tenant-scoped
+    /// Resolved display name for `user_id`, via a tenant-scoped
     /// LEFT JOIN on `users`. `None` when the user row is gone or has no
     /// first/last name.
     pub user_name: Option<String>,
@@ -94,37 +94,37 @@ pub struct TimeEntryResponse {
     pub start_time: Option<NaiveTime>,
     pub end_time: Option<NaiveTime>,
     /// Worked (actual) time. Canonical going forward and never mutated by
-    /// rounding (PMS-395). Currently tracks `duration_minutes`.
+    /// rounding. Currently tracks `duration_minutes`.
     pub duration_minutes: i32,
-    /// PMS-395: actual time spent on the entry. Mirror of `duration_minutes`
+    /// Actual time spent on the entry. Mirror of `duration_minutes`
     /// during the one-release overlap; reports treat this as canonical.
     pub worked_minutes: i32,
-    /// PMS-395: time billed, independent of `worked_minutes`. Can exceed
+    /// Time billed, independent of `worked_minutes`. Can exceed
     /// worked time (minimum increments, one update billed across several
     /// clients) or fall below it (internal absorption). `total_amount` is
     /// priced on this figure. NULL only for legacy rows that predate the
     /// backfill, in which case clients fall back to the rounded worked time.
     pub billable_minutes: Option<i32>,
     pub work_type_id: Uuid,
-    /// PMS-1481: resolved display name for `work_type_id`, via a tenant-
+    /// Resolved display name for `work_type_id`, via a tenant-
     /// scoped LEFT JOIN on `work_types`. `None` when the join misses.
     pub work_type_name: Option<String>,
     pub ticket_id: Option<Uuid>,
     pub project_id: Option<Uuid>,
-    /// Classifier for the kind of work (PMS-394): `ticketed` | `project` |
+    /// Classifier for the kind of work: `ticketed` | `project` |
     /// `general`. Lets reports split true overhead (`general`) from
     /// client-attributable work. Derived server-side from the presence of
     /// `ticket_id` / `project_id` when omitted.
     pub work_category: Option<String>,
-    /// Optional link to a project task (PMS-51). Exposed so a client editing
+    /// Optional link to a project task. Exposed so a client editing
     /// an entry can read and re-send the current task link; a partial PUT that
-    /// omits `task_id` preserves it server-side (PMS-328).
+    /// omits `task_id` preserves it server-side.
     pub task_id: Option<Uuid>,
-    /// PMS-942: `client` or `employee`. The axis every billing and approval
+    /// `client` or `employee`. The axis every billing and approval
     /// rule that differs between a customer's work and the MSP's own time
     /// keys on, rather than each one re-deriving it from the company.
     pub entry_kind: String,
-    /// PMS-942: null on employee time recorded with no company at all.
+    /// Null on employee time recorded with no company at all.
     pub company_id: Option<Uuid>,
     pub notes: Option<String>,
     pub is_billable: bool,
@@ -134,7 +134,7 @@ pub struct TimeEntryResponse {
     pub approval_status: ApprovalStatus,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
-    /// Joined work-item names (PMS-332), so the client renders the Work Item
+    /// Joined work-item names, so the client renders the Work Item
     /// column without per-row lookups. Each is null when the entry has no link
     /// of that kind, or when the linked row is not visible (e.g. RLS-scoped).
     pub ticket_number: Option<String>,
@@ -154,7 +154,7 @@ pub struct TimeEntryFilter {
 }
 
 // SPEC-4.235: summary carries only minutes.
-/// MAPPS-984: server-side aggregate for the dashboard "time this week"
+/// Server-side aggregate for the dashboard "time this week"
 /// widget. One number per request so the SPA stops paging the full
 /// `/time-entries` list and summing in the browser.
 #[derive(Debug, Clone, Serialize)]
@@ -176,16 +176,16 @@ pub struct CreateTimeEntryRequest {
     /// Either supply (start, end) and let the service compute the
     /// minutes, or supply `duration_minutes` directly. Capped at 1440
     /// (24h) so a single entry can never alone exceed a day, regardless
-    /// of the per-tenant day cap (PMS-396).
+    /// of the per-tenant day cap.
     #[validate(range(min = 1, max = 1440))]
     pub duration_minutes: Option<i32>,
-    /// PMS-395: worked (actual) minutes. When supplied it takes precedence
+    /// Worked (actual) minutes. When supplied it takes precedence
     /// over `duration_minutes` / (start, end) as the worked figure. Capped
     /// at 1440 (24h) like `duration_minutes`.
     #[validate(range(min = 1, max = 1440))]
     #[serde(default)]
     pub worked_minutes: Option<i32>,
-    /// PMS-395: billed minutes. When omitted the service defaults it to the
+    /// Billed minutes. When omitted the service defaults it to the
     /// rounded worked time for billable entries (pre-change behavior), 0 for
     /// non-billable. May legitimately exceed worked time. Capped at 1440.
     #[validate(range(min = 0, max = 1440))]
@@ -194,27 +194,27 @@ pub struct CreateTimeEntryRequest {
     pub work_type_id: Uuid,
     pub ticket_id: Option<Uuid>,
     pub project_id: Option<Uuid>,
-    /// Work classifier (PMS-394): `ticketed` | `project` | `general`. When
+    /// Work classifier: `ticketed` | `project` | `general`. When
     /// omitted the service derives it from `ticket_id` / `project_id`
     /// (general when both absent). Supplying `ticketed` with no `ticket_id`
     /// is a 400.
     pub work_category: Option<String>,
-    /// Optional link to a project task (PMS-51). Approved time against a
+    /// Optional link to a project task. Approved time against a
     /// task rolls up into the task's and project's actual hours.
     pub task_id: Option<Uuid>,
-    /// PMS-942: whose time this is. `client` is work booked against a customer
+    /// Whose time this is. `client` is work booked against a customer
     /// and eligible for invoicing; `employee` is the MSP's own time and never
     /// reaches a client invoice.
     ///
     /// Omitted lets the service derive it, which is what keeps an existing
     /// client working: a company plus a ticket or a project is client work,
-    /// the tenant's own internal company (PMS-413) is employee time, and no
+    /// the tenant's own internal company is employee time, and no
     /// company at all is employee time.
     #[serde(default)]
     pub entry_kind: Option<String>,
-    /// PMS-942: optional, because employee time has no client to name. A
+    /// Optional, because employee time has no client to name. A
     /// `client` entry without one is a 400. Employee time may still name the
-    /// tenant's own internal company, which is what MAPPS-243 sends today.
+    /// tenant's own internal company, which is what the client sends today.
     #[serde(default)]
     pub company_id: Option<Uuid>,
     pub notes: Option<String>,
@@ -231,15 +231,15 @@ pub struct UpdateTimeEntryRequest {
     pub start_time: Option<NaiveTime>,
     pub end_time: Option<NaiveTime>,
     /// Capped at 1440 (24h); a single entry can never alone exceed a day
-    /// regardless of the per-tenant day cap (PMS-396).
+    /// regardless of the per-tenant day cap.
     #[validate(range(min = 1, max = 1440))]
     pub duration_minutes: Option<i32>,
-    /// PMS-395: worked (actual) minutes. Takes precedence over
+    /// Worked (actual) minutes. Takes precedence over
     /// `duration_minutes` / (start, end) when supplied.
     #[validate(range(min = 1, max = 1440))]
     #[serde(default)]
     pub worked_minutes: Option<i32>,
-    /// PMS-395: billed minutes. When omitted the existing value is preserved;
+    /// Billed minutes. When omitted the existing value is preserved;
     /// if none was ever set it defaults to the rounded worked time for
     /// billable entries. `total_amount` is recomputed from this figure.
     #[validate(range(min = 0, max = 1440))]
@@ -248,7 +248,7 @@ pub struct UpdateTimeEntryRequest {
     pub work_type_id: Option<Uuid>,
     pub ticket_id: Option<Uuid>,
     pub project_id: Option<Uuid>,
-    /// Work classifier (PMS-394): `ticketed` | `project` | `general`. When
+    /// Work classifier: `ticketed` | `project` | `general`. When
     /// omitted the service re-derives it from the resulting `ticket_id` /
     /// `project_id`.
     pub work_category: Option<String>,
@@ -268,10 +268,10 @@ pub struct UpdateTimeEntryRequest {
 pub struct TimesheetSummaryResponse {
     pub user_id: Uuid,
     pub week_start: NaiveDate,
-    /// PMS-395: sum of `worked_minutes` (actual time) across the week's
+    /// Sum of `worked_minutes` (actual time) across the week's
     /// entries, falling back to `duration_minutes` for legacy rows.
     pub total_minutes: i64,
-    /// PMS-395: sum of `billable_minutes` (time billed) across the week's
+    /// Sum of `billable_minutes` (time billed) across the week's
     /// entries. No longer just the worked time of billable-flagged entries:
     /// it can diverge from `total_minutes` per entry.
     pub billable_minutes: i64,
@@ -285,17 +285,17 @@ pub struct TimesheetSummaryResponse {
     /// visibly distinct from a never-touched one. Add a `submitted` state
     /// post-M1 if approval needs a true draft/submitted boundary.
     pub approval_status: String,
-    /// PMS-506: user_id of the reviewer who decided the week (set on
+    /// user_id of the reviewer who decided the week (set on
     /// approve_week / reject_week; NULL while pending). Approve and
     /// reject both run a single UPDATE against every entry in the
     /// week, so the reviewer id is identical across the rolled rows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decided_by_id: Option<Uuid>,
-    /// PMS-506: timestamp the week was approved or rejected (NULL
+    /// Timestamp the week was approved or rejected (NULL
     /// while pending). Lets the history view label "Approved by X on Y".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decided_at: Option<DateTime<Utc>>,
-    /// PMS-506: rejection reason carried through from
+    /// Rejection reason carried through from
     /// reject_week (NULL for approved / pending rows).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rejection_reason: Option<String>,
@@ -306,18 +306,18 @@ pub struct TimesheetSummaryResponse {
 pub struct TimesheetFilter {
     pub user_id: Option<Uuid>,
     pub week: Option<NaiveDate>,
-    /// PMS-506: rolled approval status filter. One of
+    /// Rolled approval status filter. One of
     /// `pending | approved | rejected | all`. Missing / `all` returns
     /// every status. Validated server-side; unknown values are 422.
     #[serde(default)]
     #[validate(length(min = 1, max = 16))]
     pub status: Option<String>,
-    /// PMS-506: inclusive Monday-aligned start of a multi-week range.
+    /// Inclusive Monday-aligned start of a multi-week range.
     /// When `from` is set the `week` field is ignored and the scan
     /// covers `[from, to]`. Server caps the span at 26 weeks.
     #[serde(default)]
     pub from: Option<NaiveDate>,
-    /// PMS-506: inclusive Monday-aligned end of a multi-week range.
+    /// Inclusive Monday-aligned end of a multi-week range.
     /// When `to` is unset but `from` is, `to` defaults to `from`
     /// (single-week behaviour). Server caps the span at 26 weeks.
     #[serde(default)]
@@ -389,7 +389,7 @@ pub struct UpsertTimeRoundingRuleRequest {
 }
 
 // ============================================================================
-// PMS-950 work day: clock in and out, breaks, and the day's breakdown
+// Work day: clock in and out, breaks, and the day's breakdown
 // ============================================================================
 
 // SPEC-4.235: kind is work or break; ended_at null while open.
@@ -423,7 +423,7 @@ pub struct ClockInRequest {
 }
 
 // SPEC-4.232: ended_at absent, null (reopen) or value.
-/// PMS-1145: the body of a segment correction. Every field is optional and
+/// The body of a segment correction. Every field is optional and
 /// an absent one leaves that part of the segment alone, so a caller fixing a
 /// clock-out time does not have to restate the start.
 ///
@@ -485,11 +485,11 @@ pub struct WorkDayBucket {
 pub struct WorkDayBreakdown {
     pub tickets: Vec<WorkDayTicketLine>,
     pub projects: Vec<WorkDayProjectLine>,
-    /// The MSP's own time: `entry_kind = 'employee'` (PMS-942). Paperwork for
+    /// The MSP's own time: `entry_kind = 'employee'`. Paperwork for
     /// your employer is paid company time that belongs on the timesheet and on
     /// no client.
     pub administrative: WorkDayBucket,
-    /// Client work naming neither a ticket nor a project. PMS-942 says a
+    /// Client work naming neither a ticket nor a project. A
     /// billable client call logged without a ticket is the client's time and
     /// not the MSP's, so it is not filed under Administrative.
     pub unattached: WorkDayBucket,
@@ -505,7 +505,7 @@ pub struct WorkDayResponse {
     pub is_clocked_in: bool,
     /// The open segment is a break.
     pub on_break: bool,
-    /// Whether this employer tracks breaks (`timesheets/track_breaks`, PMS-943).
+    /// Whether this employer tracks breaks (`timesheets/track_breaks`).
     /// With it off no break control is offered and the day is one segment.
     pub track_breaks: bool,
     pub segments: Vec<WorkDaySegmentResponse>,
@@ -520,7 +520,7 @@ pub struct WorkDayResponse {
     /// resolved: eight hours clocked against six logged is the normal case.
     pub unlogged_minutes: i64,
     pub breakdown: WorkDayBreakdown,
-    /// PMS-1146: why this day and not another.
+    /// Why this day and not another.
     ///
     /// `GET /workday` with no `date` does not always answer with today: when a
     /// segment is still open it answers with THAT segment's day, so a clock
@@ -533,7 +533,7 @@ pub struct WorkDayResponse {
 }
 
 // SPEC-4.233: requested, open_segment or today.
-/// Where the day in a [`WorkDayResponse`] came from (PMS-1146).
+/// Where the day in a [`WorkDayResponse`] came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkDayDateSource {
