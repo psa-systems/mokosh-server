@@ -3520,7 +3520,7 @@ async fn client_admin_setup_isolates_credentials_when_email_collides(pool: PgPoo
     let platform_admin_id = uuid::Uuid::new_v4();
     sqlx::query(
         "INSERT INTO platform_admins (id, email, password_hash, first_name, last_name, status, email_verified_at) \
-         VALUES ($1, $2, $3, 'Yousif', 'Shkara', 'active', NOW())",
+         VALUES ($1, $2, $3, 'Alex', 'Example', 'active', NOW())",
     )
     .bind(platform_admin_id)
     .bind(&email)
@@ -3530,7 +3530,7 @@ async fn client_admin_setup_isolates_credentials_when_email_collides(pool: PgPoo
     .expect("insert platform admin");
     sqlx::query(
         "INSERT INTO users (id, tenant_id, email, password_hash, first_name, last_name, role, status, email_verified_at) \
-         VALUES ($1, $2, $3, $4, 'Yousif', 'Shkara', 'admin', 'active', NOW())",
+         VALUES ($1, $2, $3, $4, 'Alex', 'Example', 'admin', 'active', NOW())",
     )
     .bind(platform_admin_id)
     .bind(common::DEFAULT_TENANT_ID)

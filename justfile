@@ -64,6 +64,9 @@ secrets_kingfisher_excludes := ".forgejo/workflows/ justfile"
 set allow-duplicate-recipes := true
 
 # SPEC-10.52
+# The cspell version `check-spelling` runs.
+cspell_version := "10.5.2"
+
 import 'common/common.just'
 
 # SPEC-10.54

@@ -283,11 +283,11 @@ mod tests {
     #[test]
     fn a_configured_name_is_never_overridden() {
         let tenant = TenantBranding {
-            display_name: Some("Niceguy Support".into()),
+            display_name: Some("Example Support".into()),
             ..TenantBranding::default()
         };
         let out = customer_branding(&tenant, &CompanyBranding::default(), "Example MSP");
-        assert_eq!(out.display_name.as_deref(), Some("Niceguy Support"));
+        assert_eq!(out.display_name.as_deref(), Some("Example Support"));
         assert_eq!(out.company_name, None);
 
         let company = CompanyBranding {

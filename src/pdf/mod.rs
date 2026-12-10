@@ -1920,7 +1920,7 @@ mod tests {
                 (
                     "Bill to".to_string(),
                     vec![
-                        "NiceGuy IT".to_string(),
+                        "Example IT".to_string(),
                         "1 Customer Way".to_string(),
                         "Attn: Bill Payer".to_string(),
                     ],
@@ -2039,7 +2039,7 @@ mod tests {
                 (
                     "Bill to".to_string(),
                     vec![
-                        "NiceGuy IT".to_string(),
+                        "Example IT".to_string(),
                         "1 Customer Way".to_string(),
                         "Springfield, OR 97477".to_string(),
                         "Attn: Bill Payer".to_string(),
@@ -2390,7 +2390,7 @@ mod tests {
     #[test]
     fn a_document_carries_only_the_glyphs_it_draws() {
         let latin = render_dated(&one_line_invoice(vec![
-            "NiceGuy IT".to_string(),
+            "Example IT".to_string(),
             "1 Customer Way".to_string(),
         ]))
         .expect("render");
