@@ -763,10 +763,10 @@ mod tests {
     #[test]
     fn classify_reports_www_added() {
         let p = classify(
-            "DentalArtsPractice.com",
-            "dentalartspractice.com",
-            &reached("https://www.dentalartspractice.com/", 200),
-            &reached("https://www.dentalartspractice.com/", 200),
+            "Example-Practice.com",
+            "example-practice.com",
+            &reached("https://www.example-practice.com/", 200),
+            &reached("https://www.example-practice.com/", 200),
         );
         assert_eq!(p.www_change, WwwChange::Added);
         assert!(p.reachable);
@@ -774,11 +774,11 @@ mod tests {
         assert!(p.http_redirects_to_https);
         assert_eq!(
             p.canonical_url.as_deref(),
-            Some("https://www.dentalartspractice.com/")
+            Some("https://www.example-practice.com/")
         );
         assert_eq!(p.final_status, Some(200));
         assert_eq!(p.unreachable_reason, None);
-        assert_eq!(p.input, "DentalArtsPractice.com");
+        assert_eq!(p.input, "Example-Practice.com");
     }
 
     #[test]
@@ -864,10 +864,10 @@ mod tests {
     #[test]
     fn probe_body_serializes_with_the_documented_field_names() {
         let p = classify(
-            "DentalArtsPractice.com",
-            "dentalartspractice.com",
-            &reached("https://www.dentalartspractice.com/", 200),
-            &reached("https://www.dentalartspractice.com/", 200),
+            "Example-Practice.com",
+            "example-practice.com",
+            &reached("https://www.example-practice.com/", 200),
+            &reached("https://www.example-practice.com/", 200),
         );
         let json = serde_json::to_value(&p).expect("probe serializes");
         assert_eq!(json["www_change"], "added");
@@ -940,9 +940,9 @@ mod tests {
 
     #[test]
     fn parse_target_normalizes_a_bare_host() {
-        let t = parse_target(" DentalArtsPractice.com ").expect("bare host is accepted");
-        assert_eq!(t.host, "dentalartspractice.com");
-        assert_eq!(t.input, "DentalArtsPractice.com");
+        let t = parse_target(" Example-Practice.com ").expect("bare host is accepted");
+        assert_eq!(t.host, "example-practice.com");
+        assert_eq!(t.input, "Example-Practice.com");
     }
 
     #[test]

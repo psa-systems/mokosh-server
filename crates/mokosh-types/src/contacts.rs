@@ -220,7 +220,7 @@ pub fn validate_website(value: &str) -> Result<(), ValidationError> {
 }
 
 /// Normalize a website for storage: a user who types
-/// `DentalArtsPractice.com` gets `https://dentalartspractice.com`, so no caller
+/// `Example-Practice.com` gets `https://example-practice.com`, so no caller
 /// has to supply the scheme. A value that already carries ANY `scheme:` prefix
 /// is returned untouched, which is what keeps [`validate_website`] the
 /// authority: `javascript:alert(1)` reaches it unprefixed and is still
@@ -242,8 +242,8 @@ pub fn normalize_website(raw: &str) -> Option<String> {
     if has_scheme_prefix(trimmed) || !looks_like_host(trimmed) {
         return Some(trimmed.to_string());
     }
-    // Host names are case-insensitive, so `DentalArtsPractice.com` stores as
-    // `https://dentalartspractice.com`. Only the authority is folded; a path is
+    // Host names are case-insensitive, so `Example-Practice.com` stores as
+    // `https://example-practice.com`. Only the authority is folded; a path is
     // case-sensitive and survives as typed.
     let authority_end = trimmed.find(['/', '?', '#']).unwrap_or(trimmed.len());
     let (authority, rest) = trimmed.split_at(authority_end);
@@ -1731,13 +1731,13 @@ mod tests {
     // ---- the website normalizing deserializer ----
 
     /// A scheme-less host gains `https://` and is lower-cased, which is the
-    /// reporter's case: typing `DentalArtsPractice.com` now saves.
+    /// reporter's case: typing `Example-Practice.com` now saves.
     #[test]
     fn bare_host_website_gains_https() {
-        let req = create_req(serde_json::json!({ "website": "DentalArtsPractice.com" }));
+        let req = create_req(serde_json::json!({ "website": "Example-Practice.com" }));
         assert_eq!(
             req.website.as_deref(),
-            Some("https://dentalartspractice.com")
+            Some("https://example-practice.com")
         );
         assert!(req.validate().is_ok());
     }

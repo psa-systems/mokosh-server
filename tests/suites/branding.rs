@@ -549,7 +549,7 @@ async fn a_configured_brand_name_still_wins(pool: PgPool) {
         seed_company_and_contact(&pool, "configured@brand.example").await;
     sqlx::query(
         "UPDATE tenants SET branding = (branding - 'company_name') \
-             || '{\"display_name\": \"Niceguy Support\"}'::jsonb WHERE id = $1",
+             || '{\"display_name\": \"Example Support\"}'::jsonb WHERE id = $1",
     )
     .bind(common::DEFAULT_TENANT_ID)
     .execute(&pool)
@@ -566,7 +566,7 @@ async fn a_configured_brand_name_still_wins(pool: PgPool) {
         .await
         .expect("host JSON");
     let eff = &host["effective_branding"];
-    assert_eq!(eff["display_name"].as_str(), Some("Niceguy Support"));
+    assert_eq!(eff["display_name"].as_str(), Some("Example Support"));
     assert!(
         eff["company_name"].is_null(),
         "a configured display name means nothing is filled in: {eff}"
