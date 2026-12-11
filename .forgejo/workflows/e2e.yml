@@ -32,19 +32,21 @@
 # To make this a real gate, add `e2e` to the required status checks on the
 # main branch in Forgejo branch protection. An earlier change sets a stability bar
 # (10 consecutive green post-merge runs) before flipping that switch.
-name: E2E
+#
+# PSTD-1.3.13: every workflow with a pull_request trigger carries `name:
+# Check`, so its jobs' status context reads `Check / <job name> (pull_request)`.
+name: Check
 
-# SPEC-10.28, SPEC-10.49.10: push + pull_request against develop and main, manual dispatch with environment choice
+# SPEC-10.28, SPEC-10.49.10: push to main, pull_request against develop and main, manual dispatch with environment choice
 # Deferral: develop and main both resolve to the staging target today. Routing
 # develop to a separate "pre-staging" environment, distinct from main's staging
 # route, is a follow-up not in scope here.
 on:
-  # push to develop only. The develop -> main merge promotes commits
-  # that already passed this e2e on develop's push, so re-running on main is
-  # duplication. A manual dispatch is still available for a main-side re-run.
+  # push to main only: no workflow triggers on a push to develop
+  # (PSTD-2.2.4). A manual dispatch is still available for an ad-hoc run.
   push:
     branches:
-      - develop
+      - main
   pull_request:
     branches:
       - develop

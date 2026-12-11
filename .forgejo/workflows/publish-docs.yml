@@ -1,7 +1,7 @@
 ---
 
 # Publish this repo's docs to docs.example.com/docs/mokosh-server on every push
-# to develop or main. Mirrors psa-systems/sarracenia's own publish-docs workflow.
+# to main. Mirrors psa-systems/sarracenia's own publish-docs workflow.
 #
 # The pushing binary is the `latest` artifact from psa-systems' Forgejo Generic
 # Packages, not a build from HEAD; it lags HEAD by one sarracenia main-push
@@ -10,22 +10,16 @@
 # are the runner shape, the publisher binary's registry location, and the
 # secret mapping.
 #
-# SPEC-10.49.11: develop and main both publish to the single
-# `docs.example.com/docs/mokosh-server` target the workflow carries today.
-# Routing develop to a separate "staging docs" target, distinct from main's
-# production route, is a deliberate deferral and tracked as a follow-up.
-# Until then a develop merge overwrites main's published docs on the same
-# path; the Guard step below is relaxed to permit either long-lived branch.
+# SPEC-10.49.11: no workflow triggers on a push to develop (PSTD-2.2.4), so
+# main is the only push target and the only ref the Guard step below accepts.
 name: Publish docs
 
 on:
   push:
     branches:
-      - develop
       - main
   # Manual retries after an intermittent failure. The first step rejects a
-  # dispatch from a non-develop, non-main ref so a feature branch never
-  # publishes its docs.
+  # dispatch from a non-main ref so a feature branch never publishes its docs.
   workflow_dispatch:
 
 jobs:
@@ -44,14 +38,14 @@ jobs:
       BINARY_FILE: sarracenia-linux-x86_64
 
     steps:
-      - name: Guard - develop or main branch only
+      - name: Guard - main branch only
         shell: nu {0}
         env:
           REF: ${{ github.ref }}
         run: |
-          # SPEC-10.49.11: accept develop and main; reject every other ref.
-          if $env.REF != "refs/heads/develop" and $env.REF != "refs/heads/main" {
-            print --stderr $"publish-docs is restricted to develop or main; ref was ($env.REF)"
+          # SPEC-10.49.11: accept main; reject every other ref.
+          if $env.REF != "refs/heads/main" {
+            print --stderr $"publish-docs is restricted to main; ref was ($env.REF)"
             exit 1
           }
 
