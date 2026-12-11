@@ -34,11 +34,10 @@
 
 name: Cache warm
 
-# SPEC-10.47, SPEC-10.49.9: push to develop + main, no assertion-bearing test runs in either job
+# SPEC-10.47, SPEC-10.49.9: push to main only, no assertion-bearing test runs in either job
 on:
   push:
     branches:
-      - develop
       - main
 
 # back-to-back merges only need the newest warm; drop in-flight runs
