@@ -548,6 +548,8 @@ jobs:
         uses: https://code.forgejo.org/actions/checkout@v5
         with:
           fetch-depth: 1
+          # cspell.json's `import` resolves ./common/cspell.json.
+          submodules: true
 
       - name: Check spelling
         uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-spelling@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
