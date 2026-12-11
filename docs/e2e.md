@@ -108,7 +108,7 @@ Any `playwright test` flag passes through, e.g. `just test-e2e --headed`. On a D
 
 ## CI behaviour
 
-Workflow: `.forgejo/workflows/e2e.yml`. Three triggers, all serialised through a single concurrency group (`e2e-staging`, `cancel-in-progress: false`) because of the 5/min/email login cap. Slow throughput is the accepted trade-off; throughput never beats correctness for an auth-rate-limited gate.
+Workflow: `.forgejo/workflows/e2e.yml`. Three triggers, all serialised through a single concurrency group (`e2e-staging`, `cancel-in-progress: false`) because of the 5/min/email login cap. Slow throughput is the accepted trade-off; throughput never beats correctness for an auth-rate-limited gate. A pull request into `develop` skips the job.
 
 | Trigger | Environment | Purpose | Pre-flight gate |
 | --- | --- | --- | --- |
