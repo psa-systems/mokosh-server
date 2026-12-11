@@ -49,13 +49,12 @@ compose_service := "server"
 em_dash_exempt := "migrations/162_retire_super_admin_users.sql migrations/183_contacts_email_unique_per_company.sql"
 
 # Kingfisher has no ignore-file mechanism of its own, so it does not read
-# `.noseyparker-ignore.txt`; these mirror that file's own `.forgejo/workflows/`
-# entry (the CI service postgres default superuser login against a
-# container-scoped database that lives only for the duration of the job) and
-# `justfile` entry (the DB-URL strings are Nushell variable templates that
-# resolve to generated values at run time, never shipped as literals) so
-# kingfisher does not flag the same already-reviewed false positives.
-secrets_kingfisher_excludes := ".forgejo/workflows/ justfile"
+# `.noseyparker-ignore.txt`. Mirrors the `kingfisher_excludes` and
+# `kingfisher_skip_regex` the secrets job in `.forgejo/workflows/check.yml`
+# passes to `check-secrets`, so CI and a developer's `just check-secrets`
+# agree (PSTD-1.8.5).
+secrets_kingfisher_excludes := "justfile .forgejo/workflows/integration.yml .forgejo/workflows/integration-unsupported.yml .noseyparker-ignore.txt src/main.rs src/infisical/dev.rs src/modules/auth/routes.rs src/modules/forms/routes.rs src/storage/s3.rs src/utils/crypto.rs src/modules/assets/models.rs src/infisical/bootstrap.rs src/providers/status/auth.rs"
+secrets_kingfisher_skip_regex := "postgres://(postgres:postgres|unused:unused|user:(pass|p=ssw=rd)|infisical:\\(\\$infisical_pg_password\\)|[^@:]+:\\(\\$[a-z_]+\\))@|(client|secret|refresh|access)-(abc|qbo)"
 
 # The local `build`, `build-docker`, `check`, `check-clippy`, `check-docker`,
 # `check-fmt`, `default`, `dev-clean`, `dev-clean-all`, `ensure-env`, `fmt`
