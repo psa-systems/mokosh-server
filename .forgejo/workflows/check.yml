@@ -87,7 +87,7 @@ jobs:
       # SPEC-10.303: verdict to run_gate; unknown verdict or fetch failure never skips silently
       - name: Classify diff
         id: classify
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/classify-diff@main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/classify-diff@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
 
   # SPEC-10.49.1: PR-only fmt + clippy, no build, no tests.
   check:
@@ -117,7 +117,7 @@ jobs:
         # SPEC-10.49.1: fmt_and_clippy_only skips Compile and Unit tests in
         # the shared composite action; every other step (fmt, clippy, cache
         # key compute, justfile and migration guards) still runs.
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-rust@06fa3fc694243652243cfae3ac3994066370e708
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-rust@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
         with:
           fmt_and_clippy_only: "true"
 
@@ -150,7 +150,7 @@ jobs:
         # No fmt_and_clippy_only input: the composite action runs the full
         # suite (fmt, clippy, Compile, Unit tests, prune, save-cache) plus
         # the shared guards it already carries.
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-rust@06fa3fc694243652243cfae3ac3994066370e708
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-rust@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
 
   # SPEC-10.7 SPEC-10.309: the guard steps below run in this order
   guards:
@@ -475,7 +475,7 @@ jobs:
         # blob reachable only through `.git/objects/`). The one-line
         # reason per path lives in `.noseyparker-ignore.txt` alongside
         # the broader noseyparker path-glob exclusions.
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-secrets@main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-secrets@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
         with:
           kingfisher_excludes: >-
             justfile
