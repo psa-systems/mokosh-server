@@ -13,14 +13,14 @@ without losing it.
 
 ## The kinds
 
-| Kind | Trait | Providers | Tier | Refreshable |
-|---|---|---|---|---|
-| Configuration | `ConfigProvider` | environment, file, database, Bunyip | bootstrap + application | application only |
-| Secrets (deployment) | `AppSecretProvider` | environment, file, database, Infisical, Bunyip | application | yes |
-| Secrets (tenant) | `SecretProvider` | database, Infisical | tenant | yes |
-| Storage | `ObjectProvider` | local, S3 | tenant | no |
-| Authentication | `AuthProvider` | Bunyip OIDC, local | application | yes (`AuthService::login` and `auth_middleware` both gate on it) |
-| Email | `Mailer` | smtp, log, Bunyip relay | application | yes |
+| Kind                 | Trait               | Providers                                      | Tier                    | Refreshable                                                      |
+| -------------------- | ------------------- | ---------------------------------------------- | ----------------------- | ---------------------------------------------------------------- |
+| Configuration        | `ConfigProvider`    | environment, file, database, Bunyip            | bootstrap + application | application only                                                 |
+| Secrets (deployment) | `AppSecretProvider` | environment, file, database, Infisical, Bunyip | application             | yes                                                              |
+| Secrets (tenant)     | `SecretProvider`    | database, Infisical                            | tenant                  | yes                                                              |
+| Storage              | `ObjectProvider`    | local, S3                                      | tenant                  | no                                                               |
+| Authentication       | `AuthProvider`      | Bunyip OIDC, local                             | application             | yes (`AuthService::login` and `auth_middleware` both gate on it) |
+| Email                | `Mailer`            | smtp, log, Bunyip relay                        | application             | yes                                                              |
 
 Payment (`PaymentProvider`) and RMM (`RmmProvider`) are also providers, but they are chosen per tenant as an
 integration rather than per deployment as infrastructure, so they do not appear in the tables below.
@@ -72,12 +72,12 @@ values a provider is constructed from: a provider cannot be built out of what it
 
 ## Where each is configured
 
-| What | Configured in | Changed by |
-|---|---|---|
-| Bootstrap values | environment, or a file | restart |
-| Which providers are enabled, and their priority | environment, or a file | restart |
-| Application values | any enabled configuration or secret provider | refresh |
-| Tenant values | the tenant's own provider, through the app | immediately |
+| What                                            | Configured in                                | Changed by  |
+| ----------------------------------------------- | -------------------------------------------- | ----------- |
+| Bootstrap values                                | environment, or a file                       | restart     |
+| Which providers are enabled, and their priority | environment, or a file                       | restart     |
+| Application values                              | any enabled configuration or secret provider | refresh     |
+| Tenant values                                   | the tenant's own provider, through the app   | immediately |
 
 Provider enablement is bootstrap configuration. Configuration that says where to find configuration cannot live
 inside the thing it locates.
@@ -94,14 +94,14 @@ which provider that was, per key, so "where did this value come from" always has
 
 For every declared key, the application checks which enabled providers hold it, and reports one of four things:
 
-| Situation | What happens |
-|---|---|
-| The highest-priority provider holds it | Used. Recorded. |
-| No provider holds it, and the registry names a feature its absence disables | Warning, naming the feature that will not work |
-| No provider holds it, and the registry names no such feature | Silent (the key is legitimately unset by design; see the module note in `src/config/registry.rs`) |
-| More than one provider holds it | Warning per duplicate, naming the purge command |
-| The highest-priority provider does not hold it, a lower one does | **Fatal.** The process exits. |
-| The declared provider could not be BUILT, so nothing was asked | **Fatal.** The process exits, naming the provider. A provider that answers "no value" has been consulted; one whose construction failed has not, and reporting the second as the first is how an unreachable Bunyip becomes "the feature is off". |
+| Situation                                                                   | What happens                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The highest-priority provider holds it                                      | Used. Recorded.                                                                                                                                                                                                                                   |
+| No provider holds it, and the registry names a feature its absence disables | Warning, naming the feature that will not work                                                                                                                                                                                                    |
+| No provider holds it, and the registry names no such feature                | Silent (the key is legitimately unset by design; see the module note in `src/config/registry.rs`)                                                                                                                                                 |
+| More than one provider holds it                                             | Warning per duplicate, naming the purge command                                                                                                                                                                                                   |
+| The highest-priority provider does not hold it, a lower one does            | **Fatal.** The process exits.                                                                                                                                                                                                                     |
+| The declared provider could not be BUILT, so nothing was asked              | **Fatal.** The process exits, naming the provider. A provider that answers "no value" has been consulted; one whose construction failed has not, and reporting the second as the first is how an unreachable Bunyip becomes "the feature is off". |
 
 The last row is the important one. It is the shape of the Bunyip production incident that this model exists to
 prevent: secrets sat in the database while Infisical was configured and serving nothing, and no layer said so.
@@ -346,15 +346,15 @@ simply holds no value for it.
 Two providers, not three, and the naming is worth stating because the same deployment shape has been asked for under
 three different words ("database for standalone, Bunyip for SaaS, local for development").
 
-| Provider | What it authenticates against | Selected by |
-|---|---|---|
-| `local` | credentials this deployment holds: a password hash on the `users` row, verified with Argon2, plus the session rows behind it | `AUTH_PROVIDERS=local` |
-| `bunyip` | `at+jwt` bearers issued by Bunyip, verified against its JWKS | `AUTH_PROVIDERS=bunyip` |
+| Provider | What it authenticates against                                                                                                | Selected by             |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `local`  | credentials this deployment holds: a password hash on the `users` row, verified with Argon2, plus the session rows behind it | `AUTH_PROVIDERS=local`  |
+| `bunyip` | `at+jwt` bearers issued by Bunyip, verified against its JWKS                                                                 | `AUTH_PROVIDERS=bunyip` |
 
 `local` IS the standalone database mode. There is no separate `database` provider to select and no third
 development-only mode: a development deployment and a standalone customer deployment authenticate the same way, out
 of the same table, which is what makes "it works on my machine" and "it works in the customer image" the same
-statement. The original framing says it as well: the choice is Bunyip OIDC *or local database credentials*.
+statement. The original framing says it as well: the choice is Bunyip OIDC _or local database credentials_.
 
 Both can be enabled at once, comma-separated, in priority order. That is how the SaaS deployment runs
 (`bunyip,local`), and it is what the hosting profile defaults to there; `self-hosted` defaults to `local` alone. An

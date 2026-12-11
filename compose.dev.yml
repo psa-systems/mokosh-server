@@ -120,7 +120,14 @@ services:
       valkey:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/api/status"]
+      test: [
+        "CMD",
+        "wget",
+        "--no-verbose",
+        "--tries=1",
+        "--spider",
+        "http://localhost:8080/api/status",
+      ]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -242,8 +249,8 @@ services:
       # to sit here told the reader to edit this file, which a shared
       # committed file cannot absorb. Change the two keys in your own .env
       # instead. Mailpit's container-side ports stay 1025/8025 either way.
-      - "127.0.0.1:${MOKOSH_MAILPIT_SMTP_HOST_PORT:-1025}:1025"  # SMTP submission (mokosh-server -> mailpit)
-      - "127.0.0.1:${MOKOSH_MAILPIT_WEB_HOST_PORT:-8025}:8025"  # web UI (developer browser)
+      - "127.0.0.1:${MOKOSH_MAILPIT_SMTP_HOST_PORT:-1025}:1025" # SMTP submission (mokosh-server -> mailpit)
+      - "127.0.0.1:${MOKOSH_MAILPIT_WEB_HOST_PORT:-8025}:8025" # web UI (developer browser)
 
   # Mokosh API server. Built from the dev Dockerfile; source mounted for
   # live reload via `cargo run`.
