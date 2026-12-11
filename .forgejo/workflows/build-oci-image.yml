@@ -14,7 +14,6 @@
 # publisher on both would double the buildx time.
 name: Build OCI container
 
-
 # SPEC-10.49.7: main pushes, v* tags, and manual dispatch
 on:
   push:

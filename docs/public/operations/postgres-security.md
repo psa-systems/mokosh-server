@@ -5,7 +5,7 @@ the system as it was then, not necessarily as it is now.
 
 A summarized transcription of a design conversation about how Mokosh provisions its
 Postgres roles, installs extensions, and enforces row-level security (RLS) in dev and
-prod. It is preserved in question/answer form because the *path* to the answer (and one
+prod. It is preserved in question/answer form because the _path_ to the answer (and one
 wrong turn) is the lesson, not just the conclusion.
 
 Verified facts in this document were checked against the real `postgres:18.2-alpine3.23`
@@ -120,7 +120,7 @@ host   all  all  all             scram-sha-256    # everything else -> password 
 
 "Free passwordless superuser inside the container" means: a process **inside** the postgres
 container can connect as the `postgres` superuser over the socket with no credentials
-(`trust`). `pg-init.sh` exploits this. It is only free *inside* that container - the app
+(`trust`). `pg-init.sh` exploits this. It is only free _inside_ that container - the app
 server runs in a different container, crosses the network, hits `scram-sha-256`, and needs
 the password. Production has no equivalent, which is why it must be handed real admin
 credentials.
@@ -166,7 +166,7 @@ Three issues were filed:
 
 ## Q13. Remove the whole binary unless there is hidden functionality to surface. Production is always Docker - managed Postgres is not supported.
 
-There *was* hidden functionality: `mokosh-bootstrap` dispatches `bootstrap-infisical`,
+There _was_ hidden functionality: `mokosh-bootstrap` dispatches `bootstrap-infisical`,
 `qa-seed`, `qa-teardown`, `dev-seed-portal` and `normalize-company-industries` (see
 [`docs/public/binaries.md`](../binaries.md) for the current set), each wired into `just` recipes. So
 the binary cannot simply be deleted. The managed-Postgres
@@ -193,7 +193,7 @@ Two final issues:
   thing to test, not trust.
 - **Trusted extensions (PG13+).** `uuid-ossp`, `pg_trgm`, `citext`, `pgcrypto` are all
   trusted; any role with `CREATE ON DATABASE` can install them. No superuser needed for that.
-- **RLS enforcement depends on the *app* role**, not on how privileged the migration role is.
+- **RLS enforcement depends on the _app_ role**, not on how privileged the migration role is.
   The app role must be `NOSUPERUSER`, `NOBYPASSRLS`, and not the table owner; with
   `FORCE ROW LEVEL SECURITY`, even owners are subject to policy.
 - **There are always three identities, not two.** Two unprivileged runtime roles

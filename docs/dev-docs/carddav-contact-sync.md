@@ -30,26 +30,26 @@ to two weeks for one developer. The breakdown is at the end.
 
 ## Servers in scope
 
-| Server | Base for discovery | Credential | Groups are | Notes |
-|---|---|---|---|---|
-| iCloud | `https://contacts.icloud.com` (`contacts.icloud.com.cn` for China accounts) | Apple ID + app-specific password | separate group vCards | Partitioned hosts (`pNN-contacts.icloud.com`) come back from discovery. `addressbook-multiget` refuses absolute-URI hrefs with 400, and absolute-path hrefs work. Sync tokens are invalidated occasionally. |
-| Fastmail | `https://fastmail.com` (DAVx5's documented entry; the service itself is `carddav.messagingengine.com`) | app password with contacts access | separate group vCards | Offers OAuth to clients it has registered, which is not something Mokosh could use without registering with Fastmail. |
-| Nextcloud | `https://<host>/remote.php/dav` | app password (required with 2FA) | `CATEGORIES` | Its Contacts app uses only `CATEGORIES`. Often self-hosted on a private network (see "Outbound safety"). |
-| Any RFC 6352 server (Radicale, Baïkal, SOGo, ...) | `/.well-known/carddav` on the host | username + password | either | Radicale is the candidate for CI (see "Testing"). |
+| Server                                            | Base for discovery                                                                                     | Credential                        | Groups are            | Notes                                                                                                                                                                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| iCloud                                            | `https://contacts.icloud.com` (`contacts.icloud.com.cn` for China accounts)                            | Apple ID + app-specific password  | separate group vCards | Partitioned hosts (`pNN-contacts.icloud.com`) come back from discovery. `addressbook-multiget` refuses absolute-URI hrefs with 400, and absolute-path hrefs work. Sync tokens are invalidated occasionally. |
+| Fastmail                                          | `https://fastmail.com` (DAVx5's documented entry; the service itself is `carddav.messagingengine.com`) | app password with contacts access | separate group vCards | Offers OAuth to clients it has registered, which is not something Mokosh could use without registering with Fastmail.                                                                                       |
+| Nextcloud                                         | `https://<host>/remote.php/dav`                                                                        | app password (required with 2FA)  | `CATEGORIES`          | Its Contacts app uses only `CATEGORIES`. Often self-hosted on a private network (see "Outbound safety").                                                                                                    |
+| Any RFC 6352 server (Radicale, Baïkal, SOGo, ...) | `/.well-known/carddav` on the host                                                                     | username + password               | either                | Radicale is the candidate for CI (see "Testing").                                                                                                                                                           |
 
 ## Fit with what exists
 
-| Piece | Change |
-|---|---|
-| `provider::SourceContact` | None. A card is a vCard; `vcard::read_vcards` already produces this. |
-| `provider::ContactSyncProvider` | None. `list_groups`, `changes_since` and the default `lists_everything() == true` are what CardDAV is: an address book IS the whole directory, so absence from a full read is a deletion, exactly as for Google. |
-| `mapping`, `matching`, `sync::ContactSyncEngine` | None. |
-| `contact_sync_connections` | `CHECK (provider IN ('google', 'vcard', 'carddav'))`, plus one recommended nullable column, `collection_url`. `account_email` holds the username. `sync_token` holds the DAV sync token. `selected_groups` holds group ids as for Google. The live index keeps one CardDAV account per tenant, the decision. |
-| `contact_sync_links`, `_candidates`, `_runs`, `_suppressions` | None. |
-| `secrets::SecretKind::ContactSync { provider, connection_id }` | None. The app password is stored under `provider = "carddav"`, the key the Google refresh token already uses. |
-| `vcard` reader | Expose group cards (`KIND:group`, `X-ADDRESSBOOKSERVER-KIND:group`) with their UID, name and members. Today it counts them in `group_cards` and drops them. |
-| `runs::ContactSyncRunner` | Choose the source by provider: the Google factory, the stored file, or the CardDAV factory. Today it is a two-way `if`. |
-| `integrations/google_contacts_enabled` | Today the runner applies this switch to every non-file provider, so it would also govern CardDAV. Add `integrations/carddav_contacts_enabled` and make the runner's check a match on provider. |
+| Piece                                                          | Change                                                                                                                                                                                                                                                                                                       |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `provider::SourceContact`                                      | None. A card is a vCard; `vcard::read_vcards` already produces this.                                                                                                                                                                                                                                         |
+| `provider::ContactSyncProvider`                                | None. `list_groups`, `changes_since` and the default `lists_everything() == true` are what CardDAV is: an address book IS the whole directory, so absence from a full read is a deletion, exactly as for Google.                                                                                             |
+| `mapping`, `matching`, `sync::ContactSyncEngine`               | None.                                                                                                                                                                                                                                                                                                        |
+| `contact_sync_connections`                                     | `CHECK (provider IN ('google', 'vcard', 'carddav'))`, plus one recommended nullable column, `collection_url`. `account_email` holds the username. `sync_token` holds the DAV sync token. `selected_groups` holds group ids as for Google. The live index keeps one CardDAV account per tenant, the decision. |
+| `contact_sync_links`, `_candidates`, `_runs`, `_suppressions`  | None.                                                                                                                                                                                                                                                                                                        |
+| `secrets::SecretKind::ContactSync { provider, connection_id }` | None. The app password is stored under `provider = "carddav"`, the key the Google refresh token already uses.                                                                                                                                                                                                |
+| `vcard` reader                                                 | Expose group cards (`KIND:group`, `X-ADDRESSBOOKSERVER-KIND:group`) with their UID, name and members. Today it counts them in `group_cards` and drops them.                                                                                                                                                  |
+| `runs::ContactSyncRunner`                                      | Choose the source by provider: the Google factory, the stored file, or the CardDAV factory. Today it is a two-way `if`.                                                                                                                                                                                      |
+| `integrations/google_contacts_enabled`                         | Today the runner applies this switch to every non-file provider, so it would also govern CardDAV. Add `integrations/carddav_contacts_enabled` and make the runner's check a match on provider.                                                                                                               |
 
 ## Protocol
 
@@ -186,14 +186,14 @@ be the code's.
 
 ## Rate limits and failures
 
-| Answer | Maps to |
-|---|---|
-| 429, or 503 with `Retry-After` | `SourceError::Throttled` (backoff, run re-queued, reads as `throttled`) |
-| 401 | `SourceError::Unauthorized` (`reconnect_required`) |
-| `valid-sync-token` precondition (403 or 409) | full read, `was_full_resync = true` |
-| 507 with `number-of-matches-within-limits` | continue with the new token |
-| a card the reader refuses | a `RecordFailure` for that href; the rest land |
-| anything else | `SourceError::Failed`, in this codebase's words, never the server's body |
+| Answer                                       | Maps to                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------ |
+| 429, or 503 with `Retry-After`               | `SourceError::Throttled` (backoff, run re-queued, reads as `throttled`)  |
+| 401                                          | `SourceError::Unauthorized` (`reconnect_required`)                       |
+| `valid-sync-token` precondition (403 or 409) | full read, `was_full_resync = true`                                      |
+| 507 with `number-of-matches-within-limits`   | continue with the new token                                              |
+| a card the reader refuses                    | a `RecordFailure` for that href; the rest land                           |
+| anything else                                | `SourceError::Failed`, in this codebase's words, never the server's body |
 
 ## Apps
 
@@ -223,13 +223,13 @@ be the code's.
 
 ## Building it
 
-| Issue | Repo | Scope | Size |
-|---|---|---|---|
-| WebDAV client and discovery | server | `quick-xml` (a new dependency; nothing XML-shaped is in the graph today, and it has no dependencies of its own), a read-only request builder, redirect-by-hop through the gate, discovery to a collection list, the source-scan test | largest, about 4 days |
-| `CarddavProvider` | server | `sync-collection` with truncation and refused-token handling, the `PROPFIND` fallback, `multiget` batching, group cards and categories, group-card deltas as full reads; the `vcard` reader exposing group cards | about 3 days |
-| Connect, credential and runner | server | migration (CHECK, `collection_url`, granted), connect and disconnect routes, `SecretKind` use, `carddav_contacts_enabled`, the runner choosing a source by provider | about 2 days |
-| Radicale in CI | server | pinned binary in `integration.yml`, the integration suite above | about 1 day |
-| CardDAV card | apps | connect form with presets, address book picker, reuse of the import wizard | about 2 days |
+| Issue                          | Repo   | Scope                                                                                                                                                                                                                                | Size                  |
+| ------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
+| WebDAV client and discovery    | server | `quick-xml` (a new dependency; nothing XML-shaped is in the graph today, and it has no dependencies of its own), a read-only request builder, redirect-by-hop through the gate, discovery to a collection list, the source-scan test | largest, about 4 days |
+| `CarddavProvider`              | server | `sync-collection` with truncation and refused-token handling, the `PROPFIND` fallback, `multiget` batching, group cards and categories, group-card deltas as full reads; the `vcard` reader exposing group cards                     | about 3 days          |
+| Connect, credential and runner | server | migration (CHECK, `collection_url`, granted), connect and disconnect routes, `SecretKind` use, `carddav_contacts_enabled`, the runner choosing a source by provider                                                                  | about 2 days          |
+| Radicale in CI                 | server | pinned binary in `integration.yml`, the integration suite above                                                                                                                                                                      | about 1 day           |
+| CardDAV card                   | apps   | connect form with presets, address book picker, reuse of the import wizard                                                                                                                                                           | about 2 days          |
 
 ## Open questions
 
