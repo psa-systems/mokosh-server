@@ -23,7 +23,7 @@ Configuration changes in the last 5 releases, newest first, rendered by `just co
 
 <a id="release-v0-18-0"></a>
 
-### Unreleased (v0.18.0)
+### v0.18.0
 
 #### Added
 
@@ -152,12 +152,6 @@ Configuration changes in the last 5 releases, newest first, rendered by `just co
 - [`GOOGLE_OAUTH_CLIENT_SECRET`](#var-google-oauth-client-secret) (Required: no) - No action needed: the server ignores it. Cleanup: delete it from the compose secrets; the Google sign-in routes it served are gone.
 - [`GOOGLE_OAUTH_REDIRECT_URI`](#var-google-oauth-redirect-uri) (Required: no) - No action needed: the server ignores it. Cleanup: delete it from the compose variables; the Google sign-in routes it served are gone.
 - [`OAUTH_SUPER_ADMIN_EMAILS`](#var-oauth-super-admin-emails) (Required: no) - No action needed: the server ignores it. Cleanup: delete it from the compose variables; only the removed Google sign-in path read it.
-
-<a id="release-v0-13-0"></a>
-
-### v0.13.0
-
-No configuration changes.
 
 <!-- END GENERATED: recently-added -->
 
