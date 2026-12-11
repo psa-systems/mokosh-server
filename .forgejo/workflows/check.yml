@@ -1,27 +1,18 @@
 ---
 
-# Fast gate on every pull request against develop, heavy gate on every pull
-# request into main. The Postgres-backed integration suite lives in a separate
-# workflow (integration.yml) and gates the same develop -> main promotion
-#.
+# A pull request into develop compiles nothing (PSTD-1.3.10): it runs only
+# classify, guards, secrets and dependency-scan. A pull request into main
+# runs the full suite (check-full) too, BLOCKING the develop -> main
+# promotion. The Postgres-backed integration suite lives in a separate
+# workflow (integration.yml) and gates the same promotion.
 #
-# SPEC-10.49 supersedes the old no-push stance for long-lived publishing
-# branches. Two earlier shapes are kept here for context:
+# No workflow triggers on a push to develop (PSTD-2.2.4); `main` is the only
+# push target, so classify, guards and secrets catch post-merge drift there.
 #
-#   `main` was deliberately NOT in the push filter. A run
-#   firing after merge gated nothing, and for most merges recompiled a tree
-#   byte-identical to the one the pull-request run had just compiled.
+# Rationale:
 #
-#   initial rollout added `main` to the push filter so a long-lived
-#   publishing branch's commits were still gated by the full suite. An earlier change
-#   trimmed that back: the main-side push kept only `classify`, `guards` and
-#   `secrets`, and the heavy jobs gated themselves to develop.
-#
-# This revision moves the heavy gates one step further: they now run on a
-# pull request TARGETING main, not on a push to develop. Rationale:
-#
-#   - Merging to develop is deliberately fast (fmt + clippy + classify +
-#     guards + secrets + dependency-scan). Development velocity is the goal.
+#   - Merging to develop is deliberately fast: no job that runs for a
+#     develop pull request compiles code. Development velocity is the goal.
 #   - Merging to main runs the heavy suite (check-full, integration, e2e)
 #     BLOCKING the promotion. Branch protection on main requires the pull_request
 #     statuses, so a failing check-full stops develop -> main until it is
@@ -32,26 +23,23 @@
 #
 # Jobs and triggers:
 #
-#   - `classify`: every pull_request + every push. Shared classify-diff action.
-#   - `check`: pull_request only, gated by classify (`result != 'non-code'`).
-#     Fmt + clippy via `check-rust` with fmt_and_clippy_only: "true" (SPEC-8.5.11).
+#   - `classify`: every pull_request + every push to main. Shared classify-diff action.
 #   - `check-full`: pull_request into main only. Full suite via `check-rust`.
 #   - `dependency-scan`: every pull_request. cargo-audit against Cargo.lock.
 #   - `guards`: every trigger. Nu-script checks, migrations, env parity,
 #     docs, route consumers.
 #   - `secrets`: every trigger. Secret scanners against the working tree.
 #
-# `cache-warm.yml` continues to fill the shared build cache after
-# a push, on push to both develop and main. It compiles what `check-full`
-# compiles and runs nothing, so the "same tree twice" trap the deleted
-# `check-single-build.nu` existed to catch does not fire for the warm run.
+# `cache-warm.yml` continues to fill the shared build cache after a push to
+# main. It compiles what `check-full` compiles and runs nothing, so the
+# "same tree twice" trap the deleted `check-single-build.nu` existed to
+# catch does not fire for the warm run.
 name: Check
 
 on:
-  # SPEC-10.49.3: develop and main are the long-lived publishing branches; both carry the full gate on push.
+  # SPEC-10.49.3, PSTD-2.2.4: main is the only long-lived publishing branch on push; develop never triggers a workflow.
   push:
     branches:
-      - develop
       - main
   # SPEC-10.49.4: PRs land into either long-lived branch and reach the minimal gate here.
   pull_request:
@@ -61,16 +49,14 @@ on:
 
 # supersede obsolete PR runs. `github.ref` is unique per PR on
 # pull_request events (refs/pull/<N>/merge), so two open PRs never share a
-# group. A push to develop or main must never be cancelled by a concurrent
-# push, because the merge commit that produces `:latest` has to run to
-# completion.
-# SPEC-10.49.5: cancel only on pull_request so pushes to develop or main always finish.
+# group. A push to main must never be cancelled by a concurrent push,
+# because the merge commit that produces `:latest` has to run to completion.
+# SPEC-10.49.5: cancel only on pull_request so a push to main always finishes.
 # SPEC-10.300: one run per pull request ref, older runs cancelled
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# SPEC-10.301: classify gates the PR-minimal check job; secrets always runs
 jobs:
   classify:
     name: classify diff
@@ -89,48 +75,13 @@ jobs:
         id: classify
         uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/classify-diff@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
 
-  # SPEC-10.49.1: PR-only fmt + clippy, no build, no tests.
-  check:
-    needs: classify
-    if: ${{ github.event_name == 'pull_request' && needs.classify.outputs.result != 'non-code' }}
-    name: fmt + clippy
-    # Dev label: the shared check-rust composite runs clippy on the runner,
-    # which needs `cc`/`gcc`/`ld` plus OpenSSL headers.
-    # SPEC-10.1 SPEC-10.304: pull_request on develop/main, heavy label
-    runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
-
-    # Backstop, not a target. fmt + clippy without the compile/test legs
-    # should fit well under 30 minutes even on a cold clippy cache.
-    timeout-minutes: 30
-
-    steps:
-      - name: Clone the repository
-        # submodules: true for the justfile import the composite action
-        # validates; fetch-depth: 1 because this job compiles nothing that
-        # needs history.
-        uses: https://code.forgejo.org/actions/checkout@v5
-        with:
-          fetch-depth: 1
-          submodules: true
-
-      - name: Rust check
-        # SPEC-10.49.1: fmt_and_clippy_only skips Compile and Unit tests in
-        # the shared composite action; every other step (fmt, clippy, cache
-        # key compute, justfile and migration guards) still runs.
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-rust@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
-        with:
-          fmt_and_clippy_only: "true"
-
-  # SPEC-10.49.2: develop-only full suite. The same `check-rust` action and the
-  # same workflow-level profile env as `check` above, so the two cache keys
-  # match and the push-run entry is what a later PR check restores. The ref
-  # guard trims push-to-main from this job: a develop -> main merge carries
-  # commits that already passed this gate on develop's push.
+  # SPEC-10.49.2: the full suite, gated to a pull request targeting main so
+  # the develop -> main promotion is what pays for it; a PR into develop
+  # skips this job entirely (PSTD-1.3.10).
   check-full:
     if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}
     name: fmt + clippy + build + tests
     # Dev label: native compile of the full workspace.
-    # SPEC-10.1 SPEC-10.304: push on develop/main, heavy label
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
 
     # Backstop, not a target. Cold full build + full suite can take 60-70
@@ -511,16 +462,13 @@ jobs:
           kingfisher_skip_regex: "postgres://(postgres:postgres|unused:unused|user:(pass|p=ssw=rd)|infisical:\\(\\$infisical_pg_password\\)|[^@:]+:\\(\\$[a-z_]+\\))@|(client|secret|refresh|access)-(abc|qbo)"
           noseyparker_ignore_file: .noseyparker-ignore.txt
 
-  # SPEC-10.49.6: develop-only. Blocking: a known advisory against Cargo.lock
-  # fails the push and holds :latest off develop. The weekly Audit workflow
-  # (integration-unsupported.yml carries other scheduled checks; cargo-audit
-  # against the lock does not run on cron there) remains the backstop for
-  # advisories published against an unchanged Cargo.lock; this per-push scan
-  # catches one that lands between weekly runs. No npm audit: no root
-  # package.json in this repo. An earlier change trimmed the main-side push: the gate
-  # already ran on the develop push whose commits main is promoting.
-  # SPEC-10.49.6: every PR runs dependency-scan so a vulnerability shows up on
-  # the develop PR that introduces it, not on the eventual develop -> main PR.
+  # SPEC-10.49.6: every pull_request, blocking. A known advisory against
+  # Cargo.lock fails the PR, so a vulnerability shows up on the develop PR
+  # that introduces it, not on the eventual develop -> main PR. The weekly
+  # Audit workflow (integration-unsupported.yml carries other scheduled
+  # checks; cargo-audit against the lock does not run on cron there) remains
+  # the backstop for an advisory published against an unchanged Cargo.lock.
+  # No npm audit: no root package.json in this repo.
   dependency-scan:
     name: Dependency scan
     if: ${{ github.event_name == 'pull_request' }}

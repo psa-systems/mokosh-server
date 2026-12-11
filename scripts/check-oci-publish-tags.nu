@@ -20,10 +20,11 @@
 #  3. The resolver in `oci-build/get-tags.nu` must match the mode table
 #     (main -> latest, allow-listed branch -> branch).
 #
-# `check.yml`'s push gate must still include `develop` (and `main` for the
-# lightweight jobs; the heavy `check-full` and `dependency-scan` jobs are
-# themselves gated on `github.ref == 'refs/heads/develop'`, SPEC-10.49.3).
-# `pull_request` must include both branches, since PRs still target either.
+# `check.yml`'s push gate is `main` only (SPEC-10.49.3); the heavy
+# `check-full` and `dependency-scan` jobs never run on a push at all, only on
+# a `pull_request` (`check-full` gated further on `github.base_ref == 'main'`,
+# SPEC-10.49.2). `pull_request` must include both `develop` and `main`, since
+# PRs still target either (SPEC-10.49.4).
 
 use ../oci-build/get-tags.nu
 use ../oci-build/get-tags.nu BRANCH_ALLOW_LIST
