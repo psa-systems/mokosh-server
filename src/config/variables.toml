@@ -20,6 +20,12 @@ required = false
 reader = "src/config/mod.rs"
 
 [[variable]]
+name = "MOKOSH_BUNYIP_SECRETS_ENABLED"
+since = "v0.18.1"
+required = false
+reader = "src/utils/deployment.rs"
+
+[[variable]]
 # SPEC-6.70
 name = "SECRET_BACKEND"
 since = "v0.14.0"

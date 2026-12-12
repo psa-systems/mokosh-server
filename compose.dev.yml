@@ -502,6 +502,7 @@ services:
       # self-hosted (default) or saas. Empty means unset, which the
       # code resolves to self-hosted, so the dev stack sends every email.
       MOKOSH_DEPLOYMENT_MODE: ${MOKOSH_DEPLOYMENT_MODE:-}
+      MOKOSH_BUNYIP_SECRETS_ENABLED: ${MOKOSH_BUNYIP_SECRETS_ENABLED:-}
 
       # the storage root every stored object hangs off. Defaulted to
       # the `attachments` named volume below rather than the code's

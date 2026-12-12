@@ -21,6 +21,14 @@ Configuration changes in the last 5 releases, newest first, rendered by `just co
 - [`MAIL_LOG_BODY_ON_DISPATCH`](#var-mail-log-body-on-dispatch) (Required: no) - Optional. Leave it unset to keep the default.
 - [`PORTAL_COOKIE_DOMAIN`](#var-portal-cookie-domain) (Required: no) - Optional. Leave it unset to keep the default.
 
+<a id="release-v0-18-1"></a>
+
+### Unreleased (v0.18.1)
+
+#### Added
+
+- [`MOKOSH_BUNYIP_SECRETS_ENABLED`](#var-mokosh-bunyip-secrets-enabled) (Required: no) - Optional. Leave it unset to keep the default.
+
 <a id="release-v0-18-0"></a>
 
 ### v0.18.0
@@ -323,6 +331,7 @@ Kept so an old compose file can still be read against this page. The server igno
 | <a id="var-contact-login-ip-rate-max"></a>`CONTACT_LOGIN_IP_RATE_MAX` | no | v0.18.0 | `.env` | Attempts one client IP may make per window across contact-portal login and magic-link redeem before a 429. Unset or blank keeps the default of 10; a non-positive or non-numeric value fails startup naming the variable. |
 | <a id="var-contact-login-ip-rate-window-secs"></a>`CONTACT_LOGIN_IP_RATE_WINDOW_SECS` | no | v0.18.0 | `.env` | Length in seconds of the window `CONTACT_LOGIN_IP_RATE_MAX` counts within. Unset or blank keeps the default of 60; a non-positive or non-numeric value fails startup naming the variable. |
 | <a id="var-mail-log-body-on-dispatch"></a>`MAIL_LOG_BODY_ON_DISPATCH` | no | v0.19.0 | `.env` | Off by default, so no email content reaches the logs. When true, `SmtpMailer` logs each sent email (From, To, subject, text and HTML bodies, attachment names and sizes) at `info` after a successful send. Debug aid; leave off in production. |
+| <a id="var-mokosh-bunyip-secrets-enabled"></a>`MOKOSH_BUNYIP_SECRETS_ENABLED` | no | v0.18.1 | `.env` | Opt-in for the saas-mode bunyip host-secrets protocol. Off by default: a saas boot does NOT reach for bunyip host-secrets unless this is explicitly on (`true`, `1`, `yes`, case-insensitive), so missing `BUNYIP_SECRETS_URL`, `BUNYIP_SECRETS_CLIENT_ID` or `BUNYIP_SECRETS_CLIENT_SECRET` do not refuse boot. With the toggle off, `GOOGLE_CONTACTS_CLIENT_ID` and `GOOGLE_CONTACTS_CLIENT_SECRET` fall through to the default app-secret provider (`database` in saas) instead of the bunyip provider. Flip on per tenant once the bunyip host-secrets path is wired and verified end-to-end. |
 
 ## Development stack variables
 
