@@ -3141,7 +3141,6 @@ impl TicketService {
         user_id: Uuid,
         pagination: &crate::utils::pagination::PaginationParams,
     ) -> AppResult<(Vec<mokosh_types::tickets::TicketSavedView>, u64)> {
-        pagination.reject_unsupported_sort()?;
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let total: i64 = sqlx::query_scalar(
             r#"
