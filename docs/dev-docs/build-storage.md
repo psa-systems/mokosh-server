@@ -10,10 +10,10 @@ artifacts go.
 
 ## Where a build writes
 
-| How it is run | Target directory | Filesystem |
-| --- | --- | --- |
+| How it is run                                                                                            | Target directory                                             | Filesystem                                                                                                             |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | `just check`, `just pre-commit`, `just pre-push`, `just test-integration`, anything in the dev container | `/app/target`, the `dev-mokosh-server-target-${USER}` volume | Docker's storage directory, which on the dev host is `/srv/d4/docker-daemon` on one of the drives added in August 2026 |
-| `cargo` run directly in a checkout on the host | `<repo>/target` | Whatever the checkout sits on, which on the dev host is `/home` |
+| `cargo` run directly in a checkout on the host                                                           | `<repo>/target`                                              | Whatever the checkout sits on, which on the dev host is `/home`                                                        |
 
 Both are disk-backed on the dev host as of 2026-09-27, and `CARGO_TARGET_DIR` is
 set nowhere: not in a shell profile, not in the compose file, not in
@@ -33,14 +33,14 @@ Two from-scratch `cargo check --all-targets` runs on the dev host (2026-09-27,
 the target directory sat. `/proc/meminfo` sampled every two seconds; deltas are
 against the first sample of each run.
 
-| | target on `/home` (ext4) | target on `/tmp` (tmpfs) |
-| --- | --- | --- |
-| Wall clock | 49 s | 49 s |
-| Artifacts written | 3.0 GiB | 3.0 GiB |
-| `AnonPages` peak delta | +5.0 GiB | +4.5 GiB |
-| `Shmem` peak delta | +1 MiB | +2.7 GiB |
-| `Dirty` peak delta | +2.0 GiB | +7 MiB |
-| `MemAvailable` worst dip | -5.4 GiB | -6.6 GiB |
+|                          | target on `/home` (ext4) | target on `/tmp` (tmpfs) |
+| ------------------------ | ------------------------ | ------------------------ |
+| Wall clock               | 49 s                     | 49 s                     |
+| Artifacts written        | 3.0 GiB                  | 3.0 GiB                  |
+| `AnonPages` peak delta   | +5.0 GiB                 | +4.5 GiB                 |
+| `Shmem` peak delta       | +1 MiB                   | +2.7 GiB                 |
+| `Dirty` peak delta       | +2.0 GiB                 | +7 MiB                   |
+| `MemAvailable` worst dip | -5.4 GiB                 | -6.6 GiB                 |
 
 Three things fall out of that.
 

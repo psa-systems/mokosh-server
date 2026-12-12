@@ -13,6 +13,7 @@ The server respects `RUST_LOG`. The default is `info`.
 - `error`: something failed. Usually paired with a 5xx response or a job that gave up.
 
 A per-module filter works too:
+
 ```
 RUST_LOG=info,mokosh_server::modules::billing=debug
 ```

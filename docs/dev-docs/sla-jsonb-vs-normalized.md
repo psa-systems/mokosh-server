@@ -27,20 +27,20 @@ Verified across the SLA module (`src/modules/sla/`):
 
 ## Trade-offs
 
-| | JSONB (keep) | Normalized child tables |
-| --- | --- | --- |
-| Fits the access pattern (load whole, compute in Rust) | Yes - one column, one parse | Worse - join + re-aggregate rows back into the in-memory schedule on every load |
-| SQL queryability into days/holidays | No | Yes - but the app needs none today |
-| Structural constraints in the DB | No (see gap below) | Yes (per-day CHECKs, FKs, unique dates) |
-| Write cost | One bind | Multi-row delete+insert per edit, in a tx |
-| Migration / backfill cost | None | New tables + backfill + rewrite reads/writes + rework `src/pages/sla.rs` editors |
-| Complexity | Low | Higher for no feature gain |
+|                                                       | JSONB (keep)                | Normalized child tables                                                          |
+| ----------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------- |
+| Fits the access pattern (load whole, compute in Rust) | Yes - one column, one parse | Worse - join + re-aggregate rows back into the in-memory schedule on every load  |
+| SQL queryability into days/holidays                   | No                          | Yes - but the app needs none today                                               |
+| Structural constraints in the DB                      | No (see gap below)          | Yes (per-day CHECKs, FKs, unique dates)                                          |
+| Write cost                                            | One bind                    | Multi-row delete+insert per edit, in a tx                                        |
+| Migration / backfill cost                             | None                        | New tables + backfill + rewrite reads/writes + rework `src/pages/sla.rs` editors |
+| Complexity                                            | Low                         | Higher for no feature gain                                                       |
 
 Normalization buys SQL-level queryability and constraints the application does not use, in exchange for a migration, a backfill, and rewrites of the read path (join/aggregate), the write path (multi-row), and the SPA editors. Net: cost outweighs benefit for a small, bounded, read-mostly structure that is always consumed whole.
 
 ## Structure is enforced in Rust, not by the DB
 
-Keeping JSONB gives up DB-level structure constraints, so the write path enforces them instead. `validate_business_schedule` and `validate_holiday_list` (`src/modules/sla/models.rs:134` and `:244`) hang off the upsert requests as `#[validate(custom(...))]`, so a malformed `schedule` or `holidays` payload is rejected with a 422 keyed onto that field rather than stored and then silently skipped at read time by the tolerant `clock.rs` parser. That was the one real gap this decision left open, and an earlier change closed it as a *validation* change, not a *storage* one: normalizing was never the cheapest way to get structure enforced.
+Keeping JSONB gives up DB-level structure constraints, so the write path enforces them instead. `validate_business_schedule` and `validate_holiday_list` (`src/modules/sla/models.rs:134` and `:244`) hang off the upsert requests as `#[validate(custom(...))]`, so a malformed `schedule` or `holidays` payload is rejected with a 422 keyed onto that field rather than stored and then silently skipped at read time by the tolerant `clock.rs` parser. That was the one real gap this decision left open, and an earlier change closed it as a _validation_ change, not a _storage_ one: normalizing was never the cheapest way to get structure enforced.
 
 ## Revisit if
 

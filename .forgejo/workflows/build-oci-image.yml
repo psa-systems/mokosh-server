@@ -14,7 +14,6 @@
 # publisher on both would double the buildx time.
 name: Build OCI container
 
-
 # SPEC-10.49.7: main pushes, v* tags, and manual dispatch
 on:
   push:
@@ -176,7 +175,7 @@ jobs:
         # driver is required for any cache export (`type=gha,mode=max`);
         # the default `docker` driver only carries inline metadata and
         # misses the dependency-build layer.
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/setup-buildx@main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/setup-buildx@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
         with:
           name: build-oci-image
 

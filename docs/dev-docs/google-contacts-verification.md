@@ -46,14 +46,14 @@ At <https://contacts.google.com>, left rail, Import, Select file:
 Two files rather than one, because the alternative is "select all except that one", which is the step somebody
 skips and then spends an hour explaining a seventh contact.
 
-| # | Shape | In the file |
-|---|---|---|
-| 1 | Several emails and phones | Grace Hopper, two of each, the primary first in the card |
-| 2 | No email | Nomail Person, a phone only |
-| 3 | A single name | `Prince`, given name only, family name empty |
-| 4 | A non-Latin script name | `王小明`, with an address |
+| #     | Shape                                           | In the file                                              |
+| ----- | ----------------------------------------------- | -------------------------------------------------------- |
+| 1     | Several emails and phones                       | Grace Hopper, two of each, the primary first in the card |
+| 2     | No email                                        | Nomail Person, a phone only                              |
+| 3     | A single name                                   | `Prince`, given name only, family name empty             |
+| 4     | A non-Latin script name                         | `王小明`, with an address                                |
 | 5 + 6 | Two records that should match one Mokosh record | Ada Lovelace and A. Lovelace, both on `ada@acme.example` |
-| 7 | Outside every group | Not Selected, in `ungrouped.vcf` |
+| 7     | Outside every group                             | Not Selected, in `ungrouped.vcf`                         |
 
 Two things the files cannot do for you. **Create the Mokosh contact that 5 and 6 match**, before syncing: Contacts,
 New contact, email `ada@acme.example`. Without it there is nothing for the twins to link to and run 1's expectation
@@ -200,17 +200,17 @@ A client nobody owns is one nobody renews, so what follows is the record rather 
 
 ## Who owns this client (as of 2026-09-30)
 
-| | |
-|---|---|
-| Google Cloud project | `psa-systems-495317`, project number `106937243070` |
-| Owner | user@example.com |
-| Developer contact | user@example.com |
-| User support email | support@example.com |
-| Application home page | not recorded |
-| Privacy policy URL | not recorded |
-| Authorized domains | not recorded |
-| Publishing status | In production, unverified (confirmed 2026-10-01: the app was published rather than left in Testing) |
-| Verification status | not recorded |
+|                       |                                                                                                     |
+| --------------------- | --------------------------------------------------------------------------------------------------- |
+| Google Cloud project  | `psa-systems-495317`, project number `106937243070`                                                 |
+| Owner                 | user@example.com                                                                                    |
+| Developer contact     | user@example.com                                                                                    |
+| User support email    | support@example.com                                                                                 |
+| Application home page | not recorded                                                                                        |
+| Privacy policy URL    | not recorded                                                                                        |
+| Authorized domains    | not recorded                                                                                        |
+| Publishing status     | In production, unverified (confirmed 2026-10-01: the app was published rather than left in Testing) |
+| Verification status   | not recorded                                                                                        |
 
 The project number is also the first field of every client id it issues
 (`106937243070-....apps.googleusercontent.com`), which is the quickest way to confirm a client belongs to this
