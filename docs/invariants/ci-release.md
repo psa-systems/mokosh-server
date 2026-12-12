@@ -71,4 +71,3 @@ Client repository name: the SPA repository is `mokosh-apps`, and the name it rep
 ## Docker naming
 
 Docker resource naming: every service/volume/network is prefixed with the app name; dev resources get an extra `dev-` prefix. Sub-service data stores sort adjacent to their parent (`dev-backup-infisical-postgres`, not `dev-backup-postgres-infisical`).
-

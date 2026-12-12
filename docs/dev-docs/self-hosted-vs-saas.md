@@ -4,17 +4,17 @@ Mokosh runs in two shapes, selected by `MOKOSH_DEPLOYMENT_MODE`
 (`self-hosted` default, or `saas`). The difference is **who owns platform
 identity**, and everything else here follows from that one fact.
 
-| | `self-hosted` | `saas` |
-|---|---|---|
-| Platform credential | a `users` row's `password_hash`, owned here | a Bunyip identity; mokosh is only a Resource Server |
-| `/auth/login` password branch | works | refused, *when SSO is mounted* (see below) |
-| `/auth/forgot-password`, `/auth/reset-password` | work | refused, same condition |
-| Account email (reset, welcome, new-login alert) | sent | not sent, same condition |
-| Portal identity and portal email | unchanged | unchanged |
-| Business notifications | unchanged | unchanged |
+|                                                 | `self-hosted`                               | `saas`                                              |
+| ----------------------------------------------- | ------------------------------------------- | --------------------------------------------------- |
+| Platform credential                             | a `users` row's `password_hash`, owned here | a Bunyip identity; mokosh is only a Resource Server |
+| `/auth/login` password branch                   | works                                       | refused, _when SSO is mounted_ (see below)          |
+| `/auth/forgot-password`, `/auth/reset-password` | work                                        | refused, same condition                             |
+| Account email (reset, welcome, new-login alert) | sent                                        | not sent, same condition                            |
+| Portal identity and portal email                | unchanged                                   | unchanged                                           |
+| Business notifications                          | unchanged                                   | unchanged                                           |
 
 `self-hosted` is today's behaviour byte for byte. An unset value resolves to
-it, and so does an unrecognised one *for mail dispatch*: falling back to `saas`
+it, and so does an unrecognised one _for mail dispatch_: falling back to `saas`
 on a typo would silently stop a self-hosted deployment's password-reset mail,
 which reaches the operator as a broken product with nothing in the log.
 Falling back to `self-hosted` costs a SaaS instance a redundant email at worst.
@@ -31,13 +31,13 @@ each capability, and the table is data in `src/utils/deployment.rs`
 later is a data addition rather than a new `match` at every selection point.
 There is no second deployment-shape variable.
 
-| provider kind | `self-hosted` | `saas` |
-|---|---|---|
-| configuration | `environment` | `environment` |
-| secrets | `database` | `database` |
-| authentication | `local` | `bunyip`, then `local` |
-| email | `log` | `smtp` |
-| storage | `local` | `local` |
+| provider kind  | `self-hosted` | `saas`                 |
+| -------------- | ------------- | ---------------------- |
+| configuration  | `environment` | `environment`          |
+| secrets        | `database`    | `database`             |
+| authentication | `local`       | `bunyip`, then `local` |
+| email          | `log`         | `smtp`                 |
+| storage        | `local`       | `local`                |
 
 Nothing in the `self-hosted` column reaches outside the deployment, which is
 what "the customer image boots and serves with no Bunyip, no Infisical and no
@@ -165,7 +165,7 @@ The **staff invitation** is also unchanged, and does not branch by mode.
 `invitations/service.rs` has sent "Sign in to accept the invitation: {app_url}"
 ever since acceptance became login-driven; there is no password-setup link to
 drop, and that sentence is already correct in both modes, because in `saas`
-signing in at that origin *is* the Bunyip flow.
+signing in at that origin _is_ the Bunyip flow.
 
 ## What `saas` refuses, and how
 
