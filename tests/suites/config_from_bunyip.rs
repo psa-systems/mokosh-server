@@ -194,9 +194,10 @@ async fn a_403_names_the_config_allow_list_and_the_two_registrations() {
     );
 }
 
-/// A bunyip nobody can reach names the URL and the variable that holds it.
+/// SPEC-6.25: a bunyip nobody can reach leaves the key unheld and logs the URL
+/// and the variable that holds it, rather than failing the build.
 #[tokio::test]
-async fn an_unreachable_bunyip_names_the_url() {
+async fn an_unreachable_bunyip_leaves_the_key_unheld_and_logs_the_url() {
     let closed = {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -204,12 +205,49 @@ async fn an_unreachable_bunyip_names_the_url() {
         format!("http://{addr}")
     };
 
-    let error = BunyipProvider::load(&config(&closed))
+    let logs = LogBuf::default();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(logs.clone())
+        .with_ansi(false)
+        .with_env_filter(tracing_subscriber::EnvFilter::new("error"))
+        .finish();
+    let guard = tracing::subscriber::set_default(subscriber);
+    let provider = BunyipProvider::load(&config(&closed))
         .await
-        .expect_err("an unreachable bunyip refuses");
-    let message = error.to_string();
+        .expect("a transport failure leaves the key unheld, not a failed build");
+    drop(guard);
+
+    assert!(!provider.has("ABUSE_CONTACT_EMAIL"));
+    let message = logs.text();
     assert!(message.contains("BUNYIP_CONFIG_URL"), "{message}");
     assert!(message.contains(&closed), "{message}");
+}
+
+/// An in-memory log sink, so the test reads what was logged.
+#[derive(Clone, Default)]
+struct LogBuf(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for LogBuf {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for LogBuf {
+    type Writer = LogBuf;
+    fn make_writer(&'a self) -> Self::Writer {
+        self.clone()
+    }
+}
+
+impl LogBuf {
+    fn text(&self) -> String {
+        String::from_utf8(self.0.lock().unwrap().clone()).expect("log output is UTF-8")
+    }
 }
 
 /// The provider takes no writes: bunyip owns these values, and an operator
