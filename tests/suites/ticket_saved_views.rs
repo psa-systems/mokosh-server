@@ -52,7 +52,7 @@ async fn save_list_update_delete_round_trip(pool: PgPool) {
         .expect("create evening body");
 
     // List comes back name-ascending.
-    let list: Vec<Value> = app
+    let list_envelope: Value = app
         .client
         .get(app.url("/api/v1/tickets/saved-views"))
         .bearer_auth(&token)
@@ -62,6 +62,13 @@ async fn save_list_update_delete_round_trip(pool: PgPool) {
         .json()
         .await
         .expect("list body");
+    // The response is a PaginatedResponse envelope ({data, meta}): the SPA's
+    // shared-list hook paginates every list and fails to decode a raw array.
+    assert!(
+        list_envelope.get("meta").is_some(),
+        "list response must carry a `meta` pagination block: {list_envelope}"
+    );
+    let list = list_envelope["data"].as_array().expect("list.data array");
     assert_eq!(list.len(), 2);
     assert_eq!(list[0]["name"], "Evening sweep");
     assert_eq!(list[1]["name"], "Morning queue");
@@ -92,7 +99,7 @@ async fn save_list_update_delete_round_trip(pool: PgPool) {
         .await
         .expect("delete");
     assert!(del.status().is_success(), "delete status {}", del.status());
-    let after: Vec<Value> = app
+    let after_envelope: Value = app
         .client
         .get(app.url("/api/v1/tickets/saved-views"))
         .bearer_auth(&token)
@@ -102,6 +109,7 @@ async fn save_list_update_delete_round_trip(pool: PgPool) {
         .json()
         .await
         .expect("list after body");
+    let after = after_envelope["data"].as_array().expect("after.data array");
     assert_eq!(after.len(), 1);
     assert_eq!(after[0]["name"], "Zed last");
 }
@@ -168,7 +176,7 @@ async fn a_cross_user_id_answers_404(pool: PgPool) {
     let token_b = common::login(&app, &email_b, &password_b).await;
 
     // B cannot see A's view in their own list.
-    let b_list: Vec<Value> = app
+    let b_list_envelope: Value = app
         .client
         .get(app.url("/api/v1/tickets/saved-views"))
         .bearer_auth(&token_b)
@@ -178,6 +186,9 @@ async fn a_cross_user_id_answers_404(pool: PgPool) {
         .json()
         .await
         .expect("B list body");
+    let b_list = b_list_envelope["data"]
+        .as_array()
+        .expect("B list.data array");
     assert!(
         b_list.is_empty(),
         "A's views must not reach B's own list: {b_list:?}"
@@ -215,7 +226,7 @@ async fn a_cross_user_id_answers_404(pool: PgPool) {
     );
 
     // A's view is still there.
-    let a_list: Vec<Value> = app
+    let a_list_envelope: Value = app
         .client
         .get(app.url("/api/v1/tickets/saved-views"))
         .bearer_auth(&token_a)
@@ -225,6 +236,9 @@ async fn a_cross_user_id_answers_404(pool: PgPool) {
         .json()
         .await
         .expect("A list body");
+    let a_list = a_list_envelope["data"]
+        .as_array()
+        .expect("A list.data array");
     assert_eq!(a_list.len(), 1);
 }
 
