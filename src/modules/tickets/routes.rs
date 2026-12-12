@@ -1142,12 +1142,17 @@ async fn delete_category(
 async fn list_ticket_saved_views(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
-) -> AppResult<Json<Vec<mokosh_types::tickets::TicketSavedView>>> {
-    let views = state
+    Query(pagination): Query<PaginationParams>,
+) -> AppResult<Json<PaginatedResponse<mokosh_types::tickets::TicketSavedView>>> {
+    let (views, total) = state
         .ticket_service
-        .list_ticket_saved_views(user.tenant(), user.id)
+        .list_ticket_saved_views(user.tenant(), user.id, &pagination)
         .await?;
-    Ok(Json(views))
+    Ok(Json(PaginatedResponse::from_params(
+        views,
+        &pagination,
+        total,
+    )))
 }
 
 async fn create_ticket_saved_view(

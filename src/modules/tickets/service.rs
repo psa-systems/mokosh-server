@@ -3130,28 +3130,50 @@ impl TicketService {
     // ========================================================================
 
     /// List this user's saved views for the Tickets list, name-ascending so
-    /// a dashboard reads deterministically.
+    /// a dashboard reads deterministically. Returns `(rows, total)` so the
+    /// handler can wrap in [`PaginatedResponse`] like every other list
+    /// endpoint; the SPA's shared-list hook paginates in-process even on a
+    /// tiny per-user list and will fail to decode a raw `Vec<_>`.
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id, user_id = %user_id))]
     pub async fn list_ticket_saved_views(
         &self,
         tenant_id: TenantId,
         user_id: Uuid,
-    ) -> AppResult<Vec<mokosh_types::tickets::TicketSavedView>> {
+        pagination: &crate::utils::pagination::PaginationParams,
+    ) -> AppResult<(Vec<mokosh_types::tickets::TicketSavedView>, u64)> {
+        pagination.reject_unsupported_sort()?;
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+        let total: i64 = sqlx::query_scalar(
+            r#"
+            SELECT COUNT(*)
+            FROM ticket_saved_views
+            WHERE tenant_id = $1 AND user_id = $2
+            "#,
+        )
+        .bind(tenant_id)
+        .bind(user_id)
+        .fetch_one(&mut *tx)
+        .await?;
         let rows: Vec<TicketSavedViewRow> = sqlx::query_as(
             r#"
             SELECT id, tenant_id, user_id, name, filter, sort, created_at, updated_at
             FROM ticket_saved_views
             WHERE tenant_id = $1 AND user_id = $2
             ORDER BY name ASC
+            LIMIT $3 OFFSET $4
             "#,
         )
         .bind(tenant_id)
         .bind(user_id)
+        .bind(pagination.limit() as i64)
+        .bind(pagination.offset() as i64)
         .fetch_all(&mut *tx)
         .await?;
 
-        Ok(rows.into_iter().map(Into::into).collect())
+        Ok((
+            rows.into_iter().map(Into::into).collect(),
+            total.max(0) as u64,
+        ))
     }
 
     /// Save a new view for this user. Name collision inside this user's set
