@@ -1,6 +1,6 @@
 # Release and deploy runbook: the three-repo chain
 
-This is the Mokosh-specific release and deploy procedure. Before an earlier change it lived only in David's head, transferred verbally at the 2026-09-18 standup; this page is that transfer in writing, so cutting a release does not depend on asking him. The generic infra-side restart and rollback mechanics (not specific to these three repos) stay in the `docker` repo's `docs/runbooks/deploy.md`; this page owns the parts that are specific to Mokosh server, Mokosh apps and Bunyip, and the order they have to happen in.
+This is the Mokosh-specific release and deploy procedure. It used to live only in David's head, transferred verbally at the 2026-09-18 standup; this page is that transfer in writing, so cutting a release does not depend on asking him. The generic infra-side restart and rollback mechanics (not specific to these three repos) stay in the `docker` repo's `docs/runbooks/deploy.md`; this page owns the parts that are specific to Mokosh server, Mokosh apps and Bunyip, and the order they have to happen in.
 
 ## The three repos release together
 
@@ -76,11 +76,11 @@ Every PR should be tested before merge, and every release (or every couple of re
 
 ## Known failure modes (first seen cutting v0.14.0, 2026-09-18)
 
-These three blocked the v0.14.0 release chain (tracked together under an earlier change) and are worth checking for by name if a release stalls the same way again:
+These three blocked the v0.14.0 release chain (tracked together as a group) and are worth checking for by name if a release stalls the same way again:
 
-- **OCI image build fails with a rootfs mount error** ("OCI runtime create error: ... error mounting ... unable to create a directory"), reproduced for both Mokosh server and Mokosh apps, deterministic rather than a flake. Tracked and fixed in an earlier change (resolved; a check now covers the same class of mount failure).
-- **A Mokosh server integration test panics** instead of failing with a readable assertion, blocking the release PR from going green; a rerun panics again. Tracked and fixed in an earlier change.
-- **Bunyip's E2E deployment check in staging returns HTTP 429** during the release window, caused by unrelated audit traffic exhausting Bunyip's rate-limit budget before the E2E suite gets its turn, not by a test defect. Tracked in an earlier change.
+- **OCI image build fails with a rootfs mount error** ("OCI runtime create error: ... error mounting ... unable to create a directory"), reproduced for both Mokosh server and Mokosh apps, deterministic rather than a flake. Tracked and fixed separately (resolved; a check now covers the same class of mount failure).
+- **A Mokosh server integration test panics** instead of failing with a readable assertion, blocking the release PR from going green; a rerun panics again. Tracked and fixed separately.
+- **Bunyip's E2E deployment check in staging returns HTTP 429** during the release window, caused by unrelated audit traffic exhausting Bunyip's rate-limit budget before the E2E suite gets its turn, not by a test defect. Tracked separately in bunyip's own repo.
 
 If a release stalls on one of these again after they are reopened or regress, check that issue first before re-diagnosing from scratch.
 
