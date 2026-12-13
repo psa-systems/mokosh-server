@@ -673,10 +673,16 @@ async fn dispatch_carries_rendered_body_html_to_the_mailer(pool: PgPool) {
         .iter()
         .find(|m| m.to == "html@example.test")
         .expect("html recipient was mailed");
-    assert_eq!(
-        html_send.html.as_deref(),
-        Some(queued_html.as_str()),
-        "the rendered HTML must be handed to the mailer as the HTML alternative",
+    // The worker wraps body_html in the branded minijinja layout at send
+    // time (PMS-607/PMS-623, 14a6072d). The stored row is unchanged and the
+    // rendered body must still appear inside the wrapper handed to the mailer.
+    let sent_html = html_send
+        .html
+        .as_deref()
+        .expect("html recipient must receive an html alternative");
+    assert!(
+        sent_html.contains(queued_html.as_str()),
+        "the rendered body_html must appear inside the wrapped html alternative\nqueued: {queued_html}\nsent:   {sent_html}",
     );
     assert!(
         html_send.text.contains("Plain body for Test Admin"),

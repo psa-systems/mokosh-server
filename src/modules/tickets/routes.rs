@@ -1144,6 +1144,7 @@ async fn list_ticket_saved_views(
     RequireAuth(user): RequireAuth,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<mokosh_types::tickets::TicketSavedView>>> {
+    pagination.reject_unsupported_sort()?;
     let (views, total) = state
         .ticket_service
         .list_ticket_saved_views(user.tenant(), user.id, &pagination)
