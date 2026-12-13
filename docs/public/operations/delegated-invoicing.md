@@ -8,12 +8,12 @@ being the system of record for the document.
 one is the tenant admin's, and the card on `Settings > Integrations > Xero` tells you which one you are
 missing:
 
-| | What | Who | What it looks like when missing |
-|---|---|---|---|
-| 1 | The deployment holds the application's client id and secret | operator | "This deployment has no Xero application configured" |
-| 2 | Delegated issuing is switched ON for the deployment | operator | the card says the provider is connected and issuing nothing |
-| 3 | The tenant has connected the organisation | tenant admin | "Not connected", with a Connect button |
-| 4 | Each client is mapped to a customer in the provider | tenant admin | creating an invoice is refused, naming the company |
+|   | What                                                        | Who          | What it looks like when missing                             |
+| - | ----------------------------------------------------------- | ------------ | ----------------------------------------------------------- |
+| 1 | The deployment holds the application's client id and secret | operator     | "This deployment has no Xero application configured"        |
+| 2 | Delegated issuing is switched ON for the deployment         | operator     | the card says the provider is connected and issuing nothing |
+| 3 | The tenant has connected the organisation                   | tenant admin | "Not connected", with a Connect button                      |
+| 4 | Each client is mapped to a customer in the provider         | tenant admin | creating an invoice is refused, naming the company          |
 
 Steps 1 and 2 are independent and can be done in either order. Nothing issues externally until all four
 hold.
@@ -42,14 +42,14 @@ from `PUBLIC_API_BASE_URL`:
 Six governed application-tier secrets, served by whichever provider `APP_SECRET_BACKEND` names. They are
 never read from `.env`.
 
-| Secret | Required | Without it |
-|---|---|---|
-| `XERO_CLIENT_ID` | pair | no tenant can connect Xero |
-| `XERO_CLIENT_SECRET` | pair | as above |
-| `XERO_WEBHOOK_KEY` | no | deliveries are refused, so an invoice Xero marks paid stays outstanding here |
-| `QUICKBOOKS_CLIENT_ID` | pair | no tenant can connect QuickBooks |
-| `QUICKBOOKS_CLIENT_SECRET` | pair | as above |
-| `QUICKBOOKS_VERIFIER_TOKEN` | no | as the Xero key, for QuickBooks |
+| Secret                      | Required | Without it                                                                   |
+| --------------------------- | -------- | ---------------------------------------------------------------------------- |
+| `XERO_CLIENT_ID`            | pair     | no tenant can connect Xero                                                   |
+| `XERO_CLIENT_SECRET`        | pair     | as above                                                                     |
+| `XERO_WEBHOOK_KEY`          | no       | deliveries are refused, so an invoice Xero marks paid stays outstanding here |
+| `QUICKBOOKS_CLIENT_ID`      | pair     | no tenant can connect QuickBooks                                             |
+| `QUICKBOOKS_CLIENT_SECRET`  | pair     | as above                                                                     |
+| `QUICKBOOKS_VERIFIER_TOKEN` | no       | as the Xero key, for QuickBooks                                              |
 
 **Setting one half of a client pair without the other refuses the boot**, naming the missing half. That
 is deliberate: a host connecting as half an application fails at the provider with an error nobody can
@@ -113,10 +113,10 @@ further to register.
 
 What the tenant admin maps:
 
-| Provider | Mapping | Route | Without it |
-|---|---|---|---|
-| Xero, QuickBooks | each vendor to the vendor over there | `PUT /api/v1/invoice-issuer-mappings/vendors/{provider}/{vendor_id}` | creating a bill is refused, naming the vendor |
-| QuickBooks only | each expense category to a ledger account | `PUT /api/v1/invoice-issuer-mappings/expense-accounts/quickbooks/{category_id}` | creating a bill is refused, naming the category |
+| Provider         | Mapping                                   | Route                                                                           | Without it                                      |
+| ---------------- | ----------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Xero, QuickBooks | each vendor to the vendor over there      | `PUT /api/v1/invoice-issuer-mappings/vendors/{provider}/{vendor_id}`            | creating a bill is refused, naming the vendor   |
+| QuickBooks only  | each expense category to a ledger account | `PUT /api/v1/invoice-issuer-mappings/expense-accounts/quickbooks/{category_id}` | creating a bill is refused, naming the category |
 
 QuickBooks needs the account because every bill line it accepts carries an `AccountRef`, and nothing
 else in Mokosh can say which account an MSP's own books put a cost in. A line with no expense category

@@ -10,11 +10,11 @@ When you collapse a seam, delete its section here and move whatever is still tru
 
 Three credential systems coexist and all three are intentional. They share extractors and error shapes, never identities.
 
-| Plane | Code | Routes | Credential | Server-side state |
-| --- | --- | --- | --- | --- |
-| Platform, bunyip-as-OP | `src/modules/auth/oidc_rs.rs`, wired by `AuthMiddleware::with_bunyip` in `src/api/router.rs` | every `/api/v1/*` route that takes `RequireAuth` and friends | bunyip-issued RFC 9068 `at+jwt` Bearer, verified against bunyip's JWKS (`OIDC_ISSUER` + `OIDC_AUDIENCE`) | none in mokosh; bunyip owns the session. `place_bunyip_user` JIT-provisions a local `public.users` shadow row |
-| Platform, legacy password | `src/modules/auth/service.rs` + `middleware.rs` | `/api/v1/auth/*` | HS256 JWT as an Authorization-header Bearer token, Argon2 password, TOTP (`src/utils/totp.rs`) and recovery codes (`src/utils/recovery.rs`) | `public.user_sessions`, plus the credential columns on `public.users` |
-| Customer portal | `src/modules/portal/` | `/api/v1/portal/*` | HS256 Bearer JWT tagged `typ = "portal_access"`, minted from a `contacts` row (`is_portal_user`, `portal_password_hash`, `migrations/004_contacts.sql`) | none for the session; setup and reset links live in `portal_setup_tokens` |
+| Plane                     | Code                                                                                         | Routes                                                       | Credential                                                                                                                                              | Server-side state                                                                                             |
+| ------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Platform, bunyip-as-OP    | `src/modules/auth/oidc_rs.rs`, wired by `AuthMiddleware::with_bunyip` in `src/api/router.rs` | every `/api/v1/*` route that takes `RequireAuth` and friends | bunyip-issued RFC 9068 `at+jwt` Bearer, verified against bunyip's JWKS (`OIDC_ISSUER` + `OIDC_AUDIENCE`)                                                | none in mokosh; bunyip owns the session. `place_bunyip_user` JIT-provisions a local `public.users` shadow row |
+| Platform, legacy password | `src/modules/auth/service.rs` + `middleware.rs`                                              | `/api/v1/auth/*`                                             | HS256 JWT as an Authorization-header Bearer token, Argon2 password, TOTP (`src/utils/totp.rs`) and recovery codes (`src/utils/recovery.rs`)             | `public.user_sessions`, plus the credential columns on `public.users`                                         |
+| Customer portal           | `src/modules/portal/`                                                                        | `/api/v1/portal/*`                                           | HS256 Bearer JWT tagged `typ = "portal_access"`, minted from a `contacts` row (`is_portal_user`, `portal_password_hash`, `migrations/004_contacts.sql`) | none for the session; setup and reset links live in `portal_setup_tokens`                                     |
 
 **Shared contract.** `auth_middleware` (`src/modules/auth/middleware.rs`) is the single point where the two platform planes meet: it accepts either a bunyip `at+jwt` or a legacy Bearer token and populates the same `AuthState`, so every downstream extractor (`RequireAuth`, `RequireRole`, `RequireAdmin`, `RequireSuperAdmin`, `RequireModuleEnabled`, ...) is credential-agnostic. Both platform planes then run the same `AuthService::ensure_principal_usable` gate, so a deactivated user or a suspended tenant is refused on the next request whichever credential it carried. The portal plane has its own `portal_auth_middleware` and never produces an `AuthState`.
 
@@ -29,10 +29,10 @@ Where a change lands: "how is this request authenticated" is `AuthMiddleware`; "
 
 Two things in this repo answer to the word "billing". They are different domains and must not be merged.
 
-| Subsystem | Code | Domain |
-| --- | --- | --- |
-| MSP invoicing | `src/modules/billing/` (`BillingService`, `Invoice`, `RecurringInvoicingWorker`, `webhook.rs`) | what the MSP bills **its own customers** |
-| Platform subscription state | `public.tenants.subscription_plan` / `subscription_status` / `trial_ends_at` (`migrations/002_tenants.sql:24`) | what a tenant would pay **us** |
+| Subsystem                   | Code                                                                                                           | Domain                                   |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| MSP invoicing               | `src/modules/billing/` (`BillingService`, `Invoice`, `RecurringInvoicingWorker`, `webhook.rs`)                 | what the MSP bills **its own customers** |
+| Platform subscription state | `public.tenants.subscription_plan` / `subscription_status` / `trial_ends_at` (`migrations/002_tenants.sql:24`) | what a tenant would pay **us**           |
 
 **Ownership rule.** They share a word, never a type and never a table. Invoices, recurring contract runs, payment-gateway configs and the per-tenant Stripe webhook receiver (`/api/v1/stripe/webhooks/{tenant_id}`) are MSP-side and live in `src/modules/billing/`. Nothing else in the tree implements platform subscription billing: the repository that did (`BillingRepository` / `BillingTier` in `crates/mokosh-auth-http`) left with an earlier change.
 
@@ -42,11 +42,11 @@ Two things in this repo answer to the word "billing". They are different domains
 
 A change that "unifies the name" will hit all three of these. They answer different questions and none is derivable from another.
 
-| Value | Owner | Scope | Answers |
-| --- | --- | --- | --- |
-| App name | `tenant_settings` `('system', 'app_name')` on the default tenant, cached by `src/utils/app_name.rs` | one per deployment | "which product is this" - example.net vs staging. Renders in invitation and test mail, the TOTP issuer, the workflow-automation fallback subject, and the catch-all 404 page |
-| `branding.company_name` | `tenants.branding` / `tenant_settings` `('branding', ...)`, validated by `src/modules/tenants/branding.rs` | one per tenant | "which MSP is this" - the customer-facing name one tenant puts on its own portal |
-| SMTP `from` display name | the `from` field of the system email setting, `src/modules/settings/email.rs` | one per deployment | which mailbox outbound mail is sent AS. A `lettre` Mailbox, so it carries an address and must stay parseable; it is not a free-text label |
+| Value                    | Owner                                                                                                      | Scope              | Answers                                                                                                                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App name                 | `tenant_settings` `('system', 'app_name')` on the default tenant, cached by `src/utils/app_name.rs`        | one per deployment | "which product is this" - example.net vs staging. Renders in invitation and test mail, the TOTP issuer, the workflow-automation fallback subject, and the catch-all 404 page |
+| `branding.company_name`  | `tenants.branding` / `tenant_settings` `('branding', ...)`, validated by `src/modules/tenants/branding.rs` | one per tenant     | "which MSP is this" - the customer-facing name one tenant puts on its own portal                                                                                             |
+| SMTP `from` display name | the `from` field of the system email setting, `src/modules/settings/email.rs`                              | one per deployment | which mailbox outbound mail is sent AS. A `lettre` Mailbox, so it carries an address and must stay parseable; it is not a free-text label                                    |
 
 The app name is cached in-process rather than queried per read because two of its consumers cannot make a query: the 404 fallback handler takes no `State` and must render when the database is down, and the invitation mail builds its subject inside an already-open tenant transaction. `settings::app_name::resolve_and_cache` is the only writer of that cache, called at boot and after each admin write.
 

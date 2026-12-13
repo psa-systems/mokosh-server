@@ -170,20 +170,20 @@ Files: [`routes.rs`](../../src/modules/auth/routes.rs) (302),
 
 **Endpoints:** 14 total.
 
-| Path | Method | Auth | Notes |
-| --- | --- | --- | --- |
-| `/api/v1/auth/login` | POST | public | No rate limit; see F2 |
-| `/api/v1/auth/logout` | POST | required | |
-| `/api/v1/auth/refresh` | POST | public | (uses refresh token) |
-| `/api/v1/auth/forgot-password` | POST | public | Emails the reset link (since the audit) |
-| `/api/v1/auth/reset-password` | POST | public | |
-| `/api/v1/auth/me` | GET / PUT | required | Sanitizes role/status on PUT |
-| `/api/v1/auth/me/password` | PUT | required | |
-| `/api/v1/auth/me/sessions` | GET | required | |
-| `/api/v1/auth/me/sessions/:session_id` | DELETE | required | |
-| `/api/v1/auth/users` | GET | admin/manager | Lists users (F1 fixed) |
-| `/api/v1/auth/users` | POST | admin | |
-| `/api/v1/auth/users/:user_id` | GET / PUT | admin | |
+| Path                                   | Method    | Auth          | Notes                                   |
+| -------------------------------------- | --------- | ------------- | --------------------------------------- |
+| `/api/v1/auth/login`                   | POST      | public        | No rate limit; see F2                   |
+| `/api/v1/auth/logout`                  | POST      | required      |                                         |
+| `/api/v1/auth/refresh`                 | POST      | public        | (uses refresh token)                    |
+| `/api/v1/auth/forgot-password`         | POST      | public        | Emails the reset link (since the audit) |
+| `/api/v1/auth/reset-password`          | POST      | public        |                                         |
+| `/api/v1/auth/me`                      | GET / PUT | required      | Sanitizes role/status on PUT            |
+| `/api/v1/auth/me/password`             | PUT       | required      |                                         |
+| `/api/v1/auth/me/sessions`             | GET       | required      |                                         |
+| `/api/v1/auth/me/sessions/:session_id` | DELETE    | required      |                                         |
+| `/api/v1/auth/users`                   | GET       | admin/manager | Lists users (F1 fixed)                  |
+| `/api/v1/auth/users`                   | POST      | admin         |                                         |
+| `/api/v1/auth/users/:user_id`          | GET / PUT | admin         |                                         |
 
 Tech: Argon2 (via [`utils/crypto.rs`](../../src/utils/crypto.rs)) for
 password hashing, JWT HS256 (via `jsonwebtoken`) for access + refresh
@@ -206,16 +206,16 @@ Files: [`routes.rs`](../../src/modules/tickets/routes.rs) (401),
 
 **Endpoints:** 11 total.
 
-| Path | Method | Notes |
-| --- | --- | --- |
-| `/api/v1/tickets` | GET / POST | List + create |
-| `/api/v1/tickets/:ticket_id` | GET / PUT | |
-| `/api/v1/tickets/:ticket_id/assign` | POST | |
-| `/api/v1/tickets/:ticket_id/notes` | GET / POST | `add_note` emails a public note when asked (since the audit) |
-| `/api/v1/tickets/statuses` | GET | Lookup table |
-| `/api/v1/tickets/priorities` | GET | Lookup table |
-| `/api/v1/tickets/queues` | GET | Lookup table |
-| `/api/v1/tickets/types` | GET | Lookup table |
+| Path                                | Method     | Notes                                                        |
+| ----------------------------------- | ---------- | ------------------------------------------------------------ |
+| `/api/v1/tickets`                   | GET / POST | List + create                                                |
+| `/api/v1/tickets/:ticket_id`        | GET / PUT  |                                                              |
+| `/api/v1/tickets/:ticket_id/assign` | POST       |                                                              |
+| `/api/v1/tickets/:ticket_id/notes`  | GET / POST | `add_note` emails a public note when asked (since the audit) |
+| `/api/v1/tickets/statuses`          | GET        | Lookup table                                                 |
+| `/api/v1/tickets/priorities`        | GET        | Lookup table                                                 |
+| `/api/v1/tickets/queues`            | GET        | Lookup table                                                 |
+| `/api/v1/tickets/types`             | GET        | Lookup table                                                 |
 
 All endpoints require auth.
 
@@ -260,20 +260,20 @@ under `/api/v1/contacts/...`. The empty
 nothing, so `/api/v1/companies` returns 404 instead of an alias. See
 [Cross-cutting issues](#cross-cutting-issues) #11.
 
-| Path | Method |
-| --- | --- |
-| `/api/v1/contacts/companies` | GET / POST |
-| `/api/v1/contacts/companies/website-probe` | GET |
-| `/api/v1/contacts/companies/:company_id` | GET / PUT / DELETE |
-| `/api/v1/contacts/companies/:company_id/contacts` | GET |
-| `/api/v1/contacts/companies/:company_id/sites` | GET |
-| `/api/v1/contacts/contacts` | GET / POST |
-| `/api/v1/contacts/contacts/field-values` | GET |
-| `/api/v1/contacts/contacts/:contact_id` | GET / PUT / DELETE |
-| `/api/v1/contacts/company-industries` | GET / POST |
-| `/api/v1/contacts/company-industries/:id` | PUT / DELETE |
-| `/api/v1/contacts/sites` | POST |
-| `/api/v1/contacts/sites/:site_id` | GET / PUT / DELETE |
+| Path                                              | Method             |
+| ------------------------------------------------- | ------------------ |
+| `/api/v1/contacts/companies`                      | GET / POST         |
+| `/api/v1/contacts/companies/website-probe`        | GET                |
+| `/api/v1/contacts/companies/:company_id`          | GET / PUT / DELETE |
+| `/api/v1/contacts/companies/:company_id/contacts` | GET                |
+| `/api/v1/contacts/companies/:company_id/sites`    | GET                |
+| `/api/v1/contacts/contacts`                       | GET / POST         |
+| `/api/v1/contacts/contacts/field-values`          | GET                |
+| `/api/v1/contacts/contacts/:contact_id`           | GET / PUT / DELETE |
+| `/api/v1/contacts/company-industries`             | GET / POST         |
+| `/api/v1/contacts/company-industries/:id`         | PUT / DELETE       |
+| `/api/v1/contacts/sites`                          | POST               |
+| `/api/v1/contacts/sites/:site_id`                 | GET / PUT / DELETE |
 
 `GET /companies/website-probe?url=<value>` resolves a website
 on demand and reports whether https answers, whether http answers,
@@ -398,15 +398,15 @@ Files: [`routes.rs`](../../src/modules/tenants/routes.rs) (171),
 **Endpoints:** 7 total. All require auth; create / suspend /
 activate are super-admin only.
 
-| Path | Method | Authz |
-| --- | --- | --- |
-| `/api/v1/tenants` | GET | super_admin |
-| `/api/v1/tenants` | POST | super_admin |
-| `/api/v1/tenants/:tenant_id` | GET | super_admin or own tenant |
-| `/api/v1/tenants/:tenant_id` | PUT | super_admin or admin of that tenant |
-| `/api/v1/tenants/:tenant_id/suspend` | POST | super_admin |
-| `/api/v1/tenants/:tenant_id/activate` | POST | super_admin |
-| `/api/v1/tenants/:tenant_id/usage` | GET | super_admin or own tenant |
+| Path                                  | Method | Authz                               |
+| ------------------------------------- | ------ | ----------------------------------- |
+| `/api/v1/tenants`                     | GET    | super_admin                         |
+| `/api/v1/tenants`                     | POST   | super_admin                         |
+| `/api/v1/tenants/:tenant_id`          | GET    | super_admin or own tenant           |
+| `/api/v1/tenants/:tenant_id`          | PUT    | super_admin or admin of that tenant |
+| `/api/v1/tenants/:tenant_id/suspend`  | POST   | super_admin                         |
+| `/api/v1/tenants/:tenant_id/activate` | POST   | super_admin                         |
+| `/api/v1/tenants/:tenant_id/usage`    | GET    | super_admin or own tenant           |
 
 **No in-source TODOs.** The service additionally exports
 `get_module_config` and `update_module_config` against the
@@ -464,22 +464,22 @@ the router mapped each to a placeholder handler that returned
 these, so adding a real module is mostly handler + service work
 against an existing schema.
 
-| Module | Schema tables (in the 2026-05-06 monolith, since split into [`migrations/`](../../migrations/) by an earlier change) | Client UI surface affected |
-| --- | --- | --- |
-| `assets` | `asset_types`, `assets`, `asset_relationships`, `configuration_items`, `credential_vault`, `asset_audit_log` | `/assets`, `/assets/new`, `/assets/:id` |
-| `audit` | `audit_log` | none direct |
-| `billing` | `invoices`, `invoice_sequences`, `invoice_lines`, `payments`, `payment_refunds`, `payment_gateway_configs`, `tax_rates` | `/invoices`, `/invoices/new`, `/invoices/:id`, `/payments`, `/payment-gateways`; an earlier change Pay Now: `POST /portal/invoices/:id/pay`, `POST /stripe/webhooks/:tenant_id` (unauth, signature-verified) |
-| `calendar` | `appointments`, `user_availability`, `time_off`, `on_call_schedules` | `/calendar`, `/dispatch` |
-| `contracts` | `contracts`, `contract_items`, `contract_hour_balances`, `rate_cards`, `rate_card_items` | `/contracts`, `/contracts/new`, `/contracts/:id` |
-| `knowledge_base` | `kb_categories`, `kb_articles`, `kb_article_versions` | `/kb`, `/kb/articles`, `/portal/kb` |
-| `notifications` | `notification_channels`, `notification_templates`, `user_notification_preferences`, `notifications`, `notification_rules` | notification bell + `/settings/notifications`; an earlier change preview: `POST /api/v1/notifications/preview` renders what `dispatch` would send for an `(event_type, context)` and queues/sends nothing (drives the preview affordance) |
-| `portal` | (uses `contacts` for portal identity) | all `/portal/*` |
-| `projects` | `projects`, `project_phases`, `task_statuses`, `tasks`, `task_dependencies` | `/projects`, `/projects/new`, `/projects/:id`, `/projects/:id/tasks` |
-| `reports` | (aggregate over many tables) | `/reports`, `/reports/:report_type` |
-| `rmm` | `rmm_connections`, `rmm_device_mappings`, `rmm_alert_rules` | `/settings/integrations` |
-| `settings` | `tenant_settings`, `module_config` | `/settings/*` |
-| `sla` | `sla_policies`, `sla_targets`, `business_hours`, `holiday_calendars` | indirect (SLA fields on tickets) |
-| ~~`time_tracking`~~ **(now implemented, see Update 2026-06-03)** | `work_types`, `time_entries`, `time_rounding_rules`, `active_timers` | `/time`, `/time/new`, `/timesheets` |
+| Module                                                           | Schema tables (in the 2026-05-06 monolith, since split into [`migrations/`](../../migrations/) by an earlier change)      | Client UI surface affected                                                                                                                                                                                                                |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `assets`                                                         | `asset_types`, `assets`, `asset_relationships`, `configuration_items`, `credential_vault`, `asset_audit_log`              | `/assets`, `/assets/new`, `/assets/:id`                                                                                                                                                                                                   |
+| `audit`                                                          | `audit_log`                                                                                                               | none direct                                                                                                                                                                                                                               |
+| `billing`                                                        | `invoices`, `invoice_sequences`, `invoice_lines`, `payments`, `payment_refunds`, `payment_gateway_configs`, `tax_rates`   | `/invoices`, `/invoices/new`, `/invoices/:id`, `/payments`, `/payment-gateways`; an earlier change Pay Now: `POST /portal/invoices/:id/pay`, `POST /stripe/webhooks/:tenant_id` (unauth, signature-verified)                              |
+| `calendar`                                                       | `appointments`, `user_availability`, `time_off`, `on_call_schedules`                                                      | `/calendar`, `/dispatch`                                                                                                                                                                                                                  |
+| `contracts`                                                      | `contracts`, `contract_items`, `contract_hour_balances`, `rate_cards`, `rate_card_items`                                  | `/contracts`, `/contracts/new`, `/contracts/:id`                                                                                                                                                                                          |
+| `knowledge_base`                                                 | `kb_categories`, `kb_articles`, `kb_article_versions`                                                                     | `/kb`, `/kb/articles`, `/portal/kb`                                                                                                                                                                                                       |
+| `notifications`                                                  | `notification_channels`, `notification_templates`, `user_notification_preferences`, `notifications`, `notification_rules` | notification bell + `/settings/notifications`; an earlier change preview: `POST /api/v1/notifications/preview` renders what `dispatch` would send for an `(event_type, context)` and queues/sends nothing (drives the preview affordance) |
+| `portal`                                                         | (uses `contacts` for portal identity)                                                                                     | all `/portal/*`                                                                                                                                                                                                                           |
+| `projects`                                                       | `projects`, `project_phases`, `task_statuses`, `tasks`, `task_dependencies`                                               | `/projects`, `/projects/new`, `/projects/:id`, `/projects/:id/tasks`                                                                                                                                                                      |
+| `reports`                                                        | (aggregate over many tables)                                                                                              | `/reports`, `/reports/:report_type`                                                                                                                                                                                                       |
+| `rmm`                                                            | `rmm_connections`, `rmm_device_mappings`, `rmm_alert_rules`                                                               | `/settings/integrations`                                                                                                                                                                                                                  |
+| `settings`                                                       | `tenant_settings`, `module_config`                                                                                        | `/settings/*`                                                                                                                                                                                                                             |
+| `sla`                                                            | `sla_policies`, `sla_targets`, `business_hours`, `holiday_calendars`                                                      | indirect (SLA fields on tickets)                                                                                                                                                                                                          |
+| ~~`time_tracking`~~ **(now implemented, see Update 2026-06-03)** | `work_types`, `time_entries`, `time_rounding_rules`, `active_timers`                                                      | `/time`, `/time/new`, `/timesheets`                                                                                                                                                                                                       |
 
 47 of the 71 schema tables are reachable only by future placeholder
 implementations.
@@ -799,12 +799,12 @@ adds its own migration without touching others.
 
 ## Priority
 
-| Priority | Items |
-| --- | --- |
-| **P0** | F6 (portal 501), F2 (login rate limit) |
-| **P1** | F3 (ticket DTO joins), F1 (`list_users` returns empty), F4 (`update_site` no-op), F7 (billing module), F8 (time tracking module) |
-| **P2** | F10 (tests), F9 (filter validation), F5 (module config endpoints), F11 (automation, gated on F12) |
-| **P3** | F13 (CORS hardening), F14 (migration split), F12 (placeholder skeletons) |
+| Priority | Items                                                                                                                            |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **P0**   | F6 (portal 501), F2 (login rate limit)                                                                                           |
+| **P1**   | F3 (ticket DTO joins), F1 (`list_users` returns empty), F4 (`update_site` no-op), F7 (billing module), F8 (time tracking module) |
+| **P2**   | F10 (tests), F9 (filter validation), F5 (module config endpoints), F11 (automation, gated on F12)                                |
+| **P3**   | F13 (CORS hardening), F14 (migration split), F12 (placeholder skeletons)                                                         |
 
 ## Verifying the API locally
 

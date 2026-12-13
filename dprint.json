@@ -1,0 +1,5 @@
+{
+  "extends": "./common/dprint-base.json",
+  "includes": ["**/*.{md,yml,yaml}"],
+  "excludes": ["target/**", "common/**", "docs/specification.md", "docs/configuration.md"]
+}

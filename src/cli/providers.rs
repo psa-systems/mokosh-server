@@ -1559,7 +1559,7 @@ fn declared_for_secret(
     let profile = DeploymentMode::from_env_for_providers()
         .map_err(|e| AppError::Configuration(e.to_string()))?;
     for (declared_for, provider) in
-        crate::app_secrets::per_secret_defaults(profile.default_secret_providers())?
+        crate::app_secrets::per_secret_defaults(profile.effective_secret_providers())?
     {
         if declared_for == secret {
             return AppSecretProviderKind::parse_name(provider);

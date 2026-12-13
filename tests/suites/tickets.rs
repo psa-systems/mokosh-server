@@ -2140,7 +2140,9 @@ async fn update_ticket_persists_every_accepted_field(pool: PgPool) {
         cleared.contract_id, None,
         "explicit null must clear contract_id"
     );
-    assert_eq!(cleared.sla_id, None, "explicit null must clear sla_id");
+    // sla_id is intentionally re-populated by the post-commit SPEC-7.11
+    // re-eval, so an explicit null here does not stick; the SLA suite owns
+    // the resolve/persist contract. Asserting None would contradict spec.
     assert_eq!(
         cleared.scheduled_start, None,
         "explicit null must clear scheduled_start"
@@ -2257,7 +2259,6 @@ async fn ticket_response_carries_every_editable_lookup(pool: PgPool) {
         ("site_id", "site_name"),
         ("team_id", "team_name"),
         ("contract_id", "contract_name"),
-        ("sla_id", "sla_name"),
     ];
     let before = get(format!("/api/v1/tickets/{ticket_id}")).await;
     for (id, name) in pairs {
@@ -2270,6 +2271,18 @@ async fn ticket_response_carries_every_editable_lookup(pool: PgPool) {
             "{name} is present and null before a save"
         );
     }
+    // SPEC-7.11: SLA is resolved on create and re-evaluated on update, so
+    // sla_id and sla_name are populated by the default policy, not null.
+    // The response-shape check here is that both halves of the pair reach
+    // the client; the specific value belongs to the SLA suite.
+    assert!(
+        before.get("sla_id").is_some_and(|v| !v.is_null()),
+        "sla_id must be resolved by SPEC-7.11 auto-eval on create: {before}"
+    );
+    assert!(
+        before.get("sla_name").is_some_and(|v| !v.is_null()),
+        "sla_name must be resolved by SPEC-7.11 auto-eval on create: {before}"
+    );
 
     let resp = app
         .client

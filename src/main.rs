@@ -797,7 +797,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // serves for the whole suite.
     // SPEC-2.39
     let per_secret = mokosh_server::app_secrets::per_secret_defaults(
-        hosting_profile.default_secret_providers(),
+        hosting_profile.effective_secret_providers(),
     )?;
     // SPEC-2.39
     // SPEC-6.50

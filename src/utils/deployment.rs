@@ -174,10 +174,45 @@ impl DeploymentMode {
 
     /// The profile's per-secret provider declarations. Empty for
     /// every profile that declares none, which is the common case.
+    ///
+    /// This is the pure data accessor. Callers that boot a process read
+    /// [`effective_secret_providers`](Self::effective_secret_providers) instead,
+    /// so the `MOKOSH_BUNYIP_SECRETS_ENABLED` kill switch can neutralize the
+    /// saas-mode bunyip declarations without a redeploy to self-hosted.
     pub fn default_secret_providers(self) -> &'static [SecretProviderDefault] {
         match self {
             Self::SelfHosted => &SELF_HOSTED_SECRET_PROVIDERS,
             Self::Saas => &SAAS_SECRET_PROVIDERS,
+        }
+    }
+
+    /// The effective per-secret declarations for this boot.
+    ///
+    /// Returns [`default_secret_providers`](Self::default_secret_providers)
+    /// except on saas with the bunyip-secrets toggle off, where it collapses
+    /// to the empty table so the keys fall through to the default app-secret
+    /// provider (`database`) instead of refusing boot on missing
+    /// `BUNYIP_SECRETS_*` credentials.
+    ///
+    /// Default OFF: a saas boot does NOT reach for bunyip host-secrets unless
+    /// `MOKOSH_BUNYIP_SECRETS_ENABLED` is explicitly on. The bunyip
+    /// host-secrets protocol is new and needs opt-in per tenant until it is
+    /// validated end-to-end.
+    pub fn effective_secret_providers(self) -> &'static [SecretProviderDefault] {
+        self.effective_secret_providers_with_toggle(bunyip_secrets_enabled_from_env())
+    }
+
+    /// Pure half of [`effective_secret_providers`](Self::effective_secret_providers):
+    /// the toggle state is passed in rather than read from the process env, so
+    /// tests do not touch `MOKOSH_BUNYIP_SECRETS_ENABLED`.
+    pub fn effective_secret_providers_with_toggle(
+        self,
+        bunyip_secrets_enabled: bool,
+    ) -> &'static [SecretProviderDefault] {
+        if self.is_saas() && !bunyip_secrets_enabled {
+            &SELF_HOSTED_SECRET_PROVIDERS
+        } else {
+            self.default_secret_providers()
         }
     }
 
@@ -251,6 +286,25 @@ impl DeploymentMode {
 /// "not configured".
 fn raw_from_env() -> String {
     std::env::var("MOKOSH_DEPLOYMENT_MODE").unwrap_or_default()
+}
+
+/// The env var that gates saas-mode bunyip per-secret declarations.
+pub const BUNYIP_SECRETS_ENABLED_VAR: &str = "MOKOSH_BUNYIP_SECRETS_ENABLED";
+
+/// Parse `MOKOSH_BUNYIP_SECRETS_ENABLED`. Default off: the variable has to be
+/// on for a saas boot to demand `BUNYIP_SECRETS_*`.
+///
+/// Accepted on-values: `true`, `1`, `yes`, case-insensitive and trimmed.
+/// Anything else, including an empty or unset value, is off.
+pub fn parse_bunyip_secrets_enabled(raw: &str) -> bool {
+    matches!(
+        raw.trim().to_ascii_lowercase().as_str(),
+        "true" | "1" | "yes"
+    )
+}
+
+fn bunyip_secrets_enabled_from_env() -> bool {
+    parse_bunyip_secrets_enabled(&std::env::var(BUNYIP_SECRETS_ENABLED_VAR).unwrap_or_default())
 }
 
 /// The raw `MOKOSH_DEPLOYMENT_MODE` value, exposed for the fail-loud
@@ -707,6 +761,60 @@ mod tests {
                 crate::app_secrets::AppSecretProviderKind::parse_name(row.provider)
                     .unwrap_or_else(|e| panic!("{mode:?} declares {}: {e}", row.secret));
             }
+        }
+    }
+
+    /// The kill switch neutralizes the saas-mode bunyip declarations. With
+    /// the toggle off a saas boot behaves, for the per-secret table, as if
+    /// it were self-hosted: GOOGLE_CONTACTS_* fall through to the default
+    /// app-secret provider (`database`) instead of refusing boot on missing
+    /// `BUNYIP_SECRETS_*` credentials.
+    #[test]
+    fn saas_with_the_bunyip_secrets_toggle_off_declares_nothing_to_bunyip() {
+        assert!(
+            DeploymentMode::Saas
+                .effective_secret_providers_with_toggle(false)
+                .is_empty(),
+            "toggle off collapses the saas table to empty"
+        );
+        let declared: Vec<(&str, &str)> = DeploymentMode::Saas
+            .effective_secret_providers_with_toggle(true)
+            .iter()
+            .map(|row| (row.secret, row.provider))
+            .collect();
+        assert_eq!(
+            declared,
+            vec![
+                ("GOOGLE_CONTACTS_CLIENT_ID", provider::BUNYIP),
+                ("GOOGLE_CONTACTS_CLIENT_SECRET", provider::BUNYIP),
+            ],
+            "toggle on restores the saas table"
+        );
+    }
+
+    #[test]
+    fn self_hosted_is_unaffected_by_the_bunyip_secrets_toggle() {
+        for enabled in [false, true] {
+            assert!(
+                DeploymentMode::SelfHosted
+                    .effective_secret_providers_with_toggle(enabled)
+                    .is_empty(),
+                "self-hosted declares none regardless of toggle={enabled}"
+            );
+        }
+    }
+
+    #[test]
+    fn parse_bunyip_secrets_enabled_accepts_the_three_truthy_spellings() {
+        for raw in ["true", "TRUE", " True ", "1", "yes", "YES"] {
+            assert!(parse_bunyip_secrets_enabled(raw), "{raw:?}");
+        }
+    }
+
+    #[test]
+    fn parse_bunyip_secrets_enabled_defaults_off_for_anything_else() {
+        for raw in ["", "   ", "false", "0", "no", "off", "on", "nope", "2"] {
+            assert!(!parse_bunyip_secrets_enabled(raw), "{raw:?}");
         }
     }
 

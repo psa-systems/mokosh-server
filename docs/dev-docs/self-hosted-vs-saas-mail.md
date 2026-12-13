@@ -8,11 +8,11 @@ callers) knows or cares which one it got.
 
 ## The three providers
 
-| provider (`MAIL_PROVIDER` value) | kind | transport |
-|---|---|---|
-| `log` | `LogMailer` | writes the message to the log, sends nothing |
-| `smtp` | `SmtpMailer` | direct SMTP to `SMTP_HOST`, this process's own connection |
-| `bunyip` | `ApiMailer` | HTTPS `POST /v1/mailer/send` to Bunyip's shared mailer relay |
+| provider (`MAIL_PROVIDER` value) | kind         | transport                                                    |
+| -------------------------------- | ------------ | ------------------------------------------------------------ |
+| `log`                            | `LogMailer`  | writes the message to the log, sends nothing                 |
+| `smtp`                           | `SmtpMailer` | direct SMTP to `SMTP_HOST`, this process's own connection    |
+| `bunyip`                         | `ApiMailer`  | HTTPS `POST /v1/mailer/send` to Bunyip's shared mailer relay |
 
 `log` and `smtp` are the two hosting-profile defaults (see
 [Default providers](self-hosted-vs-saas.md#default-providers)):

@@ -4,12 +4,12 @@ This is the Mokosh-specific release and deploy procedure. Before an earlier chan
 
 ## The three repos release together
 
-Three Forgejo repositories under the `psa-systems` organisation release as one unit: **Mokosh server** (this repo, the API), **Mokosh apps** (the SPA), and **Bunyip** (the identity/OIDC provider, which builds and publishes *two* images of its own: `bunyip-api` and `bunyip-web`). A version bump in one is only meaningful alongside compatible versions of the other two, so cut all three releases in the same sitting. Mokosh apps has fewer CI checks than the server (no integration-test suite, no backend compile), so it typically finishes first; do not treat that as a sign the chain is done.
+Three Forgejo repositories under the `psa-systems` organisation release as one unit: **Mokosh server** (this repo, the API), **Mokosh apps** (the SPA), and **Bunyip** (the identity/OIDC provider, which builds and publishes _two_ images of its own: `bunyip-api` and `bunyip-web`). A version bump in one is only meaningful alongside compatible versions of the other two, so cut all three releases in the same sitting. Mokosh apps has fewer CI checks than the server (no integration-test suite, no backend compile), so it typically finishes first; do not treat that as a sign the chain is done.
 
 The three repos do **not** all release off the same trigger shape:
 
-- **Mokosh server** and **Mokosh apps** release off a *merged release pull request*: `.forgejo/workflows/create-release.yml` fires on `pull_request_target: closed`, gated on `github.event.pull_request.merged == true && startsWith(head.ref, 'release/v')`.
-- **Bunyip** releases off a *pushed `release/v*` tag*, not the PR merge itself: its `create-release.yml` triggers on `push: tags: ['release/v*']`. Merging Bunyip's release PR alone does not start anything; `just publish-release` still has to run afterward to push that tag.
+- **Mokosh server** and **Mokosh apps** release off a _merged release pull request_: `.forgejo/workflows/create-release.yml` fires on `pull_request_target: closed`, gated on `github.event.pull_request.merged == true && startsWith(head.ref, 'release/v')`.
+- **Bunyip** releases off a _pushed `release/v*` tag_, not the PR merge itself: its `create-release.yml` triggers on `push: tags: ['release/v*']`. Merging Bunyip's release PR alone does not start anything; `just publish-release` still has to run afterward to push that tag.
 
 Both shapes call the same reusable workflow in `psa-systems/common` (`common/.forgejo/workflows/create-release.yml`), which creates the `vX.Y.Z` git tag and the Forgejo release via the API. That tag creation is what each repo's build workflow is actually watching for (`tags: ["v*"]` in `build-oci-image.yml` for the server and apps, `build-api.yml` + `build-web.yml` for Bunyip) - so for the server and apps the tag+release is created automatically right after the PR-merge event, and for Bunyip it only happens after the explicit `just publish-release` push.
 
@@ -46,7 +46,7 @@ Review and merge the release PR like any other PR - the required checks (`Check`
 
 ## The build, the registry, and how a tag becomes a deployable image
 
-The build job (`build-oci-image.yml` and its per-repo equivalents) resolves its publish mode from the trigger, never from `git describe`: a `vX.Y.Z` tag push resolves mode `release` and publishes the image tagged `:vX.Y.Z` only; a `main` push resolves mode `latest` and publishes `:latest` only. There is no separate "build number" - the semantic version from the release commit's manifest *is* the image tag, and that is the exact string you pin in the deploy compose file.
+The build job (`build-oci-image.yml` and its per-repo equivalents) resolves its publish mode from the trigger, never from `git describe`: a `vX.Y.Z` tag push resolves mode `release` and publishes the image tagged `:vX.Y.Z` only; a `main` push resolves mode `latest` and publishes `:latest` only. There is no separate "build number" - the semantic version from the release commit's manifest _is_ the image tag, and that is the exact string you pin in the deploy compose file.
 
 Each repository publishes to the Forgejo Container Registry under the **psa-systems** private organisation, one package per image: `mokosh-server`, `mokosh-apps` (or its image name), `bunyip-api`, and `bunyip-web`. Confirm a build landed by checking that organisation's package list on `dev.a8n.run`, or by reading the build job's log for the `importing cache manifest` / push lines.
 
@@ -65,12 +65,12 @@ This is the procedure David dictated at the 2026-10-06 standup, specifically for
 5. **Read the configuration changes before touching production.** From a checkout of the new release tag, run `just config-since <version production runs now>` (or open the release's entry under "Recently added" in `docs/configuration.md`; `--json` gives each entry's `level` for tooling). Two levels need the operator:
    - **Breaking: won't start** (`WON'T START`, `level: wont-start`): the restart fails until it is handled. Apply every one to the deploy repo's compose variables and secrets, in the same change as the version bump, before restarting.
    - **Breaking: feature off** (`FEATURE OFF`, `level: feature-off`): the server starts, but the named feature stops working or changes until it is handled. Review and acknowledge every one before restarting; apply its action if the deployment uses that feature.
-   Unmarked entries need nothing unless the deployment relied on the old behavior.
+     Unmarked entries need nothing unless the deployment relied on the old behavior.
 6. When the build is done, update the deploy repo's compose variables with the new version. **Bump the server pin before the apps pin, then restart**, in that order - the 2026-09-29 production break came from bumping Mokosh apps while the server stayed pinned at an older version whose compose secrets did not match what the new apps release expected, compounded by Traefik listing routers for networks that no longer existed.
 7. After restarting production, check the Traefik routers resolve (no routes pointing at a network or service that no longer exists) and verify sign-in works, the same way it was verified in staging.
 8. Work through any issues or breaking changes found at that point before calling the deploy done.
 
-Server and apps versions are **not** required to be pinned equal - Mokosh apps ships its own patch releases independently of the server, and production has run mismatched-but-compatible pairs before (e.g. `mokosh-server:v0.15.0` with `mokosh-www:v0.15.1`). Record the *compatible pair* that was actually deployed together for a release, rather than enforcing version equality.
+Server and apps versions are **not** required to be pinned equal - Mokosh apps ships its own patch releases independently of the server, and production has run mismatched-but-compatible pairs before (e.g. `mokosh-server:v0.15.0` with `mokosh-www:v0.15.1`). Record the _compatible pair_ that was actually deployed together for a release, rather than enforcing version equality.
 
 Every PR should be tested before merge, and every release (or every couple of releases) should get a full manual pass through every feature with realistic data - both agreed at the 2026-10-06 standup after a run of quickly merged PRs during crash recovery broke several features in production.
 
