@@ -2117,24 +2117,29 @@ impl ExpenseTotals {
 }
 
 /// 404 for a category id that is not this tenant's, so a foreign id cannot
-/// be linked through a line.
+/// be linked through a line. One count query over the distinct ids, so the
+/// cost is constant regardless of how many categories a document carries.
 async fn assert_categories_in_tenant(
     conn: &mut sqlx::PgConnection,
     tenant_id: TenantId,
     category_ids: impl Iterator<Item = Uuid>,
 ) -> AppResult<()> {
-    let mut seen = std::collections::HashSet::new();
-    for category_id in category_ids.filter(|id| seen.insert(*id)) {
-        let found: Option<Uuid> = sqlx::query_scalar(
-            "SELECT id FROM expense_categories WHERE tenant_id = $1 AND id = $2",
-        )
-        .bind(tenant_id)
-        .bind(category_id)
-        .fetch_optional(&mut *conn)
-        .await?;
-        if found.is_none() {
-            return Err(AppError::NotFound("Expense category".to_string()));
-        }
+    let distinct: Vec<Uuid> = category_ids
+        .collect::<std::collections::HashSet<_>>()
+        .into_iter()
+        .collect();
+    if distinct.is_empty() {
+        return Ok(());
+    }
+    let found: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM expense_categories WHERE tenant_id = $1 AND id = ANY($2)",
+    )
+    .bind(tenant_id)
+    .bind(&distinct)
+    .fetch_one(&mut *conn)
+    .await?;
+    if (found as usize) != distinct.len() {
+        return Err(AppError::NotFound("Expense category".to_string()));
     }
     Ok(())
 }

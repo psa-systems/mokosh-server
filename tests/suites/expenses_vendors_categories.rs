@@ -13,9 +13,11 @@ use crate::common;
 use mokosh_test::mokosh_test;
 use sqlx::PgPool;
 
+use chrono::NaiveDate;
 use mokosh_server::modules::audit::AuditCtx;
 use mokosh_server::modules::expenses::service::{
-    ExpensesService, UpsertExpenseCategoryRequest, UpsertVendorRequest,
+    BillLineInput, CreateBillRequest, ExpensesService, UpsertExpenseCategoryRequest,
+    UpsertVendorRequest,
 };
 use mokosh_server::utils::error::AppError;
 use mokosh_server::utils::pagination::PaginationParams;
@@ -142,4 +144,77 @@ async fn mutations_write_an_audit_row_in_the_same_transaction(pool: PgPool) {
     assert_eq!(rows.len(), 1, "one audit row for the vendor create");
     assert_eq!(rows[0].0, "create");
     assert_eq!(rows[0].1, Some(v.id));
+}
+
+/// A bill naming several of this tenant's categories plus one category id
+/// that belongs to another tenant is refused with `NotFound("Expense
+/// category")`, same refusal the old per-id loop produced.
+#[mokosh_test]
+async fn a_bill_line_naming_another_tenants_category_is_refused(pool: PgPool) {
+    let _ = common::seed_admin(&pool).await;
+    let svc = service(&pool);
+    let tenant = mokosh_server::modules::auth::TenantId::from_trusted(common::DEFAULT_TENANT_ID);
+
+    let vendor = svc
+        .create_vendor(tenant, &vendor_body("Acme Hardware"), &ctx())
+        .await
+        .expect("vendor");
+    let cat_a = svc
+        .create_expense_category(tenant, &category_body("Travel"), &ctx())
+        .await
+        .expect("local category A")
+        .id;
+    let cat_b = svc
+        .create_expense_category(tenant, &category_body("Hosting"), &ctx())
+        .await
+        .expect("local category B")
+        .id;
+
+    let (foreign_tenant_id, _, _, _) =
+        common::seed_tenant_with_admin(&pool, "other-tenant").await;
+    let foreign_tenant =
+        mokosh_server::modules::auth::TenantId::from_trusted(foreign_tenant_id);
+    let foreign_cat = svc
+        .create_expense_category(
+            foreign_tenant,
+            &category_body("Travel"),
+            &AuditCtx::system(foreign_tenant_id),
+        )
+        .await
+        .expect("foreign category")
+        .id;
+
+    let line = |category_id: Option<uuid::Uuid>, description: &str| BillLineInput {
+        category_id,
+        description: description.to_string(),
+        quantity_hundredths: 100,
+        unit_price_minor: 1_000,
+        tax_minor: 0,
+        position: 0,
+    };
+    let req = CreateBillRequest {
+        vendor_id: vendor.id,
+        bill_number: None,
+        issue_date: NaiveDate::from_ymd_opt(2026, 12, 1).unwrap(),
+        due_date: None,
+        currency: "USD".to_string(),
+        notes: None,
+        lines: vec![
+            line(Some(cat_a), "a"),
+            line(Some(cat_b), "b"),
+            line(Some(foreign_cat), "foreign"),
+        ],
+    };
+
+    let outcome = svc.create_bill(tenant, &req, &ctx()).await;
+    assert!(
+        matches!(&outcome, Err(AppError::NotFound(msg)) if msg == "Expense category"),
+        "foreign category must 404 against the caller's tenant, got {outcome:?}"
+    );
+
+    let bill_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM bills")
+        .fetch_one(&pool)
+        .await
+        .expect("count bills");
+    assert_eq!(bill_count, 0, "the refused bill must not have been written");
 }
