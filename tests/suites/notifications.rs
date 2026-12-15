@@ -674,8 +674,8 @@ async fn dispatch_carries_rendered_body_html_to_the_mailer(pool: PgPool) {
         .find(|m| m.to == "html@example.test")
         .expect("html recipient was mailed");
     // The worker wraps body_html in the branded minijinja layout at send
-    // time (PMS-607/PMS-623, 14a6072d). The stored row is unchanged and the
-    // rendered body must still appear inside the wrapper handed to the mailer.
+    // time. The stored row is unchanged and the rendered body must still
+    // appear inside the wrapper handed to the mailer.
     let sent_html = html_send
         .html
         .as_deref()
