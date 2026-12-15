@@ -58,6 +58,9 @@ just check-config-docs      # fail if docs/configuration.md disagrees with the r
 just check-doc-links        # fail if a relative Markdown link does not resolve to an existing path
 just check-claude-md        # fail if CLAUDE.md passes 20,000 bytes, a prose line passes 400 chars, or a docs/ link or anchor breaks
 just check-develop-model    # fail if the CI trigger shape, PR/push split, or image-publisher mode table drifts from SPEC-10.49
+just check-spelling         # cspell dictionary check, same as check.yml's check-spelling job; not in `just check` [from common]
+just check-dprint           # dprint formatting check, same as check.yml's check-dprint job; not in `just check` [from common]
+# check.yml's check-specification job has no local recipe: it reads the pull request's base SHA, title and labels from the `pull_request` event, which only exists in CI
 
 # CI history (not part of `just check`: needs the network)
 just ci-log [args]          # print a Forgejo Actions job's log (--list, --workflow, --sha, --run)

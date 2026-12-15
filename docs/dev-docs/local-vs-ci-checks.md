@@ -46,6 +46,9 @@ An earlier change only CI runs (see the note below).
 | Unit tests                    | `cargo test --workspace --lib`                          | no                             | no                | yes                     |
 | Integration suite             | `cargo nextest run --profile ci`                        | yes                            | no                | yes (`integration.yml`) |
 | Doc tests                     | `cargo test --workspace --doc`                          | no                             | no                | **no** (see below)      |
+| Specification scope           | none (see below)                                        | no                             | no                | no                      |
+| Spelling                      | `just check-spelling`                                   | no                             | no                | **no** (see below)      |
+| dprint formatting             | `just check-dprint`                                     | no                             | no                | yes                     |
 
 `check.yml`'s remaining steps (clone, `CARGO_BUILD_JOBS` cap, `rust-cache`) set
 the runner up and check nothing, so no recipe mirrors them.
@@ -76,6 +79,24 @@ the runner up and check nothing, so no recipe mirrors them.
   `check.yml` downloads a pinned, checksum-verified release binary instead
   , so the CI version is not necessarily what a local `cargo install`
   gets you.
+- **`check-specification` has no local recipe at all.** Its `check.yml` step
+  only invokes the `check-specification` composite action from the `common`
+  submodule, which reads the pull request's base SHA, title and labels off the
+  `pull_request` event (`github.event.pull_request.*`); that payload exists
+  only inside a Forgejo Actions run, so there is nothing for a `just` recipe to
+  wrap locally.
+- **`check-spelling` is a `just` recipe, but `just pre-push` only runs it for a
+  push wholly to the `specification` branch.** `check-git-hook-pre-push` (in
+  `common/common.just`) appends `check-spelling` to its step list only when
+  every pushed ref resolves to `refs/heads/specification` with a non-code
+  diff; an ordinary feature-branch push skips it, so a contributor who wants
+  the spelling check before pushing runs `just check-spelling` by hand.
+- **`check-dprint` is also a `just` recipe, supplied by the `common` submodule
+  rather than defined in this repo (`common/common.just:992`).** `just
+  pre-push` always runs it, because `check-git-hook-pre-push` appends
+  `check-dprint` whenever a `dprint.json`/`.dprint.json` (or the `.jsonc`
+  variants) is discovered at the repository root, which this repo's
+  `dprint.json` satisfies unconditionally.
 - **`check-migration-immutability` needs `origin/main` with history.**
   `check.yml` clones with `fetch-depth: 0`. On a shallow local clone, run
   `git fetch origin main` first or the script fails loud rather than passing.

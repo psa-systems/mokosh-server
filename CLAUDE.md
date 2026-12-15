@@ -40,6 +40,9 @@ just check-config-doc-paths # every docs/ path named in .env.example / compose.d
 just check-config-docs     # docs/configuration.md matches the registry's since/required facts; `just config-docs` regenerates it
 just check-doc-links       # every relative Markdown link resolves to a path that exists
 just check-claude-md       # CLAUDE.md stays under 20,000 bytes and its docs/ links resolve
+# check-specification (check.yml) has no local recipe: it reads the pull request event, CI-only
+just check-spelling        # cspell dictionary check, same as check.yml's check-spelling job (from common, not in `just check`)
+just check-dprint          # dprint formatting check, same as check.yml's check-dprint job (from common, not in `just check`)
 just fmt                   # cargo fmt --all
 just test                  # unit tests (the Postgres suite is test-integration, nextest-only)
 just test-integration      # Postgres-backed tests/suites/*.rs suite (mirrors CI integration.yml)
