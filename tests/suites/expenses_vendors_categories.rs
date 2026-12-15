@@ -170,10 +170,8 @@ async fn a_bill_line_naming_another_tenants_category_is_refused(pool: PgPool) {
         .expect("local category B")
         .id;
 
-    let (foreign_tenant_id, _, _, _) =
-        common::seed_tenant_with_admin(&pool, "other-tenant").await;
-    let foreign_tenant =
-        mokosh_server::modules::auth::TenantId::from_trusted(foreign_tenant_id);
+    let (foreign_tenant_id, _, _, _) = common::seed_tenant_with_admin(&pool, "other-tenant").await;
+    let foreign_tenant = mokosh_server::modules::auth::TenantId::from_trusted(foreign_tenant_id);
     let foreign_cat = svc
         .create_expense_category(
             foreign_tenant,
