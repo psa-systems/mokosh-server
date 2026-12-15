@@ -742,7 +742,7 @@ mod tests {
             "sig==",
             "https://api.sandbox.paypal.com/cert.pem",
             "SHA256withRSA",
-            "3WL54026PT222181E",
+            "PAYPAL-SANDBOX-WEBHOOK-NOT-REAL",
             raw,
         );
         let parsed: Value = serde_json::from_str(&body).expect("the envelope is valid JSON");
@@ -754,7 +754,7 @@ mod tests {
             "https://api.sandbox.paypal.com/cert.pem"
         );
         assert_eq!(parsed["auth_algo"], "SHA256withRSA");
-        assert_eq!(parsed["webhook_id"], "3WL54026PT222181E");
+        assert_eq!(parsed["webhook_id"], "PAYPAL-SANDBOX-WEBHOOK-NOT-REAL");
         assert_eq!(
             parsed["webhook_event"]["event_type"],
             "CHECKOUT.ORDER.APPROVED"
