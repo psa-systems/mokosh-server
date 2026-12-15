@@ -2,8 +2,7 @@
 
 This is the six-step provider-migration workflow from `docs/providers.md`,
 walked once end to end for the SMTP relay password. Every command runs
-inside the `mokosh-server` binary; an earlier change folded the operator surface
-into the server binary on purpose, so a migration tool cannot re-implement
+inside the `mokosh-server` binary; the operator surface was folded into the server binary on purpose, so a migration tool cannot re-implement
 the providers.
 
 The example moves the value FROM the database provider TO the file
@@ -19,8 +18,8 @@ provider. The shape is identical for any pair the two tiers accept
 - `APP_SECRET_BACKEND` is unset or `database` right now, and `SMTP_PASSWORD`
   already lives in `app_secrets`. **On a fresh deployment it does not**: nothing
   imports a plain `SMTP_PASSWORD` environment value, since the environment
-  provider reads `SMTP_PASSWORD_FILE` only (an earlier change's `docker inspect`
-  protection). Seed it first, below.
+  provider reads `SMTP_PASSWORD_FILE` only (a `docker inspect` protection carried
+  over from bunyip). Seed it first, below.
 - The new provider's construction inputs are already present in the
   environment (for the file provider that is `APP_SECRETS_DIR` pointing at
   a mounted directory).
@@ -103,8 +102,8 @@ provider is built at boot beside the database one. Boot logs report both.
 Note which variable this is. `APP_SECRET_BACKEND` selects the APPLICATION tier
 and accepts all five providers; `SECRET_BACKEND` selects the TENANT tier and
 accepts only `database` and `infisical`, because a tenant secret is a per-tenant
-write that a read-only provider cannot hold. Until an earlier change this runbook told
-you to set `SECRET_BACKEND=file`, which would have stopped the boot.
+write that a read-only provider cannot hold. This runbook used to tell
+you to set `SECRET_BACKEND=file`, which would have stopped the boot; that has since been corrected.
 
 ## Step 2: check what each provider holds
 
