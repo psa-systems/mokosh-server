@@ -45,9 +45,10 @@ impl Mailer for CapturingMailer {
         to: &str,
         subject: &str,
         text: &str,
-        _html: Option<&str>,
+        html: Option<&str>,
     ) -> AppResult<()> {
-        self.send_with_attachments(to, subject, text, &[]).await
+        self.send_with_attachments(to, subject, text, html, &[])
+            .await
     }
 
     async fn send_with_attachments(
@@ -55,6 +56,7 @@ impl Mailer for CapturingMailer {
         to: &str,
         subject: &str,
         text: &str,
+        _html: Option<&str>,
         attachments: &[EmailAttachment<'_>],
     ) -> AppResult<()> {
         if let Some(reason) = &self.refuse {
