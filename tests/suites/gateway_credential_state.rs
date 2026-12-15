@@ -86,9 +86,9 @@ async fn a_stored_gateway_says_which_fields_it_holds(pool: PgPool) {
         "paypal",
         true,
         serde_json::json!({
-            "client_id": "BAAL2TfRIpapPXfMSa6pMJZLjJxg",
-            "client_secret": "EEynpmak2i66ZGeHZRjYGIY5eqiEUqCretLRDN",
-            "webhook_id": "3WL54026PT222181E",
+            "client_id": "paypal-sandbox-client-id-not-real",
+            "client_secret": "paypal-sandbox-client-secret-not-real",
+            "webhook_id": "PAYPAL-SANDBOX-WEBHOOK-NOT-REAL",
             "sandbox": true,
         }),
     )
@@ -111,7 +111,7 @@ async fn a_stored_gateway_says_which_fields_it_holds(pool: PgPool) {
     assert_eq!(webhook["present"], Value::Bool(true));
     assert_eq!(webhook["secret"], Value::Bool(false));
     assert_eq!(
-        webhook["value"], "3WL54026PT222181E",
+        webhook["value"], "PAYPAL-SANDBOX-WEBHOOK-NOT-REAL",
         "an identifier is shown whole, so it can be compared against PayPal's"
     );
 
@@ -119,10 +119,10 @@ async fn a_stored_gateway_says_which_fields_it_holds(pool: PgPool) {
     assert_eq!(secret["present"], Value::Bool(true));
     assert_eq!(secret["secret"], Value::Bool(true));
     assert_eq!(
-        secret["value"], "LRDN",
+        secret["value"], "real",
         "a secret is shown as its last four characters and never in full"
     );
-    let whole = "EEynpmak2i66ZGeHZRjYGIY5eqiEUqCretLRDN";
+    let whole = "paypal-sandbox-client-secret-not-real";
     assert!(
         !body.to_string().contains(whole),
         "the plaintext of a secret must never leave the server"
