@@ -15,10 +15,12 @@ use lettre::message::{
 };
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
+use minijinja::context;
 use secrecy::{ExposeSecret, SecretString};
 use uuid::Uuid;
 
 use crate::config::{self, registry as keys};
+use crate::utils::email_layout::{render_message, wrap_html, wrap_text};
 use crate::utils::error::{AppError, AppResult};
 
 /// Who a client-facing message is from, as the client reads it.
@@ -96,16 +98,18 @@ pub trait Mailer: Send + Sync {
         self.send_multipart(to, subject, body, None).await
     }
 
-    /// A plain-text message carrying files. The default sends the
-    /// text alone and says so at `warn`, because a mailer that cannot carry
-    /// an attachment must not silently pretend it did; the SMTP mailer
-    /// overrides it with a `multipart/mixed` message.
-    // SPEC-4.64: the default sends the text alone and logs a warning when given attachments.
+    /// A message carrying files. The default sends the bodies alone and says
+    /// so at `warn`, because a mailer that cannot carry an attachment must not
+    /// silently pretend it did; the SMTP mailer overrides it with a
+    /// `multipart/mixed` message. `html` is an optional alternative part
+    /// delivered alongside `text`, same semantics as [`Mailer::send_multipart`].
+    // SPEC-4.64: the default sends the bodies alone and logs a warning when given attachments.
     async fn send_with_attachments(
         &self,
         to: &str,
         subject: &str,
         text: &str,
+        html: Option<&str>,
         attachments: &[EmailAttachment<'_>],
     ) -> AppResult<()> {
         if !attachments.is_empty() {
@@ -114,10 +118,10 @@ pub trait Mailer: Send + Sync {
                 to = %to,
                 subject = %subject,
                 attachments = attachments.len(),
-                "this mailer cannot carry attachments; sending the text alone",
+                "this mailer cannot carry attachments; sending the bodies alone",
             );
         }
-        self.send_multipart(to, subject, text, None).await
+        self.send_multipart(to, subject, text, html).await
     }
 
     /// Exercise the mailer's transport without an unsolicited send.
@@ -163,15 +167,22 @@ pub trait Mailer: Send + Sync {
             portal_link,
             pdf,
         } = invoice;
-        let (subject, body) = compose_invoice_sent(
+        let subject = if portal_link.is_some() {
+            format!("Invoice {invoice_number} from {org_name} is ready to pay")
+        } else {
+            format!("Invoice {invoice_number} from {org_name}")
+        };
+        let ctx = context! {
             org_name,
             contact_line,
             invoice_number,
             amount_due,
             due_date,
-            portal_link,
-            pdf.is_some(),
-        );
+            portal_link => portal_link.unwrap_or(""),
+            has_pdf => pdf.is_some(),
+        };
+        let text = wrap_text(&subject, &render_message("invoice_sent.txt", &ctx));
+        let html = wrap_html(&subject, &render_message("invoice_sent.html", &ctx));
         let filename = format!("{invoice_number}.pdf");
         let attachments: Vec<EmailAttachment<'_>> = pdf
             .map(|bytes| EmailAttachment {
@@ -181,7 +192,7 @@ pub trait Mailer: Send + Sync {
             })
             .into_iter()
             .collect();
-        self.send_with_attachments(to, &subject, &body, &attachments)
+        self.send_with_attachments(to, &subject, &text, Some(&html), &attachments)
             .await
     }
 
@@ -199,10 +210,35 @@ pub trait Mailer: Send + Sync {
             org_name,
             contact_line,
         } = from;
-        let (subject, body) = compose_invoice_reminder(org_name, contact_line, reminder);
-        let filename = format!("{}.pdf", reminder.invoice_number);
-        let attachments: Vec<EmailAttachment<'_>> = reminder
-            .pdf
+        let InvoiceReminder {
+            invoice_number,
+            amount_due,
+            due_date,
+            days_overdue,
+            portal_link,
+            pdf,
+        } = reminder;
+        let days = if days_overdue == 1 {
+            "1 day".to_string()
+        } else {
+            format!("{days_overdue} days")
+        };
+        let subject =
+            format!("Reminder: invoice {invoice_number} from {org_name} is {days} overdue");
+        let ctx = context! {
+            org_name,
+            contact_line,
+            invoice_number,
+            amount_due,
+            due_date,
+            days,
+            portal_link => portal_link.unwrap_or(""),
+            has_pdf => pdf.is_some(),
+        };
+        let text = wrap_text(&subject, &render_message("invoice_reminder.txt", &ctx));
+        let html = wrap_html(&subject, &render_message("invoice_reminder.html", &ctx));
+        let filename = format!("{invoice_number}.pdf");
+        let attachments: Vec<EmailAttachment<'_>> = pdf
             .map(|bytes| EmailAttachment {
                 filename: &filename,
                 mime: "application/pdf",
@@ -210,7 +246,7 @@ pub trait Mailer: Send + Sync {
             })
             .into_iter()
             .collect();
-        self.send_with_attachments(to, &subject, &body, &attachments)
+        self.send_with_attachments(to, &subject, &text, Some(&html), &attachments)
             .await
     }
 
@@ -233,18 +269,11 @@ pub trait Mailer: Send + Sync {
         user_agent: &str,
         security_link: &str,
     ) -> AppResult<()> {
-        let body = format!(
-            "We noticed a sign-in to your account from a country we have not seen you sign in from before.\n\n\
-             Country: {country}\n\
-             IP address: {ip}\n\
-             When: {when}\n\
-             Device: {user_agent}\n\n\
-             If this was you, no action is needed.\n\n\
-             If you do not recognize this sign-in, secure your account now: review your active sessions and change your password.\n\n\
-             {security_link}"
-        );
-        self.send_text(to, "New sign-in to your account", &body)
-            .await
+        let subject = "New sign-in to your account";
+        let ctx = context! { country, ip, when, user_agent, security_link };
+        let text = wrap_text(subject, &render_message("new_login_location.txt", &ctx));
+        let html = wrap_html(subject, &render_message("new_login_location.html", &ctx));
+        self.send_multipart(to, subject, &text, Some(&html)).await
     }
 
     /// Email a single-use code to approve a suspicious sign-in that has
@@ -262,17 +291,11 @@ pub trait Mailer: Send + Sync {
     ) -> AppResult<()> {
         let country = country.unwrap_or("unknown");
         let ip = ip.unwrap_or("unknown");
-        let body = format!(
-            "We are holding a sign-in to your account until you confirm it was you.\n\n\
-             Country: {country}\n\
-             IP address: {ip}\n\
-             When: {when}\n\
-             Device: {user_agent}\n\n\
-             Enter this code to approve the sign-in:\n\n\
-             {code}\n\n\
-             The code expires in 15 minutes. If you did not just try to sign in, do not share this code, and change your password."
-        );
-        self.send_text(to, "Approve your sign-in", &body).await
+        let subject = "Approve your sign-in";
+        let ctx = context! { code, country, ip, when, user_agent };
+        let text = wrap_text(subject, &render_message("login_approval_code.txt", &ctx));
+        let html = wrap_html(subject, &render_message("login_approval_code.html", &ctx));
+        self.send_multipart(to, subject, &text, Some(&html)).await
     }
 }
 
@@ -306,6 +329,7 @@ impl Mailer for LogMailer {
         to: &str,
         subject: &str,
         text: &str,
+        html: Option<&str>,
         attachments: &[EmailAttachment<'_>],
     ) -> AppResult<()> {
         tracing::info!(
@@ -313,6 +337,7 @@ impl Mailer for LogMailer {
             to = %to,
             subject = %subject,
             body_len = text.len(),
+            html_len = html.map(str::len),
             attachments = attachments.len(),
             "[DEV] would send email with attachments",
         );
@@ -547,12 +572,19 @@ fn build_message_with_attachments(
     to: Mailbox,
     subject: &str,
     text: &str,
+    html: Option<&str>,
     attachments: &[EmailAttachment<'_>],
 ) -> AppResult<Message> {
     if attachments.is_empty() {
-        return build_message(from, to, subject, text, None);
+        return build_message(from, to, subject, text, html);
     }
-    let mut mixed = MultiPart::mixed().singlepart(SinglePart::plain(text.to_string()));
+    let mut mixed = match html {
+        Some(h) => MultiPart::mixed().multipart(MultiPart::alternative_plain_html(
+            text.to_string(),
+            h.to_string(),
+        )),
+        None => MultiPart::mixed().singlepart(SinglePart::plain(text.to_string())),
+    };
     for attachment in attachments {
         let content_type = ContentType::parse(attachment.mime).map_err(|e| {
             AppError::Internal(format!(
@@ -655,14 +687,21 @@ impl Mailer for SmtpMailer {
         to: &str,
         subject: &str,
         text: &str,
+        html: Option<&str>,
         attachments: &[EmailAttachment<'_>],
     ) -> AppResult<()> {
         let to_mailbox: Mailbox = to
             .parse()
             .map_err(|e| AppError::BadRequest(format!("Invalid recipient {to}: {e}")))?;
         reject_undeliverable_recipient(&to_mailbox)?;
-        let msg =
-            build_message_with_attachments(&self.from, to_mailbox, subject, text, attachments)?;
+        let msg = build_message_with_attachments(
+            &self.from,
+            to_mailbox,
+            subject,
+            text,
+            html,
+            attachments,
+        )?;
         self.transport.send(msg).await?;
         log_dispatched_body(
             config::flags::MAIL_LOG_BODY_ON_DISPATCH.read(),
@@ -670,7 +709,7 @@ impl Mailer for SmtpMailer {
             to,
             subject,
             text,
-            None,
+            html,
             attachments,
         );
         Ok(())
@@ -969,10 +1008,11 @@ impl Mailer for SharedMailer {
         to: &str,
         subject: &str,
         text: &str,
+        html: Option<&str>,
         attachments: &[EmailAttachment<'_>],
     ) -> AppResult<()> {
         self.current()
-            .send_with_attachments(to, subject, text, attachments)
+            .send_with_attachments(to, subject, text, html, attachments)
             .await
     }
 
@@ -1600,7 +1640,14 @@ mod tests {
             body.starts_with("Contoso IT has sent you an invoice"),
             "the body opens by naming the sender:\n{body}"
         );
-        assert!(body.ends_with(contoso().contact_line), "{body}");
+        assert!(
+            body.contains(contoso().contact_line),
+            "the body names the contact line:\n{body}"
+        );
+        assert!(
+            body.contains("Sent by Mokosh"),
+            "the body carries the branded footer:\n{body}"
+        );
     }
 
     /// The invoice is the message and the link is an extra. Without a
@@ -1652,6 +1699,7 @@ mod tests {
             to.clone(),
             "Invoice INV-1",
             "Hello",
+            None,
             &[EmailAttachment {
                 filename: "INV-1.pdf",
                 mime: "application/pdf",
@@ -1665,8 +1713,9 @@ mod tests {
         assert!(raw.contains("INV-1.pdf"), "{raw}");
         assert!(raw.contains("Hello"), "{raw}");
 
-        let plain = build_message_with_attachments(&test_from(), to, "Invoice INV-1", "Hello", &[])
-            .unwrap();
+        let plain =
+            build_message_with_attachments(&test_from(), to, "Invoice INV-1", "Hello", None, &[])
+                .unwrap();
         let raw = String::from_utf8(plain.formatted()).unwrap();
         assert!(!raw.contains("multipart"), "{raw}");
     }

@@ -38,6 +38,12 @@ on:
     - cron: "0 6 * * 1"
   workflow_dispatch:
 
+# PSPEC-1.1.4: see check.yml for the shared-key rationale; the four
+# workflows that share a Rust build cache must set the same values.
+env:
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_INCREMENTAL: "0"
+
 jobs:
   integration-unsupported:
     name: unsupported integration tests

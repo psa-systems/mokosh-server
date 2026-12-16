@@ -486,9 +486,8 @@ async fn boot_with_db(
         // for the constructor; specs that hit the webhook build their own
         // signature against the same secret.
         b"test-bunyip-webhook-secret".to_vec(),
-        None,  // no geoip DB in tests; login-location alerts disabled
-        None,  // no IP2Proxy DB in tests; enrichment lookup reports nothing
-        false, // login-approval gate off in the default test router
+        None, // no geoip DB in tests; login-location alerts disabled
+        None, // no IP2Proxy DB in tests; enrichment lookup reports nothing
         // an abuse address IS configured here, so the request-form
         // suite can assert the notice appears; the unconfigured case is a unit
         // test on the composition itself.

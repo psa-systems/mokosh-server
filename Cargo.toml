@@ -159,7 +159,7 @@ secrecy = { workspace = true }
 # `stream` so the S3 backend can hand a GET body to the attachment download
 # as a reader rather than buffering it.
 # SPEC-2.10
-reqwest = { version = "0.12", features = ["json", "rustls-tls", "stream"], default-features = false }
+reqwest = { version = "0.13", features = ["json", "rustls", "stream", "form", "query"], default-features = false }
 urlencoding = "2"
 
 # Encryption + HMAC (RMM alert ingest signs bodies with HMAC-SHA256).
@@ -283,7 +283,7 @@ tempfile = "3.27.0"
 # so no cookie jar is required (the legacy AuthMiddleware authenticates
 # from `Authorization: Bearer ...`, not from a cookie).
 # `multipart` is on for the attachment-upload integration tests.
-reqwest = { version = "0.12", features = ["json", "multipart", "rustls-tls"], default-features = false }
+reqwest = { version = "0.13", features = ["json", "multipart", "rustls", "form", "query"], default-features = false }
 # Drive #[sqlx::test] from this crate's test binaries. The macro reads
 # DATABASE_URL and provisions a fresh database per test invocation. The
 # `rust_decimal` feature lets test fixtures bind `Decimal` money columns
@@ -339,5 +339,11 @@ codegen-units = 256
 # `debug-assertions` stay ON so a dev-time bug is loud.
 
 # SPEC-10.153: every dependency crate builds optimized even under [profile.dev].
+# PSPEC-1.1.2: argon2 and blake2 run in most tests, so the longer cold compile
+# of every dependency is accepted on the first build in exchange for the
+# runtime it saves on every test case afterward; the `rust-cache` keys shared
+# across check.yml, integration.yml, integration-unsupported.yml and
+# cache-warm.yml (PSPEC-1.1.4 workflow env) keep the optimized dependencies
+# warm between runs.
 [profile.dev.package."*"]
 opt-level = 3
