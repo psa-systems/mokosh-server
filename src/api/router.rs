@@ -108,9 +108,6 @@ pub fn create_api_router(
     // admin enrichment lookup.
     // SPEC-8.3: `None` disables the enrichment lookup; the router still starts.
     ip_enrich: Option<Arc<dunite_ipenrich::IpEnrichService>>,
-    // Master switch for the suspicious-login notify-and-approve gate,
-    // from LOGIN_APPROVAL_ENABLED in main.rs. Off by default (can block logins).
-    login_approval_enabled: bool,
     // Address a client can report an unwanted request-form email to,
     // from ABUSE_CONTACT_EMAIL in main.rs. `None` drops the line from the mail
     // rather than pointing it at the noreply from-address.
@@ -238,7 +235,6 @@ pub fn create_api_router(
         notifications_service.clone(),
     )
     .with_geoip(geoip)
-    .with_login_approval(login_approval_enabled)
     .with_deployment_mode(deployment_mode)
     // Local password auth closes only when a working alternative
     // exists. `bunyip_verifier` is `Some` exactly when OIDC_ISSUER and

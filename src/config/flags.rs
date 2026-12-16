@@ -23,19 +23,14 @@
 //! not compile: the flag and its registry entry come from one
 //! declaration and cannot drift apart.
 //!
-//! # Scope constraint (process-cached vs admin-mutable)
+//! # Per-check reads
 //!
-//! This module introduces the read helper. It does NOT rewire an
-//! existing consumer that caches a flag value at construction time.
-//! [`crate::modules::auth::AuthService::login_approval_enabled`] is
-//! the shape: it reads its bool once at boot through
-//! `AuthService::with_login_approval` and never re-reads. A change
-//! to `LOGIN_APPROVAL_ENABLED` becomes visible on the next server
-//! restart there, not on the next [`crate::config::refresh`], even
-//! though the flag helper itself is refresh-aware. Making the auth
-//! service re-read per check is a separate wiring change that
-//! belongs with the admin endpoint work, because that is
-//! the surface that changes a flag at runtime.
+//! Consumers call [`Flag::read`] at the point of use, so a value
+//! change picked up by [`crate::config::refresh`] takes effect on the
+//! next request without a server restart. `LOGIN_APPROVAL_ENABLED`
+//! was the model: `AuthService` reads it inside `login` and
+//! `check_login_approval` rather than caching a bool at
+//! construction. New flag consumers follow the same per-check pattern.
 
 use crate::config::{self, registry, ConfigKey};
 use crate::utils::deployment::DeploymentMode;

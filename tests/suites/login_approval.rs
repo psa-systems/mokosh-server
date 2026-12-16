@@ -71,13 +71,21 @@ fn login_request(
 }
 
 fn service(pool: PgPool, mailer: Arc<CapturingMailer>) -> AuthService {
+    enable_login_approval(true);
     AuthService::with_mailer(
         Database::from_pool(pool),
         "test-jwt-secret-please-change".to_string(),
         mailer,
         "http://localhost:4301".to_string(),
     )
-    .with_login_approval(true)
+}
+
+/// Flip the process-wide `LOGIN_APPROVAL_ENABLED` flag and re-publish
+/// the config generation so the next `Flag::read` sees it. Safe here
+/// because `nextest` runs each test case in its own process.
+fn enable_login_approval(on: bool) {
+    std::env::set_var("LOGIN_APPROVAL_ENABLED", if on { "true" } else { "false" });
+    mokosh_server::config::refresh();
 }
 
 const IP: &str = "203.0.113.7";
@@ -187,7 +195,7 @@ async fn new_device_login_requires_approval_then_succeeds(pool: PgPool) {
 async fn gate_disabled_never_flags_a_new_device(pool: PgPool) {
     let (_id, email, password) = common::seed_admin(&pool).await;
     let mailer = Arc::new(CapturingMailer::default());
-    // No `.with_login_approval(true)`: the gate is off, matching the default.
+    enable_login_approval(false);
     let svc = AuthService::with_mailer(
         Database::from_pool(pool.clone()),
         "test-jwt-secret-please-change".to_string(),
@@ -210,5 +218,54 @@ async fn gate_disabled_never_flags_a_new_device(pool: PgPool) {
     assert!(
         mailer.last_code.lock().unwrap().is_none(),
         "no approval code is emailed when the gate is disabled"
+    );
+}
+
+/// Regression test for the per-check flag read: flipping
+/// `LOGIN_APPROVAL_ENABLED` between two calls on ONE `AuthService`
+/// instance changes the gate's behaviour without reconstructing the
+/// service. Proves the cached-bool field is gone.
+#[mokosh_test]
+async fn flag_flip_takes_effect_on_the_next_login(pool: PgPool) {
+    let (_id, email, password) = common::seed_admin(&pool).await;
+    let mailer = Arc::new(CapturingMailer::default());
+    enable_login_approval(false);
+    let svc = AuthService::with_mailer(
+        Database::from_pool(pool.clone()),
+        "test-jwt-secret-please-change".to_string(),
+        mailer.clone(),
+        "http://localhost:4301".to_string(),
+    );
+
+    // Gate off: a brand-new device is not flagged.
+    let first = svc
+        .login(
+            &login_request(&email, &password, "device-off", None),
+            Some(IP.into()),
+            Some(UA.into()),
+        )
+        .await
+        .expect("login with the gate disabled");
+    assert!(
+        !first.approval_required,
+        "gate disabled; a new device is not flagged"
+    );
+
+    // Flip the flag; do NOT rebuild the service.
+    enable_login_approval(true);
+
+    // Same service instance, different flag reading: a different
+    // new device is flagged.
+    let flagged = svc
+        .login(
+            &login_request(&email, &password, "device-on", None),
+            Some(IP.into()),
+            Some(UA.into()),
+        )
+        .await
+        .expect("login with the gate enabled returns Ok carrying approval_required");
+    assert!(
+        flagged.approval_required,
+        "gate flipped on; the next new-device login is flagged without rebuilding the service"
     );
 }
