@@ -123,6 +123,7 @@ impl Mailer for CapturingMailer {
         to: &str,
         _subject: &str,
         text: &str,
+        _html: Option<&str>,
         _attachments: &[EmailAttachment<'_>],
     ) -> AppResult<()> {
         self.sent.lock().unwrap().push(Sent {
