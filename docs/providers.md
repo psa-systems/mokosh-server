@@ -406,9 +406,9 @@ The current shipping flags:
 
 - `LOGIN_APPROVAL_ENABLED`: off by default in both profiles (the flag gates a login and stays opt-in).
 
-Existing consumers that cache the flag value at construction (`AuthService::login_approval_enabled`) still take a
-restart to pick up a change. Rewiring those consumers onto `Flag::read` per check is deferred to the admin endpoint
-work; this file's contract is unchanged by that follow-up.
+Consumers call `Flag::read` at the point of use, so a value change picked up by `config::refresh` takes effect on the
+next request without a server restart. `AuthService` reads `LOGIN_APPROVAL_ENABLED` inside `login` and
+`check_login_approval` for exactly this reason.
 
 ## Where this is going
 
