@@ -73,6 +73,8 @@ use chrono::{DateTime, Utc};
 use crate::utils::deployment::{provider, EnablementSource};
 use crate::utils::error::{AppError, AppResult};
 
+pub mod admin;
+pub mod admin_routes;
 pub mod bunyip;
 pub mod database;
 pub mod env;
