@@ -346,11 +346,13 @@ jobs:
           POSTGRES_PASSWORD: postgres
           POSTGRES_USER: postgres
           POSTGRES_DB: postgres
+        # PSPEC-2.2.1
         options: >-
           --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
+          --health-interval ${{ env.CI_POSTGRES_HEALTH_INTERVAL || '5s' }}
+          --health-timeout ${{ env.CI_POSTGRES_HEALTH_TIMEOUT || '5s' }}
+          --health-retries ${{ env.CI_POSTGRES_HEALTH_RETRIES || '24' }}
+          --health-start-period ${{ env.CI_POSTGRES_HEALTH_START_PERIOD || '30s' }}
 
     # SPEC-10.333
     env:
