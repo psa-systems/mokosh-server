@@ -109,7 +109,7 @@ migrations/             SQLx migrations, embedded at compile time via sqlx::migr
 oci-build/Dockerfile    Production multi-stage Alpine + musl
 Dockerfile              Dev image (debug build, source-mounted)
 compose.dev.yml         Dev stack (loopback ports only)
-.forgejo/workflows/     CI (Forgejo); `publish-docs.yml` pushes docs/public/ to docs.example.com on main
+.forgejo/workflows/     CI (Forgejo); `publish-docs.yml` pushes docs/public/ to staging on main, production on release
 docs/                   Internal docs; only docs/public/ is published to docs.example.com
   public/sarracenia.toml Storefront push config; narrowed to docs/public/**/*.md only
 ```
