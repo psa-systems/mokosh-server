@@ -959,6 +959,9 @@ pub fn create_api_router(
         // follow-up (see the module doc).
         // SPEC-12.23, SPEC-8.7
         .merge(crate::providers::status::route::provider_status_admin_routes())
+        // Config staleness + refresh pair. Operator sees the divergent-keys
+        // list and the action that fixes it at one URL prefix.
+        .merge(crate::config::admin_routes::admin_config_routes())
         // The coarse per-request audit middleware was removed.
         // It ran post-response with only the HTTP method + URL, so it
         // could never populate `entity_id` or the old/new value payload, and
