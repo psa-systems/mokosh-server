@@ -69,6 +69,16 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# PSPEC-1.1.4: workflow-level cargo env keeps the shared-key cache
+# consistent across check.yml / integration.yml / integration-unsupported.yml
+# / cache-warm.yml. `line-tables-only` strips call-site debug info the dev
+# profile does not need; `CARGO_INCREMENTAL=0` keeps the incremental cache
+# off, because an incremental tree a prior run fingerprinted is a cache miss
+# for every other workflow that shares its `shared-key`.
+env:
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_INCREMENTAL: "0"
+
 jobs:
   classify:
     name: classify diff
