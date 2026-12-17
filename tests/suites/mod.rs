@@ -34,6 +34,7 @@ pub mod bunyip_principal_gate;
 pub mod bunyip_query_budget;
 pub mod calendar;
 pub mod calendar_reminders;
+pub mod caller_scopes_gating;
 pub mod company_delete;
 pub mod company_deletion_preview;
 pub mod company_parent_cycle_race;
