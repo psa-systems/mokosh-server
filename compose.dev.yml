@@ -603,6 +603,12 @@ services:
       # cannot find the file, and fails the workspace compile.
       - ./build.rs:/app/build.rs
       - ./migrations:/app/migrations
+      # `src/utils/email_layout.rs` pulls the branded mail templates
+      # through `include_str!("../../templates/...")`, so without this
+      # mount `just test-integration` fails to compile the lib inside
+      # the container (oci-build/Dockerfile already copies the same
+      # directory for the production image).
+      - ./templates:/app/templates:ro
       # mount the integration tests so `just pre-push`'s
       # `cargo {check,clippy} --all-targets` inside this container compiles the
       # tests/*.rs binaries. Without this the container never sees tests/, so a

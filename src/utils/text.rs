@@ -574,6 +574,31 @@ pub fn escape_like_wildcards(needle: &str) -> String {
     out
 }
 
+/// Cap on how many tokens one query string can expand to. The validator
+/// already caps the raw query at 200 chars, so this is only a defence
+/// against a pathological separator-heavy input turning into a very
+/// wide WHERE clause.
+const SEARCH_QUERY_TOKEN_CAP: usize = 10;
+
+/// Split a user-typed search string into comparison tokens.
+///
+/// A contact search for `Jane Doe` has to match a row whose first and
+/// last name live in different columns; the handler then requires each
+/// returned token to match ANY of the searched columns. Tokens split
+/// on whitespace and on the name separators `-`, `,` and `;` so
+/// `Jane-Doe` and `Doe, Jane` behave the same as `Jane Doe`, while
+/// `jane.doe@example.com` stays one token so the email column keeps
+/// matching the literal address. Case is handled by ILIKE; blanks are
+/// dropped.
+pub fn tokenize_search_query(q: &str) -> Vec<String> {
+    q.split(|c: char| c.is_whitespace() || matches!(c, '-' | ',' | ';'))
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .take(SEARCH_QUERY_TOKEN_CAP)
+        .map(str::to_string)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -622,5 +647,35 @@ mod tests {
         assert_eq!(escape_like_wildcards("a_b"), "a\\_b");
         assert_eq!(escape_like_wildcards(r"c:\path"), r"c:\\path");
         assert_eq!(escape_like_wildcards("%_"), "\\%\\_");
+    }
+
+    #[test]
+    fn tokenize_splits_on_whitespace_and_common_name_separators() {
+        assert_eq!(tokenize_search_query("Jane Doe"), vec!["Jane", "Doe"]);
+        assert_eq!(tokenize_search_query("jane  doe"), vec!["jane", "doe"]);
+        assert_eq!(tokenize_search_query("Jane-Doe"), vec!["Jane", "Doe"]);
+        assert_eq!(tokenize_search_query("Doe, Jane"), vec!["Doe", "Jane"]);
+        assert_eq!(tokenize_search_query("  jane\tdoe\n"), vec!["jane", "doe"]);
+    }
+
+    #[test]
+    fn tokenize_keeps_emails_intact() {
+        assert_eq!(
+            tokenize_search_query("jane.doe@example.com"),
+            vec!["jane.doe@example.com"],
+        );
+    }
+
+    #[test]
+    fn tokenize_drops_blanks_and_lone_separators() {
+        assert_eq!(tokenize_search_query(""), Vec::<String>::new());
+        assert_eq!(tokenize_search_query("   "), Vec::<String>::new());
+        assert_eq!(tokenize_search_query(" - , ; "), Vec::<String>::new());
+    }
+
+    #[test]
+    fn tokenize_caps_runaway_input() {
+        let input = (0..50).map(|i| i.to_string()).collect::<Vec<_>>().join(" ");
+        assert_eq!(tokenize_search_query(&input).len(), 10);
     }
 }

@@ -3225,10 +3225,26 @@ impl ContactService {
             request.company_name.as_deref().filter(|s| !s.is_empty())
         };
 
+        // Full-name search lands on the existing row now (the paired
+        // search fix), but an operator who still submits a second create
+        // for the same (first, last, email, Company) shape has to get a
+        // 409 instead of a silent duplicate row. The schema index
+        // `contacts_unique_name_email_company` (migration 303) backstops
+        // the race; this pre-check gives the SPA the existing contact id
+        // on the normal happy path.
+        if let Some(existing_contact_id) = self
+            .find_duplicate_contact(tenant_id, insert_company_id, request, &phones)
+            .await?
+        {
+            return Err(AppError::DuplicateContact {
+                existing_contact_id,
+            });
+        }
+
         // Mutation + audit row in one transaction so a rollback drops
         // both. CREATE: old = None, after captured by the new row id.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        let (contact_id, setup_token) = self
+        let (contact_id, setup_token) = match self
             .insert_contact_in(
                 &mut tx,
                 tenant_id,
@@ -3239,7 +3255,30 @@ impl ContactService {
                 stored_company_name,
                 ctx,
             )
-            .await?;
+            .await
+        {
+            Ok(result) => result,
+            Err(AppError::Database(raw)) if raw.contains("contacts_unique_name_email_company") => {
+                // Lost the race against a concurrent create. Resolve
+                // the id the winner planted so the SPA still gets the
+                // "Open existing" affordance on the retry.
+                drop(tx);
+                let existing_contact_id = self
+                    .find_duplicate_contact(tenant_id, insert_company_id, request, &phones)
+                    .await?
+                    .ok_or_else(|| {
+                        AppError::Internal(
+                            "unique-violation on contacts_unique_name_email_company without a \
+                             resolvable existing row"
+                                .to_string(),
+                        )
+                    })?;
+                return Err(AppError::DuplicateContact {
+                    existing_contact_id,
+                });
+            }
+            Err(e) => return Err(e),
+        };
         tx.commit().await?;
 
         let contact = self.get_contact(tenant_id, contact_id).await?;
@@ -3248,6 +3287,95 @@ impl ContactService {
             self.send_setup_email(&contact, &token).await;
         }
         Ok(contact)
+    }
+
+    /// Return the id of a contact that already exists under
+    /// `company_id` with the same (lower(first_name), lower(last_name))
+    /// as `request` and either a case-insensitive email match or, when
+    /// `email` is null on both sides, the same set of (type, number)
+    /// phone entries. Returns `None` when no row collides.
+    ///
+    /// The check only fires when the create is actually scoped to a
+    /// Company; a freeform (company-less) row has no natural cohort to
+    /// collide against, matching the partial-index predicate.
+    async fn find_duplicate_contact(
+        &self,
+        tenant_id: TenantId,
+        company_id: Option<Uuid>,
+        request: &CreateContactRequest,
+        phones: &[ResolvedPhone],
+    ) -> AppResult<Option<Uuid>> {
+        let Some(company_id) = company_id else {
+            return Ok(None);
+        };
+        let email = request
+            .email
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+
+        let mut tx = self.db.begin_with_tenant(tenant_id).await?;
+
+        if let Some(email) = email {
+            let row: Option<(Uuid,)> = sqlx::query_as(
+                "SELECT id FROM contacts \
+                 WHERE tenant_id = $1 AND company_id = $2 \
+                   AND LOWER(first_name) = LOWER($3) \
+                   AND LOWER(last_name) = LOWER($4) \
+                   AND LOWER(email) = LOWER($5) \
+                 LIMIT 1",
+            )
+            .bind(tenant_id)
+            .bind(company_id)
+            .bind(&request.first_name)
+            .bind(&request.last_name)
+            .bind(email)
+            .fetch_optional(&mut *tx)
+            .await?;
+            return Ok(row.map(|(id,)| id));
+        }
+
+        // Phone-only case. The lower(first_name)+lower(last_name) cohort
+        // is only a duplicate when the set of (type, number) phones is
+        // identical; a same-name row with a different number is a
+        // different person at the same Company.
+        let name_matches: Vec<(Uuid,)> = sqlx::query_as(
+            "SELECT id FROM contacts \
+             WHERE tenant_id = $1 AND company_id = $2 \
+               AND LOWER(first_name) = LOWER($3) \
+               AND LOWER(last_name) = LOWER($4) \
+               AND email IS NULL",
+        )
+        .bind(tenant_id)
+        .bind(company_id)
+        .bind(&request.first_name)
+        .bind(&request.last_name)
+        .fetch_all(&mut *tx)
+        .await?;
+
+        let mut request_phones: Vec<(String, String)> = phones
+            .iter()
+            .map(|p| (p.phone_type.as_str().to_string(), p.number.clone()))
+            .collect();
+        request_phones.sort();
+
+        for (candidate_id,) in name_matches {
+            let existing_phones: Vec<(String, String)> = sqlx::query_as(
+                "SELECT phone_type, number FROM contact_phones \
+                 WHERE tenant_id = $1 AND contact_id = $2",
+            )
+            .bind(tenant_id)
+            .bind(candidate_id)
+            .fetch_all(&mut *tx)
+            .await?;
+            let mut existing_sorted = existing_phones;
+            existing_sorted.sort();
+            if existing_sorted == request_phones {
+                return Ok(Some(candidate_id));
+            }
+        }
+
+        Ok(None)
     }
 
     /// The rows a new contact is: the INSERT, its phones and company links,
@@ -3515,7 +3643,15 @@ impl ContactService {
         let mut data_idx = 4;
         let mut count_idx = 2;
 
-        if filter.q.is_some() {
+        // Full-name search works across first/last/email: tokenize the query
+        // and require each token to match ANY of the three columns, so
+        // `Jane Doe`, `Doe Jane`, and `Jane-Doe` all land on the same row.
+        let q_tokens: Vec<String> = filter
+            .q
+            .as_deref()
+            .map(crate::utils::text::tokenize_search_query)
+            .unwrap_or_default();
+        for _ in &q_tokens {
             data_conds.push(format!(
                 "(c.first_name ILIKE ${idx} OR c.last_name ILIKE ${idx} OR c.email ILIKE ${idx})",
                 idx = data_idx
@@ -3659,10 +3795,10 @@ impl ContactService {
 
         let mut count_builder = sqlx::query_scalar::<_, i64>(&count_query).bind(tenant_id);
 
-        if let Some(ref q) = filter.q {
-            let search = format!("%{}%", crate::utils::text::escape_like_wildcards(q));
-            query_builder = query_builder.bind(search.clone());
-            count_builder = count_builder.bind(search);
+        for token in &q_tokens {
+            let pattern = format!("%{}%", crate::utils::text::escape_like_wildcards(token));
+            query_builder = query_builder.bind(pattern.clone());
+            count_builder = count_builder.bind(pattern);
         }
         if let Some(ref company_id) = filter.company_id {
             query_builder = query_builder.bind(company_id);
