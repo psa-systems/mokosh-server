@@ -3,7 +3,7 @@
 //! Mirrors the contacts-list regression pin: the global picker ran one
 //! ILIKE against first_name, last_name, and email, so `Jane Doe` missed
 //! the Jane Doe row and users ended up creating duplicates. The service
-//! now tokenises the query and requires each token to match any one of
+//! now tokenizes the query and requires each token to match any one of
 //! the three columns.
 
 use crate::common;

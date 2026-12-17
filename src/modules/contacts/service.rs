@@ -3515,7 +3515,7 @@ impl ContactService {
         let mut data_idx = 4;
         let mut count_idx = 2;
 
-        // Full-name search works across first/last/email: tokenise the query
+        // Full-name search works across first/last/email: tokenize the query
         // and require each token to match ANY of the three columns, so
         // `Jane Doe`, `Doe Jane`, and `Jane-Doe` all land on the same row.
         let q_tokens: Vec<String> = filter
