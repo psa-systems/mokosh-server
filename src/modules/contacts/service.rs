@@ -3515,7 +3515,15 @@ impl ContactService {
         let mut data_idx = 4;
         let mut count_idx = 2;
 
-        if filter.q.is_some() {
+        // Full-name search works across first/last/email: tokenise the query
+        // and require each token to match ANY of the three columns, so
+        // `Jane Doe`, `Doe Jane`, and `Jane-Doe` all land on the same row.
+        let q_tokens: Vec<String> = filter
+            .q
+            .as_deref()
+            .map(crate::utils::text::tokenize_search_query)
+            .unwrap_or_default();
+        for _ in &q_tokens {
             data_conds.push(format!(
                 "(c.first_name ILIKE ${idx} OR c.last_name ILIKE ${idx} OR c.email ILIKE ${idx})",
                 idx = data_idx
@@ -3659,10 +3667,10 @@ impl ContactService {
 
         let mut count_builder = sqlx::query_scalar::<_, i64>(&count_query).bind(tenant_id);
 
-        if let Some(ref q) = filter.q {
-            let search = format!("%{}%", crate::utils::text::escape_like_wildcards(q));
-            query_builder = query_builder.bind(search.clone());
-            count_builder = count_builder.bind(search);
+        for token in &q_tokens {
+            let pattern = format!("%{}%", crate::utils::text::escape_like_wildcards(token));
+            query_builder = query_builder.bind(pattern.clone());
+            count_builder = count_builder.bind(pattern);
         }
         if let Some(ref company_id) = filter.company_id {
             query_builder = query_builder.bind(company_id);
