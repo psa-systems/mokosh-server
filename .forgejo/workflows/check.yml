@@ -69,14 +69,22 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# PSPEC-1.1.4: workflow-level cargo env keeps the shared-key cache
-# consistent across check.yml / integration.yml / integration-unsupported.yml
-# / cache-warm.yml. `line-tables-only` strips call-site debug info the dev
-# profile does not need; `CARGO_INCREMENTAL=0` keeps the incremental cache
-# off, because an incremental tree a prior run fingerprinted is a cache miss
-# for every other workflow that shares its `shared-key`.
+# Workflow-level cargo env keeps the shared-key cache consistent across
+# check.yml / integration.yml / integration-unsupported.yml / cache-warm.yml:
+# an incremental tree a prior run fingerprinted is a cache miss for every
+# other workflow that shares its `shared-key`.
+#
+# `CARGO_PROFILE_DEV_DEBUG: line-tables-only` was here and is deliberately
+# gone. The comment it carried said it "strips call-site debug info the dev
+# profile does not need", which is true coming down from `debug = 2` and
+# backwards here: `Cargo.toml` sets `[profile.dev] debug = 0`, so the
+# override ADDED line tables to every compilation unit. Measured on one
+# tree, `cargo nextest archive` went from 118,405,411 bytes to 319,645,954,
+# and all three integration shards then failed with "Artifact download
+# failed after 5 retries" before running a single test. Backtrace quality in
+# CI is not worth an artifact the store will not serve; if it is wanted
+# later, it needs the shards to stop sharing one archive, not a bigger one.
 env:
-  CARGO_PROFILE_DEV_DEBUG: line-tables-only
   CARGO_INCREMENTAL: "0"
 
 jobs:
