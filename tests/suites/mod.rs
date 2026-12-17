@@ -52,6 +52,7 @@ pub mod contact_company_mirror;
 pub mod contact_delete_detaches_payment_method;
 pub mod contact_delete_not_found;
 pub mod contact_dto_projection;
+pub mod contact_duplicate_guard;
 pub mod contact_e2e;
 pub mod contact_grant_email;
 pub mod contact_hydration_query_budget;

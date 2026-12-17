@@ -4,6 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use uuid::Uuid;
 
 /// Result type alias for application errors
 pub type AppResult<T> = Result<T, AppError>;
@@ -53,6 +54,13 @@ pub enum AppError {
     /// that report something else entirely.
     #[error("{0}")]
     Conflict(String),
+
+    /// A contact create collided with an existing non-portal row under
+    /// the same Company. Separate variant so the 409 envelope can carry
+    /// the existing contact's id, letting the SPA offer "Open existing"
+    /// instead of trapping the operator at the create screen.
+    #[error("A contact with these details already exists.")]
+    DuplicateContact { existing_contact_id: Uuid },
 
     /// Bad request with message. `code` is the machine half of the envelope,
     /// so the message carries no "Bad request:" protocol prefix.
@@ -299,6 +307,7 @@ impl AppError {
             Self::Validation { .. } => 422,
             Self::QueryError { .. } => 400,
             Self::Conflict(_) => 409,
+            Self::DuplicateContact { .. } => 409,
             Self::BadRequest(_) => 400,
             Self::Gone(_) => 410,
             // SPEC-2.92
@@ -330,6 +339,7 @@ impl AppError {
             // `errors[]`; a new code would be a second contract change.
             Self::QueryError { .. } => "BAD_REQUEST",
             Self::Conflict(_) => "CONFLICT",
+            Self::DuplicateContact { .. } => "DUPLICATE_CONTACT",
             Self::BadRequest(_) => "BAD_REQUEST",
             Self::Gone(_) => "GONE",
             Self::AccountDeleted => "ACCOUNT_DELETED",
@@ -361,6 +371,11 @@ pub struct ErrorDetail {
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub errors: Option<Vec<FieldError>>,
+    /// Set only when the server already resolved the row the caller
+    /// would have landed on, so the SPA can offer "Open existing"
+    /// without re-querying. Populated by `AppError::DuplicateContact`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub existing_contact_id: Option<Uuid>,
 }
 
 // SPEC-4.54: Database and Internal always render a fixed generic message;
@@ -371,6 +386,12 @@ impl From<AppError> for ErrorResponse {
             AppError::Validation { errors, .. } | AppError::QueryError { errors, .. } => {
                 Some(errors.clone())
             }
+            _ => None,
+        };
+        let existing_contact_id = match &error {
+            AppError::DuplicateContact {
+                existing_contact_id,
+            } => Some(*existing_contact_id),
             _ => None,
         };
 
@@ -396,6 +417,7 @@ impl From<AppError> for ErrorResponse {
                 code: error.error_code().to_string(),
                 message,
                 errors,
+                existing_contact_id,
             },
         }
     }
@@ -511,6 +533,7 @@ mod server_impl {
                 code: code.to_string(),
                 message: message.to_string(),
                 errors: None,
+                existing_contact_id: None,
             },
         }
     }
