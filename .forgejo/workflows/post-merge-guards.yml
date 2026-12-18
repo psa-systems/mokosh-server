@@ -19,7 +19,7 @@
 #   so editing an applied migration makes every deployed database refuse
 #   to boot (this broke the production host on the v0.4.0 deploy).
 #
-# An earlier change removed the `push: main` trigger from check.yml because its
+# The `push: main` trigger was removed from check.yml because its
 # compile-and-test gated nothing (the merge had already landed) and
 # recompiled a tree byte-identical to the one the pull-request run had
 # just built: 189s per merge for a known answer. This workflow runs the
@@ -53,7 +53,7 @@ jobs:
     steps:
       - name: Clone the repository
         # fetch-depth: 0 so check-migration-immutability can diff the
-        # merge commit against `origin/main`'s history. An earlier change.
+        # merge commit against `origin/main`'s history.
         uses: https://code.forgejo.org/actions/checkout@v5
         with:
           fetch-depth: 0

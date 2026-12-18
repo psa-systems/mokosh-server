@@ -138,6 +138,7 @@ pub mod invoice_delegated_prevalidation_query_budget;
 pub mod invoice_issuer_connect;
 pub mod invoice_issuer_connect_scopes;
 pub mod invoice_issuer_delegation;
+pub mod invoice_issuer_mapping_scopes;
 pub mod invoice_issuer_webhooks;
 pub mod invoice_ledger_reconciles;
 pub mod invoice_numbering;
