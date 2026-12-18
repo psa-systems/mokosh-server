@@ -11,7 +11,7 @@
 # the PR branch, so two branches both picking the same prefix (e.g.
 # both opening 300_foo.sql and 300_bar.sql) each pass alone and only
 # collide when the second one lands. The post-merge push-to-main
-# trigger that caught this before an earlier change removed it (which rolled
+# trigger that caught this before was removed (because it rolled
 # the check.yml compile+test cost on every merge) is not coming back
 # as-is; this guard reads the base ref's migration list, unions the
 # PR branch's, and re-asserts prefix uniqueness over the merged set

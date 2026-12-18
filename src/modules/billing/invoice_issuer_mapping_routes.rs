@@ -50,7 +50,9 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use validator::Validate;
 
-use crate::modules::auth::{RequireAdmin, RequireBilling, RequireFinance, TenantScoped};
+use crate::modules::auth::{
+    CallerScopes, RequireAdmin, RequireBilling, RequireFinance, TenantScoped,
+};
 use crate::modules::billing::invoice_issuer::InvoiceProviderKind;
 use crate::modules::billing::invoice_issuer_mappings::{
     CompanyMapping, ExpenseAccountMapping, InvoiceIssuerMappingService, ProductMapping,
@@ -214,7 +216,9 @@ async fn list_company_mappings(
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
     _admin: RequireAdmin,
+    scopes: CallerScopes,
 ) -> AppResult<Json<ListCompanyMappingsResponse>> {
+    scopes.require("invoices:read")?;
     require_delegated_issuer(&state)?;
     let mappings = state.service.list_company_mappings(user.tenant()).await?;
     Ok(Json(ListCompanyMappingsResponse { mappings }))
@@ -226,9 +230,11 @@ async fn upsert_company_mapping(
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
     _admin: RequireAdmin,
+    scopes: CallerScopes,
     Path((provider_raw, company_id)): Path<(String, Uuid)>,
     Json(request): Json<UpsertCompanyMappingRequest>,
 ) -> AppResult<Json<CompanyMapping>> {
+    scopes.require("invoices:write")?;
     require_delegated_issuer(&state)?;
     request.validate()?;
     let provider = parse_provider(&provider_raw)?;
@@ -249,7 +255,9 @@ async fn list_product_mappings(
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
     _admin: RequireAdmin,
+    scopes: CallerScopes,
 ) -> AppResult<Json<ListProductMappingsResponse>> {
+    scopes.require("invoices:read")?;
     require_delegated_issuer(&state)?;
     let mappings = state.service.list_product_mappings(user.tenant()).await?;
     Ok(Json(ListProductMappingsResponse { mappings }))
@@ -261,9 +269,11 @@ async fn upsert_product_mapping(
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
     _admin: RequireAdmin,
+    scopes: CallerScopes,
     Path((provider_raw, product_id)): Path<(String, Uuid)>,
     Json(request): Json<UpsertProductMappingRequest>,
 ) -> AppResult<Json<ProductMapping>> {
+    scopes.require("invoices:write")?;
     require_delegated_issuer(&state)?;
     request.validate()?;
     let provider = parse_provider(&provider_raw)?;
@@ -284,7 +294,9 @@ async fn list_vendor_mappings(
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
     _admin: RequireAdmin,
+    scopes: CallerScopes,
 ) -> AppResult<Json<ListVendorMappingsResponse>> {
+    scopes.require("invoices:read")?;
     require_delegated_bills(&state)?;
     let mappings = state.service.list_vendor_mappings(user.tenant()).await?;
     Ok(Json(ListVendorMappingsResponse { mappings }))
@@ -296,9 +308,11 @@ async fn upsert_vendor_mapping(
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
     _admin: RequireAdmin,
+    scopes: CallerScopes,
     Path((provider_raw, vendor_id)): Path<(String, Uuid)>,
     Json(request): Json<UpsertVendorMappingRequest>,
 ) -> AppResult<Json<VendorMapping>> {
+    scopes.require("invoices:write")?;
     require_delegated_bills(&state)?;
     request.validate()?;
     let provider = parse_provider(&provider_raw)?;
@@ -319,7 +333,9 @@ async fn list_expense_account_mappings(
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
     _admin: RequireAdmin,
+    scopes: CallerScopes,
 ) -> AppResult<Json<ListExpenseAccountMappingsResponse>> {
+    scopes.require("invoices:read")?;
     require_delegated_bills(&state)?;
     let mappings = state
         .service
@@ -334,9 +350,11 @@ async fn upsert_expense_account_mapping(
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
     _admin: RequireAdmin,
+    scopes: CallerScopes,
     Path((provider_raw, category_id)): Path<(String, Uuid)>,
     Json(request): Json<UpsertExpenseAccountMappingRequest>,
 ) -> AppResult<Json<ExpenseAccountMapping>> {
+    scopes.require("invoices:write")?;
     require_delegated_bills(&state)?;
     request.validate()?;
     let provider = parse_provider(&provider_raw)?;
@@ -357,7 +375,9 @@ async fn list_user_mappings(
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
     _admin: RequireAdmin,
+    scopes: CallerScopes,
 ) -> AppResult<Json<ListUserMappingsResponse>> {
+    scopes.require("invoices:read")?;
     require_delegated_bills(&state)?;
     let mappings = state.service.list_user_mappings(user.tenant()).await?;
     Ok(Json(ListUserMappingsResponse { mappings }))
@@ -369,9 +389,11 @@ async fn upsert_user_mapping(
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
     _admin: RequireAdmin,
+    scopes: CallerScopes,
     Path((provider_raw, user_id)): Path<(String, Uuid)>,
     Json(request): Json<UpsertUserMappingRequest>,
 ) -> AppResult<Json<UserMapping>> {
+    scopes.require("invoices:write")?;
     require_delegated_bills(&state)?;
     request.validate()?;
     let provider = parse_provider(&provider_raw)?;

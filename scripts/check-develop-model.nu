@@ -107,7 +107,7 @@ def run-image-build-yml [body: string]: nothing -> list<string> {
         $failures = ($failures | append $"build-oci-image.yml: push.branches must include main \(SPEC-10.49.7\)")
     }
     if (line-is-branch-entry $body "develop") {
-        $failures = ($failures | append $"build-oci-image.yml: push.branches must NOT include develop; develop is not a publishing ref \(SPEC-10.49.7, an earlier change\)")
+        $failures = ($failures | append $"build-oci-image.yml: push.branches must NOT include develop; develop is not a publishing ref \(SPEC-10.49.7\)")
     }
     for marker in [
         '$ref_name == "main"'
@@ -225,13 +225,13 @@ def run-main-only-push-yml [name: string, body: string, spec_id: string]: nothin
         $failures = ($failures | append $"($name): push.branches must include main \(($spec_id)\)")
     }
     if "develop" in $t.push_branches {
-        $failures = ($failures | append $"($name): push.branches must NOT include develop; post-merge guards run on main only \(($spec_id), an earlier change\)")
+        $failures = ($failures | append $"($name): push.branches must NOT include develop; post-merge guards run on main only \(($spec_id)\)")
     }
     $failures
 }
 
 # Check oci-build/get-tags.nu recognises develop by name in the mode resolver
-# (an earlier change trimmed main off the publishing surface; BRANCH_ALLOW_LIST governs
+# (the publishing surface was trimmed off main; BRANCH_ALLOW_LIST governs
 # secondary staging branches only).
 def run-get-tags [body: string]: nothing -> list<string> {
     mut failures = []

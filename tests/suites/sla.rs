@@ -134,7 +134,7 @@ async fn evaluate_for_ticket_uses_business_hours(pool: PgPool) {
     let holiday_cal_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO holiday_calendars (id, tenant_id, name, holidays)
-           VALUES ($1, $2, 'An earlier change Test Holidays',
+           VALUES ($1, $2, 'Test Holidays',
                    '[{"date": "2026-06-08", "name": "Test Holiday"}]'::jsonb)"#,
     )
     .bind(holiday_cal_id)
@@ -148,7 +148,7 @@ async fn evaluate_for_ticket_uses_business_hours(pool: PgPool) {
     let bh_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO business_hours (id, tenant_id, name, timezone, schedule, holidays, is_default)
-           VALUES ($1, $2, 'An earlier change Test Hours', 'America/New_York',
+           VALUES ($1, $2, 'Test Hours', 'America/New_York',
                    '{
                        "0": null,
                        "1": {"start": "09:00", "end": "17:00"},
@@ -173,7 +173,7 @@ async fn evaluate_for_ticket_uses_business_hours(pool: PgPool) {
     let policy_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO sla_policies (id, tenant_id, name, business_hours_id, is_default)
-           VALUES ($1, $2, 'An earlier change Test SLA', $3, FALSE)"#,
+           VALUES ($1, $2, 'Test SLA', $3, FALSE)"#,
     )
     .bind(policy_id)
     .bind(tenant_id)
@@ -201,7 +201,7 @@ async fn evaluate_for_ticket_uses_business_hours(pool: PgPool) {
         r#"INSERT INTO tickets
            (id, tenant_id, ticket_number, title, status_id, priority_id, queue_id,
             company_id, sla_id, created_by_id, created_at)
-           VALUES ($1, $2, 'An earlier change-1', 'Friday late ticket', $3, $4, $5, $6, $7, $8,
+           VALUES ($1, $2, 'TKT-1', 'Friday late ticket', $3, $4, $5, $6, $7, $8,
                    '2026-06-05T20:00:00Z')"#,
     )
     .bind(ticket_id)
@@ -294,21 +294,19 @@ async fn ticket_create_and_status_change_evaluate_sla(pool: PgPool) {
     .expect("seeded In Progress status");
 
     let company_id = Uuid::new_v4();
-    sqlx::query(
-        "INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, 'An earlier change Co')",
-    )
-    .bind(company_id)
-    .bind(tenant_id)
-    .execute(&pool)
-    .await
-    .expect("seed company");
+    sqlx::query("INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, 'Test Co')")
+        .bind(company_id)
+        .bind(tenant_id)
+        .execute(&pool)
+        .await
+        .expect("seed company");
 
     // Business hours Mon-Fri 09:00-17:00 America/New_York, no holidays,
     // NOT default (the seed owns default).
     let bh_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO business_hours (id, tenant_id, name, timezone, schedule, is_default)
-           VALUES ($1, $2, 'An earlier change Test Hours', 'America/New_York',
+           VALUES ($1, $2, 'Test Hours', 'America/New_York',
                    '{
                        "0": null,
                        "1": {"start": "09:00", "end": "17:00"},
@@ -328,7 +326,7 @@ async fn ticket_create_and_status_change_evaluate_sla(pool: PgPool) {
     let policy_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO sla_policies (id, tenant_id, name, business_hours_id, is_default)
-           VALUES ($1, $2, 'An earlier change Test SLA', $3, FALSE)"#,
+           VALUES ($1, $2, 'Test SLA', $3, FALSE)"#,
     )
     .bind(policy_id)
     .bind(tenant_id)
@@ -543,19 +541,17 @@ async fn reopen_portal_ticket_evaluates_sla(pool: PgPool) {
     .expect("seeded Closed status");
 
     let company_id = Uuid::new_v4();
-    sqlx::query(
-        "INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, 'An earlier change Reopen Co')",
-    )
-    .bind(company_id)
-    .bind(tenant_id)
-    .execute(&pool)
-    .await
-    .expect("seed company");
+    sqlx::query("INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, 'Reopen Co')")
+        .bind(company_id)
+        .bind(tenant_id)
+        .execute(&pool)
+        .await
+        .expect("seed company");
 
     let bh_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO business_hours (id, tenant_id, name, timezone, schedule, is_default)
-           VALUES ($1, $2, 'An earlier change Reopen Hours', 'America/New_York',
+           VALUES ($1, $2, 'Reopen Hours', 'America/New_York',
                    '{
                        "0": null,
                        "1": {"start": "09:00", "end": "17:00"},
@@ -575,7 +571,7 @@ async fn reopen_portal_ticket_evaluates_sla(pool: PgPool) {
     let policy_id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO sla_policies (id, tenant_id, name, business_hours_id, is_default)
-           VALUES ($1, $2, 'An earlier change Reopen SLA', $3, FALSE)"#,
+           VALUES ($1, $2, 'Reopen SLA', $3, FALSE)"#,
     )
     .bind(policy_id)
     .bind(tenant_id)
@@ -729,14 +725,12 @@ async fn evaluate_persists_resolved_default_sla_id(pool: PgPool) {
     let (admin_id, _email, _password) = common::seed_admin(&pool).await;
 
     let company_id = Uuid::new_v4();
-    sqlx::query(
-        "INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, 'An earlier change Co')",
-    )
-    .bind(company_id)
-    .bind(tenant_id)
-    .execute(&pool)
-    .await
-    .expect("seed company");
+    sqlx::query("INSERT INTO companies (id, tenant_id, name) VALUES ($1, $2, 'Test Co')")
+        .bind(company_id)
+        .bind(tenant_id)
+        .execute(&pool)
+        .await
+        .expect("seed company");
 
     let queue_id: Uuid =
         sqlx::query_scalar("SELECT id FROM ticket_queues WHERE tenant_id = $1 LIMIT 1")

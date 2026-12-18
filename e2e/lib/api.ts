@@ -17,8 +17,8 @@ export const API_V1 = '/api/v1';
 // The largest page the API will serve, and the largest one a test may ask for.
 //
 // the suite asked for 200 everywhere it listed a collection to check
-// that the row it had just created was in it. An earlier change made a `per_page` above
-// `PaginationParams::MAX_PER_PAGE` a parse-time rejection rather than a silent
+// that the row it had just created was in it. The server now treats a `per_page` above
+// `PaginationParams::MAX_PER_PAGE` as a parse-time rejection rather than a silent
 // clamp, because a clamp makes truncation look like completion, so every one of
 // those became a 400 and ten specs failed at the same line. The value lives here
 // once, named after the server constant it has to match; a unit test in
