@@ -23,11 +23,11 @@ pub fn encrypt(plaintext: &str, key: &[u8; 32]) -> AppResult<String> {
     // Generate a random nonce
     let mut nonce_bytes = [0u8; NONCE_LENGTH];
     rand::rng().fill(&mut nonce_bytes);
-    let nonce = Nonce::from_slice(&nonce_bytes);
+    let nonce = Nonce::from(nonce_bytes);
 
     // Encrypt the plaintext
     let ciphertext = cipher
-        .encrypt(nonce, plaintext.as_bytes())
+        .encrypt(&nonce, plaintext.as_bytes())
         .map_err(|e| AppError::Internal(format!("Encryption error: {}", e)))?;
 
     // Combine nonce and ciphertext
@@ -55,11 +55,12 @@ pub fn decrypt(encrypted: &str, key: &[u8; 32]) -> AppResult<String> {
 
     // Split nonce and ciphertext
     let (nonce_bytes, ciphertext) = combined.split_at(NONCE_LENGTH);
-    let nonce = Nonce::from_slice(nonce_bytes);
+    let nonce = Nonce::try_from(nonce_bytes)
+        .map_err(|_| AppError::Internal("Invalid encrypted data".to_string()))?;
 
     // Decrypt
     let plaintext = cipher
-        .decrypt(nonce, ciphertext)
+        .decrypt(&nonce, ciphertext)
         .map_err(|e| AppError::Internal(format!("Decryption error: {}", e)))?;
 
     String::from_utf8(plaintext)
