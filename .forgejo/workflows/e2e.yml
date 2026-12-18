@@ -1,7 +1,8 @@
 ---
 
-# Playwright E2E suite against a deployed instance (an earlier change;
-# promotion to merge gate; an earlier change staging/production secret split).
+# Playwright E2E suite against a deployed instance. Over its history this
+# workflow has moved from an ad-hoc dispatch to the merge gate, and later
+# split its secrets into separate staging / production sets.
 #
 # Environments: CI holds both staging and production config side by
 # side as Forgejo Actions secrets, and the job env: block selects per var and
@@ -30,8 +31,8 @@
 #     it runs the reachability check instead of the SHA-polling gate.
 #
 # To make this a real gate, add `e2e` to the required status checks on the
-# main branch in Forgejo branch protection. An earlier change sets a stability bar
-# (10 consecutive green post-merge runs) before flipping that switch.
+# main branch in Forgejo branch protection. The current plan sets a stability
+# bar (10 consecutive green post-merge runs) before flipping that switch.
 #
 # PSTD-1.3.13: every workflow with a pull_request trigger carries `name:
 # Check`, so its jobs' status context reads `Check / <job name> (pull_request)`.
@@ -178,8 +179,9 @@ jobs:
         # Both facts are PRINTED and neither fails the job, which is a change
         # from how this step was first written and the run that changed it is
         # worth recording: on its first real run (run 47331) it reported
-        # `/dev/shm` at 2.0G and `fc-list` at 0 fonts. So an earlier change IS deployed on
-        # the E2E runner and an earlier change is NOT, which is exactly the state that
+        # `/dev/shm` at 2.0G and `fc-list` at 0 fonts. So the /dev/shm expansion
+        # IS deployed on the E2E runner and the font set is NOT, which is
+        # exactly the state that
         # makes headless chromium abort inside font fallback and report the same
         # "Target page, context or browser has been closed" a resource crash
         # gives.

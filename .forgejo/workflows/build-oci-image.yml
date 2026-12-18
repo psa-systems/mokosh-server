@@ -8,7 +8,7 @@
 #   `:vX.Y.Z`.
 # - A manual `workflow_dispatch` dry-runs unless `dry_run: false`.
 #
-# An earlier change moved the publisher off `develop`: develop runs the heavy test
+# The publisher moved off `develop` to `main`: develop runs the heavy test
 # gate but owns no registry tag, and `main` owns `:latest`. A develop -> main
 # merge is what promotes the staging build into production; running the
 # publisher on both would double the buildx time.
@@ -114,7 +114,7 @@ jobs:
           # - push main      -> latest  (publishes :latest; main owns it)
           # - dispatch       -> dry-run (operator opts in with dry_run: false)
           # - anything else  -> error
-          # An earlier change flipped the publisher off `develop` and onto `main`: the
+          # The publisher flipped off `develop` and onto `main`: the
           # develop -> main merge promotes a staging-tested commit into the
           # production image. A push to develop cannot reach this job at all
           # (see the `if:` guard above); develop still runs the heavy test
@@ -207,7 +207,7 @@ jobs:
           # keyed by ACTIONS_CACHE_URL / ACTIONS_RUNTIME_TOKEN from the
           # runtime-env step above. type=registry round-tripped ~1.7 GiB over
           # the WAN every build and 499'd on slow-upload runners; type=gha
-          # talks to act_runner's on-LAN cache server instead (governance an earlier change).
+          # talks to act_runner's on-LAN cache server instead, per governance.
           let cache_from = "type=gha"
           # mode=max keeps the dependency-build layer; ignore-error keeps a
           # cache hiccup (or a disabled runner cache) from failing the build.
