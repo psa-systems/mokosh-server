@@ -424,14 +424,14 @@ async fn ticket_history_resolves_actor_name(pool: PgPool) {
     );
 }
 
-/// Status-field humanisation follow-up: a Status edit via the inline editor must show
-/// up in the change history with the humanised field name `status`, not the
+/// Status-field label cleanup follow-up: a Status edit via the inline editor must show
+/// up in the change history with the clean field name `status`, not the
 /// raw column `status_id`. The SPA capitalises for display, so a leaked `_id`
 /// suffix renders as `Updated: Status id`; stripping it server-side at the
 /// history read boundary gives `Updated: Status`. The stored audit row is
 /// unaffected; only the rendered field label is cleaned up.
 #[mokosh_test]
-async fn ticket_history_humanises_status_id_field(pool: PgPool) {
+async fn ticket_history_strips_status_id_suffix_in_field(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
     let company_id = common::seed_company(&pool).await;
     let app = common::boot(pool).await;
@@ -504,7 +504,7 @@ async fn ticket_history_humanises_status_id_field(pool: PgPool) {
                     .as_array()
                     .is_some_and(|f| f.iter().any(|v| v.as_str() == Some("status")))
         })
-        .expect("history must surface the status edit under the humanised field `status`");
+        .expect("history must surface the status edit under the clean field `status`");
 
     // The raw column name must NOT leak into the rendered field labels.
     assert!(
@@ -520,11 +520,11 @@ async fn ticket_history_humanises_status_id_field(pool: PgPool) {
         .expect("entry has a changes array")
         .iter()
         .find(|c| c["field"].as_str() == Some("status"))
-        .expect("changes must include the humanised `status` field");
+        .expect("changes must include the clean `status` field");
     assert_eq!(
         status_change["field"].as_str(),
         Some("status"),
-        "change field must be the humanised `status`, not `status_id`"
+        "change field must be the clean `status`, not `status_id`"
     );
     assert!(
         edit["timestamp"].as_str().is_some(),
