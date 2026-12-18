@@ -178,6 +178,7 @@ async fn update_ticket_coalesces_fourteen_fields_into_one_update(pool: PgPool) {
     let request = UpdateTicketRequest {
         title: None,
         description: None,
+        company_id: None,
         status_id: None,
         priority_id: None,
         type_id: Some(Some(type_id)),

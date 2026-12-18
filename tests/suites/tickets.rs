@@ -181,6 +181,118 @@ async fn ticket_lifecycle_happy_path(pool: PgPool) {
     );
 }
 
+/// `PUT /tickets/{id}` with `company_id` moves the ticket to the target
+/// company and persists it: the response echoes the new `company_id` and
+/// `company_name`, and a subsequent GET reads the same value. Also
+/// FK-validates the id against the tenant's companies.
+#[mokosh_test]
+async fn update_ticket_persists_company_id(pool: PgPool) {
+    let (_admin_id, email, password) = common::seed_admin(&pool).await;
+    let origin_company_id = common::seed_company_named(&pool, "Origin Co").await;
+    let target_company_id = common::seed_company_named(&pool, "Target Co").await;
+    let app = common::boot(pool).await;
+    let token = common::login(&app, &email, &password).await;
+
+    let created: serde_json::Value = app
+        .client
+        .post(app.url("/api/v1/tickets"))
+        .bearer_auth(&token)
+        .json(&serde_json::json!({
+            "title": "Printer swap",
+            "company_id": origin_company_id,
+            "description": "Move the LaserJet to the north office.",
+            "custom_fields": {},
+        }))
+        .send()
+        .await
+        .expect("create ticket")
+        .json()
+        .await
+        .expect("create ticket JSON");
+    let ticket_id = created["id"].as_str().expect("ticket id").to_string();
+    assert_eq!(
+        created["company_id"].as_str(),
+        Some(origin_company_id.to_string().as_str()),
+    );
+
+    // PUT body carries both company_id and contact_id: null, the exact
+    // shape the SPA sends on a Company edit when the current contact is
+    // not owned by the target company (invariant 1 of the editable
+    // Company row).
+    let update_resp = app
+        .client
+        .put(app.url(&format!("/api/v1/tickets/{ticket_id}")))
+        .bearer_auth(&token)
+        .json(&serde_json::json!({
+            "company_id": target_company_id,
+            "contact_id": null,
+        }))
+        .send()
+        .await
+        .expect("send update ticket");
+    assert_eq!(update_resp.status(), reqwest::StatusCode::OK);
+    let updated: serde_json::Value = update_resp.json().await.expect("update ticket JSON");
+    assert_eq!(
+        updated["company_id"].as_str(),
+        Some(target_company_id.to_string().as_str()),
+        "PUT must change company_id in the response DTO"
+    );
+    assert_eq!(
+        updated["company_name"].as_str(),
+        Some("Target Co"),
+        "JOIN must resolve the new company_name"
+    );
+
+    let got: serde_json::Value = app
+        .client
+        .get(app.url(&format!("/api/v1/tickets/{ticket_id}")))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .expect("get ticket")
+        .json()
+        .await
+        .expect("get ticket JSON");
+    assert_eq!(
+        got["company_id"].as_str(),
+        Some(target_company_id.to_string().as_str()),
+        "subsequent GET must read the same new company_id"
+    );
+    assert_eq!(got["company_name"].as_str(), Some("Target Co"));
+
+    // FK validation: an unknown company id is rejected, not silently kept.
+    let unknown = uuid::Uuid::new_v4();
+    let bad_resp = app
+        .client
+        .put(app.url(&format!("/api/v1/tickets/{ticket_id}")))
+        .bearer_auth(&token)
+        .json(&serde_json::json!({ "company_id": unknown }))
+        .send()
+        .await
+        .expect("send bad update");
+    assert!(
+        bad_resp.status().is_client_error(),
+        "unknown company_id must be a 4xx, got {}",
+        bad_resp.status()
+    );
+
+    // And the ticket still points at target_company_id after the failed PUT.
+    let after: serde_json::Value = app
+        .client
+        .get(app.url(&format!("/api/v1/tickets/{ticket_id}")))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .expect("get ticket after bad update")
+        .json()
+        .await
+        .expect("after JSON");
+    assert_eq!(
+        after["company_id"].as_str(),
+        Some(target_company_id.to_string().as_str()),
+    );
+}
+
 /// editing a ticket's description records a change-history entry,
 /// and the per-record history endpoint exposes it to a normal tenant member
 /// with the changed field surfaced. Also pins that an unknown entity type is
@@ -344,7 +456,7 @@ async fn ticket_history_resolves_actor_name(pool: PgPool) {
 
     // "Deleted" user: an id that resolves to no `users` row at all. The FK
     // on `audit_log.user_id` is RESTRICT, so a real row can never go stale
-    // in production (an earlier change's invariant assumes the id is trustworthy);
+    // in production (the RESTRICT FK's invariant assumes the id is trustworthy);
     // drop it here, test-DB only, to exercise the defensive `None` fallback.
     let fk_name: String = sqlx::query_scalar(
         "SELECT conname FROM pg_constraint WHERE conrelid = 'audit_log'::regclass \
@@ -424,14 +536,14 @@ async fn ticket_history_resolves_actor_name(pool: PgPool) {
     );
 }
 
-/// (an earlier change follow-up): a Status edit via the inline editor must show
-/// up in the change history with the humanised field name `status`, not the
+/// Status-field label cleanup follow-up: a Status edit via the inline editor must show
+/// up in the change history with the clean field name `status`, not the
 /// raw column `status_id`. The SPA capitalises for display, so a leaked `_id`
 /// suffix renders as `Updated: Status id`; stripping it server-side at the
 /// history read boundary gives `Updated: Status`. The stored audit row is
 /// unaffected; only the rendered field label is cleaned up.
 #[mokosh_test]
-async fn ticket_history_humanises_status_id_field(pool: PgPool) {
+async fn ticket_history_strips_status_id_suffix_in_field(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
     let company_id = common::seed_company(&pool).await;
     let app = common::boot(pool).await;
@@ -504,7 +616,7 @@ async fn ticket_history_humanises_status_id_field(pool: PgPool) {
                     .as_array()
                     .is_some_and(|f| f.iter().any(|v| v.as_str() == Some("status")))
         })
-        .expect("history must surface the status edit under the humanised field `status`");
+        .expect("history must surface the status edit under the clean field `status`");
 
     // The raw column name must NOT leak into the rendered field labels.
     assert!(
@@ -520,11 +632,11 @@ async fn ticket_history_humanises_status_id_field(pool: PgPool) {
         .expect("entry has a changes array")
         .iter()
         .find(|c| c["field"].as_str() == Some("status"))
-        .expect("changes must include the humanised `status` field");
+        .expect("changes must include the clean `status` field");
     assert_eq!(
         status_change["field"].as_str(),
         Some("status"),
-        "change field must be the humanised `status`, not `status_id`"
+        "change field must be the clean `status`, not `status_id`"
     );
     assert!(
         edit["timestamp"].as_str().is_some(),
@@ -1794,7 +1906,7 @@ async fn ticket_list_sorts_by_the_columns_the_client_offers(pool: PgPool) {
 
     // The guard the mapped allow-list exists for: the SQL expression is not
     // itself an accepted key, so a client cannot name a column.
-    // An earlier change changed what that refusal looks like. An earlier change asserted here
+    // The sort-key allow-list changed what that refusal looks like. An older test asserted here
     // that an unaccepted key "still returns the page", because `order_by`
     // silently sorted by the default. It is now a 422 that says so.
     let resp = app
@@ -1810,7 +1922,7 @@ async fn ticket_list_sorts_by_the_columns_the_client_offers(pool: PgPool) {
 /// a parent's children are asked for, not filtered client-side.
 ///
 /// The parent is set here with SQL rather than through the create route,
-/// because that route takes `parent_ticket_id` only from an earlier change; what is
+/// because the update route does not accept `parent_ticket_id`; what is
 /// under test is the filter and the column on the list row.
 #[mokosh_test]
 async fn the_ticket_list_filters_by_parent(pool: PgPool) {
@@ -2171,7 +2283,7 @@ async fn update_ticket_persists_every_accepted_field(pool: PgPool) {
     );
 }
 
-/// An earlier change made `PUT /tickets/{id}` write `type_id`,
+/// A ticket-update expansion made `PUT /tickets/{id}` write `type_id`,
 /// `category_id`, `site_id`, `team_id`, `contract_id` and `sla_id`, but the
 /// response the detail page reads carried none of the ids and only two of the
 /// names, so a client could set a site and never see it again on reload.
@@ -2331,7 +2443,7 @@ async fn ticket_response_carries_every_editable_lookup(pool: PgPool) {
 /// defeats RLS, so the DB either resolved the id against a foreign-tenant
 /// row (silent cross-tenant link) or raised 23503 and surfaced as a 500.
 ///
-/// After an earlier change, the service refuses with a named 400 before the INSERT
+/// After the `validate_fks` fix, the service refuses with a named 400 before the INSERT
 /// runs.
 #[mokosh_test]
 async fn create_ticket_rejects_a_foreign_tenant_priority_id(pool: PgPool) {

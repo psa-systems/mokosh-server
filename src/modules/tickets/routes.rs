@@ -384,6 +384,7 @@ async fn patch_ticket(
             let stripped = UpdateTicketRequest {
                 title: request.title,
                 description: request.description,
+                company_id: None,
                 status_id: None,
                 priority_id: None,
                 type_id: None,

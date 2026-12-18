@@ -178,7 +178,7 @@ try {
   // All self-heal attempts failed (probably a runner clone we cannot fix
   // from inside the job). Falling back to GITHUB_SHA on a doc/test-only
   // commit re-creates the very problem this gate is meant to avoid -
-  // polling for 10m on a SHA staging never serves. Phase 1 of an earlier change is
+  // polling for 10m on a SHA staging never serves. Phase 1 is
   // informational, not a merge gate, so skip the gate entirely with a
   // loud warning and let the suite run against whatever staging is
   // currently serving.

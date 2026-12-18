@@ -24,7 +24,7 @@
 # author declared and checked one at all.
 #
 # Migrations already committed are exempt: the convention "applies only to
-# migrations written after it" (an earlier change's own stated cost), and migrations are
+# migrations written after it" (per the convention's own stated cost), and migrations are
 # immutable, so 139/152/203/204 cannot be retrofitted. `CUTOFF_PREFIX` is
 # migration 209, the last migration that predates this check.
 
