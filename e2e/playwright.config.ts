@@ -52,8 +52,8 @@ export default defineConfig({
       name: 'setup',
       testMatch: /global\.setup\.ts$/,
       dependencies: ['preflight'],
-      // Run setup in FIREFOX, not chromium, and an earlier change keeps it there on
-      // purpose rather than while waiting for something. The bearer this project
+      // Run setup in FIREFOX, not chromium, on purpose rather than while
+      // waiting for something. The bearer this project
       // persists is read off the OIDC `/oauth2/token` response and is
       // browser-agnostic, so capturing it in a second engine buys no coverage;
       // what it would buy is the token every `api` spec depends on sitting behind
@@ -73,7 +73,7 @@ export default defineConfig({
     //    form and assert on the DOM / URL transitions, not request-context API
     //    state, and use the SPA host the human-facing app is served on.
     //
-    //    An earlier change corrected what this said about which specs run:
+    //    Note on which specs run:
     //    `form-validation.spec.ts` is NOT `test.fixme`, it is `test.skip` on
     //    chromium alone (that runner has no fonts, which the job's
     //    `fc-list` line now reports) and runs on firefox and webkit; only

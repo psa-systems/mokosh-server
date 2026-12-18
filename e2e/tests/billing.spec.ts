@@ -10,7 +10,7 @@ import { runSuffix } from '../lib/run';
 // Coverage is shaped by what can be cleaned up. Tax rates and payments both
 // have DELETE routes, so they get a full create/read/update(+delete)
 // lifecycle. Invoices have NO delete route, so creating one would leave
-// permanent residue - exactly the leak an earlier change set out to avoid - and
+// permanent residue - exactly the leak this suite set out to avoid - and
 // the spec therefore only smoke-reads the invoice list. See the TODO below.
 test.describe('billing CRUD', () => {
   test('tax rate + payment lifecycle; invoices read-only', async ({ request }) => {
@@ -59,8 +59,8 @@ test.describe('billing CRUD', () => {
 
     // Invoices are read-only here. There is no DELETE /invoices route, so the
     // suite must not create one (the record would be permanent residue).
-    // TODO(an earlier change follow-up): once a delete/void-and-purge invoice route
-    // lands, add a full invoice create/read/update lifecycle.
+    // TODO: once a delete/void-and-purge invoice route lands, add a full
+    // invoice create/read/update lifecycle.
     const listInv = await request.get(`${routes.invoices}?company_id=${company.id}&per_page=50`);
     expect(listInv.status(), `list invoices -> ${listInv.status()}`).toBe(200);
 
