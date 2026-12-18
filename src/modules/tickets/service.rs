@@ -706,6 +706,7 @@ impl TicketService {
         self.validate_fks(
             tenant_id,
             &[
+                ("companies", request.company_id),
                 ("ticket_statuses", request.status_id),
                 ("ticket_priorities", request.priority_id),
                 ("ticket_types", request.type_id.flatten()),
@@ -766,6 +767,11 @@ impl TicketService {
         if let Some(ref description) = request.description {
             push(&mut qb, &mut first, &mut touched, "description");
             qb.push_bind(description.clone());
+        }
+
+        if let Some(company_id) = request.company_id {
+            push(&mut qb, &mut first, &mut touched, "company_id");
+            qb.push_bind(company_id);
         }
 
         if let Some(status_id) = request.status_id {
