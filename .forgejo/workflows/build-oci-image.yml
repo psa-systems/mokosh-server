@@ -175,7 +175,7 @@ jobs:
         # driver is required for any cache export (`type=gha,mode=max`);
         # the default `docker` driver only carries inline metadata and
         # misses the dependency-build layer.
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/setup-buildx@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/setup-buildx@e91b5f90f378aa15f3ad5aef85f85028be769098 # main
         with:
           name: build-oci-image
 
