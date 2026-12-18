@@ -430,6 +430,7 @@ async fn ticket_create_and_status_change_evaluate_sla(pool: PgPool) {
     let update = UpdateTicketRequest {
         title: None,
         description: None,
+        company_id: None,
         status_id: Some(in_progress_status_id),
         priority_id: None,
         type_id: None,
@@ -842,6 +843,7 @@ async fn evaluate_persists_resolved_default_sla_id(pool: PgPool) {
     let update = UpdateTicketRequest {
         title: None,
         description: None,
+        company_id: None,
         status_id: Some(in_progress_status_id),
         priority_id: None,
         type_id: None,

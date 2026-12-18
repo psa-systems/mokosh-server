@@ -181,6 +181,118 @@ async fn ticket_lifecycle_happy_path(pool: PgPool) {
     );
 }
 
+/// `PUT /tickets/{id}` with `company_id` moves the ticket to the target
+/// company and persists it: the response echoes the new `company_id` and
+/// `company_name`, and a subsequent GET reads the same value. Also
+/// FK-validates the id against the tenant's companies.
+#[mokosh_test]
+async fn update_ticket_persists_company_id(pool: PgPool) {
+    let (_admin_id, email, password) = common::seed_admin(&pool).await;
+    let origin_company_id = common::seed_company_named(&pool, "Origin Co").await;
+    let target_company_id = common::seed_company_named(&pool, "Target Co").await;
+    let app = common::boot(pool).await;
+    let token = common::login(&app, &email, &password).await;
+
+    let created: serde_json::Value = app
+        .client
+        .post(app.url("/api/v1/tickets"))
+        .bearer_auth(&token)
+        .json(&serde_json::json!({
+            "title": "Printer swap",
+            "company_id": origin_company_id,
+            "description": "Move the LaserJet to the north office.",
+            "custom_fields": {},
+        }))
+        .send()
+        .await
+        .expect("create ticket")
+        .json()
+        .await
+        .expect("create ticket JSON");
+    let ticket_id = created["id"].as_str().expect("ticket id").to_string();
+    assert_eq!(
+        created["company_id"].as_str(),
+        Some(origin_company_id.to_string().as_str()),
+    );
+
+    // PUT body carries both company_id and contact_id: null, the exact
+    // shape the SPA sends on a Company edit when the current contact is
+    // not owned by the target company (invariant 1 of the editable
+    // Company row).
+    let update_resp = app
+        .client
+        .put(app.url(&format!("/api/v1/tickets/{ticket_id}")))
+        .bearer_auth(&token)
+        .json(&serde_json::json!({
+            "company_id": target_company_id,
+            "contact_id": null,
+        }))
+        .send()
+        .await
+        .expect("send update ticket");
+    assert_eq!(update_resp.status(), reqwest::StatusCode::OK);
+    let updated: serde_json::Value = update_resp.json().await.expect("update ticket JSON");
+    assert_eq!(
+        updated["company_id"].as_str(),
+        Some(target_company_id.to_string().as_str()),
+        "PUT must change company_id in the response DTO"
+    );
+    assert_eq!(
+        updated["company_name"].as_str(),
+        Some("Target Co"),
+        "JOIN must resolve the new company_name"
+    );
+
+    let got: serde_json::Value = app
+        .client
+        .get(app.url(&format!("/api/v1/tickets/{ticket_id}")))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .expect("get ticket")
+        .json()
+        .await
+        .expect("get ticket JSON");
+    assert_eq!(
+        got["company_id"].as_str(),
+        Some(target_company_id.to_string().as_str()),
+        "subsequent GET must read the same new company_id"
+    );
+    assert_eq!(got["company_name"].as_str(), Some("Target Co"));
+
+    // FK validation: an unknown company id is rejected, not silently kept.
+    let unknown = uuid::Uuid::new_v4();
+    let bad_resp = app
+        .client
+        .put(app.url(&format!("/api/v1/tickets/{ticket_id}")))
+        .bearer_auth(&token)
+        .json(&serde_json::json!({ "company_id": unknown }))
+        .send()
+        .await
+        .expect("send bad update");
+    assert!(
+        bad_resp.status().is_client_error(),
+        "unknown company_id must be a 4xx, got {}",
+        bad_resp.status()
+    );
+
+    // And the ticket still points at target_company_id after the failed PUT.
+    let after: serde_json::Value = app
+        .client
+        .get(app.url(&format!("/api/v1/tickets/{ticket_id}")))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .expect("get ticket after bad update")
+        .json()
+        .await
+        .expect("after JSON");
+    assert_eq!(
+        after["company_id"].as_str(),
+        Some(target_company_id.to_string().as_str()),
+    );
+}
+
 /// editing a ticket's description records a change-history entry,
 /// and the per-record history endpoint exposes it to a normal tenant member
 /// with the changed field surfaced. Also pins that an unknown entity type is
