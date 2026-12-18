@@ -195,7 +195,7 @@ async fn bulk_create_fetches_the_response_in_one_select(pool: PgPool) {
     assert_eq!(created.len(), SERIALS, "every serial has a response row");
 
     // The response-fetch query joins `assets a` to `asset_types`, `companies`,
-    // `users` and `contacts`, and (post an earlier change) matches rows by
+    // `users` and `contacts`, and (post the batched-fetch rewrite) matches rows by
     // `a.id = ANY(...)`. Any statement matching that join shape is the batched
     // fetch; count how many landed. A `starts_with("SELECT")` prefix check is
     // deliberately NOT used: `tracing` records string field values with the

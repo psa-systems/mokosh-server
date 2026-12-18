@@ -58,7 +58,7 @@ async fn put_gateway(
 /// the payments list the same way the integrations table's status would
 /// read for one.
 ///
-/// Rewritten under an earlier change (payment providers moved off the
+/// Rewritten under the payment-gateways move (payment providers moved off the
 /// `/integrations` HTTP surface) to read from `/payment-gateways` instead.
 /// The semantics are identical: `payment_gateway_configs.configured`
 /// mirrors whether a credential is stored, and `is_active` is the
@@ -192,7 +192,7 @@ async fn saving_an_active_gateway_connects_it_on_the_integrations_page(pool: PgP
 // `/connect` and `/disconnect` endpoints for Stripe + PayPal, which 1098
 // turned into 404s: the payment-provider lifecycle lives entirely on
 // `/payment-gateways` now, and the credential-refusal path from
-// An earlier change is no longer reachable because there is no HTTP surface here
+// the credential-refusal path is no longer reachable because there is no HTTP surface here
 // to send a credential to. The write-through to `integrations.status`
 // stays covered by `saving_an_active_gateway_connects_it_on_the_integrations_page`
 // above, which runs through `/payment-gateways` and asserts the row

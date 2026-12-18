@@ -1,7 +1,7 @@
 //! the connect flow's gates and its state token.
 //!
 //! What a network cannot be asked in a test suite - Google's consent screen
-//! and token endpoint - is left to an earlier change's run against a real account. What
+//! and token endpoint - is left to a manual run against a real Google account. What
 //! IS testable here is everything that decides whether the flow is safe:
 //! who may start it, that the state parameter cannot be replayed or guessed,
 //! and that a failed callback tells a browser nothing.

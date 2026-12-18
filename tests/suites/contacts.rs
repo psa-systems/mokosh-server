@@ -1,8 +1,8 @@
 //! Integration tests for the contacts route group.
 //!
 //! Covers:
-//! - An earlier change F10: company CRUD happy path.
-//! - An earlier change AC5: site CRUD + the F4 regression pin (`update_site` actually
+//! - Company CRUD happy path.
+//! - Site CRUD + the `update_site` regression pin (the handler actually
 //!   persists), contact CRUD, the `create_portal_access` flag-flip, and
 //!   the F9 filter-validation regression pin.
 
@@ -411,7 +411,7 @@ async fn company_rejects_duplicate_name(pool: PgPool) {
 
     // No row was inserted: exactly one company named "Acme" exists. The
     // substring search also matches the auto-seeded "Acme Corporation (Demo)"
-    // company (an earlier change first-visit demo seeding), so filter to the exact name
+    // company (from the first-visit demo seeding), so filter to the exact name
     // to isolate this assertion from demo data rather than asserting against
     // the whole result set.
     let acme_count = search_company_names(&app, &token, "acme")
@@ -2316,7 +2316,7 @@ async fn website_probe_rejects_impossible_input(pool: PgPool) {
 // ============================================================================
 
 /// Fill in an `email` on a create body that omits one so the caller does not
-/// have to name a placeholder in every fixture. An earlier change makes the API path
+/// have to name a placeholder in every fixture. The contact create validator makes the API path
 /// reject a create with no email, and every test in this file below that
 /// exercises a different shape (phones, links, primary flags); none of them
 /// are about the email rule specifically, so an injected default keeps them

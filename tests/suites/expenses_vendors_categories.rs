@@ -1,5 +1,5 @@
-//! An earlier change Phase A: workflow test for the vendors + expense-categories
-//! leaf lookups of the Bills and Expenses subsystem.
+//! Phase A workflow test for the vendors + expense-categories leaf lookups of the
+//! Bills and Expenses subsystem.
 //!
 //! Exercises `ExpensesService` directly against a tenant-scoped pool:
 //! create a vendor, update it, list carries the row, categories collide

@@ -214,7 +214,7 @@ async fn checking_a_gateway_that_is_not_configured_is_a_404(pool: PgPool) {
     assert_eq!(resp.status(), reqwest::StatusCode::NOT_FOUND);
 }
 
-/// The lie an earlier change closes: an active row whose credential cannot produce a
+/// The lie this gate closes: an active row whose credential cannot produce a
 /// provider reported the invoice as ready to pay, so the customer met the
 /// failure instead of the admin.
 #[mokosh_test]

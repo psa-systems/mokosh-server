@@ -92,7 +92,7 @@ async fn put_gateway(
         .expect("put gateway")
 }
 
-/// The silence this issue removes. Before an earlier change this stored an active row
+/// The silence this issue removes. Before the activation guard this stored an active row
 /// that no resolution path would ever read, and answered 200.
 #[mokosh_test]
 async fn activating_a_provider_nothing_can_serve_is_refused(pool: PgPool) {

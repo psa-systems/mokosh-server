@@ -6,8 +6,8 @@
 //! was stamped `sent_at`, showed as delivered on the staff page, and nobody
 //! was ever told. The customer's silence was the only other signal.
 //!
-//! The recipient is settled before the transition now, the shape an earlier change gave
-//! the invoice send: an explicit contact if the quote names one, else the
+//! The recipient is settled before the transition now, the shape the invoice-send
+//! rework gave the invoice send: an explicit contact if the quote names one, else the
 //! company's billing contact, written back onto the quote; and a 409 naming
 //! the company when neither yields anybody.
 

@@ -1,6 +1,6 @@
 //! the Xero and QuickBooks webhook receivers, end to end.
 //!
-//! An earlier change Phase 3 shipped the two signature verifiers with nothing
+//! Phase 3 shipped the two signature verifiers with nothing
 //! mounting them, and no caller could have existed: nothing stored a
 //! signing key. The key lives on the credential blob now, beside the
 //! `client_id` and `client_secret` that are already per tenant, and these
@@ -307,8 +307,8 @@ fn fixture_apps(webhook_key: Option<&str>) -> IssuerApps {
     }
 }
 
-/// A delegated invoice, in the state an earlier change creates it: `sent`, with
-/// the provider's identifiers on it.
+/// A delegated invoice, in the state the issuer delegation flow creates it: `sent`,
+/// with the provider's identifiers on it.
 /// Record which external organisation this tenant's connection is, which is
 /// what the delivery names and what `tenant_for_external_organisation`
 /// resolves. Written by the OAuth exchange in production.
@@ -673,7 +673,7 @@ async fn an_unverified_delivery_changes_nothing(pool: PgPool) {
 /// A deployment that never subscribed to webhooks refuses every delivery
 /// and records nothing.
 ///
-/// An earlier change moved the key from the tenant's blob to the deployment's
+/// The webhook-key seat moved from the tenant's blob to the deployment's
 /// application, because the webhook subscription belongs to the
 /// application. So this is a host with no key rather than a tenant with
 /// none, and the answer is the same: a deployment that cannot verify what

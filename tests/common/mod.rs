@@ -189,7 +189,7 @@ pub async fn seed_billing_contact(pool: &PgPool, company_id: Uuid) -> Uuid {
 /// `(ticket_id, note_id)`.
 ///
 /// Shared by the two attachment binaries (`ticket_note_attachments.rs` and
-/// `attachment_download_streaming.rs`, split apart in an earlier change) so the fixture
+/// `attachment_download_streaming.rs`, split apart when the streaming test moved to its own binary) so the fixture
 /// cannot drift between them. `#[allow(dead_code)]` for the same per-binary
 /// reason as the other helpers.
 #[allow(dead_code)]
@@ -511,7 +511,7 @@ async fn boot_with_db(
         // directly (`execute_run`), which is what it did before the wake
         // existed.
         None,
-        // the host's Google client, behind the handle an earlier change made
+        // the host's Google client, behind the `SharedGoogleClient` handle that made it
         // swappable. `None` for every suite that does not care, which reads as
         // a deployment that cannot connect Google Contacts;
         // `boot_with_google_client` supplies one. Built here rather than taken
@@ -636,7 +636,7 @@ pub async fn seed_admin(pool: &PgPool) -> (Uuid, String, String) {
     .await
     .expect("insert seeded admin");
 
-    // (an earlier change stage B): also seed a `platform_admins` row
+    // (platform-admin split stage B): also seed a `platform_admins` row
     // for the same email + password so tests that hit endpoints gated
     // by `RequirePlatformAdmin` (post stage B: list/create/suspend/
     // activate/resend_welcome tenants, get/update tenant admin) can
@@ -857,7 +857,7 @@ pub async fn login_with_tenant(
         .to_string()
 }
 
-/// (an earlier change stage B): drive `POST /api/v1/platform/login`
+/// (platform-admin split stage B): drive `POST /api/v1/platform/login`
 /// and return the platform bearer. `seed_admin` seeds a matching
 /// `platform_admins` row so this works with the same email/password
 /// pair. Use this for tests that hit endpoints gated by

@@ -387,7 +387,7 @@ async fn payment_against_generated_invoice_transitions_status(pool: PgPool) {
 /// draft rewrote that draft to `sent` in raw SQL. That was the only route to
 /// the status that did not go through `update_invoice`, and so the only one
 /// that skipped everything being sent means: no `sent_at`, no frozen issuer
-/// snapshot, no stored document, and since an earlier change no
+/// snapshot, no stored document, and since the billing-contact rework no
 /// billing contact for the pay-now mail to address.
 #[mokosh_test]
 async fn a_payment_against_an_unsent_invoice_is_refused(pool: PgPool) {
@@ -648,7 +648,7 @@ async fn term_id(app: &common::TestApp, token: &str, name: &str) -> String {
         .to_string()
 }
 
-/// Migration 050 seeds Net 30 (an earlier change renamed it from `net30`) as the single
+/// Migration 050 seeds Net 30 (a later migration renamed it from `net30`) as the single
 /// default per tenant; setting a new
 /// default clears the prior one.
 #[mokosh_test]
@@ -1137,7 +1137,7 @@ async fn payments_sum(pool: &PgPool, invoice_id: Uuid) -> String {
 }
 
 /// Two concurrent partial payments that together settle the invoice: both
-/// must land and the invoice must end fully paid. Before an earlier change the two
+/// must land and the invoice must end fully paid. Before the row-level lock on `invoices` the two
 /// requests both read `amount_paid = 0` and the later write discarded the
 /// earlier one, leaving `amount_paid = 600.00` against `1000.00` of payments.
 #[mokosh_test]

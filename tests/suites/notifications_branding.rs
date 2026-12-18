@@ -19,7 +19,7 @@
 //! `a_seeded_template_carries_the_branding_placeholders` below keeps the half
 //! that is worth pinning, pointed at a template of its own.
 //!
-//! An earlier change settled the other half, and an earlier change confirmed it: a mail serves
+//! The audience-split decision settled the other half, and migration 116 confirmed it: a mail serves
 //! ONE audience, so `auth.password_reset` and `auth.welcome` are staff mails
 //! that name the deployment through `{{app_name}}` and carry no MSP branding,
 //! while the client-facing `auth.portal_password_reset` names the MSP and
@@ -42,7 +42,7 @@ use uuid::Uuid;
 /// 139 rebranded four seeded templates and landed on two of them; this is one
 /// of the two, and no later migration contests it. The other two are
 /// `auth.password_reset` and `auth.welcome`, whose copy is the open question
-/// in an earlier change, so asserting on either would make this test the place a
+/// in the audience-split decision, so asserting on either would make this test the place a
 /// product decision is enforced.
 #[mokosh_test]
 async fn a_seeded_template_carries_the_branding_placeholders(pool: PgPool) {

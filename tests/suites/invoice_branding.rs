@@ -302,7 +302,7 @@ async fn a_draft_follows_current_branding(pool: PgPool) {
     );
 }
 
-/// A statement renders live, because an earlier change made it a read model that stores
+/// A statement renders live, because the statements endpoint is a read model that stores
 /// nothing: there is no statement row for a snapshot to hang off.
 #[mokosh_test]
 async fn a_statement_renders_from_current_branding(pool: PgPool) {
@@ -368,8 +368,8 @@ async fn a_statement_renders_from_current_branding(pool: PgPool) {
 /// that: it carried the module gate and not the finance one, which this test
 /// caught.
 ///
-/// The statement PDF is finance-gated too. An earlier change left the JSON route beside
-/// it ungated on purpose, and an earlier change closed that gap along with five others in
+/// The statement PDF is finance-gated too. A prior pass left the JSON route beside
+/// it ungated on purpose, and a follow-up closed that gap along with five others in
 /// the same file, so the two now answer a given role identically.
 #[mokosh_test]
 async fn the_pdf_routes_are_behind_the_billing_gate(pool: PgPool) {

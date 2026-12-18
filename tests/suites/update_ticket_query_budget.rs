@@ -1,6 +1,6 @@
 //! `TicketService::update_ticket` used to run one `UPDATE tickets`
 //! per optional field present on `UpdateTicketRequest` (up to 22 of them: ten
-//! original plus the twelve an earlier change added), each its own round trip inside
+//! original plus the twelve added for the expanded PATCH surface), each its own round trip inside
 //! the same transaction. A PATCH naming many fields paid many sequential
 //! round trips for a single logical write. `update_ticket` now builds one
 //! dynamic `UPDATE` via `sqlx::QueryBuilder` covering every present field.

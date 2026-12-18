@@ -1,4 +1,4 @@
-//! Integration test: An earlier change client request forms (MACD) by magic link.
+//! Integration test: client request forms (MACD) by magic link.
 //!
 //! Covers the acceptance criteria end to end: an agent sends a client a link,
 //! the link resolves to a server-defined form, an invalid submission is
@@ -282,7 +282,7 @@ async fn the_email_names_the_sender_the_client_and_how_to_get_help(pool: PgPool)
 ///
 /// The harness sets that base to `http://api.localhost`, deliberately not the
 /// server's own origin, so a relative path or a path joined onto the wrong base
-/// cannot pass by coincidence. An earlier change is why this is asserted end to end:
+/// cannot pass by coincidence. The dev-compose logo-break is why this is asserted end to end:
 /// `compose.dev.yml` enumerates the dev container's environment and had no
 /// `PUBLIC_API_BASE_URL` line, so on the dev stack the value never arrived, the
 /// block rendered empty, and nothing said so.
@@ -529,8 +529,8 @@ async fn a_valid_submission_creates_a_ticket_carrying_the_data_and_the_article(p
     assert_eq!(
         receipt.as_object().map(|o| o.len()),
         Some(2),
-        "the receipt carries the ticket number and, since an earlier change, how many \
-         submissions the link has left, and nothing else about the tenant"
+        "the receipt carries the ticket number and, since the submissions-remaining \
+         addition, how many submissions the link has left, and nothing else about the tenant"
     );
     assert_eq!(
         receipt["submissions_remaining"], 0,
