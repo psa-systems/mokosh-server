@@ -5,12 +5,12 @@
 //! exercised without a live OIDC verifier. Placement is asserted against the
 //! `users` row (the source of truth) rather than `AuthState` internals.
 //!
-//! (an earlier change slice 2) is the policy the whole file states: bunyip is
+//! The policy the whole file states is this: bunyip is
 //! not an onboarding surface, so a `sub` with no `users` row and no pending
 //! invitation for its VERIFIED address is refused, and the platform admin
 //! (`bunyip_role = "admin"`) is the only carve-out. Every test here that needs a
 //! placed user therefore seeds an invitation or a row; a first-sight identity
-//! that just signs itself up is the shape an earlier change removed, not a shape to
+//! that just signs itself up is the shape that was removed, not a shape to
 //! restore.
 
 use crate::common;
@@ -99,7 +99,7 @@ async fn user_tenant_role(pool: &PgPool, sub: Uuid) -> (Uuid, String) {
 async fn invited_user_lands_in_inviting_tenant_as_admin(pool: PgPool) {
     // every Mokosh user is an admin of their own instance, even
     // when joining a shared org tenant via an invite. The invite still
-    // decides the TENANT placement, but the role floors at `admin` (an earlier change's
+    // decides the TENANT placement, but the role floors at `admin` (the earlier
     // invite-respect carveout is removed).
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
     let (auth, tenants, invitations) = services(&pool);
@@ -150,7 +150,7 @@ async fn invited_user_lands_in_inviting_tenant_as_admin(pool: PgPool) {
     assert_eq!(still_pending, 0, "invite accepted on placement");
 }
 
-/// (an earlier change slice 2): a Bunyip-authenticated identity with no
+/// Policy slice: a Bunyip-authenticated identity with no
 /// existing `users` row and no pending invitation is REJECTED. Bunyip is
 /// no longer an onboarding surface: fresh users arrive via the explicit
 /// invitations flow. Supersedes the earlier
@@ -309,7 +309,7 @@ async fn two_uninvited_bunyip_users_are_both_rejected(pool: PgPool) {
 async fn non_admin_stuck_in_default_tenant_is_backfilled_out(pool: PgPool) {
     // a non-admin Bunyip user must never RESOLVE to the default
     // tenant. A user historically parked in the shared default tenant (id 1)
-    // is moved into their own personal tenant on next login (an earlier change backfill),
+    // is moved into their own personal tenant on next login (backfill path),
     // proving the default tenant holds no normal users.
     let (auth, tenants, invitations) = services(&pool);
 
@@ -512,7 +512,7 @@ async fn placement_seeds_off_psa_target_tenant_so_tickets_create(pool: PgPool) {
     // ticket_sequences row.
     let tickets = TicketService::new(Database::from_pool(pool.clone()));
     let req: CreateTicketRequest = serde_json::from_value(json!({
-        "title": "An earlier change first ticket",
+        "title": "first ticket",
         "company_id": company,
     }))
     .expect("build ticket request");
@@ -531,7 +531,7 @@ async fn placement_seeds_off_psa_target_tenant_so_tickets_create(pool: PgPool) {
     );
 }
 
-/// (revised for an earlier change): the first/bootstrap admin must still be
+/// Revised behavior: the first/bootstrap admin must still be
 /// able to log in and operate with FULL admin rights on a fresh instance
 /// even when email is unconfigured and the address can therefore never be
 /// verified. Production authenticates the bootstrap admin through
@@ -539,14 +539,14 @@ async fn placement_seeds_off_psa_target_tenant_so_tickets_create(pool: PgPool) {
 /// Here `email_verified = false` stands in for the "SMTP unconfigured,
 /// email can never be verified" state.
 ///
-/// (an earlier change stage B follow-up): the bunyip `admin` claim used
+/// Stage B follow-up: the bunyip `admin` claim used
 /// to promote the placement to `UserRole::SuperAdmin` on the tenant plane.
 /// That mint path was the last remaining source of `users.role='super_admin'`
 /// in production, and it silently reopened the shared-identity data surface
 /// migration 133 closed. It now flattens to tenant `Admin`. The bootstrap
 /// admin still authenticates + still owns their own tenant; the mokosh
 /// platform super-admin persona (cross-tenant privilege) moved to
-/// `platform_admins` + `/platform/login` in an earlier change and is
+/// `platform_admins` + `/platform/login` in a prior change and is
 /// bootstrapped from `ADMIN_EMAIL` / `ADMIN_PASSWORD` (see
 /// `auth::bootstrap`), not from a bunyip claim.
 #[mokosh_test]
@@ -591,12 +591,12 @@ async fn bootstrap_admin_unverified_email_still_authenticates(pool: PgPool) {
     assert_eq!(
         role, "admin",
         "the persisted row is admin, so tenant-admin access survives the \
-         next request; an earlier change blocks the users.role='super_admin' mint \
-         path so this row cannot regress on a re-login"
+         next request; the mint block on users.role='super_admin' prevents \
+         regression on a re-login"
     );
 }
 
-/// companion (revised for an earlier change): once email IS configured
+/// Companion test (revised): once email IS configured
 /// (address verified), the same bootstrap-admin login still lands as
 /// tenant `Admin`. `email_verified = true` stands in for the "SMTP
 /// configured, email verified" state. Turning email on must not regress
@@ -639,7 +639,7 @@ async fn bootstrap_admin_verified_email_still_authenticates(pool: PgPool) {
     assert_eq!(role, "admin");
 }
 
-/// Bunyip-onboarded users (an earlier change guarantees first + last name
+/// Bunyip-onboarded users (bunyip guarantees first + last name
 /// are present on every fresh signup) should not have to re-type the same name
 /// on mokosh's `/onboarding/profile`. The placement now stamps
 /// `profile_completed_at` when both name claims arrive non-empty, so the
@@ -752,7 +752,7 @@ async fn missing_name_claims_leave_profile_incomplete(pool: PgPool) {
 
 /// a user whose bunyip claims carried no names lands on the SPA's
 /// onboarding screen, and until now could not leave it. The screen's
-/// `PUT /auth/me` cannot set names (an earlier change gave those to bunyip), so nothing
+/// `PUT /auth/me` cannot set names (bunyip owns those now), so nothing
 /// stamped `profile_completed_at` and the AuthGuard sent the user straight
 /// back. `POST /auth/me/complete-onboarding` is what lets the screen finish.
 #[mokosh_test]
@@ -825,7 +825,7 @@ async fn complete_onboarding_stamps_the_profile_once(pool: PgPool) {
 /// Regression: the onboarding screen collects a first + last name for a
 /// user whose bunyip claims did not carry them. Pre-fix the screen
 /// PUT /auth/me those two fields and the server dropped them silently
-/// (an earlier change removed name fields from UpdateUserRequest so bunyip stays
+/// (name fields were removed from UpdateUserRequest so bunyip stays
 /// authoritative on the OIDC path). The correct plumbing is a
 /// name-carrying body on `POST /auth/me/complete-onboarding` that
 /// writes ONLY on first completion (guarded by
@@ -1156,7 +1156,7 @@ async fn userinfo_is_skipped_for_an_existing_placed_user(pool: PgPool) {
 
 // `find_bunyip_principal` failing to read (a transient DB error) is
 // not the same thing as reading no row. Collapsing the two into `Needed`
-// forced the `/oauth2/userinfo` round trip an earlier change exists to skip, for every
+// forced the `/oauth2/userinfo` round trip the fast path exists to skip, for every
 // request, for as long as the error recurred - reintroducing the multi-second
 // stall for an already-placed user during a DB blip.
 #[mokosh_test]
@@ -1450,14 +1450,14 @@ async fn suspended_tenant_is_not_placed(pool: PgPool) {
 // NULL so no invite could ever match. The row now repairs itself on the first
 // request after bunyip reports the address verified.
 //
-// (an earlier change slice 2) removed the way such a row comes to exist: an
+// The policy slice removed the way such a row comes to exist: an
 // unverified first sight matches no invitation (the gate is
 // `(Some(invs), Some(em)) if email_verified`), so it is now rejected outright
 // and NO NEW row can hold the placeholder. The repair is still needed and still
 // correct for the rows already sitting on deployed databases, so the tests below
 // place the user legitimately - invited, verified - and then set the row to the
 // legacy placeholder shape with SQL. Do not restore the old first-sight setup:
-// it asserts the self-signup an earlier change abolished.
+// it asserts the self-signup that was abolished.
 
 /// The row's stored `(email, email_verified_at IS NOT NULL)`.
 async fn email_state(pool: &PgPool, sub: Uuid) -> (String, bool) {
@@ -1592,7 +1592,7 @@ async fn userinfo_is_fetched_while_the_row_holds_a_placeholder_email(pool: PgPoo
 #[mokosh_test]
 async fn placeholder_email_is_repaired_once_bunyip_verifies_it(pool: PgPool) {
     // the row is placed by invitation and then degraded to the legacy
-    // placeholder shape. Before an earlier change an unverified first sight wrote that
+    // placeholder shape. Previously an unverified first sight wrote that
     // row directly; today it is rejected instead.
     let (admin_id, _e, _p) = common::seed_admin(&pool).await;
     let (auth, tenants, invitations) = services(&pool);
