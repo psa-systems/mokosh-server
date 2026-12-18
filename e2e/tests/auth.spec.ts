@@ -22,7 +22,7 @@ import { attachPageDiagnostics } from '../lib/page-diagnostics';
 //
 // re-fixme'd after the un-fixme (PR #130) merged and
 // the post-merge CI run exposed a NEW failure mode unrelated to the
-// original an earlier change /logout bug (which is now fixed and deployed). The
+// original /logout bug (which is now fixed and deployed). The
 // browser projects' login deterministically stalls when run after the
 // `setup` project finishes: the form submit click no-op's (no POST in
 // the request log), URL stuck at the hub `/login`. Setup's login in the
@@ -36,7 +36,7 @@ import { attachPageDiagnostics } from '../lib/page-diagnostics';
 // behaviour question (where should a logged-out user land?), separate from this
 // spec's form-validation purpose and from the login path. Re-`fixme`'d to keep
 // `form-validation.spec.ts` the only live browser login (one fewer login =>
-// under the 5/min cap) while the logout redirect is tracked under an earlier change;
+// under the 5/min cap) while the logout redirect is tracked separately;
 // un-fixme once that lands.
 test.describe('auth login / session', () => {
   test.fixme('login + logout round-trip', async ({ page }) => {

@@ -35,8 +35,8 @@ import { loginViaSpa } from '../lib/login';
 // next run captures via the bearer header normally.
 //
 // Why network sniff and not POST /api/v1/auth/login directly?
-//   - mokosh hosts no OP and no token endpoint (an earlier change removed the OP
-//     subsystem it used to ship); bunyip is the OP and this suite has
+//   - mokosh hosts no OP and no token endpoint (the OP subsystem it
+//     used to ship was removed); bunyip is the OP and this suite has
 //     no client credentials for a service-to-service grant against it.
 //   - Legacy POST /api/v1/auth/login only works against rows in mokosh's
 //     local `users` table; SPA accounts that signed up through the bunyip
@@ -284,8 +284,8 @@ setup('capture bearer from the SPA login', async ({ page }) => {
   // other api spec still runs.
   //
   // the guard stays, and its reason is no longer a pending runner fix.
-  // It was written for the post-login crash, which is fixed (an earlier change's
-  // --shm-size, an earlier change's fonts, and the login fill in `e2e/lib/login.ts`), but
+  // It was written for the post-login crash, which is fixed (the --shm-size
+  // bump, the fonts install, and the login fill in `e2e/lib/login.ts`), but
   // the guard is not about that crash: cookie capture reads browser state over
   // the wire, and anything that makes THAT fail - a closed context, a slow
   // teardown, an OP that moved host - would otherwise take down a token that was
