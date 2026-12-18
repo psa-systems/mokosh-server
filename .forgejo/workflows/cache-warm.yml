@@ -10,8 +10,8 @@
 # every run in the repository can read. So no pull-request run ever
 # writes to the shared scope and every new pull request starts cold.
 #
-# An earlier change's push-to-main gate was deleted to stop re-running the pull-
-# request's own compile + test suites against a merged tree that was
+# The push-to-main compile-and-test gate was deleted to stop re-running the
+# pull-request's own compile + test suites against a merged tree that was
 # usually byte-identical. That cost is real; the pull request is the
 # merge gate and the merged tree gets its own fresh compile out of
 # `build-oci-image.yml`. The share-cache gap is a separate concern:
@@ -19,7 +19,7 @@
 # and sets the same `shared-key` the pull-request jobs set so a
 # subsequent pull request restores it.
 #
-# Replaces `scripts/check-single-build.nu`. An earlier change's real concern was
+# Replaces `scripts/check-single-build.nu`, whose real concern was
 # re-RUNNING the suites after merge; the warm jobs run neither tests
 # nor the heavier guard scripts, so a push-to-main compile here does
 # not re-trip the "same tree twice" symptom. See

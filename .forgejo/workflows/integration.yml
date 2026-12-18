@@ -46,7 +46,7 @@
 # `cache-warm.yml` archives the same `cargo nextest archive` on push
 # to main so the shared build cache is populated for a later pull-request run
 # to restore. The warm job archives and discards; it does not run tests, so
-# the "same tree twice" trap an earlier change's deleted `check-single-build.nu` existed
+# the "same tree twice" trap the deleted `check-single-build.nu` existed
 # to catch does not fire for the warm run.
 #
 # `build` compiles the nextest archive ONCE under the full
@@ -253,7 +253,7 @@ jobs:
         # SPEC-10.17: disk sampler must never change the step's propagated exit status
         # `cargo nextest archive` compiles every `tests/*.rs`
         # binary plus the lib unit tests BEFORE the timed step, the same
-        # reason an earlier change split the compile out of the timed step in
+        # reason the compile was split out of the timed step in
         # the first place. The archive is what each shard runs from with
         # `--archive-file`, which cannot recompile, so a dirty fingerprint
         # cannot make the test step start with a `Compiling mokosh-server`

@@ -11,7 +11,7 @@
 #   - Over a `max`, the column rejects the value itself, so the update path
 #     answers 500 with a raw Postgres `22001 value too long for type character
 #     varying(n)` where create answers a 422 naming the field. That is the shape
-#     An earlier change reproduced for `forms.contact_info`.
+#     a prior incident reproduced for `forms.contact_info`.
 #   - Under a `min`, nothing rejects anything: `""` satisfies a `NOT NULL`
 #     column, so the update path stores a nameless contract or a titleless
 #     article where create refuses the same string.
@@ -23,9 +23,9 @@
 # it. It compares attribute TEXT, not semantics: it cannot tell you whether a
 # cap is the right number, only that the two sides disagree about it.
 
-# Where request DTOs are declared. `crates/` is in scope because an earlier change and
-# An earlier change started moving wire types there, and a pair that moves must not fall
-# out of the sweep on the way.
+# Where request DTOs are declared. `crates/` is in scope because the ongoing
+# move of wire types into workspace crates means a pair that moves must not
+# fall out of the sweep on the way.
 const DTO_GLOBS = ['src/**/*.rs' 'crates/*/src/**/*.rs']
 
 # A same-named field whose two sides differ on purpose. One row per asymmetry,
@@ -230,7 +230,7 @@ def main [] {
         return
     }
 
-    print --stderr $"ERROR: a Create*Request and its Update*/Patch*Request disagree about a field \(an earlier change\). (($paired_updates | length) + ($paired_patches | length)) pairs checked."
+    print --stderr $"ERROR: a Create*Request and its Update*/Patch*Request disagree about a field. (($paired_updates | length) + ($paired_patches | length)) pairs checked."
     print --stderr "Copy the create-side #[validate(...)] onto the update field, or add an ALLOWED row"
     print --stderr "in this script stating why the two sides differ on purpose."
 
