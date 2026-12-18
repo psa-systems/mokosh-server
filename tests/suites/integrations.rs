@@ -7,7 +7,7 @@
 //! and that the catalog a client renders agrees with what the server will
 //! accept.
 //!
-//! An earlier change took the four per-provider routes out, so three cases went with
+//! The four per-provider routes were taken out, so three cases went with
 //! them. `a_provider_the_registry_does_not_know_is_a_404` pinned
 //! `parse_provider`'s message listing the known providers, and there is no
 //! handler left to parse a provider at all.
@@ -37,22 +37,22 @@ use sqlx::PgPool;
 ///
 /// those paths now REFUSE it, because this build has no Xero client
 /// and nothing reads what it would be delegated. That is not a gap in this
-/// suite, it is the subsystem's current truth: after an earlier change moved the
-/// payment providers to Settings > Payment Gateways, every provider still on
+/// suite, it is the subsystem's current truth: after the payment providers
+/// moved to Settings > Payment Gateways, every provider still on
 /// this surface is either planned (QuickBooks, Xero) or managed elsewhere
 /// (Google, Microsoft 365), so nothing here can be connected at all. The
 /// success-path cases this file used to run against Xero return when
-/// An earlier change Phase A ships `billing/provider/xero.rs` and the registry entry
+/// a later phase ships `billing/provider/xero.rs` and the registry entry
 /// flips to `Built`; they are in this file's history to restore from.
 const MANAGED_HERE: &str = "xero";
-/// Google's connection still lives in `contact_sync_connections` until an earlier change
-/// moves it, so it is the provider every refusal is exercised through. It was
-/// Stripe until an earlier change brought the payment providers over, and the refusal has
+/// Google's connection still lives in `contact_sync_connections` until a future move,
+/// so it is the provider every refusal is exercised through. It was
+/// Stripe until the payment providers came over, and the refusal has
 /// to keep being exercised against whichever provider is still outside: the
 /// message is what an operator gets back, and there is nothing else that tells
 /// them where to go instead.
 const MANAGED_ELSEWHERE: &str = "google";
-/// Microsoft 365 joined it in an earlier change: its Graph client shipped
+/// Microsoft 365 joined it later: its Graph client shipped
 /// and its connection is the Entra consent round trip that writes
 /// `contact_sync_connections`, so this surface is the wrong one for it too.
 const ALSO_ELSEWHERE: &str = "microsoft";
@@ -153,8 +153,8 @@ async fn row_count(pool: &PgPool, provider: &str) -> i64 {
 /// checkboxes, Connect/Disconnect, the poll interval - exactly where it
 /// believes a change is accepted, and before this field it believed that
 /// wherever `managed_elsewhere` was absent. Stripe's connection home IS this
-/// subsystem since an earlier change, so it carries no `managed_elsewhere`, and
-/// An earlier change put it back in this list; the page offered an admin checkboxes
+/// subsystem now, so it carries no `managed_elsewhere`, and
+/// Stripe was put back in this list; the page offered an admin checkboxes
 /// whose every tick came back 404.
 ///
 /// Asserted against the route's own answer rather than against a list of
@@ -235,8 +235,8 @@ async fn the_catalog_lists_every_provider_before_anything_is_connected(pool: PgP
             "microsoft",
             "icloud"
         ],
-        "the panel lists the whole registry. An earlier change filtered the payment \
-         providers out of this list as well as out of the write routes, which left the page \
+        "the panel lists the whole registry. A prior filter removed the payment \
+         providers from this list as well as from the write routes, which left the page \
          unable to answer what an organization is connected to; the write routes still \
          refuse them, asserted below"
     );
@@ -289,7 +289,7 @@ async fn the_catalog_lists_every_provider_before_anything_is_connected(pool: PgP
     assert_eq!(
         entry(&entries, ALSO_ELSEWHERE)["available"],
         true,
-        "An earlier change shipped the Microsoft Graph client"
+        "the Microsoft Graph client has shipped"
     );
     assert_eq!(
         xero["enabled_capabilities"]
@@ -348,10 +348,10 @@ async fn the_catalog_lists_every_provider_before_anything_is_connected(pool: PgP
 /// Nothing on this surface can be connected, and the catalog says where each
 /// provider IS set up.
 ///
-/// An earlier change asserted the two refusal reasons were different from each other,
+/// Earlier coverage asserted the two refusal reasons were different from each other,
 /// because an operator acts on them differently: a planned provider waits on
 /// us, a provider managed elsewhere waits on the operator to open another
-/// page. An earlier change removed the routes that carried those reasons, so the half
+/// page. The routes that carried those reasons were removed, so the half
 /// that matters to an operator is read where it is actually rendered - the
 /// catalog's `setup` - and the half that matters to this subsystem is that
 /// the paths are gone and a request to one writes nothing.
@@ -467,7 +467,7 @@ async fn no_provider_can_be_connected_here_and_the_catalog_says_where_each_one_i
 /// A row left by an earlier build can still be disconnected, and disconnecting
 /// deletes its credential.
 ///
-/// This is the state a tenant who connected QuickBooks before an earlier change is in:
+/// This is the state a tenant who connected QuickBooks on an earlier build is in:
 /// a `connected` row and a stored credential for a provider that was never able
 /// to use either. `disconnect` is deliberately not gated on the build state, so
 /// the button that clears both still works, and this is what says so.
@@ -563,7 +563,7 @@ async fn a_row_left_by_an_earlier_build_can_still_be_disconnected(pool: PgPool) 
     );
 }
 
-// An earlier change removed four cases here, all of which drove a write path through
+// Four cases were removed here, all of which drove a write path through
 // Xero: the credential never reaching the row or the audit trail, narrowing a
 // delegation to empty while staying connected, disconnect keeping the row, and
 // a capability change on a provider that was never connected. Every one of them
@@ -571,10 +571,10 @@ async fn a_row_left_by_an_earlier_build_can_still_be_disconnected(pool: PgPool) 
 // has no Xero client. The rules survive: `resolve_capabilities` and the
 // credential-home split are unit-tested in `modules::integrations::service`,
 // disconnect's row-and-credential handling is covered above against a row an
-// earlier build left, and the rest come back with an earlier change Phase A, out of
+// earlier build left, and the rest come back with a later phase, out of
 // this file's history.
 //
-// An earlier change removed two more for the same reason one layer up: there is no
+// Two more were removed for the same reason one layer up: there is no
 // route to drive. `a_provider_managed_elsewhere_cannot_be_connected_here`
 // asserted that a credential for Google reached neither the row nor the
 // secrets provider, and the case above now asserts that for every provider
@@ -765,7 +765,7 @@ async fn a_contact_sync_provider_reports_the_state_contact_sync_is_in(pool: PgPo
 /// what a contact-sync provider is DELEGATED comes from contact
 /// sync too, and it takes both halves.
 ///
-/// An earlier change moved the status to the owning subsystem and stopped there. These
+/// The status was moved to the owning subsystem and stopped there. These
 /// three providers have no `integrations` row at all - `ConnectionHome::Elsewhere`,
 /// so two tables cannot disagree about one fact - which left
 /// `enabled_capabilities` permanently empty, and a tenant actively syncing
@@ -843,7 +843,7 @@ async fn a_contact_sync_provider_reports_what_it_is_actually_delegated(pool: PgP
     );
 
     // The row that is not an integration. `contact_sync_connections` holds a
-    // vcard row per tenant since an earlier change; it has no registry entry, so it is
+    // vcard row per tenant; it has no registry entry, so it is
     // neither listed nor asked for a switch it does not have.
     sqlx::query(
         "INSERT INTO contact_sync_connections (tenant_id, provider, account_email, is_active) \
