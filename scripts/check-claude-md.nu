@@ -3,7 +3,7 @@
 # Keep CLAUDE.md an index, not an essay collection.
 #
 # CLAUDE.md is loaded into every agent session. It had grown to 138 KB because
-# each convention landed as a multi-paragraph bullet; an earlier change moved the full
+# each convention landed as a multi-paragraph bullet; a later sweep moved the full
 # text under docs/ and left one line per rule. This guard stops the regrowth:
 # a size budget, a line-length cap (fenced code exempt), and every docs/ link
 # and anchor CLAUDE.md points at must resolve, so the index cannot rot.

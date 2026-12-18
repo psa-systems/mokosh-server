@@ -19,7 +19,7 @@
 #   `success` and kept the repo badge green. With a single `if:`-gated caller a
 #   non-release merge skips the only job. That is a badge-cosmetics difference,
 #   not a release-correctness one, and it is the trade every other consumer
-#   already takes; an earlier change's PR body records it.
+#   already takes.
 #
 # `runs-on` is set on the caller job, not left to the reusable workflow: this
 # Forgejo does not carry a caller's `${{ vars.* }}` into the expanded job's

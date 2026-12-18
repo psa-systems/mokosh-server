@@ -13,12 +13,12 @@
 //! read to zero rows, so each entry states why its read cannot carry a tenant
 //! GUC. Historically the list also held tables merely WAITING for their service
 //! to move to `begin_with_tenant`; those were all migrated and the list emptied
-//! (migration 095). An earlier change reopened it for the opposite case: a read that is
+//! (migration 095). The list reopened for the opposite case: a read that is
 //! cross-tenant by construction and must stay exempt permanently. When a table
 //! does gain RLS, delete it from this list; the assertions below keep the list
 //! honest in both directions.
 //!
-//! An earlier change adds the other half of the universe. A table with NO `tenant_id`
+//! The second guard below adds the other half of the universe. A table with NO `tenant_id`
 //! column was outside this file's sweep entirely, so a child table isolated only
 //! through a parent FK could skip RLS in silence - which is exactly what
 //! `quote_lines` (092) and `credit_note_lines` (122) both did, after `041` had
@@ -39,7 +39,7 @@ use sqlx::PgPool;
 ///
 /// (tail) emptied this list: the 11 tables previously deferred here had
 /// their services migrated onto `begin_with_tenant` and gained the fail-closed
-/// `tenant_isolation` policy in migration 095. An earlier change reopened it with exactly
+/// `tenant_isolation` policy in migration 095. The list reopened with exactly
 /// one entry, for a table that must NEVER gain the policy rather than one
 /// waiting for its service to move.
 ///
@@ -52,9 +52,9 @@ use sqlx::PgPool;
 ///   a missing entitlement row means "fresh instance, never lock anybody out",
 ///   so the gate would silently pass every tenant including suspended ones.
 ///   Decided in migration `154_tenant_membership_entitlements.sql`'s header
-///   and restated at the call site; an earlier change moved it here
+///   and restated at the call site; this entry records the rule here
 ///   because a rule recorded only in prose is not a rule.
-/// * `mokosh_grant_invitations` - An earlier change pending-invite table. Carries a
+/// * `mokosh_grant_invitations` - the pending-invite table. Carries a
 ///   `tenant_id` on the owner side but three of its five route handlers read
 ///   it cross-tenant: the grantee inbox at
 ///   `GET /api/v1/my-grants/invitations` scopes by `invitee_bunyip_user_id`,
@@ -98,8 +98,8 @@ const ALLOWED_WITHOUT_RLS: &[&str] =
 ///   (`IdentityRepo::*` call sites in `src/modules/auth/middleware.rs`,
 ///   `src/modules/auth/service.rs`, `src/modules/tenants/routes.rs`). Its seat
 ///   table, `tenant_memberships`, DOES carry a `tenant_id` and gained the policy
-///   in migration 195. An earlier change.
-/// * `mokosh_bunyip_grants` - An earlier change's local mirror of Bunyip's
+///   in migration 195.
+/// * `mokosh_bunyip_grants` - the local mirror of Bunyip's
 ///   `mokosh_account_grants` (migration `225_mokosh_bunyip_grants.sql`). It
 ///   has no `tenant_id` column: a row names the owner's tenant by slug in
 ///   `mokosh_account_id`, and it is cross-tenant BY DESIGN (a grantee's row
@@ -108,11 +108,11 @@ const ALLOWED_WITHOUT_RLS: &[&str] =
 ///   `app.current_tenant` GUC because the lookup decides WHICH tenant the
 ///   caller may act in, and the webhook receiver writes it on the migrator
 ///   pool because Bunyip is not authenticated into a tenant.
-/// * `platform_admins` - the platform super-admin registry (an earlier change,
-///   migration `160_platform_admins.sql`), deliberately outside tenancy so the
+/// * `platform_admins` - the platform super-admin registry (migration
+///   `160_platform_admins.sql`), deliberately outside tenancy so the
 ///   persona's credential lifecycle never intersects a tenant admin's identity.
 ///   Read on the pre-auth login path; every `PlatformAdminRepo::*` call site in
-///   `src/modules/platform/service.rs` uses the migrator pool. An earlier change.
+///   `src/modules/platform/service.rs` uses the migrator pool.
 /// * `feature_toggles` - deployment-wide feature switches. One row per
 ///   switch for the whole installation, so there is no `tenant_id` for a policy
 ///   to scope on and no per-tenant answer to give: a feature is finished or it is
@@ -125,7 +125,7 @@ const ALLOWED_WITHOUT_RLS: &[&str] =
 ///
 /// Anything else in this shape is a child table isolated through a parent
 /// foreign key, and gets the fail-closed parent-join policy (migrations `041`
-/// and `128`). An earlier change.
+/// and `128`).
 const TENANTLESS_WITHOUT_RLS: &[&str] = &[
     "_sqlx_migrations",
     "app_config",

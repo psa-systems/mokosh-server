@@ -1,8 +1,8 @@
 //! Integration tests for the `tenants` module.
 //!
 //! Covers:
-//! - An earlier change F10 acceptance: list tenants returns the seeded default.
-//! - An earlier change AC5: module-config read happy path, module-config
+//! - F10 acceptance: list tenants returns the seeded default.
+//! - Module-config read happy path, module-config
 //!   write-then-read persistence, cross-tenant access on module-config
 //!   and `GET /tenants/:id` returns 403 for non-super-admin callers.
 
@@ -134,7 +134,7 @@ async fn ensure_personal_tenant_provisions_then_is_idempotent(pool: PgPool) {
 async fn create_tenant_copies_auth_welcome_template_and_rule(pool: PgPool) {
     let svc = TenantService::new(mokosh_server::Database::from_pool(pool.clone()));
     let req = mokosh_server::modules::tenants::CreateTenantRequest {
-        name: "An earlier change Welcome-Template Check".into(),
+        name: "Welcome-Template Check".into(),
         slug: "tkt729-welcome-copy".into(),
         billing_email: None,
         billing_contact_name: None,
@@ -195,7 +195,7 @@ async fn RETIRED(pool: PgPool) {
         .with_portal_host_suffix(".client.spa.test");
 
     let req = CreateTenantRequest {
-        name: "An earlier change Portal Admin Welcome".into(),
+        name: "Portal Admin Welcome".into(),
         slug: "tests554-portal-admin-welcome".into(),
         billing_email: None,
         billing_contact_name: None,
@@ -330,7 +330,7 @@ async fn RETIRED(pool: PgPool) {
         "test-jwt-secret".to_string(),
     );
     portal_svc
-        .setup_password(token, "An earlier change-fresh-token-pass-01!")
+        .setup_password(token, "fresh-token-pass-01!")
         .await
         .expect("fresh token from create_tenant welcome must redeem cleanly");
     let hash: Option<String> =
@@ -381,7 +381,7 @@ async fn list_tenants_returns_default(pool: PgPool) {
 // (listing every tenant is its whole job); the only thing standing between a
 // tenant-scoped caller and the full list is the route's
 // `RequirePlatformAdmin` guard (previously `RequireSuperAdmin`, before
-// An earlier change retired the role-based bypass). Pin that guard: a tenant
+// retiring the role-based bypass). Pin that guard: a tenant
 // bearer must get 401 (no platform admin identity in the token), never
 // the global tenant list.
 #[mokosh_test]
@@ -676,7 +676,7 @@ async fn create_tenant_sets_org_kind(pool: PgPool) {
     // the create_tenant insert, which is why the missing column went unnoticed.
     let svc = TenantService::new(Database::from_pool(pool.clone()));
     let req = CreateTenantRequest {
-        name: "An earlier change Org".into(),
+        name: "Kind Org".into(),
         slug: "tkt287-org".into(),
         billing_email: None,
         billing_contact_name: None,
@@ -706,7 +706,7 @@ async fn create_tenant_sets_org_kind(pool: PgPool) {
 async fn create_tenant_provisions_internal_own_company(pool: PgPool) {
     let svc = TenantService::new(Database::from_pool(pool.clone()));
     let req = CreateTenantRequest {
-        name: "An earlier change Org".into(),
+        name: "Own-Company Org".into(),
         slug: "tkt413-org".into(),
         billing_email: None,
         billing_contact_name: None,
@@ -739,7 +739,7 @@ async fn create_tenant_provisions_internal_own_company(pool: PgPool) {
             .expect("own-company row exists");
     assert_eq!(company_type, "internal", "own-company is type internal");
     assert_eq!(
-        name, "An earlier change Org",
+        name, "Own-Company Org",
         "own-company is named after the tenant"
     );
 }
@@ -749,7 +749,7 @@ async fn create_tenant_provisions_internal_own_company(pool: PgPool) {
 /// create-then-update pair. Round-trip: create -> read column ->
 /// GET response -> assert every populated field.
 ///
-/// `logo_url` is not exercised here: An earlier change made `create_tenant` run the
+/// `logo_url` is not exercised here: `create_tenant` runs the
 /// same `validate_branding_patch` / `assert_branding_patch_owned_by_tenant`
 /// checks `update_tenant` runs, and an image path can only name an asset
 /// under the tenant's own (not-yet-minted) id, so a legal `logo_url` for
@@ -766,7 +766,7 @@ async fn create_tenant_persists_optional_branding(pool: PgPool) {
         ..Default::default()
     };
     let req = CreateTenantRequest {
-        name: "An earlier change Branded".into(),
+        name: "Branded Create".into(),
         slug: "tests396-branded".into(),
         billing_email: None,
         billing_contact_name: None,
@@ -806,7 +806,7 @@ async fn create_tenant_persists_optional_branding(pool: PgPool) {
 async fn create_tenant_omitting_branding_uses_empty_default(pool: PgPool) {
     let svc = TenantService::new(Database::from_pool(pool.clone()));
     let req = CreateTenantRequest {
-        name: "An earlier change Bare".into(),
+        name: "Bare Create".into(),
         slug: "tests396-bare".into(),
         billing_email: None,
         billing_contact_name: None,
@@ -849,7 +849,7 @@ async fn create_tenant_rejects_an_invalid_branding_value(pool: PgPool) {
         .post(app.url("/api/v1/tenants"))
         .bearer_auth(&token)
         .json(&serde_json::json!({
-            "name": "An earlier change Bad Color",
+            "name": "Bad Color",
             "slug": "tkt1472-bad-color",
             "admin_email": "owner-tkt1472-bad-color@example.test",
             "admin_first_name": "Owner",
@@ -878,7 +878,7 @@ async fn create_tenant_rejects_an_invalid_branding_value(pool: PgPool) {
 
 /// `POST /api/v1/tenants` must refuse a `logo_url` naming a path
 /// owned by a different tenant, the same ownership error `update_tenant`
-/// gives (an earlier change's `assert_branding_patch_owned_by_tenant`).
+/// gives (via `assert_branding_patch_owned_by_tenant`).
 #[mokosh_test]
 async fn create_tenant_rejects_a_logo_url_naming_another_tenants_path(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
@@ -892,7 +892,7 @@ async fn create_tenant_rejects_a_logo_url_naming_another_tenants_path(pool: PgPo
         .post(app.url("/api/v1/tenants"))
         .bearer_auth(&token)
         .json(&serde_json::json!({
-            "name": "An earlier change Cross Tenant Logo",
+            "name": "Cross Tenant Logo",
             "slug": "tkt1472-cross-tenant-logo",
             "admin_email": "owner-tkt1472-cross-logo@example.test",
             "admin_first_name": "Owner",
@@ -1856,7 +1856,7 @@ async fn create_tenant_enforces_max_tenants_cap(pool: PgPool) {
     // First create fits under the cap (count -> cap - 1 + 1 = cap).
     svc.create_tenant(
         &CreateTenantRequest {
-            name: "An earlier change Under Cap".into(),
+            name: "Under Cap".into(),
             slug: "tests457-under".into(),
             billing_email: None,
             billing_contact_name: None,
@@ -1875,7 +1875,7 @@ async fn create_tenant_enforces_max_tenants_cap(pool: PgPool) {
     let err = svc
         .create_tenant(
             &CreateTenantRequest {
-                name: "An earlier change Over Cap".into(),
+                name: "Over Cap".into(),
                 slug: "tests457-over".into(),
                 billing_email: None,
                 billing_contact_name: None,
@@ -1912,7 +1912,7 @@ async fn create_tenant_uncapped_by_default(pool: PgPool) {
     for i in 0..3 {
         svc.create_tenant(
             &CreateTenantRequest {
-                name: format!("An earlier change Uncapped {i}"),
+                name: format!("Uncapped {i}"),
                 slug: format!("tests457-uncapped-{i}"),
                 billing_email: None,
                 billing_contact_name: None,
@@ -2074,7 +2074,7 @@ async fn update_tenant_rejects_case_insensitive_duplicate_name(pool: PgPool) {
     .expect("self-rename is idempotent");
 }
 
-/// (an earlier change slice 3): entitlement absent = pass-through. A fresh
+/// entitlement absent = pass-through. A fresh
 /// tenant with no `tenant_membership_entitlements` row consults nothing (no
 /// integration wired), so `ensure_principal_usable` succeeds.
 #[mokosh_test]
@@ -2110,7 +2110,7 @@ async fn ensure_principal_usable_passes_when_entitlement_active(pool: PgPool) {
 
 /// entitlement status = `unknown` is the seed state a tenant carries
 /// before the integration has ever reported on it, and it passes the gate. The
-/// An earlier change LEFT-JOINed read collapses the two prior statements into one, but
+/// LEFT-JOINed read collapses the two prior statements into one, but
 /// the pass-through semantics for a non-suspended non-expired row must be
 /// preserved.
 #[mokosh_test]
@@ -2264,7 +2264,7 @@ async fn the_ticket_note_template_asks_for_the_organisation_identity(pool: PgPoo
 async fn cancel_and_reactivate_flip_tenant_status_RETIRED(pool: PgPool) {
     let svc = TenantService::new(Database::from_pool(pool.clone()));
     let req = CreateTenantRequest {
-        name: "An earlier change Cancel Test".into(),
+        name: "Cancel Test".into(),
         slug: "tests558-cancel".into(),
         billing_email: None,
         billing_contact_name: None,
@@ -2321,7 +2321,7 @@ async fn cancel_and_reactivate_flip_tenant_status_RETIRED(pool: PgPool) {
 async fn create_tenant_provisions_system_attribution_user(pool: PgPool) {
     let svc = TenantService::new(Database::from_pool(pool.clone()));
     let req = CreateTenantRequest {
-        name: "An earlier change System User".into(),
+        name: "System User".into(),
         slug: "tests562-system-user".into(),
         billing_email: None,
         billing_contact_name: None,
