@@ -87,7 +87,7 @@ def main [] {
     if ($errors | is-empty) {
         print $"OCI build cache OK: ($files | length) buildx workflow\(s) on the type=gha runner cache"
     } else {
-        print --stderr "ERROR: OCI build-cache rule violated (governance an earlier change)."
+        print --stderr "ERROR: OCI build-cache rule violated (governance invariant)."
         print --stderr "Every `docker buildx build` workflow uses the docker-container driver + type=gha cache."
         for e in $errors { print --stderr $"  ($e)" }
         exit 1
