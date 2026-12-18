@@ -358,7 +358,7 @@ services:
       CONFIG_BACKEND: ${CONFIG_BACKEND:-environment}
       # comma-separated priority list of enabled configuration
       # providers (e.g. `file,database,environment`). Empty means the
-      # hosting profile's default. The chain is DORMANT in an earlier change - it
+      # hosting profile's default. The chain is DORMANT in the landing PR - it
       # builds but no read path resolves through it yet.
       CONFIG_PROVIDERS: ${CONFIG_PROVIDERS:-}
       # directory the file configuration provider reads (unset =
@@ -385,8 +385,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET missing - run `just dev` (which generates .env from .env.example)}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY missing - run `just dev` (which generates .env from .env.example)}
 
-      # bunyip-as-OP Resource-Server verifier (the sole OP after an earlier change,
-      # which removed mokosh-auth / mechanism 2). OIDC_ISSUER must equal the
+      # bunyip-as-OP Resource-Server verifier (the sole OP since mokosh-auth /
+      # mechanism 2 was removed). OIDC_ISSUER must equal the
       # token `iss` AND bunyip's advertised discovery issuer; OIDC_AUDIENCE
       # must equal the `audience` on the mokosh-apps oauth_clients row in
       # bunyip-api. The RS path fetches bunyip's keys over JWKS, so mokosh
@@ -427,9 +427,9 @@ services:
 
       # Browser-visible origin of the client that talks to this API. Must
       # equal it byte-for-byte: it is the CORS_ORIGIN default and the base
-      # for emailed reset/invite links. An earlier change removed the Google OAuth
-      # client id/secret/redirect keys and the super-admin email allowlist
-      # along with the Google sign-in routes.
+      # for emailed reset/invite links. The Google OAuth client id/secret/redirect
+      # keys and the super-admin email allowlist were removed along with the
+      # Google sign-in routes.
       CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:4301}
 
       # First-run admin bootstrap (DEV ONLY). Ignored once any user exists.
@@ -521,7 +521,7 @@ services:
       KB_ATTACHMENT_MAX_BYTES: ${KB_ATTACHMENT_MAX_BYTES:-}
       TENANT_LOGO_MAX_BYTES: ${TENANT_LOGO_MAX_BYTES:-}
       # the other five branding caps, declared in
-      # src/config/registry.rs by an earlier change. Like their siblings above the `:-`
+      # src/config/registry.rs. Like their siblings above the `:-`
       # default is empty, which IS the code's own fallback: max_bytes discards
       # an unparseable or non-positive value and takes
       # BrandAssetKind::default_max_bytes (1 MiB logo, 512 KiB favicon, 2 MiB
@@ -532,7 +532,7 @@ services:
       BRANDING_COMPANY_LOGO_MAX_BYTES: ${BRANDING_COMPANY_LOGO_MAX_BYTES:-}
       BRANDING_COMPANY_FAVICON_MAX_BYTES: ${BRANDING_COMPANY_FAVICON_MAX_BYTES:-}
       BRANDING_COMPANY_BACKGROUND_MAX_BYTES: ${BRANDING_COMPANY_BACKGROUND_MAX_BYTES:-}
-      # An earlier change, renamed by an earlier change: which provider stores objects, and the
+      # Which provider stores objects, and the
       # S3-compatible store it uses. Empty resolves to local, so the dev stack
       # keeps writing to the `attachments` volume unless an operator opts in
       # to the `s3` profile's MinIO (`just dev-s3`) and sets these.

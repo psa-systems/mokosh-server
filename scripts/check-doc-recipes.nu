@@ -15,7 +15,7 @@
 # The entry points plus every page that tells a reader to run a recipe. A page
 # that gains a `just <recipe>` span belongs here, or its commands leave the
 # guard silently: this fails on a doc naming a missing recipe, never on a doc
-# leaving its scope (an earlier change moved the README's commands onto four new pages).
+# leaving its scope (the README's commands moved onto four new pages).
 # Not every doc: some legitimately name recipes from another repo
 # (`just e2e-bootstrap` in the docker repo, docs/e2e.md).
 const DOCS = [
