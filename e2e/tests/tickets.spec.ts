@@ -8,7 +8,7 @@ import { runSuffix } from '../lib/run';
 // one first (CreateTicketRequest.company_id is required).
 //
 // The ticket and its parent company are deleted inline at the end. The
-// DELETE /tickets/{id} route landed in an earlier change, but this suite runs against
+// DELETE /tickets/{id} route has landed, but this suite runs against
 // staging, whose redeploy is itself gated on the suite (see global.setup.ts).
 // Until staging redeploys past the merge the route returns 405, so a
 // hard assertion would deadlock the deploy; the delete is therefore tolerant
