@@ -98,7 +98,7 @@ async fn role_route_coverage_matrix(pool: PgPool) {
     assert_matrix(&app, &tokens, "/api/v1/invoices", FINANCE_ROLES).await;
 
     // Contracts + Rate Cards: read must be blocked for non-finance roles
-    // (writes were already gated; an earlier change closes the read side).
+    // (writes were already gated; the finance-read sweep closes the read side).
     assert_matrix(&app, &tokens, "/api/v1/contracts", FINANCE_ROLES).await;
     assert_matrix(&app, &tokens, "/api/v1/rate-cards", FINANCE_ROLES).await;
 
@@ -131,7 +131,7 @@ async fn role_route_coverage_matrix(pool: PgPool) {
     // technician refused `/api/v1/invoices` two lines up was served
     // `/api/v1/statements`, which holds the same invoice totals plus the whole
     // payment history. Three separate changes each added a route without the
-    // role gate (an earlier change credit notes, an earlier change statements, an earlier change products),
+    // role gate (one for credit notes, one for statements, one for products),
     // which is why `billing::routes::finance_gate` now enforces the rule in
     // source rather than leaving it to review. These rows are the behavioural
     // half of that: the guard proves the extractor is present, this proves the

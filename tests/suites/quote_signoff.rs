@@ -1,5 +1,5 @@
 //! integration tests for issuing a quote and the client's
-//! sign-off, on the contact plane since an earlier change (ported in an earlier change):
+//! sign-off, on the contact plane since the dual-plane move (ported off the retired portal prefix):
 //! the contact reads and decides at `/api/v1/quotes/*`, which takes a
 //! contact bearer through `RequireCallerContext`.
 //!
@@ -9,8 +9,8 @@
 //!   - A contact sees only quotes for their own company AND their own
 //!     tenant.
 //!   - An un-issued quote is 404 (not 403) to a contact who guesses its
-//!     id, so the portal never confirms it exists (an earlier change restored this
-//!     on the dual-plane routes).
+//!     id, so the portal never confirms it exists (the 404-over-403 rule
+//!     restored this on the dual-plane routes).
 //!   - Accept / decline record the deciding contact, timestamp, and
 //!     notes, and 409 from any state other than `sent`.
 //!   - A quote past `valid_until` reads as expired and cannot be
@@ -555,7 +555,7 @@ async fn a_contact_never_sees_an_unissued_quote(pool: PgPool) {
     assert_eq!(hidden.status(), StatusCode::NOT_FOUND);
 }
 
-// An earlier change moved the quote send onto the notifications dispatcher, so the
+// The quote-send migration onto the notifications dispatcher is why the
 // test below reads the rendered notification row from the queue rather than
 // capturing the mailer. The local `CapturingMailer` struct that used to live
 // here is gone with it; `tests/notifications_branding.rs` is the pattern.
@@ -564,10 +564,10 @@ async fn a_contact_never_sees_an_unissued_quote(pool: PgPool) {
 ///
 /// It was `{origin}/portal/quotes/{id}`, a route mokosh-apps retired with the
 /// rest of `/portal/*`, so every quote email pointed at the SPA's 404 page -
-/// An earlier change's defect, fixed for invoices and missed for quotes because the
+/// The portal-link defect was fixed for invoices and missed for quotes because the
 /// quote link was its own `format!`. It is now the company's portal login,
-/// carrying the quote through sign-in. An earlier change moved the send onto the
-/// notifications dispatcher, so this reads the rendered row from the queue
+/// carrying the quote through sign-in. The quote-send migration onto the
+/// notifications dispatcher means this reads the rendered row from the queue
 /// rather than the direct mailer capture: the dispatch writes the final
 /// subject + body to `notifications` with `status = 'pending'`, which is the
 /// same thing the worker would mail.

@@ -40,8 +40,8 @@ async fn technician(pool: &PgPool) -> (Uuid, String, String) {
 
 /// A technician files their own claim, reads it back and submits it.
 ///
-/// Before an earlier change every one of these four calls was a 403, which is the
-/// whole feature being unusable by the people it is for.
+/// Before the technician claim-surface gate landed every one of these four calls was a 403,
+/// which is the whole feature being unusable by the people it is for.
 #[mokosh_test]
 async fn a_technician_files_reads_and_submits_their_own_claim(pool: PgPool) {
     let (_admin, _email, _password) = common::seed_admin(&pool).await;
@@ -278,7 +278,7 @@ async fn a_technician_cannot_decide_a_claim(pool: PgPool) {
 }
 
 /// Vendors, categories and bills stay finance's: they are the MSP's own
-/// books, and an earlier change opened the claim surface alone.
+/// books, and the technician gate only opened the claim surface.
 #[mokosh_test]
 async fn the_rest_of_the_subsystem_stays_finance_only(pool: PgPool) {
     let (_admin, _email, _password) = common::seed_admin(&pool).await;

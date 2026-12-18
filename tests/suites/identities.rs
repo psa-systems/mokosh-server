@@ -235,12 +235,12 @@ async fn update_users_password_hash_does_not_propagate_to_identity(pool: PgPool)
 
 /// a write to `identities` does NOT reach `users`.
 ///
-/// An earlier change installed that direction and this test pinned it. It was half of
-/// a lock-order cycle (`tests/identity_mirror_lock_order.rs` has the shape),
+/// An earlier iteration installed that direction and pinned it with this test. It was
+/// half of a lock-order cycle (`tests/identity_mirror_lock_order.rs` has the shape),
 /// and the fan-out it promised never worked outside a superuser test anyway:
 /// the trigger carried no `SECURITY DEFINER`, so its `UPDATE users` ran under
-/// the caller's tenant GUC and RLS filtered it to one tenant. An earlier change found
-/// the same gap for `mfa_enabled` and stopped relying on the mirror; this
+/// the caller's tenant GUC and RLS filtered it to one tenant. The `mfa_enabled`
+/// work found the same gap and stopped relying on the mirror; this
 /// removes the direction rather than leaving a half-working one.
 ///
 /// So the rule is now one way: `users` is where a human's profile is written
@@ -269,7 +269,7 @@ async fn a_write_to_identities_does_not_reach_users(pool: PgPool) {
 /// a profile edit reaches the OTHER tenant's seat by being written
 /// there, not by a mirror carrying it.
 ///
-/// An earlier change had one `UPDATE identities` fan out to every `users` row at that
+/// The removed back-mirror had one `UPDATE identities` fan out to every `users` row at that
 /// email. That direction is gone, so the same two-tenant shape is pinned from
 /// the side that remains: each seat is its own row, and editing one leaves the
 /// other alone. A caller that genuinely means "every seat this human holds"
@@ -333,7 +333,7 @@ async fn mirror_does_not_recurse(pool: PgPool) {
     assert_eq!(identity_mobile.as_deref(), Some("+15550002222"));
 }
 
-/// (an earlier change stage 2b): a successful login writes
+/// Login-stamp propagation: a successful login writes
 /// `identities.last_login_at`; the mirror propagates it
 /// back to `users.last_login_at` for every membership.
 #[mokosh_test]
@@ -363,7 +363,7 @@ async fn login_stamps_last_login_at_on_identity(pool: PgPool) {
 
 /// a login through one tenant stamps THAT seat, and the identity.
 ///
-/// An earlier change wanted the stamp on every `users` row the identity backs, and
+/// An earlier iteration wanted the stamp on every `users` row the identity backs, and
 /// pinned it here. It never worked that way outside this test: the back-mirror
 /// that carried it had no `SECURITY DEFINER`, so RLS filtered its `UPDATE
 /// users` to the caller's tenant on the serving pool, and only a superuser

@@ -33,7 +33,7 @@ const APP_NEW: &str = "tkt1469-the-new-app-password";
 const APP_OLD: &str = "tkt1469-the-old-app-password";
 
 /// A connection string for `role` with `password`, against the database this
-/// test is already talking to. Same shape as an earlier change's, so the suite works in
+/// test is already talking to. Same shape as the sibling `role_provision_app_password` helper, so the suite works in
 /// the dev container and on a runner without either knowing the other's host.
 fn url_for(role: &str, password: &str) -> String {
     let base = std::env::var("DATABASE_URL").expect("DATABASE_URL is set wherever this suite runs");
@@ -48,7 +48,7 @@ fn url_for(role: &str, password: &str) -> String {
 
 /// Create a login role with a known password and CONNECT on this database.
 ///
-/// Uuid-named, as an earlier change learned the hard way: roles are CLUSTER-wide while
+/// Uuid-named, as this suite learned the hard way: roles are CLUSTER-wide while
 /// the test database is not, so a name derived from the database collides with
 /// whatever an interrupted run left behind.
 async fn create_role(pool: &PgPool, password: &str) -> String {

@@ -8,8 +8,8 @@
 //!
 //! The refusals are the other half. Each one has a different instrument behind
 //! it - a draft is edited, a paid invoice is credited - so each is asserted with
-//! the message that says which, because a 409 with no direction is how an earlier change
-//! described the defect it fixed.
+//! the message that says which, because a 409 with no direction is the defect
+//! this amendments contract set out to fix.
 
 use crate::common;
 

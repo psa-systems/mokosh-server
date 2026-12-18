@@ -1,6 +1,6 @@
 //! `create_invoice` through the delegated issuer, end to end.
 //!
-//! An earlier change shipped both provider clients, the dispatcher, the mapping
+//! A prior series shipped both provider clients, the dispatcher, the mapping
 //! tables and the credential blobs over ten PRs, and left the last wire
 //! unconnected: `BillingService` refused a delegated tenant rather than
 //! calling `IssuerDispatcher::plan`. The wrap-up says why - the harness it
@@ -339,7 +339,7 @@ async fn seed_xero_blob(secrets: &Arc<dyn SecretProvider>, tenant_id: Uuid, expi
         access_token: "fixture-bearer".to_string(),
         access_token_expires_at: Utc::now() + Duration::minutes(expires_in_mins),
         tenant_id: "xero-org-1".to_string(),
-        // No webhook subscription in these cases; an earlier change's suite is
+        // No webhook subscription in these cases; the issuer-webhooks suite is
         // where that key earns its keep.
     });
     secrets
@@ -627,7 +627,7 @@ async fn a_delegated_invoice_is_sent_by_the_provider_not_by_us(pool: PgPool) {
          a delivery it did not make"
     );
 
-    // What an earlier change needs from this ticket: the provider reports a
+    // The delegated-payment landing contract: the provider reports a
     // payment, and it has somewhere to land.
     let payment = billing
         .create_payment(
@@ -1160,7 +1160,7 @@ async fn a_retired_product_is_refused_before_any_external_call(pool: PgPool) {
 ///
 /// This is the only local path that voids a delegated invoice:
 /// `void_invoice` takes `draft` or `pending` and a delegated invoice is
-/// created `sent`, so an earlier change's amendment is where it
+/// created `sent`, so the amendment flow is where it
 /// happens. Before this, the customer kept being chased from the provider
 /// for a document the MSP had replaced.
 #[mokosh_test]
@@ -1362,7 +1362,7 @@ async fn an_invoice_the_provider_already_voided_is_not_voided_again(pool: PgPool
 
 /// A provider that refuses the void rolls the whole send back.
 ///
-/// The ordering argument an earlier change settled for email, pointed at a void: a
+/// The ordering argument that was settled for email, now pointed at a void: a
 /// replacement that goes out while the thing it replaces stays payable is
 /// worse than a send that did not happen, and the operator can retry.
 #[mokosh_test]

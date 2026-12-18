@@ -34,7 +34,7 @@ use sqlx::PgPool;
 // `auth.portal_grant`, and is pinned in tests/msp_portal_password_reset.rs.
 
 /// The staff mail is untouched by the split: it still names the deployment,
-/// which is an earlier change's decision and the thing migration 204 restored.
+/// which is the deployment-naming decision migration 204 restored.
 #[mokosh_test]
 async fn the_staff_password_reset_still_names_the_deployment(pool: PgPool) {
     let subject: Option<String> = sqlx::query_scalar(

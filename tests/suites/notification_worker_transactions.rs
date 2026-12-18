@@ -56,9 +56,9 @@ use mokosh_server::Database;
 const RELAY_LATENCY: Duration = Duration::from_millis(500);
 
 /// No transaction held by the WORKER may be older than this while a send is in
-/// flight. The issue's own number, restored by an earlier change.
+/// flight. The issue's own number, restored by the probe-scoping fix.
 ///
-/// It went to 400ms under an earlier change, which was the wrong fix and is worth
+/// It went to 400ms under the widened-threshold fix, which was the wrong fix and is worth
 /// recording as such. That change tolerated the noise instead of excluding it:
 /// the probe measured every backend on the database, the test shares its pool
 /// with the worker, and a 188ms transaction belonging to something other than

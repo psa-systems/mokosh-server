@@ -1,5 +1,5 @@
 //! `TicketService::create_ticket` validates every foreign id the
-//! request body names against its own tenant (an earlier change's "an FK check bypasses
+//! request body names against its own tenant (per the "an FK check bypasses
 //! RLS" rule) before it links them. Before this it did so with
 //! `validate_fk`/`validate_fk_opt`, one `begin_with_tenant` transaction per
 //! id, so a create naming five foreign tables cost five round trips before the

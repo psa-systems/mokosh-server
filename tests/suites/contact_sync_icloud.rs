@@ -269,7 +269,7 @@ async fn a_different_apple_id_is_refused_and_names_the_connected_one(pool: PgPoo
     );
 }
 
-/// The point of an earlier change: two providers, one tenant, one response, and a
+/// The point of the multi-provider overview: two providers, one tenant, one response, and a
 /// selection each. The prefix check that refused every iCloud group id is the
 /// thing that made this impossible, so both halves are asserted here.
 #[mokosh_test]
@@ -291,7 +291,7 @@ async fn a_tenant_holds_a_google_and_an_icloud_connection_at_once(pool: PgPool) 
     };
     assert_ne!(google_id, icloud_id);
 
-    // Each provider's own group-id shape, which is the validation an earlier change fixed.
+    // Each provider's own group-id shape, which is the validation `set_selection` enforces.
     const APPLE_GROUP: &str = "GGGG1111-2222-3333-4444-555566667777";
     let refused = f
         .service
@@ -391,7 +391,7 @@ async fn the_icloud_switch_is_the_one_that_stops_an_icloud_connect(pool: PgPool)
 
 /// the overview carries the Microsoft 365 pair too.
 ///
-/// An earlier change shipped the Graph client, the Entra OAuth routes and the sync
+/// A prior change shipped the Graph client, the Entra OAuth routes and the sync
 /// dispatch, and this response never grew the two fields a Settings page needs
 /// to draw any of it. A provider the server can sync and the client cannot see
 /// is a provider nobody can turn on, which is why the SPA had no page for it.

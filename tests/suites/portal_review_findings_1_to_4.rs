@@ -1,5 +1,5 @@
 //! later code-review findings 1-4: regression tests, on the
-//! contact plane since an earlier change (ported in an earlier change).
+//! contact plane since the dual-plane move (ported off the retired portal prefix).
 //!
 //! Every test here documents a specific finding the /code-review pass
 //! surfaced. Cross-reference the finding numbering in
@@ -8,8 +8,8 @@
 //! Findings #1 and #3 pin the second factor: enrolment at
 //! `POST /contact/auth/me/mfa/setup` behind the current password, and a
 //! wrong TOTP ticking `portal_failed_login_count`. Both were dropped by
-//! the port because the contact plane had neither; an earlier change
-//! restored them, and `tests/contact_mfa.rs` carries the full lifecycle.
+//! the port because the contact plane had neither; the contact-MFA restoration
+//! brought them back, and `tests/contact_mfa.rs` carries the full lifecycle.
 
 use crate::common;
 
@@ -149,7 +149,7 @@ async fn mfa_setup_rejects_missing_current_password(pool: PgPool) {
 // ---- Finding #1: MFA failure arms the persistent lockout counter --------
 
 /// Password correct, TOTP wrong: the persistent `portal_failed_login_count`
-/// must tick so an earlier change's DB-backed lockout arms across replicas rather
+/// must tick so the DB-backed lockout arms across replicas rather
 /// than leaving the second factor throttled only by an in-memory limiter.
 #[mokosh_test]
 async fn mfa_failure_ticks_persistent_failed_login_counter(pool: PgPool) {

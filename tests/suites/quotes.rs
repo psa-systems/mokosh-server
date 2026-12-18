@@ -547,7 +547,7 @@ async fn staff_cannot_forge_the_client_decision(pool: PgPool) {
     .await;
     let quote_id = quote["id"].as_str().unwrap();
 
-    // Acceptance belongs to the client (an earlier change portal), `sent` to the
+    // Acceptance belongs to the client (the contact portal), `sent` to the
     // send route, `converted` to the conversion. None of them may
     // be reached with a plain header update.
     for forged in ["accepted", "declined", "sent", "converted", "expired"] {
@@ -908,7 +908,7 @@ async fn update_line_writes_is_taxable(pool: PgPool) {
 
 #[mokosh_test]
 async fn approvals_surface_still_works_on_an_api_created_quote(pool: PgPool) {
-    // An earlier change wired `/quotes/{id}/approvals` against the stub table. It
+    // The approvals wiring landed `/quotes/{id}/approvals` against the stub table. It
     // must keep working now that quotes are created through their own
     // module rather than by a raw INSERT.
     let (_admin_id, email, password) = common::seed_admin(&pool).await;

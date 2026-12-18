@@ -1,6 +1,6 @@
 //! narrowing the bills and claims lists server-side.
 //!
-//! An earlier change wants a status picker and a search box on both list pages,
+//! The bill/claim list rework wants a status picker and a search box on both list pages,
 //! and its own acceptance criterion rules out doing it client-side: a
 //! filter over one fetched page narrows the rendered rows and lies about
 //! the count. So the filter is SQL, and the count uses the same predicate

@@ -2,7 +2,7 @@
 //! the magic-link login.
 //!
 //! One policy runs through the whole file (retested under
-//! An earlier change): a login link is scoped to ONE Company by `portal_id` or
+//! the single-Company scoping invariant): a login link is scoped to ONE Company by `portal_id` or
 //! slug, and no token ever unlocks more than one contact. So the
 //! finder drops a request that names neither, and a redeem whose token
 //! matches two contacts is an invalid link rather than a picker.
@@ -774,7 +774,7 @@ async fn a_recovery_code_completes_the_magic_link_once(pool: PgPool) {
     assert_eq!(again.status(), reqwest::StatusCode::UNAUTHORIZED);
 }
 
-// (pinned here under an earlier change): the multi-Company picker is
+// (pinned here under the single-Company scoping invariant): the multi-Company picker is
 // gone, so this file has no Select section. Its route, the selection
 // JWT and the candidate DTOs were all retired with it, and the four
 // cases that drove them were deleted rather than rewritten: there is

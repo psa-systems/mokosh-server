@@ -27,7 +27,7 @@ use uuid::Uuid;
 // ============================================================================
 // Seeding helpers - lifted from tests/portal_expanded_caps.rs and
 // tweaked so ticket rows carry an explicit reporter contact_id (which
-// An earlier change's edit-own gate keys off).
+// the `tickets:edit_own` gate keys off `reporter_contact_id`).
 // ============================================================================
 
 async fn seed_contact_with_roles(
@@ -180,7 +180,7 @@ async fn tenant_default_queue(pool: &PgPool, tenant_id: Uuid) -> Uuid {
     .expect("default queue")
 }
 
-/// Seed a ticket with an explicit reporter contact_id. An earlier change keys
+/// Seed a ticket with an explicit reporter contact_id. The PATCH handler keys
 /// its edit-own gate off `tickets.contact_id`, so the tests must
 /// exercise both the matching-contact and non-matching-contact
 /// branches.
@@ -690,7 +690,7 @@ async fn staff_request_approval_still_works(pool: PgPool) {
     )
     .await;
 
-    // Existing staff surface (regression). An earlier change leaves this path
+    // Existing staff surface (regression). The new `request_approval` route leaves this path
     // untouched: the phase-1 `POST /tickets/{id}/approvals` endpoint
     // with `CreateApprovalRequest` still works exactly as before.
     let resp = app

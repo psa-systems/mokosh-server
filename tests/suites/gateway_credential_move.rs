@@ -2,9 +2,9 @@
 //! cannot finish changes nothing.
 //!
 //! The interesting cases are all about partial failure. A credential that moves
-//! is easy; what an earlier change asked for, after the Bunyip secrets migration wrote
-//! blanks, is that a credential which CANNOT move leaves its row exactly as it
-//! was. So the failing store below is not a mock for convenience: it is the
+//! is easy; what `GatewayCredentialMover` is required to guarantee, after the Bunyip
+//! secrets migration wrote blanks, is that a credential which CANNOT move leaves its
+//! row exactly as it was. So the failing store below is not a mock for convenience: it is the
 //! only way to reach the branch that matters.
 
 use crate::common;
@@ -214,7 +214,7 @@ async fn a_store_that_forgets_the_write_does_not_clear_the_column(pool: PgPool) 
 }
 
 /// A credential this deployment's key cannot decrypt is reported and left, not
-/// replaced with a blank. This is the shape of the failure an earlier change named.
+/// replaced with a blank. This is the shape of the failure the mover must survive.
 #[mokosh_test]
 async fn a_credential_that_cannot_be_decrypted_is_left_alone(pool: PgPool) {
     let tenant = common::DEFAULT_TENANT_ID;
@@ -240,7 +240,7 @@ async fn a_credential_that_cannot_be_decrypted_is_left_alone(pool: PgPool) {
     );
 }
 
-/// The race an earlier change closes: a concurrent live save has already claimed the
+/// The race `GatewayCredentialMover` closes: a concurrent live save has already claimed the
 /// store address this legacy column would move to. The mover must defer to
 /// it (never call `put`, which `AlreadyClaimedStore` would panic on) and must
 /// still clear the now-redundant column.

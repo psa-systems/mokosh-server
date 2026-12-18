@@ -8,7 +8,7 @@
 //! `Accepted` / `Declined`.
 //!
 //! Driven through HTTP rather than against `approval_sync` directly, because
-//! what an earlier change showed is that a rule nobody can reach through a route is
+//! the lesson of the prior `approval_sync` port is that a rule nobody can reach through a route is
 //! indistinguishable from a rule that is not there. The arithmetic itself is
 //! unit-tested in `quotes::approval_sync::tests`.
 

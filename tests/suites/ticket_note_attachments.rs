@@ -7,12 +7,12 @@
 //! The two portal cases (a same-company contact uploading to a note and
 //! an agent downloading it; a sibling-company contact 404ing on the same
 //! paths; a portal delete not reading the blob) went with the
-//! `/portal/tickets/{id}/notes/{note}/attachments` routes an earlier change
+//! `/portal/tickets/{id}/notes/{note}/attachments` routes that were
 //! removed. The contact plane attaches at the ticket level only
 //! (`POST /tickets/{id}/attachments`, `portal_attach_file`, covered in
 //! `tests/portal_expanded_caps.rs`); the note-level surface is recorded
-//! on an earlier change as coverage the cut removed.
-//!   - An earlier change: a download is cacheable and revalidates to 304. The companion
+//! as coverage the cut removed.
+//!   - Cacheability: a download is cacheable and revalidates to 304. The companion
 //!     pin that the download STREAMS rather than buffering lives in
 //!     `tests/attachment_download_streaming.rs`: its allocation probe is
 //!     process-global and cannot share a binary with other cases.

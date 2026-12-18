@@ -1,6 +1,5 @@
-//! An earlier change Phase B workflow test: create vendor -> create bill ->
-//! approve bill -> create expense -> submit -> approve -> reimburse
-//! (immutable thereafter).
+//! Phase B workflow test: create vendor -> create bill -> approve bill -> create expense
+//! -> submit -> approve -> reimburse (immutable thereafter).
 //!
 //! Pins the lifecycle every leaf in the subsystem has to carry: an
 //! `approved` bill cannot be re-approved, a `rejected` expense cannot

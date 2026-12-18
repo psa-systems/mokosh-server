@@ -1,4 +1,4 @@
-//! Integration test for an earlier change: first-visit demo-data seeding.
+//! Integration test for first-visit demo-data seeding.
 //!
 //! `SeedService::ensure_demo_seeded` seeds the connected demo dataset (two
 //! companies, four contacts, one SLA, two projects, five tickets) into a fresh

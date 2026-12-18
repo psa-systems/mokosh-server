@@ -480,10 +480,10 @@ async fn a_refused_send_leaves_the_invoice_a_draft(pool: PgPool) {
 /// that happen to differ between two row snapshots.
 ///
 /// The question an operator asks after a dispute is "was this invoice sent,
-/// to whom, when, and by whom". The whole-row `update` audit row an earlier change
+/// to whom, when, and by whom". The whole-row `update` audit row the invoice
 /// writes carries `emailed_to` and `emailed_at`, but only as part of a diff
-/// of every column on the invoice; this asserts the named row an earlier change gave
-/// the company move.
+/// of every column on the invoice; this asserts the named send event parallel
+/// to the one the company move writes.
 #[mokosh_test]
 async fn a_send_is_a_named_event_in_the_audit_log(pool: PgPool) {
     install_test_attachment_env();

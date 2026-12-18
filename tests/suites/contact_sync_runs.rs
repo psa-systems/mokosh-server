@@ -844,7 +844,7 @@ async fn admins_start_imports_and_staff_follow_them(pool: PgPool) {
 ///
 /// `runs::attempt` re-reads the switch before touching the provider, because
 /// the tenant may have turned the integration off after the run was queued
-///. An earlier change taught that re-read about iCloud and an earlier change did not
+///. A prior fix taught that re-read about iCloud and a subsequent one did not
 /// teach it about Microsoft 365, so `microsoft` fell into Google's branch: a
 /// tenant who switched Google off had their Microsoft runs cancelled, and a
 /// tenant who switched Microsoft off kept syncing from it.
