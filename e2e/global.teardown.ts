@@ -162,6 +162,9 @@ export default async function globalTeardown(): Promise<void> {
       { name: 'taxRates', list: routes.taxRates, del: routes.taxRate },
       { name: 'contacts', list: routes.contacts, del: routes.contact },
       { name: 'companies', list: routes.companies, del: routes.company },
+      // Personal API keys minted by api-key-scopes.spec.ts. Name-tagged, so
+      // run-owned residue from an aborted spec is mopped up here.
+      { name: 'apiKeys', list: routes.authMeApiKeys, del: routes.authMeApiKey },
     ];
     const summary: string[] = [];
     for (const t of targets) {
