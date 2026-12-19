@@ -247,7 +247,7 @@ test.describe('API key scope gating', () => {
           first_name: 'E2E',
           last_name: runSuffix(),
           role: 'technician',
-          password: 'Scope-gate-probe-never-used-1!',
+          password: `probe-${runSuffix()}`,
         },
       });
       if (res.status() === 403) {
