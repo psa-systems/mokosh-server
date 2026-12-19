@@ -129,7 +129,7 @@ export default defineConfig({
       dependencies: ['setup'],
       use: { ...devices['Desktop Firefox'], baseURL: env.baseURL },
     },
-    // 2c. Browser-level coverage for two mokosh-apps SPA behaviours whose
+    // 2c. Browser-level coverage for two mokosh-apps SPA behaviors whose
     //    semantics only surface in the DOM: the New Contact duplicate
     //    prompt (mokosh-apps#1464) and the AppShell accessibility hooks
     //    (skip-to-content, breadcrumb `aria-current`, mobile Navigation

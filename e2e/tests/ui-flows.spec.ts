@@ -13,7 +13,7 @@ import { readToken } from '../lib/auth-state';
 import { loginViaSpa } from '../lib/login';
 import { attachPageDiagnostics, trackApiErrors } from '../lib/page-diagnostics';
 
-// Browser-level coverage for two mokosh-apps SPA behaviours that the
+// Browser-level coverage for two mokosh-apps SPA behaviors that the
 // request-context specs cannot prove:
 //
 // - mokosh-apps#1464: the New Contact page runs a per-company dedup lookup
