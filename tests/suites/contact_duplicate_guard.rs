@@ -41,7 +41,7 @@ async fn duplicate_contact_with_same_email_is_409(pool: PgPool) {
         "company_id": company_id,
         "first_name": "zz-chrome Jane",
         "last_name": "Doe",
-        "email": "chrome-test@a8n.systems",
+        "email": "chrome-test@example.com",
     });
 
     let first = app
@@ -91,7 +91,7 @@ async fn duplicate_contact_with_same_email_is_409(pool: PgPool) {
             "company_id": company_id,
             "first_name": "ZZ-Chrome JANE",
             "last_name": "doe",
-            "email": "Chrome-Test@a8n.SYSTEMS",
+            "email": "Chrome-Test@EXAMPLE.COM",
         }))
         .send()
         .await
