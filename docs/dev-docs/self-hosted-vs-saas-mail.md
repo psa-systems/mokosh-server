@@ -58,9 +58,10 @@ password-reset email.
 
 ## What does not change between the three
 
-Composition: the subject and body text built by `compose_invoice_sent`,
-`compose_invoice_reminder`, and the rest of `src/utils/email.rs`'s templates
-are identical regardless of which `Mailer` eventually sends them. Only the
-transport differs; see [Mail
-transport](self-hosted-vs-saas.md#mail-transport) for how this sits alongside
-the broader self-hosted/SaaS split.
+Composition: the subject and body text built by `render_message` against each
+message's own `.txt`/`.html` template pair, wrapped by `wrap_text`/`wrap_html`,
+are identical regardless of which `Mailer` eventually sends them.
+`compose_invoice_sent`/`compose_invoice_reminder` are retained only to keep
+their own standalone unit tests; neither is called from the send path. Only
+the transport differs; see [Mail transport](self-hosted-vs-saas.md#mail-transport)
+for how this sits alongside the broader self-hosted/SaaS split.
