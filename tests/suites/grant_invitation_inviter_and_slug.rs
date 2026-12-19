@@ -77,7 +77,7 @@ async fn insert_invitation(
 
 #[mokosh_test]
 async fn by_token_response_carries_inviter_name_when_user_resolves(pool: PgPool) {
-    let tenant_id = seed_tenant_with_slug(&pool, "acme-tkt1499", "Acme an earlier change").await;
+    let tenant_id = seed_tenant_with_slug(&pool, "acme-tkt1499", "Acme Test Co").await;
     let inviter_bunyip = Uuid::new_v4();
     seed_bunyip_user(
         &pool,
@@ -164,7 +164,7 @@ async fn owner_outbox_rows_carry_tenant_slug(pool: PgPool) {
     assert_eq!(
         rows[0]["tenant_slug"].as_str(),
         Some(slug.as_str()),
-        "owner outbox row must carry tenant_slug per an earlier change"
+        "owner outbox row must carry tenant_slug"
     );
 }
 
@@ -189,6 +189,6 @@ async fn create_response_carries_tenant_slug(pool: PgPool) {
     let body: Value = resp.json().await.expect("body");
     assert!(
         body["tenant_slug"].as_str().is_some(),
-        "create response must carry tenant_slug per an earlier change: {body}"
+        "create response must carry tenant_slug: {body}"
     );
 }

@@ -43,7 +43,7 @@ async fn seed_contact_with_roles(
     sqlx::query("INSERT INTO companies (id, tenant_id, name, portal_slug) VALUES ($1, $2, $3, $4)")
         .bind(company_id)
         .bind(tenant_id)
-        .bind(format!("An earlier change Co {email_local}"))
+        .bind(format!("Test Co {email_local}"))
         .bind(&slug)
         .execute(pool)
         .await

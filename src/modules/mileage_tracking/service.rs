@@ -161,9 +161,9 @@ impl MileageTrackingService {
         };
         // A billable mileage entry is ready to bill on creation; the invoice
         // builder uses the same `ready_to_bill` predicate for both kinds. This
-        // used to be the exception, mileage having never had the earlier change
-        // timesheet-approval gate that time entries did. An earlier change removed that
-        // gate, so it is now simply the rule, shared with
+        // used to be the exception, mileage having never had the
+        // timesheet-approval gate that time entries did. A later change
+        // removed that gate, so it is now simply the rule, shared with
         // TimeTrackingService::resolve_billing_status.
         let billing_status = if request.is_billable {
             "ready_to_bill"
@@ -283,8 +283,8 @@ impl MileageTrackingService {
         };
         // flipping `is_billable` used to leave the stored
         // `billing_status` alone, so a mileage entry made non-billable
-        // stayed `ready_to_bill` and would bill anyway. Mirror what
-        // An earlier change did for time entries: resolve the status from the
+        // stayed `ready_to_bill` and would bill anyway. Mirror the fix
+        // already applied for time entries: resolve the status from the
         // post-update billability, keeping `billed` sticky through the
         // same helper time uses.
         let billing_status = crate::modules::time_tracking::resolve_billing_status(

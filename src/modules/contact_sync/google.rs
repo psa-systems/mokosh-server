@@ -46,8 +46,8 @@ use super::provider::{
 };
 
 /// The People API origin. Fixed rather than configured, and not screened by
-/// `utils::net::guard_outbound_url`: no tenant can edit it (an earlier change's
-/// exemption for the Stripe API base). A test hands the client a local stub
+/// `utils::net::guard_outbound_url`: no tenant can edit it (the same
+/// exemption given to the Stripe API base). A test hands the client a local stub
 /// through [`GoogleContactsProvider::with_base_url`].
 pub const PEOPLE_API_BASE: &str = "https://people.googleapis.com";
 
@@ -865,8 +865,8 @@ mod tests {
     ///
     /// `oauth::tests::the_scopes_are_read_only` pins the PERMISSION and this pins
     /// the BEHAVIOUR, which are two different things: two-way is a planned option
-    /// (an earlier change sequenced it after one-way, and an earlier change's ladder is the kind of
-    /// change that widens a scope set for an unrelated reason), and the way it
+    /// that was deliberately sequenced after one-way, and scope creep is the kind of
+    /// change that widens a scope set for an unrelated reason, and the way it
     /// arrives by accident is one mutating call added here while somebody is
     /// looking at something else. So this module's own text is read back: every
     /// request it makes is a GET, and no People API write is named anywhere in the

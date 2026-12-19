@@ -3,8 +3,8 @@
 //! The protocol is [`super::carddav`] and the payload parser is
 //! [`super::vcard`], both of which exist already; this module is the
 //! [`ContactSyncProvider`] on top of them, so the schema, the matching, the
-//! review queue and the sync worker take iCloud without a change (the reason
-//! An earlier change built that seam).
+//! review queue and the sync worker take iCloud without a change, which is
+//! exactly why that shared seam was built.
 //!
 //! # Groups are cards here
 //!
@@ -154,8 +154,8 @@ pub fn groups_from(contacts: &[SourceContact], group_cards: &[GroupCard]) -> Vec
 ///
 /// iCloud carries membership on the GROUP card, not on the member, so a contact
 /// arrives from the wire with no `group_ids` at all and the selection would match
-/// nothing. This is the pass that fills them in, and it is the reason the option
-/// chosen for an earlier change costs one extra walk over the cards.
+/// nothing. This is the pass that fills them in, and it is the reason the chosen
+/// approach costs one extra walk over the cards.
 // SPEC-15.667
 pub fn apply_membership(contacts: &mut [SourceContact], group_cards: &[GroupCard]) {
     // The same "grouped" set `groups_from` counts Ungrouped against, so the id it
@@ -286,7 +286,7 @@ mod tests {
     }
 
     /// The shared mapping path: the cards come out as `SourceContact`s through
-    /// the same vCard reader the `.vcf` import uses, with the fields an earlier change's
+    /// the same vCard reader the `.vcf` import uses, with the fields the mapping
     /// table promises.
     #[test]
     fn the_cards_come_through_the_shared_vcard_reader() {

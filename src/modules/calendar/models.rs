@@ -43,7 +43,7 @@ pub struct AppointmentResponse {
     /// client tell a virtual instance apart from a persisted row.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recurrence_parent_id: Option<Uuid>,
-    /// phase 3 / an earlier change: team the appointment is routed to.
+    /// phase 3: team the appointment is routed to.
     /// Nullable; personal tenants leave empty. Skipped serialization on
     /// null so pre-phase-3 API consumers do not see the extra key.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -79,7 +79,7 @@ pub struct CreateAppointmentRequest {
     /// materialised as rows. A `DTSTART` line is NOT expected here - the
     /// series is anchored on this appointment's `start_time`.
     pub recurrence_rule: Option<String>,
-    /// phase 3 / an earlier change: optional team routing. `appointments.team_id`
+    /// phase 3: optional team routing. `appointments.team_id`
     /// column has existed since migration 008 but was unused until this ticket.
     /// Nullable; personal tenants leave it empty.
     #[serde(default)]
@@ -115,7 +115,7 @@ pub struct UpdateAppointmentRequest {
     pub timezone: Option<String>,
     pub status: Option<String>,
     pub location: Option<String>,
-    /// phase 3 / an earlier change: team reassign; `None` = unchanged.
+    /// phase 3: team reassign; `None` = unchanged.
     /// Explicit null on the wire (`Option<Option<Uuid>>` shape via
     /// `#[serde(default, deserialize_with = ...)]`) would let a caller
     /// clear the team; not offered in phase 3 to keep the shape simple.
@@ -131,7 +131,7 @@ pub struct AppointmentFilter {
     pub appointment_type: Option<String>,
     pub from: Option<DateTime<Utc>>,
     pub to: Option<DateTime<Utc>>,
-    /// phase 4 / an earlier change: filter by team. Mirrors the ticket
+    /// phase 4: filter by team. Mirrors the ticket
     /// list's team_id filter shape. Cross-tenant team_id would still
     /// pass RLS at the appointments table (both live in the same
     /// tenant); the calendar service does not enforce a membership
@@ -259,8 +259,8 @@ pub struct OnCallNowResponse {
     /// for it. `rotation_config` schemas are owner-defined; the
     /// resolver here picks the first user_id from
     /// `rotation_config.user_ids[]` deterministically. Real rotation
-    /// math (round-robin by week, day-of-week overrides, etc.) is the
-    /// next an earlier change commit.
+    /// math (round-robin by week, day-of-week overrides, etc.) is left
+    /// for a follow-up commit.
     pub schedule_id: Uuid,
     pub schedule_name: String,
     pub on_call_user_id: Option<Uuid>,

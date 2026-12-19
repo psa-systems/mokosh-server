@@ -72,7 +72,7 @@ ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}
 # Real sources, least-frequently-changed first. All four are required at
 # compile time: sqlx::migrate! reads migrations/, cargo needs the workspace
 # members to resolve the workspace, and build.rs bakes the version metadata
-# env vars into the binaries. (an earlier change's vendored fonts are inside src/, which
+# env vars into the binaries. (the vendored fonts are inside src/, which
 # is why they live there rather than in a top-level assets/.)
 # SPEC-10.117
 COPY migrations ./migrations

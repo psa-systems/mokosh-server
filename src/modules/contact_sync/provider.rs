@@ -81,8 +81,8 @@ pub fn is_supported(provider: &str) -> bool {
 /// look like.
 ///
 /// A table rather than a `provider == ICLOUD` at each refusal, because the
-/// failure this exists to prevent is a mixed message: An earlier change shipped the
-/// iCloud provider while seven refusals still said "Google label", "Google has
+/// failure this exists to prevent is a mixed message: the iCloud provider shipped
+/// while seven refusals still said "Google label", "Google has
 /// revoked this connection" or "a different Google account", and an admin who
 /// pasted an app-specific password would have been told to reconnect an account
 /// Google never issued. Every user-facing string on the connection surface comes
@@ -413,8 +413,8 @@ mod tests {
     /// Nothing outside the list is servable, so a stored row naming one cannot
     /// be silently skipped.
     ///
-    /// `icloud` left this list under an earlier change, `microsoft` left under
-    /// each was an example of a provider the build did not yet
+    /// `icloud` was once absent from this list, and `microsoft` was later absent
+    /// from it too; each was an example of a provider the build did not yet
     /// serve, and each now does.
     #[test]
     fn an_unknown_provider_is_not_supported() {

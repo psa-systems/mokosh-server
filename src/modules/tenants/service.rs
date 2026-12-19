@@ -275,11 +275,11 @@ impl TenantService {
 
         // Mutation + audit row in one transaction: insert the tenant and its
         // seed rows, snapshot the new tenant with Postgres to_jsonb, and write
-        // the audit entry on the same tx so a rollback drops both. An earlier change AC1.
+        // the audit entry on the same tx so a rollback drops both, satisfying AC1.
         // The tenant is its own audit scope, so tenant_id == entity_id here.
         // The block writes tenant-scoped tables (users, sequences, audit_log)
         // under the new tenant, so route through the tenant GUC tx so the RLS
-        // WITH CHECK policies see app.current_tenant. An earlier change.
+        // WITH CHECK policies see app.current_tenant.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
 
         // the old `unwrap_or_else(|_| json!({}))`
@@ -734,7 +734,7 @@ impl TenantService {
                 // Seed the new tenant's RLS-protected sequence rows under its
                 // own tenant GUC so the WITH CHECK policies pass. The earlier
                 // INSERT into `tenants` stays on the pool because RLS is not
-                // enabled on that table. An earlier change.
+                // enabled on that table.
                 let mut tx = self.db.begin_with_tenant(id).await?;
                 sqlx::query("INSERT INTO ticket_sequences (tenant_id, last_number) VALUES ($1, 0)")
                     .bind(id)
@@ -1011,12 +1011,11 @@ impl TenantService {
 
         // Mutation + audit row in one transaction: snapshot the row before and
         // after (Postgres to_jsonb captures exact stored state) and write the
-        // audit entry on the same tx so a rollback drops both. An earlier change AC1. The
+        // audit entry on the same tx so a rollback drops both, satisfying AC1. The
         // tenant is its own audit scope (tenant_id == entity_id) and the
         // `tenants` table is keyed by `id` alone (no `tenant_id` column).
         // The audit_log write at the end of this tx IS RLS-protected, so route
         // the block through the tenant GUC tx so its WITH CHECK policy passes.
-        // An earlier change.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let before: Option<serde_json::Value> =
             sqlx::query_scalar("SELECT to_jsonb(t) FROM tenants t WHERE id = $1")
@@ -1094,7 +1093,7 @@ impl TenantService {
     pub async fn get_tenant_usage(&self, tenant_id: TenantId) -> AppResult<TenantUsage> {
         // All counts read RLS-protected per-tenant tables filtered by
         // tenant_id = $1, so run them on one shared tenant GUC tx so the RLS
-        // USING policies see app.current_tenant. Reads need no commit. An earlier change.
+        // USING policies see app.current_tenant. Reads need no commit.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
 
         // exclude the hidden system attribution users row
@@ -1195,7 +1194,7 @@ impl TenantService {
     /// land in (`portal_roles_tenant_wide_name_uniq`, migration 148:
     /// `(tenant_id, LOWER(name)) WHERE company_id IS NULL`), so a
     /// re-run (or a race with migration 142's backfill against this
-    /// tenant) collapses cleanly. An earlier change (prompt 012) moved from the
+    /// tenant) collapses cleanly. A later change (prompt 012) moved from the
     /// plain `UNIQUE (tenant_id, name)` migration 139 carried to this
     /// partial-index shape so a Company-scoped role can share a name
     /// with a tenant-wide one; the ON CONFLICT clause now targets the
@@ -1696,7 +1695,7 @@ impl TenantService {
         // workers need so a freshly created tenant fires SLA at-risk/breach
         // alerts and appointment reminders out of the
         // box, matching the default tenant's migration 027 / 028 seed.
-        // An earlier change adds the auth.* transactional templates: the dispatcher is
+        // This also copies the auth.* transactional templates: the dispatcher is
         // now their only delivery path (the duplicate hard-coded bodies in
         // `Mailer` are gone), so a tenant without these rows would get no
         // password-reset or welcome mail at all. Migration 097 backfills the
@@ -1831,7 +1830,7 @@ impl TenantService {
                                    'auth.portal_welcome',
                                    -- the rule for the template above.
                                    -- `portal.access_requested` rides here too:
-                                   -- An earlier change added its template to the copy
+                                   -- its template was added to the copy
                                    -- above and not its rule, so a tenant
                                    -- created since never sent that mail.
                                    'portal.access_requested',

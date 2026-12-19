@@ -1,6 +1,6 @@
 //! Every configuration key this application reads, declared with its tier.
 //!
-//! The registry is the half of an earlier change that the abstraction alone does not
+//! The registry is the half of this design that the abstraction alone does not
 //! give you. Bunyip had a working Infisical client and still served secrets
 //! from the database, because nothing said which keys existed or forced the
 //! read through the seam. A key that is not declared here cannot be asked for:
@@ -9,7 +9,7 @@
 //!
 //! `.env.example` is the rendered, operator-facing form of this list, and
 //! `scripts/check-env-example.nu` fails the build when the two disagree, in
-//! either direction. That is what makes a computed-key read visible: An earlier change
+//! either direction. That is what makes a computed-key read visible: this check
 //! found `BrandingAssetStore::max_bytes` reading a name a literal-only scanner
 //! could not see, and five of its six keys were in neither `.env.example` nor
 //! `compose.dev.yml`.
@@ -37,7 +37,7 @@
 //! `ABUSE_CONTACT_EMAIL`, `IP2LOCATION_DB_PATH`, `OUTBOUND_PRIVATE_ALLOWLIST`,
 //! the six branding caps - and a warning that fires on a healthy deployment
 //! is one operators learn to skip, which makes the real one invisible, the
-//! failure mode an earlier change exists to remove. So a key carries a `feature` only
+//! failure mode this default exists to remove. So a key carries a `feature` only
 //! when its absence disables a specific capability that no boot check already
 //! fatal-fails on, and the current registry marks none: `ENCRYPTION_KEY` and
 //! `JWT_SECRET` already boot-fail through `resolve_secret`, `SMTP_HOST` unset
@@ -137,7 +137,7 @@ impl ConfigKey {
     }
 
     /// Test-only constructor: the real registry marks no key with a feature
-    /// today (see the module note above), so an earlier change's filter behaviour is
+    /// today (see the module note above), so the feature filter's behaviour is
     /// exercised through a fabricated key whose name never leaks into the
     /// shipping [`REGISTRY`]. Kept `pub(crate)` so it cannot be used to fake
     /// a runtime key outside this crate.
@@ -184,8 +184,8 @@ pub fn tier_of(name: &str) -> Option<Tier> {
 /// The macro exists so [`REGISTRY`] cannot fall out of step with the constants:
 /// there is no way to add one without the other. Each declaration reads as
 /// `Tier NAME = "NAME", since "vX.Y.Z", optional;` (or `required;`, or
-/// `required "vA.B.C";` for a key that became required after it was added,
-/// An earlier change) and may be preceded by doc comments and, optionally,
+/// `required "vA.B.C";` for a key that became required after it was added)
+/// and may be preceded by doc comments and, optionally,
 /// a single `#[feature = "sentence"]` attribute that boot uses to
 /// name what will not work if no provider holds the key. Keys without a
 /// feature attribute are legitimately-unset by design; see the module-level
@@ -340,8 +340,8 @@ declare_keys! {
     /// Debug aid: log the composed body of each dispatched email at `info`. Off by default.
     Application MAIL_LOG_BODY_ON_DISPATCH = "MAIL_LOG_BODY_ON_DISPATCH", since "v0.19.0", optional;
     // SPEC-6.92
-    /// base URL of Bunyip's mailer relay (`POST /v1/mailer/send`,
-    /// An earlier change) that `MAIL_PROVIDER=bunyip` sends through instead of SMTP.
+    /// base URL of Bunyip's mailer relay (`POST /v1/mailer/send`)
+    /// that `MAIL_PROVIDER=bunyip` sends through instead of SMTP.
     Application BUNYIP_MAILER_URL = "BUNYIP_MAILER_URL", since "v0.16.0", optional;
     /// Machine-credential client id presented as HTTP Basic to the relay.
     Application BUNYIP_MAILER_CLIENT_ID = "BUNYIP_MAILER_CLIENT_ID", since "v0.16.0", optional;
@@ -543,7 +543,7 @@ mod tests {
     }
 
     /// `required` means boot refuses the key outside dev/test
-    /// (`resolve_secret`, an earlier change's essential list, the database URL).
+    /// (`resolve_secret`, the boot-essential list, the database URL).
     #[test]
     fn the_required_keys_are_the_ones_boot_refuses_without() {
         let required: Vec<&str> = REGISTRY

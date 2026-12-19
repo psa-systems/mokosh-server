@@ -1,7 +1,7 @@
 //! Admin IP enrichment: an advisory ASN / VPN lookup that consumes
 //! the shared `dunite-ipenrich` crate.
 //!
-//! An earlier change put the enrichment ingestion in one shared crate precisely so a
+//! The enrichment ingestion was put in one shared crate precisely so a
 //! second product (mokosh, after bunyip) can consume the same signal without a
 //! second implementation that would drift. This module is that consumer: it
 //! opens an IP2Proxy PX `.BIN` at `IP2PROXY_DB_PATH` (built in `main.rs`,

@@ -240,7 +240,7 @@ impl ContactAuthService {
             return Err(AppError::Unauthorized);
         };
 
-        // Lockout gate: pre-pivot an earlier change shape - `portal_locked_until`
+        // Lockout gate, unchanged from before the portal pivot: `portal_locked_until`
         // in the future = 429 with a retry hint.
         if let Some(until) = locked_until {
             if until > Utc::now() {
@@ -627,8 +627,8 @@ impl ContactAuthService {
 
     /// The body behind `setup_password`, kept separate from it because it
     /// takes the audit subtype as an argument: it served
-    /// `reset_password` too until an earlier change, and a later second redemption
-    /// flow would name its own subtype the same way.
+    /// `reset_password` too until a later revision split that out, and a
+    /// second redemption flow would otherwise have named its own subtype the same way.
     // SPEC-5.458, SPEC-5.459, SPEC-5.460, SPEC-5.461
     async fn set_password_with_token(
         &self,
@@ -1311,8 +1311,8 @@ impl ContactAuthService {
     ///   `AppError::BadRequest("This link is invalid or has expired")`.
     /// - 1 match -> auto-mint access + refresh in
     ///   `LoginLinkRedeemOutcome.auto`.
-    /// - >=2 matches -> the same generic 400 (an earlier change retired the
-    ///   picker); the intent is consumed.
+    /// - >=2 matches -> the same generic 400 (the multi-candidate
+    ///   picker was retired); the intent is consumed.
     ///
     /// a contact with MFA on is answered `mfa_required: true`
     /// with empty tokens on a POST that carries no code, and the intent
@@ -1320,8 +1320,8 @@ impl ContactAuthService {
     /// (or `recovery_code`) finds the link still live. The code goes
     /// through the same `verify_second_factor` as the password login:
     /// a wrong one is a 401 that ticks `portal_failed_login_count` and
-    /// leaves the link live (bounded by its expiry and by the earlier change
-    /// lockout, which this path honours too); a right one consumes the
+    /// leaves the link live (bounded by its expiry and by the lockout
+    /// gate, which this path honours too); a right one consumes the
     /// link and mints. Before this the intent was consumed before the
     /// gate, so the second POST was refused as a replay and a contact
     /// with MFA on could never finish a magic-link login.
@@ -1597,7 +1597,7 @@ impl ContactAuthService {
         // multi-match is now an invalid-link outcome. The
         // aggregate-by-email picker retired; a token that would have
         // fed the picker is treated the same as an expired / unknown
-        // one, and is consumed the way it was before an earlier change. The
+        // one, and is consumed the same way the retired picker used to consume it. The
         // caller must reach for their Portal ID and use the
         // Portal-ID + password login path instead. Enum-resistant:
         // returns the SAME "invalid" AppError the empty-candidates
@@ -1614,7 +1614,7 @@ impl ContactAuthService {
     // `select_login_candidate` retired. The multi-match
     // magic-link picker + its "one selection token → any of N
     // contacts" primitive were the aggregate-by-email hazard
-    // An earlier change removed on the client. Retiring the server method
+    // that a later revision removed on the client. Retiring the server method
     // + the selection-token machinery closes the wire path a
     // non-SPA client could still hit.
 
@@ -1741,8 +1741,8 @@ impl ContactAuthService {
     /// by the middleware on every authenticated /api/v1/contact/*
     /// request so a `TenantService::suspend_tenant` (or the future
     /// cancel_tenant if we bring it back) kicks live contact
-    /// sessions on the next fetch. Mirrors an earlier change on the retired
-    /// portal plane.
+    /// sessions on the next fetch. Mirrors the same check the retired
+    /// portal plane used.
     // SPEC-5.436
     pub async fn ensure_tenant_active(&self, tenant_id: Uuid) -> AppResult<()> {
         // SAFETY: `tenants` is the RLS-exempt isolation
@@ -2835,7 +2835,7 @@ impl ContactAuthService {
 
     /// (mokosh-branding prompt 002): JSONB-merge the
     /// caller's branding patch into the Company row. Matches the
-    /// tenant-side an earlier change pattern: a caller sends the subset they
+    /// tenant-side merge pattern: a caller sends the subset they
     /// own, an explicit `null` clears a key. Handler has already
     /// verified the payload is an object and the caller holds
     /// `settings:manage_company_branding`.

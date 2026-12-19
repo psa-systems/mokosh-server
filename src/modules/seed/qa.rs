@@ -240,8 +240,8 @@ struct QaSeeder {
 }
 
 impl QaSeeder {
-    /// Issue a seeded invoice without emailing anybody (an earlier change `other`
-    /// delivery). Shared by the paid invoices and the credited one because
+    /// Issue a seeded invoice without emailing anybody (the `other`
+    /// delivery method). Shared by the paid invoices and the credited one because
     /// both need the same thing for the same reason: an invoice the customer
     /// has not been given can be neither paid nor credited
     ///, and seeded data is issued rather than sent to a real
@@ -296,7 +296,7 @@ impl QaSeeder {
             // The QA seed only creates asset types and plain assets, never the
             // encrypted asset secrets (credentials / configuration items) that
             // are the sole users of the encryption key, so a zero key is never
-            // exercised on this path (an earlier change removed the zero-key `new`).
+            // exercised on this path (a later revision removed the zero-key `new`).
             assets: AssetsService::with_encryption_key(db.clone(), [0u8; 32]),
             kb: KbService::new(db.clone()),
             sla: SlaService::new(db.clone()),

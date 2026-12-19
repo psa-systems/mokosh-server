@@ -562,7 +562,7 @@ pub struct TicketResponse {
     pub company_name: String,
     pub contact_id: Option<Uuid>,
     pub contact_name: Option<String>,
-    /// The four fields an earlier change made writable on `UpdateTicketRequest`
+    /// The four fields made writable on `UpdateTicketRequest`
     /// and the response never carried, so a client could set them and never
     /// read them back. Id plus display name, the `contact_*` shape.
     pub site_id: Option<Uuid>,

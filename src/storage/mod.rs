@@ -333,7 +333,7 @@ impl ObjectKey {
 /// A handle to an object's bytes that has not read them yet.
 ///
 /// `AsyncRead` rather than a `Vec<u8>`, because the ticket-attachment download
-/// streams: an earlier change removed a `tokio::fs::read` of a whole file into memory
+/// streams: a `tokio::fs::read` of a whole file into memory was removed
 /// and this interface must not put it back. `ReaderStream` wraps this directly,
 /// and an object store's response body adapts to it, so the shape survives the
 /// second provider.

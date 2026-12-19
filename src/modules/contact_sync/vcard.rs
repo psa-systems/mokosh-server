@@ -555,8 +555,8 @@ fn finish(mut card: CardBuilder, limits: Limits, file: &mut VcardFile) {
             // CardDAV payload carries membership ONLY here, in the group card's
             // `X-ADDRESSBOOKSERVER-MEMBER` lines, so the iCloud provider reads
             // them. Surfaced from the one parser rather than parsed a second
-            // time in that provider, which is the rule an earlier change set: one
-            // canonical model, one place that produces it.
+            // time in that provider: the rule is one canonical model, one place
+            // that produces it.
             if group.id.is_some() || group.name.is_some() {
                 file.group_cards_read.push(*group);
             }

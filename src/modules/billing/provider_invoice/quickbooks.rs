@@ -1,4 +1,4 @@
-//! An earlier change Phase 1c: QuickBooks Online (QBO) Accounting API client.
+//! Phase 1c: QuickBooks Online (QBO) Accounting API client.
 //!
 //! Mirrors the Xero client's role for a tenant that delegates Invoicing
 //! to QuickBooks Online: OAuth 2.0 bearer state (access + refresh +
@@ -24,7 +24,7 @@
 //! [`MAX_RETRIES`]) and classifies anything else so the caller cannot
 //! mistake a permanently refused invoice for a transient blip.
 //!
-//! Nothing routes to this client yet; an earlier change Phase 2 adds the
+//! Nothing routes to this client yet; Phase 2 adds the
 //! `InvoiceIssuer` trait + dispatch that picks between the local path,
 //! Xero (Phase 1b) and this one. The client is library code until then.
 
@@ -41,7 +41,7 @@ use crate::modules::billing::invoice_issuer::{
 };
 use crate::utils::error::{AppError, AppResult};
 
-// These hosts were split into `host + tld` until an earlier change, so that a
+// These hosts were split into `host + tld` for a time, so that a
 // source-level scan would not read a library-only client as evidence the
 // `Planned` descriptor should flip
 // (`built_providers_have_something_behind_them`). The
@@ -700,7 +700,7 @@ impl QuickBooksClient {
     ///
     /// `/bill` rather than `/invoice`, with a `VendorRef` and
     /// account-based lines. The token refresh, the retry policy and the
-    /// credentials are the ones an earlier change already built.
+    /// credentials are the ones already built for `create_invoice`.
     // SPEC-13.796
     pub async fn create_bill(
         &self,

@@ -684,7 +684,7 @@ async fn add_note(
     Ok(Json(note_response(note, Some(name_fallback), viewer)))
 }
 
-/// An earlier change. Content only; see `UpdateNoteRequest` for why `note_type` and
+/// Updates the note's content only; see `UpdateNoteRequest` for why `note_type` and
 /// `send_email` are not editable, and `TicketService::update_note` for who may
 /// edit and which rows refuse regardless.
 async fn update_note(

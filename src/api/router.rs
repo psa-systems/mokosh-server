@@ -205,7 +205,7 @@ pub fn create_api_router(
             Err(e) => {
                 tracing::warn!(
                     error = %e,
-                    "An earlier change Bunyip directory client disabled: partial configuration. Grant \
+                    "Bunyip directory client disabled: partial configuration. Grant \
                      invitations will be created without the SaaS-mode existence check."
                 );
                 None
@@ -1967,8 +1967,8 @@ mod tests {
             collisions.is_empty(),
             "overlapping route registrations that will panic axum at Router \
              construction:\n  {}\n\nGive each handler its own path (see PMS-\
-             936 vs an earlier change in the tickets/attachments surface for the fix \
-             pattern) rather than overloading one URL.",
+             936 and the earlier split of the tickets/attachments surface for \
+             the fix pattern) rather than overloading one URL.",
             collisions.join("\n  ")
         );
     }

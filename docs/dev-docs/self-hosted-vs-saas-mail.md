@@ -18,7 +18,7 @@ callers) knows or cares which one it got.
 [Default providers](self-hosted-vs-saas.md#default-providers)):
 `self-hosted` defaults to `log`, `saas` defaults to `smtp`. `bunyip` is not
 either profile's default; it is only ever selected by an operator setting
-`MAIL_PROVIDER=bunyip` explicitly. An earlier change confirmed the deployed `saas`
+`MAIL_PROVIDER=bunyip` explicitly. A review confirmed the deployed `saas`
 instance already sends through plain SMTP directly (`mail.example.net`), so
 this doc does not change that: `bunyip` exists as a selectable name in
 `ProviderKind::known_providers()` without being anybody's row in

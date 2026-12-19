@@ -15,8 +15,8 @@
 //! `not_a_frontend` fallback) to every response.
 //!
 //! A header the handler already set wins: the middleware only fills in the
-//! ones that are absent. An earlier change's `csp_with_script_nonce` helper went away
-//! with the Google OAuth popup in an earlier change (its only caller); the `or_insert`
+//! ones that are absent. The `csp_with_script_nonce` helper went away when
+//! its only caller, the Google OAuth popup, was removed; the `or_insert`
 //! contract stays because it is what lets any future handler own its own CSP.
 
 use axum::http::{header::HeaderName, HeaderValue};

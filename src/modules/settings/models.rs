@@ -121,7 +121,7 @@ pub fn validate_setting_value(
         // whether a break is a thing this employer tracks. Tenant-level
         // and not per company, because the employee taking the break is the
         // MSP's, and a client company has none of the MSP's staff. Default off,
-        // which is the absence of a row; an earlier change reads it.
+        // which is the absence of a row; the feature-toggle reader treats it that way.
         //
         // `integrations/google_contacts_enabled` is the tenant-wide
         // off switch for Google Contacts. Default ON, the absence

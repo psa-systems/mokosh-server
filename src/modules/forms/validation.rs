@@ -56,7 +56,7 @@ pub fn validate_submission(
 
     // Unknown keys are rejected rather than ignored. A typo'd key would
     // otherwise be silently dropped and the request worked from incomplete
-    // data, which is the exact round-trip cost an earlier change exists to remove.
+    // data, which is the exact round-trip cost this validation exists to remove.
     // SPEC-7.239: every payload key that does not match a known field name is rejected
     // (not silently dropped) with code "unknown_field".
     for key in object.keys() {
@@ -169,7 +169,7 @@ fn required_by_rule(
 /// answer is compared by its JSON rendering: reading it with `as_str` alone
 /// made a `true` answer on a boolean field yield `None` and the rule never
 /// fire, while the SPA (which holds every answer as a string) did fire it.
-/// An earlier change.
+/// This comparison was fixed to match on the JSON rendering instead.
 // SPEC-7.243: string compared trimmed-equal; boolean compared via its to_string()
 // ("true"/"false"); number compared via its to_string(); any other/missing value never matches.
 fn condition_matches(value: Option<&Value>, equals: &str) -> bool {

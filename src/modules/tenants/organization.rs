@@ -42,7 +42,7 @@ pub fn organization_update(request: &OrganizationProfileRequest) -> AppResult<Up
         "support_contact_name",
         request.contact_name.as_deref(),
     )?;
-    // An earlier change's rule, so an MSP who types `acme.example` stores
+    // Mirrors the website normalization rule used elsewhere, so an MSP who types `acme.example` stores
     // `https://acme.example` exactly as a company website would.
     let website = optional(
         "website",
@@ -55,7 +55,7 @@ pub fn organization_update(request: &OrganizationProfileRequest) -> AppResult<Up
     Ok(UpdateTenantRequest {
         name: Some(name),
         // The organisation submission never renames the tenant's portal
-        // slug (an earlier change owns that surface); pass `None` so the update
+        // slug (a separate surface owns that); pass `None` so the update
         // is a no-op for the slug column.
         slug: None,
         billing_email: None,
@@ -222,7 +222,7 @@ mod tests {
     }
 
     /// The contact name is the one field of the three that stays optional
-    /// (an earlier change collects it, an earlier change does not require it).
+    /// (the organization form collects it, but validation does not require it).
     #[test]
     fn the_contact_name_is_optional() {
         let mut request = submission();

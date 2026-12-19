@@ -1,4 +1,4 @@
-//! Billing HTTP routes. Endpoints land incrementally across an earlier change.
+//! Billing HTTP routes. Endpoints have landed incrementally over several phases.
 //!
 //! parity record 2026-09-22: `/payment-gateways/webhook-deliveries` has no
 //! SPA caller. It is an operator observability surface (recent Stripe /
@@ -87,7 +87,7 @@ pub fn billing_routes(service: BillingService, public_api_base: Option<String>) 
             axum::routing::post(write_off_invoice),
         )
         // voiding, which had no endpoint at all. POST for the same
-        // reason the write-off is one, and because an earlier change closed the status
+        // reason the write-off is one, and because this closed the status
         // field on PUT that a client used to void a draft through.
         .route(
             "/invoices/{invoice_id}/void",
@@ -160,7 +160,7 @@ pub fn billing_routes(service: BillingService, public_api_base: Option<String>) 
         // payments, refunds and credit notes it summarises.
         .route("/statements", get(get_statement))
         // the same read model as a document. Rendered from CURRENT
-        // branding, because an earlier change made a statement reproducible rather than
+        // branding, because a statement is reproducible rather than
         // immutable and there is no statement row for a snapshot to hang off.
         .route("/statements/pdf", get(get_statement_pdf))
         // the correction path for an issued invoice. No PUT and no
@@ -1002,7 +1002,7 @@ impl TemplatePreview {
     /// asked. An unknown key is refused for the same reason the branding
     /// validator refuses one: falling back to Classic would show a layout
     /// nobody asked for and call it the answer. And it is a staff affordance:
-    /// An earlier change opened this route to the contact plane, where the reader is the
+    /// this route is also reachable from the contact plane, where the reader is the
     /// customer rather than the MSP choosing a layout, so a contact passing it
     /// is told so rather than quietly served a document nobody picked.
     fn resolve(self, frozen: bool, staff: bool) -> AppResult<Option<crate::pdf::Template>> {
@@ -1035,7 +1035,7 @@ impl TemplatePreview {
 /// Contact plane gates on `invoices:download_pdf` plus a Company-scope check
 /// that 404s a foreign invoice; staff plane keeps the finance inline check.
 /// After the gate passes the handler renders (or serves the stored bytes) via
-/// the shared an earlier change issuer path.
+/// the shared issuer path.
 // SPEC-13.4, SPEC-13.6, SPEC-13.135
 async fn get_invoice_pdf(
     State(state): State<BillingRouterState>,
@@ -1093,7 +1093,7 @@ async fn get_invoice_pdf(
     )?;
     // the bytes that were sent, when there are any. A live render is
     // the fallback for a draft, which has not been sent and has nothing to
-    // preserve, and for an invoice sent before an earlier change, which is how those
+    // preserve, and for an invoice sent before stored bytes existed, which is how those
     // documents always rendered.
     //
     // only a FROZEN invoice reads the store. The send writes the
@@ -1240,7 +1240,7 @@ fn caller_id_for_rate_limit(caller: &CallerContext) -> Uuid {
 /// empty state a Billing Contact would, even though the button
 /// itself is hidden on the Support view (SPA-side `use_capability`).
 /// Staff plane keeps `assert_staff_billing_finance` for parity with
-/// every other billing read (an earlier change in-source guard).
+/// every other billing read (the same in-source guard used there).
 /// what the Pay button says for one provider.
 ///
 /// The admin's override wins when set; otherwise a provider-derived default,
@@ -1248,7 +1248,7 @@ fn caller_id_for_rate_limit(caller: &CallerContext) -> Uuid {
 /// Empty-after-trim counts as no override, or a whitespace-only value would
 /// ship a blank button.
 ///
-/// Extracted because an earlier change made the readiness response carry a list AND a
+/// Extracted because the readiness response carries a list AND a
 /// single legacy label: two places computing the same string is how the button
 /// a customer sees comes to disagree with the button the list describes.
 // SPEC-13.75
@@ -1301,8 +1301,8 @@ async fn get_invoice_payment_readiness(
             label: payment_button_label(id, override_label.as_deref()),
         })
         .collect();
-    // The first option, kept so a client that predates an earlier change still renders
-    // one working button rather than none.
+    // The first option, kept so an older client that only knows the single
+    // legacy label still renders one working button rather than none.
     let button_label = active
         .first()
         .map(|(id, override_label)| payment_button_label(id, override_label.as_deref()));
@@ -1350,7 +1350,7 @@ async fn get_invoice_payment_readiness(
 ///
 /// Always the stored bytes in practice: a credit note is issued at creation, so
 /// unlike an invoice there is no draft state and no document without one. The
-/// live render covers a credit note created before an earlier change and nothing else.
+/// live render covers a credit note created before stored bytes existed and nothing else.
 // SPEC-13.125
 async fn get_credit_note_pdf(
     State(state): State<BillingRouterState>,
@@ -1392,9 +1392,9 @@ async fn get_credit_note_pdf(
 
 /// `GET /statements/pdf`, taking the same query as `GET /statements`.
 ///
-/// Finance-gated like everything else in this file. An earlier change gated this one and
+/// Finance-gated like everything else in this file. A branding change gated this one and
 /// left the JSON route beside it ungated, because re-permissioning six existing
-/// endpoints did not belong in a branding change; an earlier change closed that gap, so
+/// endpoints did not belong in that change; a later fix closed that gap, so
 /// the two answer a given role identically again.
 // SPEC-13.126, SPEC-13.129
 async fn get_statement_pdf(
@@ -1595,13 +1595,13 @@ mod finance_gate {
     /// gate too.
     ///
     /// The gap this closes was not one mistake, it was the same mistake three
-    /// times: An earlier change added `list_credit_notes` and `get_credit_note`, an earlier change
-    /// added `get_statement`, and an earlier change added `list_products` and
+    /// times: one addition added `list_credit_notes` and `get_credit_note`, another
+    /// added `get_statement`, and a third added `list_products` and
     /// `get_product`, each with `RequireBilling` alone. `lookup_tax_rate` had
-    /// been that way since an earlier change. The effect was that a technician refused
+    /// been that way since it was added. The effect was that a technician refused
     /// `GET /invoices` was served `GET /statements`, which carries the same
     /// invoice totals plus the whole payment history, which is the shape of
-    /// defect an earlier change exists to have closed.
+    /// defect this guard exists to have closed.
     ///
     /// Review had already let it through three times, so the rule is enforced
     /// rather than remembered. It reads this file's own source, the way
@@ -1650,8 +1650,8 @@ mod finance_gate {
     }
 
     /// The dual-plane handlers whose staff branch carries the gate in the
-    /// body rather than in the argument list (an earlier change added the
-    /// seventh). They take
+    /// body rather than in the argument list (a later addition brought the
+    /// total to seven). They take
     /// `RequireCallerContext` because they serve the contact plane too, and
     /// stacking `RequireBilling` on top would resolve the caller twice.
     ///
@@ -1735,14 +1735,14 @@ mod finance_gate {
         assert_eq!(
             inline, INLINE_STAFF_GATE,
             "the set of handlers gating inline has changed. The inline form is \
-             the one that lost the module gate in an earlier change, so a new member is \
+             the one that lost the module gate when it moved inline, so a new member is \
              a decision to record here, not a drive-by."
         );
     }
 
     /// And the exception list stays empty until somebody argues otherwise.
     ///
-    /// Two candidates were considered and gated in an earlier change. `products` is a
+    /// Two candidates were considered and gated rather than left open. `products` is a
     /// price list, and the case for opening it is a technician quoting work -
     /// but `/quotes` is itself finance-gated, so that technician
     /// cannot build the quote either and the exception would buy nothing.
