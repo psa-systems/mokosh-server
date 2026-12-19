@@ -129,6 +129,22 @@ export default defineConfig({
       dependencies: ['setup'],
       use: { ...devices['Desktop Firefox'], baseURL: env.baseURL },
     },
+    // 2c. Browser-level coverage for two mokosh-apps SPA behaviours whose
+    //    semantics only surface in the DOM: the New Contact duplicate
+    //    prompt (mokosh-apps#1464) and the AppShell accessibility hooks
+    //    (skip-to-content, breadcrumb `aria-current`, mobile Navigation
+    //    dialog; mokosh-apps#1465). Firefox-only for the same reason as
+    //    `ui-selectors` above: this spec does its own `loginViaSpa` on top
+    //    of `setup`'s and each one spends from the hub's 5/min per-email
+    //    budget, so adding chromium and webkit would triple that spend for
+    //    no coverage gain. Depends on `setup` for the bearer token the
+    //    seeding requests need.
+    {
+      name: 'ui-flows',
+      testMatch: /ui-flows\.spec\.ts$/,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Firefox'], baseURL: env.baseURL },
+    },
     // 3. Request-context API coverage. The lib/fixtures.ts custom `test`
     //    fixture loads the bearer token written by `setup` and attaches it
     //    via extraHTTPHeaders on every request. Uses the API host, not the
