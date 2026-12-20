@@ -252,7 +252,11 @@ async fn a_session_caller_is_unaffected_on_every_route(pool: PgPool) {
         );
     }
 
-    let company_id = Uuid::new_v4();
+    // `invoice_issuer_company_mappings.company_id` is NOT NULL REFERENCES
+    // companies(id) (migration 282), so the write needs a company that
+    // exists. The scope-refused cases above never reach the database, which
+    // is why they can pass a bare `Uuid::new_v4()`.
+    let company_id = common::seed_company(&pool).await;
     assert_eq!(
         status_put(
             &app,
