@@ -645,13 +645,13 @@ mod tests {
     fn signup_response_parses_real_payload() {
         let body = r#"{
             "message":"Successfully set up admin account",
-            "user":{"id":"7650a105-9f96-45e4-a399-c5e76a3381c7"},
-            "organization":{"id":"f7eec429-82ad-494f-8e4a-c2360b722e65"},
+            "user":{"id":"00000000-0000-4000-8000-000000000001"},
+            "organization":{"id":"00000000-0000-4000-8000-000000000002"},
             "token":"eyJjwt"
         }"#;
         let resp: AdminSignupResp = serde_json::from_str(body).unwrap();
-        assert_eq!(resp.user.id, "7650a105-9f96-45e4-a399-c5e76a3381c7");
-        assert_eq!(resp.organization.id, "f7eec429-82ad-494f-8e4a-c2360b722e65");
+        assert_eq!(resp.user.id, "00000000-0000-4000-8000-000000000001");
+        assert_eq!(resp.organization.id, "00000000-0000-4000-8000-000000000002");
         assert_eq!(resp.token, "eyJjwt");
     }
 
@@ -659,14 +659,14 @@ mod tests {
     fn create_project_response_parses_real_payload() {
         let body = r#"{
             "project":{
-                "id":"e1687b4a-c6da-4d6c-b63c-8bab4c7d5769",
-                "slug":"mokosh-3-p1l",
+                "id":"00000000-0000-4000-8000-000000000003",
+                "slug":"example-project-slug",
                 "environments":[{"slug":"dev"},{"slug":"staging"},{"slug":"prod"}]
             }
         }"#;
         let resp: CreateProjectResp = serde_json::from_str(body).unwrap();
-        assert_eq!(resp.project.id, "e1687b4a-c6da-4d6c-b63c-8bab4c7d5769");
-        assert_eq!(resp.project.slug, "mokosh-3-p1l");
+        assert_eq!(resp.project.id, "00000000-0000-4000-8000-000000000003");
+        assert_eq!(resp.project.slug, "example-project-slug");
     }
 
     #[test]
@@ -694,26 +694,26 @@ mod tests {
     fn attach_ua_response_parses_real_payload() {
         let body = r#"{
             "identityUniversalAuth":{
-                "id":"6c697187-b590-4503-a8a9-001146b6b176",
-                "clientId":"10d90334-2a67-4f04-b928-e6665743cec3",
-                "identityId":"6eeaaec0-1c96-4a3b-82f7-d8a7b4ff3b02"
+                "id":"00000000-0000-4000-8000-000000000004",
+                "clientId":"00000000-0000-4000-8000-000000000005",
+                "identityId":"00000000-0000-4000-8000-000000000006"
             }
         }"#;
         let resp: AttachUaResp = serde_json::from_str(body).unwrap();
         assert_eq!(
             resp.universal_auth.client_id,
-            "10d90334-2a67-4f04-b928-e6665743cec3"
+            "00000000-0000-4000-8000-000000000005"
         );
     }
 
     #[test]
     fn create_client_secret_response_parses_real_payload() {
         let body = r#"{
-            "clientSecret":"e83bcdeb501b6c5d8f9f16be4c7f5ad48c3cb40ad6de730e25f9e2703dacdb44",
-            "clientSecretData":{"id":"e5fda7de-7c73-49d2-a45e-bd5cf31784ce"}
+            "clientSecret":"notreal-infisical-client-secret-placeholder-00000000000000000000",
+            "clientSecretData":{"id":"00000000-0000-4000-8000-000000000000"}
         }"#;
         let resp: CreateClientSecretResp = serde_json::from_str(body).unwrap();
-        assert!(resp.client_secret.starts_with("e83bcdeb"));
+        assert!(resp.client_secret.starts_with("notreal-"));
         assert_eq!(resp.client_secret.len(), 64);
     }
 
