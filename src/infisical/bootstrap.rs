@@ -709,11 +709,11 @@ mod tests {
     #[test]
     fn create_client_secret_response_parses_real_payload() {
         let body = r#"{
-            "clientSecret":"notreal-infisical-client-secret-placeholder-00000000000000000000",
+            "clientSecret":"not-real-infisical-client-secret-placeholder-0000000000000000000",
             "clientSecretData":{"id":"00000000-0000-4000-8000-000000000000"}
         }"#;
         let resp: CreateClientSecretResp = serde_json::from_str(body).unwrap();
-        assert!(resp.client_secret.starts_with("notreal-"));
+        assert!(resp.client_secret.starts_with("not-real-"));
         assert_eq!(resp.client_secret.len(), 64);
     }
 
