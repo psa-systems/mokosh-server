@@ -4,7 +4,7 @@
 // The SPA stacks toasts in `fixed z-50 bottom-4 right-4` (see
 // `ToastContainer` in mokosh-apps `src/components/modal.rs`), which sits
 // over the bottom-right of the viewport. A primary action rendered there,
-// `Create Ticket` on the new-ticket form for one, is then unclickable:
+// `Create Ticket` on the new-ticket form for one, then cannot be clicked:
 // Playwright resolves the button, finds it visible, enabled and stable, and
 // every click attempt reports the toast subtree intercepting pointer
 // events until the test times out.

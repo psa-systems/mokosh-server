@@ -108,8 +108,8 @@ test.describe('form validation (AC7)', () => {
       await createTicket.waitFor({ state: 'visible', timeout: 15_000 });
       // The toast stack sits over the bottom-right of the viewport, where this
       // button renders, so an unrelated background failure (a shared list that
-      // cannot load against the deployed server) makes the button unclickable
-      // for the rest of the test. Runs 15399 and 15409 died exactly there, on
+      // cannot load against the deployed server) leaves the button beyond
+      // reach for the rest of the test. Runs 15399 and 15409 died exactly there, on
       // a saved-views toast, with the button reported visible, enabled and
       // stable every retry. This spec asserts form validation, not toast
       // behaviour, so it clears the stack rather than racing it.
