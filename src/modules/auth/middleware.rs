@@ -928,7 +928,9 @@ pub trait RoleRequirement {
 /// `tickets`/`invoices`/`users` resources [`CallerScopes`] already uses, so
 /// every `RequireRole` variant shares one `admin` resource rather than
 /// inventing a resource per route; `GET`/`HEAD`/`OPTIONS` need `admin:read`,
-/// anything else needs `admin:write`.
+/// anything else needs `admin:write`. This `admin:*` namespace is a proposal,
+/// not yet confirmed by a person; the name may still change before an API
+/// key issuer documents or relies on it.
 fn admin_scope_for_method(method: &axum::http::Method) -> &'static str {
     use axum::http::Method;
     if matches!(method, &Method::GET | &Method::HEAD | &Method::OPTIONS) {
