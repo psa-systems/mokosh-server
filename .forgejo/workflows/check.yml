@@ -486,7 +486,17 @@ jobs:
           # git history. The regex is deliberately narrow: each
           # alternative names a specific throwaway credential pair.
           #
-          # The second alternative was added later. The first version of
+          # The `mokosh_app:mokosh_app_dev` and `infisical:infisical(_dev)?`
+          # alternatives were added when the runner image moved Kingfisher from
+          # 2.2.0 (485 rules) to 2.23.0 (607 rules), whose new
+          # `BETTERLEAKS.GENERIC-CREDENTIAL-URI` rule reads a password inside a
+          # connection URI. The three pairs it reported are loopback or
+          # in-network dev defaults in `.env.example` and the pre-move
+          # `dev-docs/quickstart.md`, none of them at the current tip. Commit
+          # bc207176 passed this job on 2.2.0 and failed it on 2.23.0, so no
+          # branch introduced them.
+          #
+          # The Xero alternative was added later. The first version of
           # `tests/suites/invoice_issuer_delegation.rs` seeded its Xero and
           # QuickBooks fixtures as `json!` literals, and an object carrying
           # `client_id`, `client_secret` and `refresh_token` is the GCP
@@ -496,7 +506,7 @@ jobs:
           # stays reachable through `.git/objects/`, where `--exclude` does
           # not go. The alternative names those eight throwaway values and
           # nothing else.
-          kingfisher_skip_regex: "postgres://(postgres:postgres|unused:unused|user:(pass|p=ssw=rd)|infisical:\\(\\$infisical_pg_password\\)|[^@:]+:\\(\\$[a-z_]+\\))@|(client|secret|refresh|access)-(abc|qbo)"
+          kingfisher_skip_regex: "postgres://(postgres:postgres|unused:unused|user:(pass|p=ssw=rd)|mokosh_app:mokosh_app_dev|infisical:infisical(_dev)?|infisical:\\(\\$infisical_pg_password\\)|[^@:]+:\\(\\$[a-z_]+\\))@|(client|secret|refresh|access)-(abc|qbo)"
           noseyparker_ignore_file: .noseyparker-ignore.txt
 
   # SPEC-10.49.6: every pull_request, blocking. A known advisory against
