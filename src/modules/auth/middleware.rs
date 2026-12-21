@@ -2877,7 +2877,7 @@ mod tests {
     // matching no route, only the stale comment at tenants/routes.rs:733,752),
     // so it is exercised directly here instead.
     #[tokio::test]
-    async fn require_role_extractor_blocks_an_underscoped_api_key_on_every_role_alias() {
+    async fn require_role_extractor_blocks_a_narrowly_scoped_api_key_on_every_role_alias() {
         use axum::http::{Method, Request};
         use tower::ServiceExt;
 
@@ -2967,8 +2967,8 @@ mod tests {
 
     // A key scoped to the new `admin:read`/`admin:write` namespace is let
     // through only for the scope matching the request method (`scope_permits`
-    // has no read/write hierarchy between them), except the `*` superscope,
-    // which already covers everything.
+    // has no read/write hierarchy between them), except the `*` wildcard
+    // scope, which already covers everything.
     #[tokio::test]
     async fn require_role_extractor_honors_the_admin_scope_namespace() {
         use axum::http::{Method, Request};
