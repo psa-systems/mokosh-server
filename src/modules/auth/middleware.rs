@@ -5,7 +5,10 @@
 //! before doing work. Session and OIDC callers are not scope-limited, so the
 //! call is a no-op for them. Wired so far: invoices, tickets, users,
 //! personal API keys; every other route is expected to adopt it as it is
-//! touched.
+//! touched. A [`RequireRole`]-gated route (`RequireAdmin`, `RequireSuperAdmin`,
+//! `RequireManager`, `RequireFinance`) is scope-checked for free by the
+//! extractor itself, against the shared `admin:read`/`admin:write` scope;
+//! it needs no handler-side `CallerScopes` call.
 
 use axum::{
     extract::{Request, State},
@@ -919,7 +922,25 @@ pub trait RoleRequirement {
     fn allowed_roles() -> &'static [&'static str];
 }
 
-// SPEC-5.152 SPEC-5.153: 401 when unauthenticated, 403 when the role string is not allowed.
+/// The scope a `psa_` API key must hold to pass a [`RequireRole`] gate, for
+/// the given request method. Role-gated routes (audit log, tenant lifecycle,
+/// integrations, billing admin, ...) don't map one-to-one onto the
+/// `tickets`/`invoices`/`users` resources [`CallerScopes`] already uses, so
+/// every `RequireRole` variant shares one `admin` resource rather than
+/// inventing a resource per route; `GET`/`HEAD`/`OPTIONS` need `admin:read`,
+/// anything else needs `admin:write`.
+fn admin_scope_for_method(method: &axum::http::Method) -> &'static str {
+    use axum::http::Method;
+    if matches!(method, &Method::GET | &Method::HEAD | &Method::OPTIONS) {
+        "admin:read"
+    } else {
+        "admin:write"
+    }
+}
+
+// SPEC-5.152 SPEC-5.153: 401 when unauthenticated, 403 when the role string is
+// not allowed, 403 when a `psa_` key's scopes don't cover this method's
+// `admin:read`/`admin:write`.
 /// Extractor for requiring a specific role
 #[derive(Clone)]
 pub struct RequireRole<R: RoleRequirement>(pub CurrentUser, std::marker::PhantomData<R>);
@@ -943,11 +964,27 @@ where
 
         let user = user_or_auth_error(&auth_state, bearer_outcome(parts))?;
         let user_role = user.role.as_str();
-        if R::allowed_roles().contains(&user_role) {
-            Ok(RequireRole(user, std::marker::PhantomData))
-        } else {
-            Err(AppError::Forbidden("You do not have permission to do that".to_string()).into())
+        if !R::allowed_roles().contains(&user_role) {
+            return Err(
+                AppError::Forbidden("You do not have permission to do that".to_string()).into(),
+            );
         }
+        // A `psa_` key inherits the minting user's role unconditionally;
+        // without this check a key scoped to e.g. `tickets:read` would reach
+        // every RequireRole-gated route the minting admin can reach. Session
+        // and OIDC callers carry no ApiKeyScopes extension and are
+        // unaffected.
+        if let Some(ApiKeyScopes(held)) = parts.extensions.get::<ApiKeyScopes>() {
+            let needed = admin_scope_for_method(&parts.method);
+            if !scope_permits(held, needed) {
+                tracing::debug!(required = needed, "api key refused: scope not held");
+                return Err(AppError::Forbidden(format!(
+                    "This API key lacks the '{needed}' scope"
+                ))
+                .into());
+            }
+        }
+        Ok(RequireRole(user, std::marker::PhantomData))
     }
 }
 
