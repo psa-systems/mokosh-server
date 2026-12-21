@@ -214,7 +214,7 @@ async fn a_delegated_create_invoice_asserts_its_guards_once(pool: PgPool) {
     );
 
     let statements = recorder.take();
-    // `load_invoice` (an earlier change's one response assembly) re-reads `company_name`
+    // `load_invoice` (the single response assembly) re-reads `company_name`
     // with this exact SQL text to build the response, which is a legitimate
     // read distinct from `assert_company_in_tenant`'s check and happens on
     // every `create_invoice` call regardless of this dedup, so the company

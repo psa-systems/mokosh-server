@@ -2,9 +2,9 @@
 //!
 //! A contact who lacks a capability meets an empty screen and has no way to
 //! say so; the MSP hears nothing either way, because nothing records that a
-//! customer tried to reach something and could not. An earlier change closes the one
-//! case where the MSP had already designated a billing contact; this is the
-//! path for every other one.
+//! customer tried to reach something and could not. The billing-contact grant
+//! path closes the one case where the MSP had already designated a billing
+//! contact; this is the path for every other one.
 
 use crate::common;
 

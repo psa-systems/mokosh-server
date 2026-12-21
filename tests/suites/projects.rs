@@ -385,12 +385,13 @@ async fn create_accepts_status_dates_and_manager(pool: PgPool) {
     assert!(unassigned["project_manager_name"].is_null());
 }
 
-// AC5, as rewritten by an earlier change: a time entry linked to a task or project rolls
-// into actual hours and amount as soon as it is logged. It used to pin the
-// opposite ("and not before"), because an earlier change made approval the gate on
-// everything. With approval confined to timesheets, a tenant with the flag off
-// never reaches 'approved', so the old rule would have shown every project on
-// such a tenant running at zero actuals for ever.
+// AC5, as rewritten by the actuals-at-logging move: a time entry linked to a
+// task or project rolls into actual hours and amount as soon as it is logged.
+// It used to pin the opposite ("and not before"), because the approval-gate
+// rework had made approval the gate on everything. With approval confined to
+// timesheets, a tenant with the flag off never reaches 'approved', so the
+// old rule would have shown every project on such a tenant running at zero
+// actuals for ever.
 /// a task carries both status display name and assignee name on
 /// list + get so the SPA renders a row without secondary lookups.
 #[mokosh_test]
@@ -596,9 +597,10 @@ async fn logged_time_rolls_into_actuals(pool: PgPool) {
     );
 }
 
-/// An earlier change, narrowed by an earlier change: a task exposes `logged_hours` next to
-/// `actual_hours`, and both now count every non-rejected entry. An earlier change had
-/// `actual_hours` count approved time only, which is the rule an earlier change removed;
+/// The `logged_hours` rollup, narrowed by the actuals-at-logging move: a task
+/// exposes `logged_hours` next to `actual_hours`, and both now count every
+/// non-rejected entry. The original rollup rule had `actual_hours` count
+/// approved time only, which is the rule the actuals-at-logging move removed;
 /// what is left of the distinction is that rejecting still drops an entry from
 /// both. The approval transitions are driven directly in SQL so the test pins
 /// the rollup SELECT, not the timesheet state machine.

@@ -5,7 +5,7 @@
 //! pair is never reported as configured. What needs a database and a booted app
 //! is everything those cannot reach.
 //!
-//! Above all the claim the page rests on. An earlier change resolved the client once in
+//! Above all the claim the page rests on. The previous wiring resolved the client once in
 //! `main` and handed each service a copy, so a value written after boot was
 //! invisible until a restart. A Settings page whose effect waits for a deploy is
 //! worse than the CLI, which at least says so. `the_write_takes_effect_without_a_restart`
@@ -151,7 +151,7 @@ async fn no_response_carries_either_half(pool: PgPool) {
     }
 
     // The pair is in the app-secret store, encrypted, and not in
-    // `tenant_settings` where an earlier change and migration 258 took it from.
+    // `tenant_settings` where migration 258 took it from.
     let rows: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM app_secrets WHERE name IN \
          ('GOOGLE_CONTACTS_CLIENT_ID', 'GOOGLE_CONTACTS_CLIENT_SECRET')",

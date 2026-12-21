@@ -1,4 +1,4 @@
-//! Integration test: An earlier change measured duration per client-request type.
+//! Integration test: measured duration per client-request type.
 //!
 //! The chain under test is time_entries -> tickets -> form_submissions ->
 //! form_definitions -> kb_articles, which only exists for a ticket that came
@@ -68,7 +68,7 @@ async fn seed_form(
     )
 }
 
-/// Drive the real an earlier change flow: issue a link, recover the token from the
+/// Drive the real request-form flow: issue a link, recover the token from the
 /// queued email, submit it, and return the created ticket's id.
 async fn request_ticket(
     app: &common::TestApp,
@@ -316,8 +316,8 @@ async fn the_article_surfaces_the_measured_duration_and_excludes_ad_hoc_tickets(
 
     // An ad-hoc ticket of the same shape, created directly rather than from a
     // request form, with a lot of time on it. It has no submission row, so it
-    // must not skew the measurement (an earlier change's "report only over tickets that
-    // came from a client request submission").
+    // must not skew the measurement (the report's "only over tickets that
+    // came from a client request submission" scope).
     let adhoc: serde_json::Value = app
         .client
         .post(app.url("/api/v1/tickets"))

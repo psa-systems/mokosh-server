@@ -1,7 +1,7 @@
 //! `roles_probe` widens its `mokosh_app` predicate from
 //! "row exists" to "row exists AND rolcanlogin = TRUE". The staging state
 //! that surfaced this (a hand-created `NOLOGIN` mokosh_app row per
-//! An earlier change) tripped the fast path on the pre-1163 predicate, so the
+//! the pre-1163 hotfix) tripped the fast path on the pre-1163 predicate, so the
 //! `ALTER ROLE ... LOGIN ... PASSWORD` at line 133 of provision.rs never
 //! ran and the app pool failed authentication on the next boot step.
 //!
@@ -40,7 +40,7 @@ async fn nologin_role_returns_false_and_login_role_returns_true(pool: PgPool) {
         &Uuid::new_v4().simple().to_string()[..12]
     );
 
-    // Simulate an earlier change: role hand-created without LOGIN.
+    // Simulate the staging hotfix: role hand-created without LOGIN.
     sqlx::query(&format!("CREATE ROLE \"{role}\" NOLOGIN"))
         .execute(&pool)
         .await
@@ -73,7 +73,7 @@ async fn nologin_role_returns_false_and_login_role_returns_true(pool: PgPool) {
 #[mokosh_test]
 async fn missing_role_returns_false_from_probe(pool: PgPool) {
     // The other MigratorConnectsAppMissing arm: the row does not exist at
-    // all. An earlier change collapses "row missing" and "row NOLOGIN" into one
+    // all. The widened predicate collapses "row missing" and "row NOLOGIN" into one
     // fast-path-falls-through result on purpose, because the downstream
     // full-provision path repairs both states identically.
     let role = format!(

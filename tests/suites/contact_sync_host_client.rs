@@ -1,6 +1,6 @@
 //! the Google OAuth client is the host's, and no tenant holds one.
 //!
-//! An earlier change stored one client on the system tenant; an earlier change gave every tenant
+//! A prior iteration stored one client on the system tenant; a later one gave every tenant
 //! its own and made the two a ladder. Both put a Google Cloud console
 //! walkthrough in front of a customer, and the per-tenant version put it in front
 //! of every customer. Which Google application this installation authenticates as
@@ -43,7 +43,7 @@ fn host_client() -> OauthClient {
 /// Asserted as "indistinguishable from a path that never existed" rather than
 /// against a status code, because the code is not the point and is not even
 /// constant: this router's fallback serves GET, so an unmatched path answers 404
-/// to a GET and 405 to anything else. What an earlier change needs to know is that the
+/// to a GET and 405 to anything else. What this test needs to pin is that the
 /// surface is gone, not forbidden, so the retired path is compared against a
 /// nonsense one under the same method.
 #[mokosh_test]

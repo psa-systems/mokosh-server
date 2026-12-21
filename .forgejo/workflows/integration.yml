@@ -46,7 +46,7 @@
 # `cache-warm.yml` archives the same `cargo nextest archive` on push
 # to main so the shared build cache is populated for a later pull-request run
 # to restore. The warm job archives and discards; it does not run tests, so
-# the "same tree twice" trap an earlier change's deleted `check-single-build.nu` existed
+# the "same tree twice" trap the deleted `check-single-build.nu` existed
 # to catch does not fire for the warm run.
 #
 # `build` compiles the nextest archive ONCE under the full
@@ -102,6 +102,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# See check.yml for the shared-key rationale, and for why
+# `CARGO_PROFILE_DEV_DEBUG` is not set; the four workflows that share a Rust
+# build cache must set the same values.
+env:
+  CARGO_INCREMENTAL: "0"
+
 jobs:
   classify:
     # job name kept distinct from check.yml's own `classify diff` job: both
@@ -118,7 +124,7 @@ jobs:
 
       - name: Classify diff
         id: classify
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/classify-diff@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/classify-diff@e91b5f90f378aa15f3ad5aef85f85028be769098 # main
 
   build:
     needs: classify
@@ -247,7 +253,7 @@ jobs:
         # SPEC-10.17: disk sampler must never change the step's propagated exit status
         # `cargo nextest archive` compiles every `tests/*.rs`
         # binary plus the lib unit tests BEFORE the timed step, the same
-        # reason an earlier change split the compile out of the timed step in
+        # reason the compile was split out of the timed step in
         # the first place. The archive is what each shard runs from with
         # `--archive-file`, which cannot recompile, so a dirty fingerprint
         # cannot make the test step start with a `Compiling mokosh-server`
@@ -340,11 +346,13 @@ jobs:
           POSTGRES_PASSWORD: postgres
           POSTGRES_USER: postgres
           POSTGRES_DB: postgres
+        # PSPEC-2.2.1
         options: >-
           --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
+          --health-interval ${{ env.CI_POSTGRES_HEALTH_INTERVAL || '5s' }}
+          --health-timeout ${{ env.CI_POSTGRES_HEALTH_TIMEOUT || '5s' }}
+          --health-retries ${{ env.CI_POSTGRES_HEALTH_RETRIES || '24' }}
+          --health-start-period ${{ env.CI_POSTGRES_HEALTH_START_PERIOD || '30s' }}
 
     # SPEC-10.333
     env:

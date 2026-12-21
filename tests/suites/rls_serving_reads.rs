@@ -18,8 +18,8 @@ use uuid::Uuid;
 use mokosh_server::modules::auth::AuthService;
 use mokosh_server::Database;
 
-/// Case B: global search reads five RLS-covered tables. Before an earlier change
-/// `SearchService` held a bare app pool, so under the NOBYPASSRLS role every
+/// Case B: global search reads five RLS-covered tables. Before the switch to
+/// `begin_with_tenant`, `SearchService` held a bare app pool, so under the NOBYPASSRLS role every
 /// scan fail-closed and `GET /search` returned an empty 200. It now runs the
 /// scans inside a `begin_with_tenant` transaction, so a seeded row is found.
 #[mokosh_test]

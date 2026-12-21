@@ -380,7 +380,7 @@ async fn rollover_carries_capped_unused_hours(pool: PgPool) {
 /// that the next-period row is UPSERTed. Nothing zeroes the closing period's
 /// `hours_remaining`, so a second call read the same unused hours and the
 /// `DO UPDATE` added them again. It had no caller, so nothing was ever
-/// double-credited; an earlier change gave it one, which is what makes this a case
+/// double-credited; the period-close scheduler now calls it, which is what makes this a case
 /// rather than a note.
 #[mokosh_test]
 async fn rolling_the_same_close_twice_rolls_once(pool: PgPool) {
@@ -459,7 +459,7 @@ async fn seed_work_type(pool: &PgPool) -> Uuid {
 }
 
 /// Seed a pending time entry. `duration_minutes` and the contract / billable
-/// flags drive an earlier change consumption at approval.
+/// flags drove the legacy approval-time consumption path.
 #[allow(clippy::too_many_arguments)]
 async fn seed_time_entry(
     pool: &PgPool,
@@ -493,14 +493,14 @@ async fn seed_time_entry(
 
 /// approving a timesheet does NOT draw on a contract's hours.
 ///
-/// An earlier change made approval the consumption point and these two tests pinned it
-/// there. It is not any more: An earlier change made an entry invoiceable because it was
-/// logged, and an earlier change gated approval behind the timesheets module, so a tenant
-/// with timesheets off would never have drawn an hour. Consumption moved to the
-/// moment the work is recorded.
+/// The old consume-at-approval path made approval the consumption point and
+/// these two tests pinned it there. It is not any more: arm-on-create made an
+/// entry invoiceable because it was logged, and the timesheets module gate
+/// hid approval, so a tenant with timesheets off would never have drawn an
+/// hour. Consumption moved to the moment the work is recorded.
 ///
 /// What replaces the pair is this inversion, kept here because this is the file
-/// a reader of an earlier change opens. The positive cases - a draw, an overage split, an
+/// a reader of the old approval-consumption behaviour opens. The positive cases - a draw, an overage split, an
 /// edit, a delete - live in `tests/block_hours_consumption.rs`, driven through
 /// the real write paths rather than through direct SQL, which is what let the
 /// original pair pass while the write path could not reach `contract_id` at all.

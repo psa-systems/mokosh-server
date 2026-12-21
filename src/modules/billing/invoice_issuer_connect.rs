@@ -886,7 +886,7 @@ use axum::response::{IntoResponse, Redirect};
 use axum::routing::{get, post, put};
 use axum::Router;
 
-use crate::modules::auth::{RequireAdmin, RequireAuth, TenantScoped};
+use crate::modules::auth::{CallerScopes, RequireAdmin, RequireAuth, TenantScoped};
 use crate::utils::json::Json;
 
 #[derive(Clone)]
@@ -993,8 +993,10 @@ async fn overview(
     State(state): State<InvoiceIssuerConnectRouterState>,
     _admin: RequireAdmin,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Path(provider): Path<String>,
 ) -> AppResult<Json<InvoiceIssuerOverview>> {
+    scopes.require("invoices:read")?;
     let provider = parse_provider(&provider)?;
     Ok(Json(state.service.overview(user.tenant(), provider).await?))
 }
@@ -1003,8 +1005,10 @@ async fn authorize(
     State(state): State<InvoiceIssuerConnectRouterState>,
     _admin: RequireAdmin,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Path(provider): Path<String>,
 ) -> AppResult<Json<AuthorizeResponse>> {
+    scopes.require("invoices:read")?;
     let provider = parse_provider(&provider)?;
     let authorize_url = state
         .service
@@ -1017,8 +1021,10 @@ async fn disconnect(
     State(state): State<InvoiceIssuerConnectRouterState>,
     _admin: RequireAdmin,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Path(provider): Path<String>,
 ) -> AppResult<axum::http::StatusCode> {
+    scopes.require("invoices:write")?;
     let provider = parse_provider(&provider)?;
     state.service.disconnect(user.tenant(), provider).await?;
     Ok(axum::http::StatusCode::NO_CONTENT)
@@ -1042,9 +1048,11 @@ async fn set_payment_account(
     State(state): State<InvoiceIssuerConnectRouterState>,
     _admin: RequireAdmin,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Path(provider): Path<String>,
     Json(request): Json<SetPaymentAccountRequest>,
 ) -> AppResult<axum::http::StatusCode> {
+    scopes.require("invoices:write")?;
     let provider = parse_provider(&provider)?;
     state
         .service
@@ -1057,9 +1065,11 @@ async fn set_bills_delegation(
     State(state): State<InvoiceIssuerConnectRouterState>,
     _admin: RequireAdmin,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Path(provider): Path<String>,
     Json(request): Json<SetBillsDelegationRequest>,
 ) -> AppResult<axum::http::StatusCode> {
+    scopes.require("invoices:write")?;
     let provider = parse_provider(&provider)?;
     state
         .service

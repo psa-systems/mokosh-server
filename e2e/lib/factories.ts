@@ -20,10 +20,10 @@ export async function createCompany(
 // Create a run-tagged contact under `companyId`. last_name carries the suffix
 // so teardown's name-based sweep can identify it.
 //
-// the email is required. An earlier change made it so on the CREATE path (and
-// deliberately not on update, where an absent email means "leave the field
-// alone"), and this factory had been posting a body the API refuses with a
-// field-level 422 ever since. The address carries the run tag too, in the
+// the email is required on the CREATE path (and deliberately not on update,
+// where an absent email means "leave the field alone"), and this factory had
+// been posting a body the API refuses with a field-level 422 ever since. The
+// address carries the run tag too, in the
 // `${suffix}@e2e.example` shape the vCard specs already use, so a contact is
 // identifiable from its address as well as its name.
 // SPEC-10.209: asserts a 200 response with a truthy id.

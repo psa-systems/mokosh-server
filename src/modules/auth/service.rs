@@ -23,6 +23,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 #[cfg(feature = "server")]
+use crate::config::flags::LOGIN_APPROVAL_ENABLED;
 use crate::db::Database;
 use crate::modules::audit::{audit_auth_event, audit_write, AuditAction, AuditCtx};
 #[cfg(feature = "server")]
@@ -72,12 +73,6 @@ pub struct AuthService {
     /// `IP2LOCATION_DB_PATH` is unset or the DB failed to load, which disables
     /// the alert (login is never blocked). Wired via [`Self::with_geoip`].
     geoip: Option<Arc<GeoIpService>>,
-    /// master switch for the suspicious-login notify-and-approve gate.
-    /// Default false: the gate can withhold a login, so it is opt-in per
-    /// deployment for a safe rollout (lesson learned). When false, login behaves
-    /// exactly as before. Wired via
-    /// [`Self::with_login_approval`].
-    login_approval_enabled: bool,
     /// whether this deployment federates platform identity to Bunyip
     /// SSO. In `saas` the mokosh-side password is not the credential anybody
     /// signs in with, so the mail that exists only to service it is suppressed.
@@ -143,7 +138,6 @@ impl AuthService {
             notifications: None,
             frontend_base_url: frontend_base_url.trim_end_matches('/').to_string(),
             geoip: None,
-            login_approval_enabled: false,
             deployment_mode: DeploymentMode::SelfHosted,
             sso_mounted: false,
             encryption_key: [0u8; 32],
@@ -174,7 +168,6 @@ impl AuthService {
             notifications: Some(notifications),
             frontend_base_url: frontend_base_url.trim_end_matches('/').to_string(),
             geoip: None,
-            login_approval_enabled: false,
             deployment_mode: DeploymentMode::SelfHosted,
             sso_mounted: false,
             encryption_key: [0u8; 32],
@@ -187,16 +180,6 @@ impl AuthService {
     #[must_use]
     pub fn with_geoip(mut self, geoip: Option<Arc<GeoIpService>>) -> Self {
         self.geoip = geoip;
-        self
-    }
-
-    /// enable the suspicious-login notify-and-approve gate. Off by
-    /// default; set from `LOGIN_APPROVAL_ENABLED` at server startup. Requires
-    /// geoip for the country signal and/or a client-supplied `device_id` for the
-    /// device signal; with neither available the gate never fires.
-    #[must_use]
-    pub fn with_login_approval(mut self, enabled: bool) -> Self {
-        self.login_approval_enabled = enabled;
         self
     }
 
@@ -946,7 +929,7 @@ impl AuthService {
         // suspicious-login gate. Only when enabled; otherwise fall
         // through to the post-hoc alert below (unchanged). Runs after
         // password + MFA, so a flagged sign-in is a genuine authenticated one.
-        let assessment = if self.login_approval_enabled {
+        let assessment = if LOGIN_APPROVAL_ENABLED.read() {
             let a = self
                 .assess_login(&user, audit_ip.as_deref(), request.device_id.as_deref())
                 .await?;
@@ -4385,7 +4368,7 @@ impl AuthService {
         ip: Option<&str>,
         ua: Option<&str>,
     ) -> AppResult<Option<LoginResponse>> {
-        if !self.login_approval_enabled {
+        if !LOGIN_APPROVAL_ENABLED.read() {
             return Ok(None);
         }
         let assessment = self.assess_login(user, ip, device_id).await?;

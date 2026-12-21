@@ -1,7 +1,7 @@
 //! an image embedded in a ticket description or note, and the public
 //! URL an `<img>` can actually fetch.
 //!
-//! The read is unauthenticated by necessity, exactly as an earlier change's KB image is:
+//! The read is unauthenticated by necessity, exactly as the KB image route is:
 //! a browser fetches an embedded image as `<img src="...">`, which carries no
 //! `Authorization` header, and the SPA holds a bearer rather than a cookie.
 //!

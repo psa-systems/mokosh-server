@@ -23,7 +23,8 @@ use super::provider;
 use super::service::BillingService;
 use crate::db::Database;
 use crate::modules::auth::{
-    rate_limit, CallerContext, RequireBilling, RequireCallerContext, RequireFinance, TenantScoped,
+    rate_limit, CallerContext, CallerScopes, RequireBilling, RequireCallerContext, RequireFinance,
+    TenantScoped,
 };
 use crate::modules::contact_portal::capabilities as caps;
 use crate::modules::settings::SettingsService;
@@ -231,8 +232,10 @@ async fn list_payment_terms(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<PaymentTermResponse>>> {
+    scopes.require("invoices:read")?;
     pagination.reject_unsupported_sort()?;
     let (terms, total) = state
         .service
@@ -250,9 +253,11 @@ async fn create_payment_term(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<UpsertPaymentTermRequest>,
 ) -> AppResult<Json<PaymentTermResponse>> {
+    scopes.require("invoices:write")?;
     request.validate()?;
     let t = state
         .service
@@ -266,10 +271,12 @@ async fn update_payment_term(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Path(id): Path<Uuid>,
     Json(request): Json<UpsertPaymentTermRequest>,
 ) -> AppResult<Json<PaymentTermResponse>> {
+    scopes.require("invoices:write")?;
     request.validate()?;
     let t = state
         .service
@@ -283,9 +290,11 @@ async fn delete_payment_term(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Path(id): Path<Uuid>,
 ) -> AppResult<()> {
+    scopes.require("invoices:write")?;
     state
         .service
         .delete_payment_term(user.tenant(), id, &ctx)
@@ -298,8 +307,10 @@ async fn list_tax_rates(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<TaxRateResponse>>> {
+    scopes.require("invoices:read")?;
     pagination.reject_unsupported_sort()?;
     let (rates, total) = state
         .service
@@ -317,9 +328,11 @@ async fn create_tax_rate(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<UpsertTaxRateRequest>,
 ) -> AppResult<Json<TaxRateResponse>> {
+    scopes.require("invoices:write")?;
     request.validate()?;
     let r = state
         .service
@@ -333,10 +346,12 @@ async fn update_tax_rate(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Path(id): Path<Uuid>,
     Json(request): Json<UpsertTaxRateRequest>,
 ) -> AppResult<Json<TaxRateResponse>> {
+    scopes.require("invoices:write")?;
     request.validate()?;
     let r = state
         .service
@@ -350,9 +365,11 @@ async fn delete_tax_rate(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Path(id): Path<Uuid>,
 ) -> AppResult<()> {
+    scopes.require("invoices:write")?;
     state
         .service
         .delete_tax_rate(user.tenant(), id, &ctx)
@@ -370,8 +387,10 @@ async fn lookup_tax_rate(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     Query(q): Query<LookupQuery>,
 ) -> AppResult<Json<TaxRateResponse>> {
+    scopes.require("invoices:read")?;
     let r = state
         .service
         .lookup_tax_rate(user.tenant(), &q.name)
@@ -394,7 +413,9 @@ async fn list_gateway_webhook_endpoints(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
 ) -> AppResult<Json<Vec<GatewayWebhookEndpoint>>> {
+    scopes.require("invoices:read")?;
     let tenant_id = user.tenant().get();
     let endpoints = provider::SUPPORTED
         .iter()
@@ -418,8 +439,10 @@ async fn list_gateway_webhook_deliveries(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     Query(q): Query<WebhookDeliveryQuery>,
 ) -> AppResult<Json<Vec<WebhookDeliveryResponse>>> {
+    scopes.require("invoices:read")?;
     // A provider this build cannot serve has no receiver mounted, so it can
     // have delivered nothing; naming one is a request for an empty list rather
     // than an error.
@@ -444,8 +467,10 @@ async fn list_payment_gateways(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<PaymentGatewayConfigResponse>>> {
+    scopes.require("invoices:read")?;
     pagination.reject_unsupported_sort()?;
     let (gateways, total) = state
         .service
@@ -463,9 +488,11 @@ async fn upsert_payment_gateway(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<UpsertPaymentGatewayConfigRequest>,
 ) -> AppResult<Json<PaymentGatewayConfigResponse>> {
+    scopes.require("invoices:write")?;
     request.validate()?;
     let g = state
         .service
@@ -486,8 +513,10 @@ async fn check_payment_gateway(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     Path(provider): Path<String>,
 ) -> AppResult<Json<Vec<GatewayCheckResponse>>> {
+    scopes.require("invoices:write")?;
     let provider = GatewayProvider::from_str(&provider).ok_or_else(|| {
         crate::utils::error::AppError::BadRequest(format!("Unknown provider {provider}"))
     })?;
@@ -503,9 +532,11 @@ async fn delete_payment_gateway(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Path(provider): Path<String>,
 ) -> AppResult<()> {
+    scopes.require("invoices:write")?;
     let provider = GatewayProvider::from_str(&provider).ok_or_else(|| {
         crate::utils::error::AppError::BadRequest(format!("Unknown provider {provider}"))
     })?;
@@ -521,9 +552,11 @@ async fn list_payments(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     Query(filter): Query<PaymentFilter>,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<PaymentResponse>>> {
+    scopes.require("invoices:read")?;
     filter.validate()?;
     let (payments, total) = state
         .service
@@ -541,9 +574,11 @@ async fn create_payment(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<CreatePaymentRequest>,
 ) -> AppResult<Json<PaymentResponse>> {
+    scopes.require("invoices:write")?;
     request.validate()?;
     let p = state
         .service
@@ -557,9 +592,11 @@ async fn delete_payment(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Path(payment_id): Path<Uuid>,
 ) -> AppResult<()> {
+    scopes.require("invoices:write")?;
     state
         .service
         .delete_payment(user.tenant(), payment_id, &ctx)
@@ -572,10 +609,12 @@ async fn update_invoice(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Path(invoice_id): Path<Uuid>,
     Json(request): Json<UpdateInvoiceRequest>,
 ) -> AppResult<Json<InvoiceResponse>> {
+    scopes.require("invoices:write")?;
     request.validate()?;
     let inv = state
         .service
@@ -590,8 +629,10 @@ async fn invoice_delivery_options(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     Path(invoice_id): Path<Uuid>,
 ) -> AppResult<Json<DeliveryOptionsResponse>> {
+    scopes.require("invoices:read")?;
     let options = state
         .service
         .invoice_delivery_options(user.tenant(), invoice_id)
@@ -626,9 +667,11 @@ async fn create_invoice_from_time_entries(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<CreateInvoiceFromTimeEntriesRequest>,
 ) -> AppResult<Json<InvoiceResponse>> {
+    scopes.require("invoices:write")?;
     request.validate()?;
     let inv = state
         .service
@@ -641,10 +684,12 @@ async fn create_invoice_from_time_entries(
 async fn get_invoice(
     State(state): State<BillingRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
+    scopes: CallerScopes,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
     axum::extract::Extension(settings): axum::extract::Extension<Arc<SettingsService>>,
     Path(invoice_id): Path<Uuid>,
 ) -> AppResult<Json<InvoiceResponse>> {
+    scopes.require("invoices:read")?;
     // mokosh-contact-login prompt 008: staff branch preserves the
     // pre-sweep RequireBilling+RequireFinance gate via
     // `assert_staff_billing_finance`; contact branch requires
@@ -676,10 +721,12 @@ async fn get_invoice(
 async fn invoices_summary(
     State(state): State<BillingRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
+    scopes: CallerScopes,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
     axum::extract::Extension(settings): axum::extract::Extension<Arc<SettingsService>>,
     Query(mut filter): Query<InvoiceFilter>,
 ) -> AppResult<Json<InvoiceSummaryResponse>> {
+    scopes.require("invoices:read")?;
     filter.validate()?;
     let tenant = caller.tenant();
     match &caller {
@@ -778,9 +825,11 @@ async fn list_credit_notes(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     Query(filter): Query<CreditNoteFilter>,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<CreditNoteResponse>>> {
+    scopes.require("invoices:read")?;
     pagination.reject_unsupported_sort()?;
     filter.validate()?;
     let (notes, total) = state
@@ -799,8 +848,10 @@ async fn get_credit_note(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     Path(credit_note_id): Path<Uuid>,
 ) -> AppResult<Json<CreditNoteResponse>> {
+    scopes.require("invoices:read")?;
     let note = state
         .service
         .get_credit_note(user.tenant(), credit_note_id)
@@ -818,10 +869,12 @@ async fn write_off_invoice(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Path(invoice_id): Path<Uuid>,
     Json(request): Json<WriteOffInvoiceRequest>,
 ) -> AppResult<Json<InvoiceResponse>> {
+    scopes.require("invoices:write")?;
     request.validate()?;
     let invoice = state
         .service
@@ -839,10 +892,12 @@ async fn void_invoice(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Path(invoice_id): Path<Uuid>,
     Json(request): Json<VoidInvoiceRequest>,
 ) -> AppResult<Json<InvoiceResponse>> {
+    scopes.require("invoices:write")?;
     request.validate()?;
     let invoice = state
         .service
@@ -858,9 +913,11 @@ async fn amend_invoice(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Path(invoice_id): Path<Uuid>,
 ) -> AppResult<Json<InvoiceResponse>> {
+    scopes.require("invoices:write")?;
     let amendment = state
         .service
         .amend_invoice(user.tenant(), invoice_id, &user.timezone, &ctx)
@@ -873,9 +930,11 @@ async fn create_credit_note(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<CreateCreditNoteRequest>,
 ) -> AppResult<Json<CreditNoteResponse>> {
+    scopes.require("invoices:write")?;
     request.validate()?;
     let note = state
         .service
@@ -891,9 +950,11 @@ async fn void_credit_note(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Path(credit_note_id): Path<Uuid>,
 ) -> AppResult<Json<CreditNoteResponse>> {
+    scopes.require("invoices:write")?;
     let note = state
         .service
         .void_credit_note(user.tenant(), credit_note_id, &ctx)
@@ -915,8 +976,10 @@ async fn get_statement(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     Query(query): Query<StatementQuery>,
 ) -> AppResult<Json<StatementResponse>> {
+    scopes.require("invoices:read")?;
     query.validate()?;
     let statement = state.service.build_statement(user.tenant(), &query).await?;
     Ok(Json(statement))
@@ -977,11 +1040,13 @@ impl TemplatePreview {
 async fn get_invoice_pdf(
     State(state): State<BillingRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
+    scopes: CallerScopes,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
     axum::extract::Extension(settings): axum::extract::Extension<Arc<SettingsService>>,
     Path(invoice_id): Path<Uuid>,
     Query(preview): Query<TemplatePreview>,
 ) -> AppResult<Response> {
+    scopes.require("invoices:read")?;
     let tenant = caller.tenant();
     match &caller {
         CallerContext::Staff(auth) => {
@@ -1081,11 +1146,13 @@ async fn get_invoice_pdf(
 async fn pay_invoice(
     State(state): State<BillingRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
+    scopes: CallerScopes,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
     axum::extract::Extension(settings): axum::extract::Extension<Arc<SettingsService>>,
     Path(invoice_id): Path<Uuid>,
     Json(request): Json<PayInvoiceRequest>,
 ) -> Result<Response, AppError> {
+    scopes.require("invoices:write")?;
     request.validate()?;
     let tenant = caller.tenant();
     // the amount override, when present, needs the `invoices:pay_partial`
@@ -1201,10 +1268,12 @@ fn payment_button_label(provider: &str, override_label: Option<&str>) -> String 
 async fn get_invoice_payment_readiness(
     State(state): State<BillingRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
+    scopes: CallerScopes,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
     axum::extract::Extension(settings): axum::extract::Extension<Arc<SettingsService>>,
     Path(invoice_id): Path<Uuid>,
 ) -> AppResult<Json<InvoicePaymentReadinessResponse>> {
+    scopes.require("invoices:read")?;
     let tenant = caller.tenant();
     match &caller {
         CallerContext::Staff(auth) => {
@@ -1287,8 +1356,10 @@ async fn get_credit_note_pdf(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     Path(credit_note_id): Path<Uuid>,
 ) -> AppResult<Response> {
+    scopes.require("invoices:read")?;
     let tenant = user.tenant();
     let note = state
         .service
@@ -1330,8 +1401,10 @@ async fn get_statement_pdf(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     Query(query): Query<StatementQuery>,
 ) -> AppResult<Response> {
+    scopes.require("invoices:read")?;
     query.validate()?;
     let tenant = user.tenant();
     let statement = state.service.build_statement(tenant, &query).await?;
@@ -1388,9 +1461,11 @@ async fn list_products(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     Query(filter): Query<ProductFilter>,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<ProductResponse>>> {
+    scopes.require("invoices:read")?;
     pagination.reject_unsupported_sort()?;
     filter.validate()?;
     let (products, total) = state
@@ -1409,8 +1484,10 @@ async fn get_product(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     Path(product_id): Path<Uuid>,
 ) -> AppResult<Json<ProductResponse>> {
+    scopes.require("invoices:read")?;
     Ok(Json(
         state.service.get_product(user.tenant(), product_id).await?,
     ))
@@ -1421,9 +1498,11 @@ async fn create_product(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<UpsertProductRequest>,
 ) -> AppResult<Json<ProductResponse>> {
+    scopes.require("invoices:write")?;
     request.validate()?;
     Ok(Json(
         state
@@ -1438,10 +1517,12 @@ async fn update_product(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Path(product_id): Path<Uuid>,
     Json(request): Json<UpsertProductRequest>,
 ) -> AppResult<Json<ProductResponse>> {
+    scopes.require("invoices:write")?;
     request.validate()?;
     Ok(Json(
         state
@@ -1459,9 +1540,11 @@ async fn delete_product(
     State(state): State<BillingRouterState>,
     RequireBilling { user, .. }: RequireBilling,
     _finance: RequireFinance,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Path(product_id): Path<Uuid>,
 ) -> AppResult<()> {
+    scopes.require("invoices:write")?;
     state
         .service
         .delete_product(user.tenant(), product_id, &ctx)
@@ -1481,10 +1564,12 @@ async fn delete_product(
 async fn list_invoice_payments(
     State(state): State<BillingRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
+    scopes: CallerScopes,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
     axum::extract::Extension(settings): axum::extract::Extension<Arc<SettingsService>>,
     Path(invoice_id): Path<Uuid>,
 ) -> AppResult<Json<InvoiceLedgerResponse>> {
+    scopes.require("invoices:read")?;
     let tenant = caller.tenant();
     let company_scope = match &caller {
         CallerContext::Staff(auth) => {

@@ -1,7 +1,7 @@
 //! the local password stops being a credential when, and only when,
 //! a working alternative exists.
 //!
-//! An earlier change stopped the mail that supports the local platform password in `saas`
+//! The mail that supports the local platform password was stopped in `saas`
 //! deployments. That left the endpoints themselves reachable, and one of them
 //! reported success while doing nothing: `/auth/forgot-password` answers `200`
 //! unconditionally, by design, so it never reveals whether an address has an
@@ -13,7 +13,7 @@
 //! or broken cannot authenticate anyone through SSO, so closing the local path
 //! behind it leaves no way in at all. That is the shape - a
 //! misconfigured IdP made fatal, which took staging and production down and
-//! needed an earlier change to restore service. Every test below is therefore run in both
+//! needed the SSO-posture gate below to restore service. Every test below is therefore run in both
 //! SSO postures, because a gate that ignored the verifier would pass the first
 //! half of this file and fail the second.
 //!
@@ -166,7 +166,7 @@ async fn the_three_refusals_say_the_same_thing_and_name_single_sign_on(pool: PgP
 
 /// The break-glass. `saas` with no verifier can authenticate nobody through
 /// SSO, so the local path stays open: closing it would leave the deployment
-/// with no way in at all, which is an earlier change rather than a security improvement.
+/// with no way in at all, which is an outage rather than a security improvement.
 #[mokosh_test]
 async fn saas_without_sso_keeps_the_local_path_as_the_only_way_in(pool: PgPool) {
     let email = "breakglass@example.test";
@@ -219,7 +219,7 @@ async fn self_hosted_is_unaffected_with_or_without_sso(pool: PgPool) {
 ///
 /// A bunyip-provisioned user has no `password_hash` at all
 /// (`upsert_user_from_oidc` writes none), so the password branch already
-/// refused them before an earlier change - with a 401, at `service.rs`'s
+/// refused them before this 403 landed: with a 401, at `service.rs`'s
 /// `ok_or(Unauthorized)`. The accounts the new 403 closes are the ones that
 /// carry a local hash: the bootstrap admin and anything predating a switch to
 /// SaaS. Worth pinning because it is the reason this change is small, and the

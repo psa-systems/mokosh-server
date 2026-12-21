@@ -46,7 +46,7 @@ fn over_255() -> String {
 
 /// Assert a write was refused with a 422 that names `field`.
 ///
-/// The status assertion is the load-bearing one: before an earlier change these update
+/// The status assertion is the load-bearing one: before the validate-parity fix these update
 /// paths answered 500 from the column's own `22001`, so a test that only
 /// checked "not 2xx" would have passed against the defect.
 async fn assert_422_naming(resp: reqwest::Response, field: &str, what: &str) {

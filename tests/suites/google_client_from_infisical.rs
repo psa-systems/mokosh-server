@@ -59,7 +59,7 @@ async fn provider() -> Option<mokosh_server::app_secrets::InfisicalProvider> {
 /// and Postgres holds neither half.
 ///
 /// The database check is deliberately broad: every text-ish column of the two
-/// tables that ever held this credential under an earlier change, plus the
+/// tables that ever held this credential before the Infisical migration, plus the
 /// application-tier `app_secrets` table, because the claim being made is "not in
 /// the database" rather than "not in the row I happen to remember".
 #[mokosh_test]

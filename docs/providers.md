@@ -136,15 +136,17 @@ per-key helper an admin endpoint calls before threading a key into a request. Pe
 a handler calls `config::snapshot()` once at entry and reads through the returned `Arc<Generation>` for the length
 of the request, so a refresh mid-request is invisible to that handler. `config::refresh()` keeps its previous
 signature and semantics: it is a thin wrapper around `try_refresh(RefreshRequest::system())` that ignores the
-outcome, so every existing best-effort caller behaves unchanged. The admin endpoint that calls `try_refresh` with
-required keys lands in a follow-up PR; that earlier change is the seam it plugs into.
+outcome, so every existing best-effort caller behaves unchanged. `POST /api/v1/admin/config/refresh` is the admin
+caller: it takes a required-keys body, resolves each name against the registry, refuses a Bootstrap-tier key up front
+through `refuse_refresh_of_bootstrap`, and calls `try_refresh` under the operator's login as `RefreshActor::Operator`.
+Both HTTP and future CLI call sites route through `config::admin::AdminConfigSurface` so the data model stays single.
 
 ### Staleness report
 
 Refresh alone is not enough. An operator can change a value in a provider and the running process keeps serving the
 previous generation with nothing on screen saying so. The staleness report is the OBSERVATION half of that loop;
-`try_refresh` is the ACTION half. They live at the same URL once the admin endpoint lands,
-and the operator's job is to spot the divergent-keys list and refresh.
+`try_refresh` is the ACTION half. Both sit at `/api/v1/admin/config/*` (staleness on GET, refresh on POST) through
+`config::admin::AdminConfigSurface`, and the operator's job is to spot the divergent-keys list and refresh.
 
 `config::check_staleness()` returns a `StalenessReport` that pairs the recorded generation (number, resolved-at,
 actor) with a live presence probe (checked-at, one row per declared key, the provider's `list()` outcome). Each
@@ -165,8 +167,9 @@ An `EnumerationStatus::Unsupported` and an empty `EnumerationStatus::Supported(v
 never collapse into each other, matching the "I cannot see is not there is nothing there" rule the presence
 matrix already follows. `StalenessState` carries a fourth variant, `ChangedProviderSinceResolution`, that today's
 single-provider slot cannot itself produce; it is derived from the shape so a later chain-wiring change lights it up
-without another API-shape change. Wiring the report into an HTTP handler or CLI is the follow-up: separate changes land
-the admin endpoint and the CLI, with a shared data model each of those calls into.
+without another API-shape change. `GET /api/v1/admin/config/staleness` is the HTTP surface: a thin wrapper over
+`config::admin::AdminConfigSurface::staleness`, which returns the same `StalenessReport` a future CLI subcommand will
+consume through the same method.
 
 ## Putting one value in the declared provider
 
@@ -406,9 +409,9 @@ The current shipping flags:
 
 - `LOGIN_APPROVAL_ENABLED`: off by default in both profiles (the flag gates a login and stays opt-in).
 
-Existing consumers that cache the flag value at construction (`AuthService::login_approval_enabled`) still take a
-restart to pick up a change. Rewiring those consumers onto `Flag::read` per check is deferred to the admin endpoint
-work; this file's contract is unchanged by that follow-up.
+Consumers call `Flag::read` at the point of use, so a value change picked up by `config::refresh` takes effect on the
+next request without a server restart. `AuthService` reads `LOGIN_APPROVAL_ENABLED` inside `login` and
+`check_login_approval` for exactly this reason.
 
 ## Where this is going
 

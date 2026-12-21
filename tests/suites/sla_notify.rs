@@ -1,5 +1,4 @@
-//! Integration test: SLA at-risk / breach notifications (an earlier change
-//! follow-up).
+//! Integration test: SLA at-risk / breach notifications via `SlaSweepWorker`.
 //!
 //! Drives `SlaSweepWorker` directly (no HTTP, no sleep) against a ticket
 //! whose `resolution_due` is already in the past and which has an

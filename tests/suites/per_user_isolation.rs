@@ -2,7 +2,7 @@
 //! epic). This is the proof the whole epic worked, and it must stay green
 //! permanently.
 //!
-//! The model (an earlier change decision 1) is personal-tenant-per-user: every user
+//! The model (the per-user-tenant decision) is personal-tenant-per-user: every user
 //! lives in their own `tenants` row and the `tenant_id` boundary IS the
 //! per-user boundary. This file stands up two users in two distinct personal
 //! tenants (each provisioned via `TenantService::ensure_personal_tenant`, so
@@ -21,7 +21,7 @@
 //!   200), so this asserts the isolation EFFECT instead: A's row is still
 //!   present and still carries its original field value, never B's "hijacked"
 //!   sentinel. That is the request-path face of the `WITH CHECK` guarantee
-//!   (an earlier change.2 / an earlier change) - a row B cannot see, B cannot mutate. The DB-engine
+//!   (the WITH CHECK clause on every per-tenant policy) - a row B cannot see, B cannot mutate. The DB-engine
 //!   face of that same guarantee - an INSERT/UPDATE whose `tenant_id` differs
 //!   from the GUC is rejected with SQLSTATE 42501 - is pinned directly in
 //!   `tests/rls_isolation.rs`.
@@ -530,7 +530,7 @@ async fn dashboard_aggregate_is_caller_scoped(pool: PgPool) {
     );
 }
 
-/// An earlier change AC #7: fail-closed proven THROUGH the application role, not only via
+/// Isolation AC #7: fail-closed proven THROUGH the application role, not only via
 /// `SET ROLE` in `tests/rls_isolation.rs`. With the request-serving pool
 /// connecting as the unprivileged `NOBYPASSRLS` role (`boot_rls`), a read that
 /// sets no `app.current_tenant` GUC must return zero rows; the same read under

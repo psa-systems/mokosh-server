@@ -4,7 +4,7 @@
 //! to leave this process with no trace of having received anything, so "the
 //! provider never called us", "we refused it" and "we took it and it matched
 //! no invoice" were one symptom: the customer paid and the invoice is still
-//! outstanding. That cost six real payments under an earlier change, where the only
+//! outstanding. That cost six real payments under the prior receiver, where the only
 //! record anywhere was a row in PayPal's own dashboard saying 401.
 //!
 //! Driven through the real Stripe receiver over the NOBYPASSRLS app role, so

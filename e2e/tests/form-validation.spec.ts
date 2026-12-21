@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { loginViaSpa } from '../lib/login';
 import { attachPageDiagnostics } from '../lib/page-diagnostics';
+import { clickWithoutToasts } from '../lib/toasts';
 
-// AC7 regression for the form-validation unification (an earlier change component
-// `rules` + an earlier change `FormGuard` + an earlier change per-form migration): a form that
+// AC7 regression for the form-validation unification (the shared `rules`
+// component + the `FormGuard` wrapper + the per-form migration): a form that
 // presents required fields must reject an empty submit with a per-field inline
 // error for EVERY missing field at once (not just the first), stay on the form
 // (no POST / no navigation), and clear a field's error as it is corrected.
@@ -17,7 +18,7 @@ import { attachPageDiagnostics } from '../lib/page-diagnostics';
 // `goto('/tickets/new')` reboots the WASM app, which wipes the in-memory bearer;
 // the app then silently re-auths from the persisted OP cookies and its
 // `/auth/callback` lands on the DEFAULT route (`/dashboard`), dropping the
-// deep-linked path entirely. An earlier change run 2531 proved this: after
+// deep-linked path entirely. Run 2531 proved this: after
 // `goto('/tickets/new')` the page sat on `/dashboard` and `Create Ticket` never
 // appeared. Clicking the sidebar + list-page router `Link`s keeps the single
 // WASM instance alive, so the bearer survives and the requested route renders.
@@ -43,16 +44,16 @@ async function navClick(page: Page, href: string): Promise<void> {
   await link.click();
 }
 
-test.describe('form validation (an earlier change / AC7)', () => {
+test.describe('form validation (AC7)', () => {
   // still skipped on chromium, but for ONE named cause now instead of
   // three, and the cause is measured rather than assumed.
   //
-  // The quarantine was for the post-login crash an earlier change recorded ("Target page,
+  // The quarantine was for the post-login crash CI recorded ("Target page,
   // context or browser has been closed"), blamed on the container's 64 MB
   // /dev/shm. Two of the three causes are fixed: the runners pass --shm-size=2g
   // and `e2e/lib/login.ts`'s credential step assigns the DOM value
   // instead of relying on fill(), which that file records as the real cause
-  // behind an earlier change. The third is not, and the evidence is in CI: the
+  // behind the credential-step stall. The third is not, and the evidence is in CI: the
   // step this ticket added to e2e.yml reported, on run 47331, `/dev/shm` at 2.0G
   // and `fc-list` at 0 fonts. With no fonts, headless chromium aborts inside
   // font fallback and Playwright reports the SAME closed-target error
@@ -105,10 +106,17 @@ test.describe('form validation (an earlier change / AC7)', () => {
       await navClick(page, '/tickets/new');
       const createTicket = page.getByRole('button', { name: 'Create Ticket', exact: true });
       await createTicket.waitFor({ state: 'visible', timeout: 15_000 });
-      await createTicket.click();
+      // The toast stack sits over the bottom-right of the viewport, where this
+      // button renders, so an unrelated background failure (a shared list that
+      // cannot load against the deployed server) leaves the button beyond
+      // reach for the rest of the test. Runs 15399 and 15409 died exactly there, on
+      // a saved-views toast, with the button reported visible, enabled and
+      // stable every retry. This spec asserts form validation, not toast
+      // behaviour, so it clears the stack rather than racing it.
+      await clickWithoutToasts(page, createTicket);
 
       // The fix: every missing required field reports together -
-      // Title, Description, and Company each in their own inline slot. An earlier change
+      // Title, Description, and Company each in their own inline slot. The fix
       // routed the missing-company error into the CompanyPicker's own inline
       // slot (it now takes an `error:` prop), so it reads "Company is required."
       // from the shared `Rule::Required` message - matching the Title/Description
@@ -133,10 +141,13 @@ test.describe('form validation (an earlier change / AC7)', () => {
       await navClick(page, '/contacts/new');
       const createContact = page.getByRole('button', { name: 'Create Contact', exact: true });
       await createContact.waitFor({ state: 'visible', timeout: 15_000 });
-      await createContact.click();
+      // Same reason as the Create Ticket click above: the contacts list mounts
+      // its own shared lists, so a second toast can be open by the time this
+      // form renders.
+      await clickWithoutToasts(page, createContact);
 
-      // First and Last name each get their own inline error (an earlier change split the
-      // old single shared "First and last name are required." banner message).
+      // First and Last name each get their own inline error, splitting the
+      // old single shared "First and last name are required." banner message.
       await expect(page.getByText('First name is required.')).toBeVisible();
       await expect(page.getByText('Last name is required.')).toBeVisible();
       await expect(page).toHaveURL(/\/contacts\/new(\?|$)/);

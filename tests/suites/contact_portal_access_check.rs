@@ -83,8 +83,8 @@ async fn me_status(app: &common::TestApp, token: &str) -> StatusCode {
         .status()
 }
 
-/// Revoking `is_portal_user` mid-session - the exact scenario an earlier change
-/// names ("their own portal access is revoked at the contact level
+/// Revoking `is_portal_user` mid-session - the exact scenario the portal access
+/// gate names ("their own portal access is revoked at the contact level
 /// rather than the session level") - must reject the very next
 /// request on the still-live, unexpired access token.
 #[mokosh_test]

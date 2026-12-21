@@ -1,8 +1,8 @@
 //! the contact plane's unauthenticated credential routes are
 //! throttled, and the budget is spent per contact rather than per request.
 //!
-//! An earlier change removed the self-service reset, so the two cases about that
-//! endpoint went with it and the shared-budget case became a single-door one;
+//! The self-service-reset removal took the two cases about that
+//! endpoint with it, and the shared-budget case became a single-door one;
 //! the note at the foot of this file says where each property lives now.
 
 use crate::common;
@@ -64,7 +64,7 @@ async fn the_redemption_budget_is_spent_per_contact(pool: PgPool) {
 // throttle could not be used as an enumeration oracle. Nothing on the contact
 // plane takes an email and answers whether it is known any more.
 //
-// `a_second_reset_token_invalidates_the_first` pinned an earlier change: a newly minted
+// `a_second_reset_token_invalidates_the_first` pinned the single-outstanding-token invariant: a newly minted
 // link superseded the outstanding ones. That property did not go with it - the
 // MSP's `POST /contacts/{id}/resend-portal-invite` deletes unused tokens
 // before minting - and it is pinned in `tests/msp_portal_password_reset.rs`,

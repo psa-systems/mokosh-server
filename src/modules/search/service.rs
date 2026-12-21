@@ -100,9 +100,29 @@ impl SearchService {
             .replace('_', "\\_");
         let pattern = format!("%{}%", escaped);
 
+        // Contacts gets per-token patterns so `Jane Doe` can match across
+        // the first/last/email columns, not just one of them. Empty tokens
+        // fall back to the whole trimmed string so an all-separator query
+        // still surfaces the same contacts as every other section.
+        let contact_tokens: Vec<String> = crate::utils::text::tokenize_search_query(trimmed)
+            .into_iter()
+            .map(|t| {
+                format!(
+                    "%{}%",
+                    t.replace('\\', "\\\\")
+                        .replace('%', "\\%")
+                        .replace('_', "\\_")
+                )
+            })
+            .collect();
+
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let tickets = Self::search_tickets(&mut tx, tenant_id, &pattern).await?;
-        let contacts = Self::search_contacts(&mut tx, tenant_id, &pattern).await?;
+        let contacts = if contact_tokens.is_empty() {
+            Self::search_contacts(&mut tx, tenant_id, std::slice::from_ref(&pattern)).await?
+        } else {
+            Self::search_contacts(&mut tx, tenant_id, &contact_tokens).await?
+        };
         let companies = Self::search_companies(&mut tx, tenant_id, &pattern).await?;
         let assets = Self::search_assets(&mut tx, tenant_id, &pattern).await?;
         let projects = Self::search_projects(&mut tx, tenant_id, &pattern).await?;
@@ -171,32 +191,61 @@ impl SearchService {
     async fn search_contacts(
         conn: &mut sqlx::PgConnection,
         tenant_id: Uuid,
-        pattern: &str,
+        patterns: &[String],
     ) -> AppResult<(Vec<SearchHit>, i64)> {
-        let rows = sqlx::query_as::<_, (Uuid, String, String, Option<String>)>(
+        // Each token becomes `(first_name ILIKE $i OR last_name ILIKE $i OR
+        // email ILIKE $i)`. All token clauses AND together, so `Jane Doe`
+        // requires one column to carry `Jane` and another to carry `Doe`
+        // without caring which goes where.
+        debug_assert!(
+            !patterns.is_empty(),
+            "search_contacts needs at least one pattern"
+        );
+        let token_clauses: Vec<String> = (0..patterns.len())
+            .map(|i| {
+                let idx = i + 2;
+                format!(
+                    "(k.first_name ILIKE ${idx} OR k.last_name ILIKE ${idx} OR k.email ILIKE ${idx})",
+                )
+            })
+            .collect();
+        let count_clauses: Vec<String> =
+            (0..patterns.len())
+                .map(|i| {
+                    let idx = i + 2;
+                    format!(
+                        "(first_name ILIKE ${idx} OR last_name ILIKE ${idx} OR email ILIKE ${idx})",
+                    )
+                })
+                .collect();
+        let where_clause = token_clauses.join(" AND ");
+        let count_where = count_clauses.join(" AND ");
+        let limit_idx = patterns.len() + 2;
+        let list_sql = format!(
             "SELECT k.id, k.first_name, k.last_name, c.name \
              FROM contacts k \
              LEFT JOIN companies c ON c.id = k.company_id \
-             WHERE k.tenant_id = $1 AND ( \
-                 k.first_name ILIKE $2 OR k.last_name ILIKE $2 OR k.email ILIKE $2 \
-             ) \
+             WHERE k.tenant_id = $1 AND ({where_clause}) \
              ORDER BY k.last_name, k.first_name \
-             LIMIT $3",
-        )
-        .bind(tenant_id)
-        .bind(pattern)
-        .bind(SECTION_LIMIT)
-        .fetch_all(&mut *conn)
-        .await?;
-        let total: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*)::bigint FROM contacts k WHERE k.tenant_id = $1 AND ( \
-                k.first_name ILIKE $2 OR k.last_name ILIKE $2 OR k.email ILIKE $2 \
-             )",
-        )
-        .bind(tenant_id)
-        .bind(pattern)
-        .fetch_one(&mut *conn)
-        .await?;
+             LIMIT ${limit_idx}",
+        );
+        let count_sql = format!(
+            "SELECT COUNT(*)::bigint FROM contacts WHERE tenant_id = $1 AND ({count_where})",
+        );
+
+        let mut list_q =
+            sqlx::query_as::<_, (Uuid, String, String, Option<String>)>(&list_sql).bind(tenant_id);
+        for p in patterns {
+            list_q = list_q.bind(p);
+        }
+        list_q = list_q.bind(SECTION_LIMIT);
+        let rows = list_q.fetch_all(&mut *conn).await?;
+
+        let mut count_q = sqlx::query_scalar::<_, i64>(&count_sql).bind(tenant_id);
+        for p in patterns {
+            count_q = count_q.bind(p);
+        }
+        let total: i64 = count_q.fetch_one(&mut *conn).await?;
         let hits = rows
             .into_iter()
             .map(|(id, first, last, company)| SearchHit {

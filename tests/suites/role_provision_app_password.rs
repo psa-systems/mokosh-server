@@ -151,7 +151,7 @@ async fn a_wrong_password_is_told_apart_from_a_right_one_and_from_everything_els
 
 /// A role that cannot log in at all is not reported as a password mismatch.
 ///
-/// `NOLOGIN` is an earlier change's state and it has its own probe answer and its own
+/// `NOLOGIN` is a distinct role state and it has its own probe answer and its own
 /// operator message. If this probe claimed a mismatch for it, the boot error
 /// would tell an operator to check `MOKOSH_APP_PASSWORD` for a role whose
 /// password is irrelevant.
@@ -166,7 +166,7 @@ async fn a_nologin_role_is_not_a_password_mismatch(pool: PgPool) {
     assert_ne!(
         app_login_with(&url_for(&role, PASSWORD)).await,
         AppLogin::WrongPassword,
-        "NOLOGIN is an earlier change's state, with its own message; the password is not the problem"
+        "NOLOGIN is a distinct role state, with its own message; the password is not the problem"
     );
 
     drop_role(&pool, &role).await;

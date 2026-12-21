@@ -53,13 +53,15 @@ default-filter = 'not (test(/^suites::s3_storage::/) or test(/^suites::google_cl
 #
 # 8 is chosen against the Postgres service's default `max_connections` of
 # 100, the same budget the old `--test-threads=4` (per binary) comment
-# guarded. Each in-flight `#[sqlx::test]` case holds a per-test database pool
-# (sqlx default max 10) plus the shared sqlx-test maintenance pool, and this
-# is now the ONLY concurrency knob (global, not per-binary), so it is set
-# well under the limit rather than at it. 8 * 10 = 80 leaves headroom under
-# the 100-connection ceiling; 12 did hit `PoolTimedOut` in PR 1276's run 11765
-# (shard 1 tests 624-629, shard 2 tests 494-496 all timed out at 60s pool
-# acquire). Lower further if `PoolTimedOut` returns.
+# guarded. PSPEC-2.3.2 arithmetic: each in-flight `#[sqlx::test]` case holds
+# a per-test database pool (sqlx default max 10) plus one admin connection
+# that `crates/mokosh-test/src/lib.rs` opens to `CREATE DATABASE` and drops
+# before the pool connects, so 8 * (10 + 1) = 88, leaving 12 for the job's
+# own short-lived psql sessions (the service-health-check reads, and the
+# durability-reload step's `ALTER SYSTEM` + `pg_settings` reads). 12 threads
+# did hit `PoolTimedOut` in PR 1276's run 11765 (shard 1 tests 624-629,
+# shard 2 tests 494-496 all timed out at 60s pool acquire). Lower further if
+# `PoolTimedOut` returns.
 test-threads = 8
 fail-fast = false
 # SPEC-10.157

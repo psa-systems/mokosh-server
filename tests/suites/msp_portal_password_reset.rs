@@ -156,7 +156,7 @@ async fn the_msp_can_reset_a_portal_password_and_the_contact_gets_a_link(pool: P
 
 /// A reissued link supersedes the one before it.
 ///
-/// This is an earlier change on the path that still exists. It matters more here than it
+/// This is the single-live-link rule on the path that still exists. It matters more here than it
 /// did for self-service: an agent who resends because the customer says the
 /// first link did not arrive must not leave two live links on the account, and
 /// the customer who then finds the first one in a spam folder must not be able

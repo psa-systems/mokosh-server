@@ -8,7 +8,7 @@
 //! charge inside a credit, and moving the status ladder for invoices that have
 //! no credits at all.
 //!
-//! An earlier change took one rule back out. Crediting used to be what wrote `void`,
+//! A follow-up change took one rule back out. Crediting used to be what wrote `void`,
 //! which read a credited invoice as a cancelled one; it is not, so a credit
 //! that clears the balance now settles the invoice to `paid` and voiding is
 //! `POST /invoices/{id}/void`, its own act with its own preconditions.
@@ -182,7 +182,7 @@ async fn a_credit_reduces_the_balance_without_editing_the_invoice(pool: PgPool) 
 
 /// crediting an invoice for its whole total does NOT void it.
 ///
-/// An earlier change made crediting the writer of `void`, the status nothing could
+/// A prior iteration made crediting the writer of `void`, the status nothing could
 /// reach. That read a credited invoice as a cancelled one, and it is not: the
 /// document stood, the customer holds it, and the credit note is the
 /// correction. The balance reaches zero, so the invoice lands on `paid`, which
@@ -578,7 +578,7 @@ async fn an_invoice_with_no_credits_behaves_exactly_as_before(pool: PgPool) {
 /// The QA dataset now carries a corrected invoice, not only invoices that went
 /// out right the first time. A `void` status and a non-zero `amount_credited`
 /// are states no other seeded row reaches, so without this the seed exercises
-/// every billing path except the one an earlier change added.
+/// every billing path except the credit-note one.
 ///
 /// It also runs the seed, which nothing else in the suite does: the credited
 /// invoice has to be created, sent and credited in sequence through three

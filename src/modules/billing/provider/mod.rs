@@ -653,12 +653,12 @@ mod tests {
             secret: true,
         };
         assert_eq!(
-            shown_value(&id, "3WL54026PT222181E").as_deref(),
-            Some("3WL54026PT222181E")
+            shown_value(&id, "PAYPAL-SANDBOX-WEBHOOK-NOT-REAL").as_deref(),
+            Some("PAYPAL-SANDBOX-WEBHOOK-NOT-REAL")
         );
         assert_eq!(
-            shown_value(&secret, "EEynpmak2i66ZGeHZRj").as_deref(),
-            Some("HZRj")
+            shown_value(&secret, "paypal-sandbox-secret-sample").as_deref(),
+            Some("mple")
         );
         // A short secret is nearly all tail, so it is reported as present and
         // shown as nothing.

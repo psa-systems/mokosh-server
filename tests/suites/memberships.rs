@@ -204,7 +204,7 @@ async fn legacy_token_without_mid_still_authorizes_and_resolves_membership(pool:
         "legacy token naming no session row must be refused"
     );
 
-    // Seed the row the token names. An earlier change requires it; the enrich pass
+    // Seed the row the token names. The legacy-session gate requires it; the enrich pass
     // then fills the active membership from (email, tenant_id) because the
     // token carries no `mid` claim.
     insert_session_row(&app.pool, session_id, common::DEFAULT_TENANT_ID, admin_id).await;
@@ -230,7 +230,7 @@ async fn legacy_token_without_mid_still_authorizes_and_resolves_membership(pool:
 /// a seat that came from a grant carries the grant id, and the id is
 /// the one `DELETE /api/v1/my-grants/{id}` accepts.
 ///
-/// An earlier change shipped that endpoint keyed on `mokosh_bunyip_grants.id` and shipped
+/// The leave-grant work shipped that endpoint keyed on `mokosh_bunyip_grants.id` and shipped
 /// nothing on the wire that carried it, so this asserts the two halves agree
 /// rather than asserting a field exists: the id the memberships list hands a
 /// client is fed straight back as the path parameter, and the endpoint answers

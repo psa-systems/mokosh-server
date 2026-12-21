@@ -1,0 +1,13 @@
+{{ org_name }} has sent you an invoice.
+
+Invoice: {{ invoice_number }}
+Amount due: {{ amount_due }}
+Due: {{ due_date }}
+
+{% if has_pdf %}The invoice is attached as {{ invoice_number }}.pdf.
+
+{% endif %}{% if portal_link %}Review the invoice and pay online here:
+
+{{ portal_link }}
+
+{% endif %}{{ contact_line }}

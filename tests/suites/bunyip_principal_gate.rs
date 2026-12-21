@@ -1,7 +1,7 @@
 //! the user-status / tenant-active gate must fire on BOTH auth paths.
 //!
 //! `auth_middleware` runs the bunyip Resource-Server branch first and the
-//! legacy HS256 branch as a fallback. Before an earlier change only the legacy branch
+//! legacy HS256 branch as a fallback. Before the gate was lifted into `auth_middleware`, only the legacy branch
 //! ran `ensure_user_and_tenant_active`, so deactivating a user or suspending a
 //! tenant was a no-op for the path the SPA actually uses. These tests boot the
 //! real router with the bunyip verifier mounted against a stub OP (Ed25519
@@ -382,7 +382,7 @@ async fn inactive_user_in_a_real_tenant_gets_the_gate_reason_on_the_fast_path(po
     );
 }
 
-/// the session cutoff is legacy-only, the way an earlier change records the
+/// the session cutoff is legacy-only, the way `user_sessions` records the
 /// `password_changed_at` cutoff is.
 ///
 /// `POST /auth/logout-all` deletes every `user_sessions` row for the user, and

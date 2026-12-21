@@ -5,7 +5,7 @@
 //! Pins three guarantees:
 //!   - `created_by_contact_id` is populated on a contact-originated
 //!     note and null on an agent-originated note (the ticket-notes
-//!     endpoint is dual-plane since an earlier change and surfaces the field
+//!     endpoint is dual-plane since the notes endpoint split and surfaces the field
 //!     to both callers).
 //!   - `GET /api/v1/contacts/{id}/notes` returns every `public`
 //!     note authored by that contact across the tenant's tickets,

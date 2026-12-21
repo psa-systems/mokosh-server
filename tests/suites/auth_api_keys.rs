@@ -341,3 +341,95 @@ async fn a_key_holding_api_keys_write_can_still_manage_api_keys(pool: PgPool) {
         .expect("send revoke api key");
     assert!(revoke.status().is_success(), "revoke: {}", revoke.status());
 }
+
+// `create_user`, `get_user`, and `update_user` must each check the bearer
+// key's scope, not just `list_users`. A key scoped to `users:read` is a
+// read-only reporting key: it may still read the full user record, but it
+// must not be able to create or mutate one.
+#[mokosh_test]
+async fn a_users_read_key_cannot_create_or_update_users(pool: PgPool) {
+    let (app, session) = app_with_session(pool).await;
+    let me: Value = app
+        .client
+        .get(app.url("/api/v1/auth/me"))
+        .bearer_auth(&session)
+        .send()
+        .await
+        .expect("send get me")
+        .json()
+        .await
+        .expect("me JSON");
+    let my_id = me["id"].as_str().expect("me id");
+
+    let reader = create_key(
+        &app,
+        &session,
+        json!({ "name": "reader", "scopes": ["users:read"] }),
+    )
+    .await;
+    let reader = reader["key"].as_str().unwrap();
+
+    // Still allowed: reading, including the single-user projection.
+    assert_eq!(
+        get_status(&app, "/api/v1/auth/users", reader).await,
+        StatusCode::OK
+    );
+    assert_eq!(
+        get_status(&app, &format!("/api/v1/auth/users/{my_id}"), reader).await,
+        StatusCode::OK
+    );
+
+    // Forbidden: the key never held `users:write`.
+    let create = app
+        .client
+        .post(app.url("/api/v1/auth/users"))
+        .bearer_auth(reader)
+        .json(&json!({
+            "email": "should-not-exist@example.com",
+            "first_name": "Should",
+            "last_name": "NotExist",
+            "role": "technician",
+        }))
+        .send()
+        .await
+        .expect("send create user");
+    assert_eq!(create.status(), StatusCode::FORBIDDEN);
+
+    let listed = app
+        .client
+        .get(app.url("/api/v1/auth/users"))
+        .bearer_auth(&session)
+        .send()
+        .await
+        .expect("send list users")
+        .text()
+        .await
+        .expect("list users body");
+    assert!(
+        !listed.contains("should-not-exist@example.com"),
+        "the forbidden request still created the user"
+    );
+
+    let update = app
+        .client
+        .put(app.url(&format!("/api/v1/auth/users/{my_id}")))
+        .bearer_auth(reader)
+        .json(&json!({ "title": "should-not-apply" }))
+        .send()
+        .await
+        .expect("send update user");
+    assert_eq!(update.status(), StatusCode::FORBIDDEN);
+
+    // No `users:read` at all: the single-user read is forbidden too.
+    let other = create_key(
+        &app,
+        &session,
+        json!({ "name": "other", "scopes": ["tickets:read"] }),
+    )
+    .await;
+    let other = other["key"].as_str().unwrap();
+    assert_eq!(
+        get_status(&app, &format!("/api/v1/auth/users/{my_id}"), other).await,
+        StatusCode::FORBIDDEN
+    );
+}
