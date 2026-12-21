@@ -23,7 +23,7 @@ Configuration changes in the last 5 releases, newest first, rendered by `just co
 
 <a id="release-v0-18-1"></a>
 
-### Unreleased (v0.18.1)
+### v0.18.1
 
 #### Added
 
@@ -107,59 +107,6 @@ Configuration changes in the last 5 releases, newest first, rendered by `just co
 - [`S3_REGION`](#var-s3-region) (Required: no) - Renamed to `STORAGE_S3_REGION`. The old name no longer works: the server refuses to boot when it is set; rename it in your compose file.
 - [`S3_SECRET_ACCESS_KEY`](#var-s3-secret-access-key) (Required: no) - Renamed to `STORAGE_S3_SECRET_ACCESS_KEY`. The old name no longer works: the server refuses to boot when it is set; rename it in your compose file.
 - [`STORAGE_BACKEND`](#var-storage-backend) (Required: no) - Renamed to `STORAGE_PROVIDER`. The old name no longer works: the server refuses to boot when it is set; rename it in your compose file.
-
-<a id="release-v0-14-0"></a>
-
-### v0.14.0
-
-#### Added
-
-- **Breaking: won't start:** [`MOKOSH_DEPLOYMENT_MODE`](#var-mokosh-deployment-mode) (Required: yes) - Set `self-hosted` or `saas` before restarting; boot refuses without it outside dev/test.
-- [`APP_SECRETS_DIR`](#var-app-secrets-dir) (Required: no) - Optional. Directory the file application-secret provider reads; unset disables that provider.
-- [`AUTH_PROVIDERS`](#var-auth-providers) (Required: no) - Optional. Unset keeps the hosting profile's default (`bunyip,local` in saas, `local` self-hosted).
-- [`BRANDING_COMPANY_BACKGROUND_MAX_BYTES`](#var-branding-company-background-max-bytes) (Required: no) - Optional. Unset keeps the built-in cap for that asset.
-- [`BRANDING_COMPANY_FAVICON_MAX_BYTES`](#var-branding-company-favicon-max-bytes) (Required: no) - Optional. Unset keeps the built-in cap for that asset.
-- [`BRANDING_COMPANY_LOGO_MAX_BYTES`](#var-branding-company-logo-max-bytes) (Required: no) - Optional. Unset keeps the built-in cap for that asset.
-- [`BRANDING_TENANT_BACKGROUND_MAX_BYTES`](#var-branding-tenant-background-max-bytes) (Required: no) - Optional. Unset keeps the built-in cap for that asset.
-- [`BRANDING_TENANT_FAVICON_MAX_BYTES`](#var-branding-tenant-favicon-max-bytes) (Required: no) - Optional. Unset keeps the built-in cap for that asset.
-- [`BUNYIP_CONFIG_CLIENT_ID`](#var-bunyip-config-client-id) (Required: no) - Optional. Configuration provider chain and its construction values; unset keeps the hosting profile's default.
-- [`BUNYIP_CONFIG_CLIENT_SECRET`](#var-bunyip-config-client-secret) (Required: no) - Optional. Configuration provider chain and its construction values; unset keeps the hosting profile's default.
-- [`BUNYIP_CONFIG_URL`](#var-bunyip-config-url) (Required: no) - Optional. Configuration provider chain and its construction values; unset keeps the hosting profile's default.
-- [`BUNYIP_STATUS_CLIENT_ID`](#var-bunyip-status-client-id) (Required: no) - Optional. Set both to let Bunyip read provider status with its machine credential.
-- [`BUNYIP_STATUS_CLIENT_SECRET`](#var-bunyip-status-client-secret) (Required: no) - Optional. Set both to let Bunyip read provider status with its machine credential.
-- [`CONFIG_BACKEND`](#var-config-backend) (Required: no) - Optional. `environment` is the only accepted value and the default.
-- [`CONFIG_FILE_DIR`](#var-config-file-dir) (Required: no) - Optional. Configuration provider chain and its construction values; unset keeps the hosting profile's default.
-- [`CONFIG_PROVIDERS`](#var-config-providers) (Required: no) - Optional. Configuration provider chain and its construction values; unset keeps the hosting profile's default.
-- [`GOOGLE_CONTACTS_CLIENT_ID`](#var-google-contacts-client-id) (Required: no) - Optional. Leave it unset to keep the default.
-- [`GOOGLE_CONTACTS_CLIENT_SECRET`](#var-google-contacts-client-secret) (Required: no) - Optional. Leave it unset to keep the default.
-- [`KB_ATTACHMENT_MAX_BYTES`](#var-kb-attachment-max-bytes) (Required: no) - Optional. Unset keeps the built-in cap.
-- [`MAIL_PROVIDER`](#var-mail-provider) (Required: no) - Optional. Unset keeps the profile default, or `smtp` when `SMTP_HOST` is set.
-- [`MOKOSH_MAX_TENANTS`](#var-mokosh-max-tenants) (Required: no) - Optional. Unset means no tenant cap.
-- [`ORGANIZATIONS_ENABLED`](#var-organizations-enabled) (Required: no) - Optional. Unset follows the hosting profile (off self-hosted, on saas).
-- [`OUTBOUND_PRIVATE_ALLOWLIST`](#var-outbound-private-allowlist) (Required: no) - Optional. Leave it unset to keep the default.
-- [`PAYPAL_API_BASE`](#var-paypal-api-base) (Required: no) - Optional. Leave it unset to keep the default.
-- [`S3_ACCESS_KEY_ID`](#var-s3-access-key-id) (Required: no) - Optional. Leave it unset to keep the default.
-- [`S3_BUCKET`](#var-s3-bucket) (Required: no) - Optional. Leave it unset to keep the default.
-- [`S3_ENDPOINT`](#var-s3-endpoint) (Required: no) - Optional. Leave it unset to keep the default.
-- [`S3_PATH_STYLE`](#var-s3-path-style) (Required: no) - Optional. Leave it unset to keep the default.
-- [`S3_REGION`](#var-s3-region) (Required: no) - Optional. Leave it unset to keep the default.
-- [`S3_SECRET_ACCESS_KEY`](#var-s3-secret-access-key) (Required: no) - Optional. Leave it unset to keep the default.
-- [`SECRET_BACKEND`](#var-secret-backend) (Required: no) - Optional. Unset keeps the default provider (`database` for secrets, `local` for storage).
-- [`STORAGE_BACKEND`](#var-storage-backend) (Required: no) - Optional. Unset keeps the default provider (`database` for secrets, `local` for storage).
-
-#### Changed
-
-- **Breaking: won't start:** [`BASE_URL`](#var-base-url) (Required: yes) - Now required outside dev/test: boot refuses when it is unset instead of falling back to a localhost or single-role default. Set it before restarting.
-- **Breaking: won't start:** [`CLIENT_ORIGIN`](#var-client-origin) (Required: yes) - Now required outside dev/test: boot refuses when it is unset instead of falling back to a localhost or single-role default. Set it before restarting.
-- **Breaking: won't start:** [`MOKOSH_APP_DATABASE_URL`](#var-mokosh-app-database-url) (Required: yes) - Now required outside dev/test: boot refuses when it is unset instead of falling back to a localhost or single-role default. Set it before restarting.
-- **Breaking: won't start:** [`SPA_BASE_URL`](#var-spa-base-url) (Required: yes) - Now required outside dev/test: boot refuses when it is unset instead of falling back to a localhost or single-role default. Set it before restarting.
-
-#### Removed
-
-- [`GOOGLE_OAUTH_CLIENT_ID`](#var-google-oauth-client-id) (Required: no) - No action needed: the server ignores it. Cleanup: delete it from the compose variables; the Google sign-in routes it served are gone.
-- [`GOOGLE_OAUTH_CLIENT_SECRET`](#var-google-oauth-client-secret) (Required: no) - No action needed: the server ignores it. Cleanup: delete it from the compose secrets; the Google sign-in routes it served are gone.
-- [`GOOGLE_OAUTH_REDIRECT_URI`](#var-google-oauth-redirect-uri) (Required: no) - No action needed: the server ignores it. Cleanup: delete it from the compose variables; the Google sign-in routes it served are gone.
-- [`OAUTH_SUPER_ADMIN_EMAILS`](#var-oauth-super-admin-emails) (Required: no) - No action needed: the server ignores it. Cleanup: delete it from the compose variables; only the removed Google sign-in path read it.
 
 <!-- END GENERATED: recently-added -->
 
