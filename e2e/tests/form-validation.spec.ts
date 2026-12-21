@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { loginViaSpa } from '../lib/login';
 import { attachPageDiagnostics } from '../lib/page-diagnostics';
+import { clickWithoutToasts } from '../lib/toasts';
 
 // AC7 regression for the form-validation unification (the shared `rules`
 // component + the `FormGuard` wrapper + the per-form migration): a form that
@@ -105,7 +106,14 @@ test.describe('form validation (AC7)', () => {
       await navClick(page, '/tickets/new');
       const createTicket = page.getByRole('button', { name: 'Create Ticket', exact: true });
       await createTicket.waitFor({ state: 'visible', timeout: 15_000 });
-      await createTicket.click();
+      // The toast stack sits over the bottom-right of the viewport, where this
+      // button renders, so an unrelated background failure (a shared list that
+      // cannot load against the deployed server) makes the button unclickable
+      // for the rest of the test. Runs 15399 and 15409 died exactly there, on
+      // a saved-views toast, with the button reported visible, enabled and
+      // stable every retry. This spec asserts form validation, not toast
+      // behaviour, so it clears the stack rather than racing it.
+      await clickWithoutToasts(page, createTicket);
 
       // The fix: every missing required field reports together -
       // Title, Description, and Company each in their own inline slot. The fix
@@ -133,7 +141,10 @@ test.describe('form validation (AC7)', () => {
       await navClick(page, '/contacts/new');
       const createContact = page.getByRole('button', { name: 'Create Contact', exact: true });
       await createContact.waitFor({ state: 'visible', timeout: 15_000 });
-      await createContact.click();
+      // Same reason as the Create Ticket click above: the contacts list mounts
+      // its own shared lists, so a second toast can be open by the time this
+      // form renders.
+      await clickWithoutToasts(page, createContact);
 
       // First and Last name each get their own inline error, splitting the
       // old single shared "First and last name are required." banner message.
