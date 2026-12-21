@@ -112,7 +112,7 @@ chrono = { workspace = true }
 chrono-tz = "0.10.4"
 
 # Password hashing
-argon2 = "0.5"
+argon2 = "0.6.0"
 
 # JWT tokens.
 #
