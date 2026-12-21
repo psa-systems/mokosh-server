@@ -2413,8 +2413,9 @@ fn is_stuck_in_default(
 mod tests {
     use super::{
         default_bunyip_tenant_id, effective_role_from_bunyip, is_stuck_in_default,
-        resolve_tombstone_probe, user_or_auth_error, AuthRejection, AuthState, BearerOutcome,
-        CurrentUser, UserRole, VerifyError,
+        resolve_tombstone_probe, user_or_auth_error, AdminRoles, ApiKeyScopes, AuthRejection,
+        AuthState, BearerOutcome, CurrentUser, FinanceRoles, ManagerRoles, RequireRole,
+        RoleRequirement, SuperAdminRoles, UserRole, VerifyError,
     };
     use crate::utils::error::AppError;
     use axum::response::IntoResponse;
@@ -2456,6 +2457,43 @@ mod tests {
             own_company_id: None,
             tenant_kind: String::new(),
         }
+    }
+
+    /// A trivial handler behind the given [`RoleRequirement`], for building
+    /// a one-route test app per `RequireRole` alias.
+    async fn require_role_ok<R: RoleRequirement>(_g: RequireRole<R>) -> &'static str {
+        "ok"
+    }
+
+    /// A one-route (`GET`+`POST`) app behind `RequireRole<R>`, with
+    /// `stub_user()` reassigned to `role` as the authenticated caller.
+    /// `scopes` is the `ApiKeyScopes` extension to attach, or `None` to
+    /// model a session/OIDC caller that carries no such extension at all.
+    fn require_role_app<R: RoleRequirement + Send + Sync + 'static>(
+        role: UserRole,
+        scopes: Option<Vec<String>>,
+    ) -> axum::Router {
+        use axum::{body::Body, extract::Request, routing::get};
+        axum::Router::new()
+            .route("/", get(require_role_ok::<R>).post(require_role_ok::<R>))
+            .layer(axum::middleware::from_fn(
+                move |mut request: Request<Body>, next: axum::middleware::Next| {
+                    let scopes = scopes.clone();
+                    let user = CurrentUser {
+                        role,
+                        ..stub_user()
+                    };
+                    async move {
+                        request
+                            .extensions_mut()
+                            .insert(AuthState::authenticated(user, Uuid::from_u128(2)));
+                        if let Some(scopes) = scopes {
+                            request.extensions_mut().insert(ApiKeyScopes(scopes));
+                        }
+                        next.run(request).await
+                    }
+                },
+            ))
     }
 
     #[test]
@@ -2812,6 +2850,148 @@ mod tests {
             UserRole::SuperAdmin,
         ] {
             assert_eq!(effective_role_from_bunyip(None, local), local);
+        }
+    }
+
+    // Security regression: a personal API key inherits the minting user's
+    // role in full unless RequireRole itself checks ApiKeyScopes. Each
+    // alias is exercised with the narrowest role that actually satisfies
+    // it (`super_admin` for `SuperAdminRoles`, `admin` for the other
+    // three, which all accept it), covering the four `RequireRole`
+    // aliases that gate `list_audit_log`, `list_integrations`, and 32
+    // other route files.
+    //
+    // `list_audit_log` and `list_integrations` are mounted behind
+    // `RequireAdmin` (`src/modules/audit/routes.rs`,
+    // `src/modules/integrations/routes.rs`) and so are covered directly by
+    // the `RequireAdmin` case below. `suspend_tenant`/`activate_tenant`
+    // (`src/modules/tenants/routes.rs`) are gated by `RequirePlatformAdmin`
+    // instead: a wholly separate auth plane that decodes a `typ="platform"`
+    // HS256 JWT (`src/modules/platform/service.rs::decode_token`) and
+    // rejects anything else with 401, never reads `AuthState` or
+    // `ApiKeyScopes`, and so can never be reached by a `psa_` personal API
+    // key bearer regardless of this fix. `RequireSuperAdmin` has no current
+    // route (confirmed by `grep -rn "RequireSuperAdmin\b" src/modules/*/routes.rs`
+    // matching no route, only the stale comment at tenants/routes.rs:733,752),
+    // so it is exercised directly here instead.
+    #[tokio::test]
+    async fn require_role_extractor_blocks_an_underscoped_api_key_on_every_role_alias() {
+        use axum::http::{Method, Request};
+        use tower::ServiceExt;
+
+        // GET (admin:read) and POST (admin:write), mirroring the real route
+        // files' mix of list/export (GET) and suspend/activate (POST)
+        // handlers.
+        for (method, label) in [(Method::GET, "GET"), (Method::POST, "POST")] {
+            for (name, app) in [
+                (
+                    "RequireAdmin",
+                    require_role_app::<AdminRoles>(
+                        UserRole::Admin,
+                        Some(vec!["tickets:read".to_string()]),
+                    ),
+                ),
+                (
+                    "RequireSuperAdmin",
+                    require_role_app::<SuperAdminRoles>(
+                        UserRole::SuperAdmin,
+                        Some(vec!["tickets:read".to_string()]),
+                    ),
+                ),
+                (
+                    "RequireManager",
+                    require_role_app::<ManagerRoles>(
+                        UserRole::Admin,
+                        Some(vec!["tickets:read".to_string()]),
+                    ),
+                ),
+                (
+                    "RequireFinance",
+                    require_role_app::<FinanceRoles>(
+                        UserRole::Admin,
+                        Some(vec!["tickets:read".to_string()]),
+                    ),
+                ),
+            ] {
+                let response = app
+                    .oneshot(
+                        Request::builder()
+                            .method(method.clone())
+                            .uri("/")
+                            .body(axum::body::Body::empty())
+                            .unwrap(),
+                    )
+                    .await
+                    .unwrap();
+                assert_eq!(
+                    response.status(),
+                    403,
+                    "{name} {label}: an admin-owned key scoped to only `tickets:read` \
+                     must not reach a role-gated route, however broad the minting \
+                     user's own role is"
+                );
+            }
+        }
+    }
+
+    // A session caller (no ApiKeyScopes extension at all) is unaffected: the
+    // same admin role, the same four aliases, both methods, still 200.
+    #[tokio::test]
+    async fn require_role_extractor_is_unaffected_for_a_session_caller() {
+        use axum::http::{Method, Request};
+        use tower::ServiceExt;
+
+        for method in [Method::GET, Method::POST] {
+            for app in [
+                require_role_app::<AdminRoles>(UserRole::Admin, None),
+                require_role_app::<SuperAdminRoles>(UserRole::SuperAdmin, None),
+                require_role_app::<ManagerRoles>(UserRole::Admin, None),
+                require_role_app::<FinanceRoles>(UserRole::Admin, None),
+            ] {
+                let response = app
+                    .oneshot(
+                        Request::builder()
+                            .method(method.clone())
+                            .uri("/")
+                            .body(axum::body::Body::empty())
+                            .unwrap(),
+                    )
+                    .await
+                    .unwrap();
+                assert_eq!(response.status(), 200);
+            }
+        }
+    }
+
+    // A key scoped to the new `admin:read`/`admin:write` namespace is let
+    // through only for the scope matching the request method (`scope_permits`
+    // has no read/write hierarchy between them), except the `*` superscope,
+    // which already covers everything.
+    #[tokio::test]
+    async fn require_role_extractor_honors_the_admin_scope_namespace() {
+        use axum::http::{Method, Request};
+        use tower::ServiceExt;
+
+        for (scope, method, expected) in [
+            ("admin:read", Method::GET, 200),
+            ("admin:read", Method::POST, 403),
+            ("admin:write", Method::GET, 403),
+            ("admin:write", Method::POST, 200),
+            ("*", Method::POST, 200),
+        ] {
+            let app =
+                require_role_app::<AdminRoles>(UserRole::Admin, Some(vec![scope.to_string()]));
+            let response = app
+                .oneshot(
+                    Request::builder()
+                        .method(method.clone())
+                        .uri("/")
+                        .body(axum::body::Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), expected, "scope={scope} method={method}");
         }
     }
 }
