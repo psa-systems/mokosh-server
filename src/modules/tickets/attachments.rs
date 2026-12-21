@@ -61,7 +61,7 @@ use tokio_util::io::ReaderStream;
 use uuid::Uuid;
 
 use crate::db::Database;
-use crate::modules::auth::{RequireAuth, TenantId, TenantScoped};
+use crate::modules::auth::{CallerScopes, RequireAuth, TenantId, TenantScoped};
 // mokosh-contact-login: the /portal/* customer-portal surface retired on this
 // branch, so `crate::modules::portal::*` is gone with it. Portal-plane
 // attachment uploads are folded into the contact plane in a later prompt.
@@ -778,8 +778,10 @@ pub fn public_ticket_attachment_routes(service: AttachmentService) -> Router {
 async fn list_agent(
     State(s): State<AttachmentsRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Path((ticket_id, note_id)): Path<(Uuid, Uuid)>,
 ) -> AppResult<Json<Vec<AttachmentResponse>>> {
+    scopes.require("tickets:read")?;
     let tenant: TenantId = user.tenant();
     s.service
         .assert_note_in_ticket(tenant.get(), ticket_id, note_id)
@@ -791,9 +793,11 @@ async fn list_agent(
 async fn upload_agent(
     State(s): State<AttachmentsRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Path((ticket_id, note_id)): Path<(Uuid, Uuid)>,
     multipart: Multipart,
 ) -> AppResult<Json<AttachmentResponse>> {
+    scopes.require("tickets:write")?;
     let tenant_uuid = user.tenant().get();
     s.service
         .assert_note_in_ticket(tenant_uuid, ticket_id, note_id)
@@ -821,9 +825,11 @@ async fn upload_agent(
 async fn upload_inline_agent(
     State(s): State<AttachmentsRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Path(ticket_id): Path<Uuid>,
     multipart: Multipart,
 ) -> AppResult<Json<AttachmentResponse>> {
+    scopes.require("tickets:write")?;
     let (file_name, mime_type, bytes) = read_multipart_file(multipart).await?;
     let resp = s
         .service
@@ -842,9 +848,11 @@ async fn upload_inline_agent(
 async fn download_agent(
     State(s): State<AttachmentsRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Path((ticket_id, note_id, attachment_id)): Path<(Uuid, Uuid, Uuid)>,
     headers: HeaderMap,
 ) -> AppResult<Response> {
+    scopes.require("tickets:read")?;
     let tenant_uuid = user.tenant().get();
     s.service
         .assert_note_in_ticket(tenant_uuid, ticket_id, note_id)
@@ -859,8 +867,10 @@ async fn download_agent(
 async fn delete_agent(
     State(s): State<AttachmentsRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Path((ticket_id, note_id, attachment_id)): Path<(Uuid, Uuid, Uuid)>,
 ) -> AppResult<StatusCode> {
+    scopes.require("tickets:write")?;
     let tenant_uuid = user.tenant().get();
     s.service
         .assert_note_in_ticket(tenant_uuid, ticket_id, note_id)
