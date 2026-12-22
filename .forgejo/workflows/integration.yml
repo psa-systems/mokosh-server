@@ -25,6 +25,10 @@
 # is pool-heavy. Workflow touch alone re-triggers the matrix (Forgejo
 # 16.0.3 has no rerun API).
 #
+# Infra-retry touch (2026-12-22): integration shards held "Pending" for
+# 25+ minutes on the v0.18.2 develop→main sync, same template-DB clone
+# pool flake. Workflow touch re-triggers the matrix.
+#
 # Integration-branch gotcha (2026-11-17): on a pull_request event the
 # classifier runs against HEAD^1..HEAD. For an integration branch
 # built from a stack of `git merge --no-ff` commits, HEAD^1 is the
