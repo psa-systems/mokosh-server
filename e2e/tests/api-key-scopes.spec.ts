@@ -97,7 +97,7 @@ async function expectScopeDenied(
 
 // Record a pre-gate response so a staging that has not yet redeployed the
 // scope gate does not fail the suite. Mirrors the tolerance pattern the
-// sibling scope-gate specs use (PMS-1792 / PMS-1795 reference).
+// sibling scope-gate specs use.
 function annotatePreGate(
   scope: string,
   route: string,
