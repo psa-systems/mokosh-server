@@ -79,14 +79,14 @@ terminate-after = 3
 
 # the case whose verdict is a WALL CLOCK, retried.
 #
-# It was two until an earlier change. The notification worker's open-transaction test is
+# It was two until one of them was fixed. The notification worker's open-transaction test is
 # no longer one of them: it measured every backend on its database, and scoping
 # the probe to the worker's `application_name` removed the noise instead of
 # tolerating it, so its retry and its widened threshold both came off. A retry
 # that is still needed after the measurement is fixed is a different question
 # from one that stands in for fixing it.
 #
-# Between an earlier change the integration job failed 10 of 64
+# Before these two tests were fixed, the integration job failed 10 of 64
 # pull-request runs, and all 10 were these two tests: 9 the /health p99 and 1
 # the open-transaction age. Not one was a real assertion failure, and not one
 # was on a change that could have affected the thing measured. That is the
@@ -110,7 +110,7 @@ terminate-after = 3
 # measurement window, and nextest reports that as FLAKY rather than silently,
 # so a test that starts needing its retries is visible in the job output.
 #
-# An earlier change's thread reservation stays on the p99 case. It was the right idea
+# The existing thread reservation stays on the p99 case. It was the right idea
 # and it is not sufficient: it governs nextest's own concurrency and says
 # nothing about the other workflows on the runner.
 # SPEC-10.159: the one test in [profile.ci] with a retry.

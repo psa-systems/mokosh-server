@@ -1,4 +1,4 @@
-//! An earlier change Phase 2d: the delegated-issuer dispatcher.
+//! Phase 2d: the delegated-issuer dispatcher.
 //!
 //! Reads the credential blob under `SecretKind::Integration { provider }`,
 //! refreshes the access token when it is near expiry (writes the
@@ -655,8 +655,8 @@ impl IssuerDispatcher {
     // SPEC-13.1045: error counts as live on purpose
     /// Whether this tenant's invoices go through `provider`.
     ///
-    /// The capability AND a live connection, which an earlier change made two
-    /// questions rather than one. Reading the capability alone was correct
+    /// The capability AND a live connection: two questions rather than
+    /// one. Reading the capability alone was correct
     /// while nothing could take a connection away: it is what an admin
     /// turned on, and a connected provider is what had turned it on. A
     /// disconnect makes the two come apart, and the capability survives one
@@ -873,7 +873,7 @@ impl IssuerDispatcher {
     // SPEC-13.1063
     /// Tell the provider a bill it holds has been paid.
     ///
-    /// The outbound mirror of an earlier change: that one records what the provider
+    /// The outbound mirror of the status pull above: that one records what the provider
     /// already did, this one tells the provider what the MSP just did.
     /// Without it an MSP paying a delegated bill from Mokosh left the
     /// provider showing it owing, and the accountant reconciled against a
@@ -968,8 +968,8 @@ impl IssuerDispatcher {
     ///.
     ///
     /// The outbound half of the void the receiver already handles inbound.
-    /// Both clients have carried a `void_invoice` since an earlier change with no
-    /// caller: a delegated invoice replaced here left the provider's copy
+    /// Both clients have carried a `void_invoice` with no
+    /// caller until now: a delegated invoice replaced here left the provider's copy
     /// live, so the customer was chased from the provider for a document
     /// the MSP had replaced, and the MSP could not see the thing doing the
     /// chasing.
@@ -1211,7 +1211,7 @@ impl IssuerDispatcher {
     // SPEC-13.1068
     /// Void the provider's copy of a credit note.
     ///
-    /// An earlier change's rule in a second place: a document the customer holds
+    /// The same rule applied in a second place: a document the customer holds
     /// that no longer stands has to stop standing over there too, or the
     /// customer keeps a credit the MSP has withdrawn.
     ///

@@ -229,7 +229,7 @@ Configuration changes in the last 5 releases, newest first, rendered by `just co
 | <a id="var-storage-s3-path-style"></a>`STORAGE_S3_PATH_STYLE` | no, default `true` | v0.15.0 | `compose.dev.yml` | Path-style addressing, which every non-AWS store serves; `false` selects virtual-hosted. |
 | <a id="var-storage-s3-access-key-id"></a>`STORAGE_S3_ACCESS_KEY_ID` | no, needed when `STORAGE_PROVIDER=s3` | v0.15.0 | `compose.dev.yml` | Access key id. |
 | <a id="var-storage-s3-secret-access-key"></a>`STORAGE_S3_SECRET_ACCESS_KEY` | no, needed when `STORAGE_PROVIDER=s3` | v0.15.0 | `compose.dev.yml` | Secret access key. |
-| <a id="var-storage-backend"></a>`STORAGE_BACKEND` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_PROVIDER` | `compose.dev.yml` | Retired by an earlier change: setting it refuses boot and the error names the replacement. Edit your compose file to use the new name. |
+| <a id="var-storage-backend"></a>`STORAGE_BACKEND` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_PROVIDER` | `compose.dev.yml` | Retired: setting it refuses boot and the error names the replacement. Edit your compose file to use the new name. |
 | <a id="var-attachment-dir"></a>`ATTACHMENT_DIR` | no | v0.4.0; deprecated in v0.15.0, use `STORAGE_ROOT` | `compose.dev.yml` | Retired, as above. |
 | <a id="var-s3-endpoint"></a>`S3_ENDPOINT` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_S3_ENDPOINT` | `compose.dev.yml` | Retired, as above. |
 | <a id="var-s3-bucket"></a>`S3_BUCKET` | no | v0.14.0; deprecated in v0.15.0, use `STORAGE_S3_BUCKET` | `compose.dev.yml` | Retired, as above. |

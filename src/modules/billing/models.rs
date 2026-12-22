@@ -74,7 +74,7 @@ pub struct InvoiceResponse {
     /// to" is the only thing that distinguishes one row from another.
     ///
     /// `None` when the invoice names no billing contact - one created before
-    /// An earlier change, or sent with `skip_email` and no contact resolved - so a
+    /// this field existed, or sent with `skip_email` and no contact resolved - so a
     /// client can say that rather than invent a name.
     #[serde(default)]
     pub billing_contact_name: Option<String>,
@@ -187,8 +187,8 @@ pub struct InvoiceResponse {
     /// `None` is "Mokosh issued this invoice", which is every row on a
     /// deployment that has not turned `DelegatedInvoiceIssuer` on.
     ///
-    /// Set by `create_invoice` since an earlier change. Before that the column was
-    /// schema-ready and unwritten, and this comment said so for three
+    /// Set by `create_invoice`. The column was once schema-ready and
+    /// unwritten, and this comment said so for three
     /// phases after it stopped being true.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub external_provider: Option<String>,
@@ -577,7 +577,8 @@ pub struct GatewayCredentialState {
     /// What can be shown: the whole value for a field that is not a secret (an
     /// identifier the provider prints in its own dashboard), and the last four
     /// characters for one that is, which is enough to tell two pasted keys
-    /// apart and is the one deliberate exception to an earlier change. `None` when
+    /// apart and is the one deliberate exception to the rule that a secret
+    /// field is never shown in full. `None` when
     /// nothing is stored.
     pub value: Option<String>,
 }

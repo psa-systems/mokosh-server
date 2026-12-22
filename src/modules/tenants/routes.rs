@@ -806,7 +806,7 @@ async fn get_module_config(
     Ok(Json(config))
 }
 
-/// Update a tenant's per-module config (audit F5). An earlier change AC2:
+/// Update a tenant's per-module config (audit F5). Satisfies AC2:
 /// delegates to the canonical `SettingsService`.
 // SPEC-5.326, SPEC-5.348
 async fn update_module_config(

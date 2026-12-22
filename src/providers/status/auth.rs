@@ -14,9 +14,9 @@
 //!    the smallest surface that works, and Bunyip's aggregator is the only
 //!    caller here.
 //!
-//! 2. **A staff admin session** ([`RequireAdmin`]). Unchanged from before
-//!    An earlier change; a human operator hitting the endpoint directly still lands
-//!    on the same 200 they always did.
+//! 2. **A staff admin session** ([`RequireAdmin`]). Unchanged from before the
+//!    Bunyip machine-credential path was added; a human operator hitting the
+//!    endpoint directly still lands on the same 200 they always did.
 //!
 //! A caller presenting Basic auth whose bytes do NOT match the configured
 //! credential is refused with `401 Unauthorized` even if they also hold a
@@ -179,7 +179,7 @@ mod tests {
 
     /// No configured credential: the outcome is `NotConfigured` whatever the
     /// caller sent, so the staff-session fallback runs the way it did before
-    /// An earlier change.
+    /// the Bunyip machine-credential path was added.
     #[test]
     fn an_unconfigured_credential_falls_through() {
         assert_eq!(

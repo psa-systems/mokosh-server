@@ -16,11 +16,11 @@
 //!   locally. PayPal signs RSA-SHA256 over `id|time|webhook_id|crc32(body)`
 //!   against a certificate it serves at a URL in the request headers; checking
 //!   that here would mean RSA and X.509 parsing plus an outbound fetch to a
-//!   request-supplied URL, which is the surface an earlier change screens for. PayPal's
+//!   request-supplied URL, which is the surface `guard_outbound_url` screens for. PayPal's
 //!   supported path is to send the headers and body back to
 //!   `POST /v1/notifications/verify-webhook-signature` and be told SUCCESS or
 //!   FAILURE, so that is what this does. One round-trip per webhook, on the
-//!   pre-auth path, accepted for the reason an earlier change accepted one: PayPal
+//!   pre-auth path, accepted because PayPal
 //!   retries a failed delivery with backoff for days, so an outage is a delay
 //!   and not a lost payment.
 //! - [`PaypalProvider::capture`] exists because PayPal does not charge on its
@@ -106,7 +106,7 @@ pub fn from_config(plaintext: &str, http: reqwest::Client) -> AppResult<PaypalPr
     // every field is `#[serde(default)]`, so a blob that names none
     // of them deserialises into empty strings. Building from that produced a
     // provider that reported itself ready, minted nothing, and said nothing
-    // about why - An earlier change's defect with the server half left open. Refuse
+    // about why: a defect with the server half left open. Refuse
     // here, and `gateway_ready` reports false, which is what it always meant.
     let missing = super::blank_required_fields(&[
         ("client_id", &creds.client_id),
@@ -457,7 +457,7 @@ impl PaymentProvider for PaypalProvider {
         if body["verification_status"].as_str() != Some("SUCCESS") {
             // one line, because the absence of one is how this cost
             // six payments. A refused delivery leaves no trace in this
-            // deployment (an earlier change is the record), so the only evidence was a
+            // deployment (this log line is the record), so the only evidence was a
             // row in PayPal's own dashboard saying 401. The event's own id is
             // safe to name and is what PayPal's log is keyed on; the body is
             // not logged, because it carries the payer's name and address.

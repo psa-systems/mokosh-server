@@ -1,7 +1,7 @@
 //! the Google OAuth client this integration needs.
 //!
-//! Deliberately not a general OAuth framework. An earlier change removed the last one
-//! (`crates/google-oauth-flow`) because it served a login path nothing called;
+//! Deliberately not a general OAuth framework. The last general one
+//! (`crates/google-oauth-flow`) was removed because it served a login path nothing called;
 //! this is the authorization-code-with-PKCE flow for one provider, one scope
 //! set, and one grant type, and it is the smallest thing that works.
 //!
@@ -15,8 +15,8 @@
 //!
 //! # What is a secret and where it lives
 //!
-//! The CLIENT secret is the TENANT's since an earlier change: its own registration
-//! first, then the deprecated deployment-wide client an earlier change stored on the
+//! The CLIENT secret is the TENANT's: its own registration
+//! first, then the deprecated deployment-wide client that was formerly stored on the
 //! system tenant, then `GOOGLE_CONTACTS_CLIENT_SECRET` as a last resort, which
 //! is what this module's doc used to describe as the only home. A tenant's
 //! refresh token is the tenant's too and goes to the secret provider under
@@ -45,7 +45,7 @@ const USERINFO_ENDPOINT: &str = "https://openidconnect.googleapis.com/v1/userinf
 ///
 /// `contacts.readonly` reads contacts. `openid` and `email` name the connected
 /// account, which the Settings card shows so an admin can tell WHOSE address
-/// book is feeding the CRM before they disconnect it (an earlier change J and K).
+/// book is feeding the CRM before they disconnect it.
 /// Verified against Google's `people.get` reference: `contacts.readonly` alone
 /// cannot read the authenticated account's own `emailAddresses`.
 pub const SCOPES: &[&str] = &[CONTACTS_READONLY, "openid", "email"];
@@ -129,7 +129,7 @@ impl OauthClient {
 /// `OauthClient::from_app_secrets` resolves once, in `main`, and the resolved
 /// value is handed to the API service and to the worker service. That was fine
 /// while the only way to set the pair was a shell on the box, because writing it
-/// and restarting were the same action. An earlier change lets a deployment operator set
+/// and restarting were the same action. Now a deployment operator can set
 /// it from the product, and a setting whose effect waits for a deploy is a
 /// setting that looks broken.
 ///

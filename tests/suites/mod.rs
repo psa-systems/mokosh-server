@@ -212,6 +212,7 @@ pub mod reports;
 pub mod request_form_multi_person;
 pub mod request_forms;
 pub mod request_type_durations;
+pub mod require_role_scope_gating;
 pub mod reset_password_verify_count;
 pub mod rls_coverage;
 pub mod rls_isolation;

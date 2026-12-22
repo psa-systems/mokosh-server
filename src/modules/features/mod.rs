@@ -1,8 +1,8 @@
 //! Feature toggles: switches an admin flips without a deploy.
 //!
-//! Ported from an earlier change, whose framing is the reason this exists: every major
-//! feature ships behind an on/off switch, off in production and on in staging,
-//! so unfinished work merges dark instead of living on a branch.
+//! This module exists because every major feature ships behind an on/off
+//! switch, off in production and on in staging, so unfinished work merges
+//! dark instead of living on a branch.
 //!
 //! Four pieces, each in its own file because each is a different kind of thing:
 //! [`registry`] is the list of features and the resolution rule, [`service`] is

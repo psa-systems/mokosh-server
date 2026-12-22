@@ -893,7 +893,7 @@ impl NotificationsService {
     /// So each key is emitted in a form its template can use unchanged: the
     /// logo absolute or absent, the colour always a real colour. The support
     /// address is the one that cannot be fixed here, because what wraps it is
-    /// prose and markup; an earlier change composes that sentence whole.
+    /// prose and markup; the template itself composes that sentence whole.
     /// `{{msp_name}}` defaults to "Mokosh Platform" so subject lines
     /// like "{{msp_name}} - Reset your password" stay readable even for
     /// the default/system tenant.
@@ -1296,9 +1296,9 @@ impl NotificationsService {
         // a click-through link straight to the entity's detail page.
         // Absent / malformed values simply skip the columns and leave
         // NULL (matches the auth.* / system-event case, where there
-        // is no single entity to deep-link). Stamped on every row of
-        // every recipient kind since an earlier change (an earlier change recorded the
-        // pair as parsed and never written).
+        // is no single entity to deep-link). The original implementation
+        // only parsed the pair and never wrote it; a later change made it
+        // stamped on every row of every recipient kind.
         // SPEC-7.570: entity_type/entity_id are taken from context; entity_type must be non-empty and at most 50 chars, entity_id must parse as a UUID, otherwise the column stays NULL with no rejection error.
         let ctx_entity_type: Option<String> = context
             .get("entity_type")
@@ -1344,9 +1344,10 @@ impl NotificationsService {
 
             // batch: templates were loaded up front (see
             // `template_index` above), so the per-rule lookup is one hash hit
-            // rather than a round-trip. Main's per-rule fetch was an earlier change's
-            // RLS-safe read; the batch runs inside the caller's tenant
-            // transaction and therefore keeps the RLS GUC set for the read.
+            // rather than a round-trip. Main's per-rule fetch was the
+            // original RLS-safe read; the batch runs inside the caller's
+            // tenant transaction and therefore keeps the RLS GUC set for
+            // the read.
             let template = rule
                 .template_id
                 .and_then(|tid| template_index.get(&tid).cloned());
@@ -2153,10 +2154,10 @@ impl From<RuleRow> for NotificationRuleResponse {
 /// request handling.
 ///
 /// That is not a rule the compiler can express: `self.db` is in scope
-/// throughout, so `begin_with_tenant` compiles anywhere. An earlier change stated the
-/// rule in a doc comment and two later changes broke it anyway (the earlier change
-/// branding read, and the template batch load that replaced a per-rule
-/// transaction with one transaction where it needed none), so the source is
+/// throughout, so `begin_with_tenant` compiles anywhere. A doc comment once
+/// stated the rule and two later changes broke it anyway: the branding read
+/// described above, and the template batch load that replaced a per-rule
+/// transaction with one transaction where it needed none. So the source is
 /// what gets read - the `billing::routes::finance_gate` and
 /// `contacts::service::mirror_writers` shape, under `cargo test --lib`, with
 /// no script, recipe or CI step to add.
