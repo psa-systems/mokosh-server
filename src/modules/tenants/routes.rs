@@ -99,41 +99,8 @@ where
         TenantOrPlatformCaller::from_request_parts(parts, state)
             .await?
             .require_admin_write_access(SYSTEM_TENANT_ID)?;
-        // Mirrors the RequireRole gate: a psa_ key inherits the minting
-        // user's role unconditionally, so without this check a key scoped
-        // to e.g. `tickets:read` would reach every DeploymentOperator
-        // handler the minting admin can reach. Session and OIDC callers
-        // carry no ApiKeyScopes extension and are unaffected.
-        check_admin_api_key_scopes(
-            &parts.method,
-            parts
-                .extensions
-                .get::<crate::modules::auth::middleware::ApiKeyScopes>(),
-        )?;
         Ok(DeploymentOperator)
     }
-}
-
-/// Handler-side gate for `TenantOrPlatformCaller` write handlers that
-/// don't go through the `DeploymentOperator` extractor (`update_tenant`,
-/// `update_module_config`). Call after `require_admin_write_access`. For a
-/// session or OIDC caller it is a no-op; for a `psa_` key it requires the
-/// `admin:read`/`admin:write` scope matching the request method, mirroring
-/// the `RequireRole` gate.
-pub(crate) fn check_admin_api_key_scopes(
-    method: &axum::http::Method,
-    scopes: Option<&crate::modules::auth::middleware::ApiKeyScopes>,
-) -> AppResult<()> {
-    use crate::modules::auth::middleware::{admin_scope_for_method, scope_permits, ApiKeyScopes};
-    if let Some(ApiKeyScopes(held)) = scopes {
-        let needed = admin_scope_for_method(method);
-        if !scope_permits(held, needed) {
-            return Err(AppError::Forbidden(format!(
-                "This API key lacks the '{needed}' scope"
-            )));
-        }
-    }
-    Ok(())
 }
 
 impl TenantOrPlatformCaller {
@@ -737,8 +704,6 @@ async fn update_current_organization(
 // SPEC-5.326, SPEC-5.341
 async fn update_tenant(
     State(state): State<TenantRouterState>,
-    method: axum::http::Method,
-    scopes: Option<axum::Extension<crate::modules::auth::middleware::ApiKeyScopes>>,
     caller: TenantOrPlatformCaller,
     ctx: crate::modules::audit::AuditCtx,
     Path(tenant_id): Path<Uuid>,
@@ -746,7 +711,6 @@ async fn update_tenant(
 ) -> AppResult<Json<TenantResponse>> {
     // platform admin OR same-tenant admin.
     caller.require_admin_write_access(tenant_id)?;
-    check_admin_api_key_scopes(&method, scopes.as_ref().map(|axum::Extension(s)| s))?;
 
     request.validate()?;
 
@@ -847,15 +811,12 @@ async fn get_module_config(
 // SPEC-5.326, SPEC-5.348
 async fn update_module_config(
     State(state): State<TenantRouterState>,
-    method: axum::http::Method,
-    scopes: Option<axum::Extension<crate::modules::auth::middleware::ApiKeyScopes>>,
     caller: TenantOrPlatformCaller,
     Path((tenant_id, module)): Path<(Uuid, String)>,
     Json(request): Json<UpsertModuleConfigRequest>,
 ) -> AppResult<Json<ModuleConfigResponse>> {
     // platform admin OR same-tenant admin.
     caller.require_admin_write_access(tenant_id)?;
-    check_admin_api_key_scopes(&method, scopes.as_ref().map(|axum::Extension(s)| s))?;
 
     // SAFETY: admin-scoped by the guard above.
     let config = state
