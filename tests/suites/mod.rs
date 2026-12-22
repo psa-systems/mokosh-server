@@ -244,6 +244,7 @@ pub mod system_shared_class;
 pub mod team_management_projection;
 pub mod teams;
 pub mod template_database;
+pub mod tenant_deployment_operator_scope_gating;
 pub mod tenant_isolation;
 pub mod tenant_logo_move;
 pub mod tenant_suspended_response;
