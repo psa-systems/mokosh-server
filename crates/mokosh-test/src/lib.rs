@@ -21,7 +21,7 @@
 //! digest over the EMBEDDED migration set, the same one that fills it, so
 //! editing or adding a migration produces a different template rather than
 //! reusing a stale schema. A suite that silently ran against last week's
-//! schema would be worse than a slow one, and an earlier change is what happens when
+//! schema would be worse than a slow one, and that drift is what happens when
 //! the name and the contents are read from two places: the name came from a
 //! runtime walk of `migrations/` while the contents came from `sqlx::migrate!`,
 //! which embeds at compile time, so a binary that predated a new migration
@@ -512,7 +512,7 @@ fn embedded_migrations() -> Migrator {
 /// The template's name, derived from the migration set this binary carries, so
 /// a template can never be named for a set it does not contain.
 ///
-/// It was derived from a runtime walk of `migrations/` until an earlier change, which is
+/// It used to be derived from a runtime walk of `migrations/` instead, which is
 /// a second source of truth: `sqlx::migrate!` embeds at compile time and does
 /// not register the directory as a build dependency, so a run whose binary
 /// predated a new migration computed a name for the new set and filled the
@@ -687,7 +687,7 @@ mod tests {
     /// The comparison is deliberately lopsided: the embedded set is read from
     /// this binary, and the directory is read from disk NOW. A stale binary
     /// therefore fails here rather than going quietly green against last week's
-    /// schema, which is the whole reason an earlier change named the template after its
+    /// schema, which is the whole reason the template is named after its
     /// contents in the first place. With `build.rs` doing its job this never
     /// fires; if it does, `cargo clean --package mokosh-test` and rebuild, and
     /// treat it as that script having stopped working.

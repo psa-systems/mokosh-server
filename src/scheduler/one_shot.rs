@@ -128,7 +128,7 @@ mod tests {
     /// Keyed on the variable suffix rather than on the type names, so a pass
     /// added later is covered by the convention instead of needing an edit here.
     ///
-    /// An earlier change widened the suffix set from `_mover` alone: not every one-time
+    /// The suffix set was widened from `_mover` alone: not every one-time
     /// correction moves something. That one DELETES the per-tenant Google client
     /// secrets, and calling its variable a mover to satisfy a grep would have
     /// been the wrong half of the convention to bend.

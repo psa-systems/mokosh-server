@@ -60,7 +60,7 @@ pub fn calendar_routes(service: CalendarService) -> Router {
         .route("/time-off", get(list_time_off).post(create_time_off))
         .route("/time-off/{id}", get(get_time_off).delete(delete_time_off))
         .route("/time-off/{id}/approval", post(approve_time_off))
-        // An earlier change on-call
+        // on-call schedules
         .route("/on-call-schedules", get(list_on_call).post(create_on_call))
         .route(
             "/on-call-schedules/{id}",

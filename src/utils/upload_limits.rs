@@ -73,7 +73,7 @@ mod tests {
         );
     }
 
-    /// Enumerates the five upload-refusal sites named in an earlier change and asserts
+    /// Enumerates the five known upload-refusal sites and asserts
     /// each one calls the shared helper rather than building its own
     /// `AppError::PayloadTooLarge` / `BadRequest` for a size-limit refusal.
     #[test]

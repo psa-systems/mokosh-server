@@ -5,7 +5,7 @@
 //! module wires the HTTP + service layer on top. Endpoints landed incrementally
 //! across the story.
 //!
-//! ## An earlier change: payment-provider "Pay Now"
+//! ## Payment-provider "Pay Now"
 //!
 //! A tenant connects their OWN Stripe account (a per-tenant restricted key,
 //! stored write-only in `payment_gateway_configs`), so funds settle

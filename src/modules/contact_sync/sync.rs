@@ -2,7 +2,7 @@
 //!
 //! Reads the source through [`ContactSyncProvider`] and decides, per record,
 //! whether it updates a linked contact, links to one, asks a human, or becomes
-//! a new contact. Scheduling, run rows and progress are an earlier change; this is the
+//! a new contact. Scheduling, run rows and progress are handled elsewhere; this is the
 //! part that has to be right about the data.
 //!
 //! # What a sync may change on a Mokosh contact
@@ -109,7 +109,8 @@ use crate::modules::contacts::ContactService;
 use crate::utils::error::{AppError, AppResult};
 
 /// The Mokosh field names a lock can name, as `contact_field_locks.field`
-/// stores them. The contact update path that writes locks is an earlier change.
+/// stores them. The contact update path that writes locks lives elsewhere, in
+/// the contacts module.
 pub mod fields {
     pub const FIRST_NAME: &str = "first_name";
     pub const LAST_NAME: &str = "last_name";
@@ -1242,8 +1243,8 @@ impl ContactSyncEngine {
         })
     }
 
-    /// Apply one planned record inside an EXTERNAL transaction. An earlier change
-    /// introduces this split so `run_tracked` can hold one `begin_with_tenant`
+    /// Apply one planned record inside an EXTERNAL transaction. This split
+    /// exists so `run_tracked` can hold one `begin_with_tenant`
     /// across a chunk of records instead of opening and committing per record.
     ///
     /// A caller that needs the earlier per-record isolation (so one bad record

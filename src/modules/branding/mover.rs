@@ -214,7 +214,7 @@ async fn move_one(
     Ok(Some(MoveOutcome::Moved))
 }
 
-/// Register the one-shot pass at boot. Mirrors every other an earlier change
+/// Register the one-shot pass at boot. Mirrors every other existing
 /// one-shot (e.g. `TenantLogoMover` for the earlier logo).
 // SPEC-15.2100
 pub fn arm(root: PathBuf, db: Database) {

@@ -1,6 +1,6 @@
 //! Safe custom report builder.
 //!
-//! An earlier change rejected an ad-hoc SQL query builder for v1 (injection /
+//! An ad-hoc SQL query builder was rejected for v1 (injection /
 //! performance risk). This is the safe alternative: the user never writes
 //! SQL or raw column names. They compose a report from a server-side
 //! **catalog** of sources, each exposing a whitelisted set of dimensions

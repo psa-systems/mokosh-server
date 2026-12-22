@@ -19,7 +19,7 @@
 //! | `group_ids` (`CATEGORIES`) | `tags` | The opt-in label filter: a record carrying no selected label is not imported. The names of the SELECTED labels it carries are added to `tags` by the sync; an unselected label is never stored. |
 //! | `note` (`NOTE`) | `notes` | Lockable like the rest. Line breaks kept. Google does not feed it (see `provider`). |
 //! | `photo` (`PHOTO`) | none | DROPPED and counted, and never fetched: a URI in an uploaded file can name any address. |
-//! | `dropped_properties` (`ADR`, `BDAY`, ...) | none | Counted, so the preview says what the record leaves behind. Contacts have no address table (an earlier change audit). |
+//! | `dropped_properties` (`ADR`, `BDAY`, ...) | none | Counted, so the preview says what the record leaves behind. Contacts have no address table, confirmed by auditing the schema. |
 //!
 //! Every text value passes [`sanitize_invisible`], the rule every JSON request
 //! body gets, because an imported file never passes through that

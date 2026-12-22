@@ -1,8 +1,8 @@
 //! HTTP surface for the integrations page.
 //!
-//! Called by Settings > Integrations in mokosh-apps (an earlier change,
-//! `src/pages/settings_integrations.rs`), which is the client half an earlier change's
-//! last acceptance criterion asked for. This module carried a dated exemption
+//! Called by Settings > Integrations in mokosh-apps
+//! (`src/pages/settings_integrations.rs`), which is the client half that the
+//! integrations page's last acceptance criterion asked for. This module carried a dated exemption
 //! from `check-route-consumers` until that page existed; it exists, so the
 //! exemption is gone rather than re-dated, and the guard now holds these routes
 //! to a real caller.
@@ -23,7 +23,7 @@
 //! two invoice issuers to their OAuth consent round trips, the three contact
 //! sources to contact sync.
 //!
-//! An earlier change left them mounted on the argument that the registry is the one
+//! They were left mounted on the argument that the registry is the one
 //! place that decides, so a provider that did take its credential here would
 //! be served again without a route being rebuilt. What that produced instead
 //! was four routes nobody could reach and three call sites in the SPA that

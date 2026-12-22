@@ -1,11 +1,11 @@
 //! connecting a tenant's Xero organisation or QuickBooks
 //! company file.
 //!
-//! The round trip everything else in an earlier change was waiting on. The
+//! This is the round trip everything else here was waiting on. The
 //! clients issue, the dispatcher routes and the receivers listen, and
 //! until this existed nothing wrote the credential blob all three read.
 //!
-//! The shape is contact sync's, twice over (an earlier change for Google, an earlier change
+//! The shape is contact sync's, twice over (once for Google, once again
 //! for Microsoft 365), deliberately: a second shape for one problem is a
 //! second thing to reason about. Mint a single-use state, send the admin
 //! to the provider, verify and CONSUME the state when they come back,
@@ -51,7 +51,7 @@ const STATE_TTL_MINUTES: i64 = 10;
 // SPEC-13.1022
 /// The two consent endpoints.
 ///
-/// Assembled from parts until an earlier change, for the reason the clients'
+/// These were assembled from parts for a time, for the same reason the clients'
 /// hosts were: `built_providers_have_something_behind_them`
 /// scans `src/modules` for a provider's real host and fails when it finds
 /// one behind a descriptor still marked `Planned`. Both descriptors are
@@ -333,7 +333,7 @@ impl InvoiceIssuerConnectService {
     /// what a tenant delegated is their answer, and reconnecting should not
     /// start from an empty page. It is safe to keep only because
     /// `IssuerDispatcher::plan` requires a LIVE connection as well as the
-    /// capability; before an earlier change it read the capability alone, and a
+    /// capability; it previously read the capability alone, and a
     /// row in this state would have sent every new invoice down a
     /// delegated path whose credential had just been deleted.
     pub async fn disconnect(
@@ -370,7 +370,7 @@ impl InvoiceIssuerConnectService {
     /// consenting, and nothing else can set the capability: without this
     /// the dispatcher's bill half would be unreachable on every
     /// deployment, which is the "advertises what the build cannot deliver"
-    /// defect an earlier change exists to close.
+    /// defect this guards against.
     ///
     /// Refused unless the row is connected: a capability on a provider
     /// with no credentials is an arrangement nothing can honour.

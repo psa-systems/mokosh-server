@@ -9,7 +9,7 @@
 //! without touching Rust; the load is create-only and non-destructive, distinct
 //! from the wipe-and-replace `data_transfer` import.
 //!
-//! An earlier change widened the set from one company / two contacts / three tickets to a
+//! A later revision widened the set from one company / two contacts / three tickets to a
 //! small but connected PSA example - two companies, four contacts, one service
 //! SLA (attached to a company), two projects (one with a phase and a task), and
 //! five tickets - so a new production account can see how the objects relate.

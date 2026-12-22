@@ -51,7 +51,7 @@ use crate::utils::error::{AppError, AppResult};
 /// can load the tenant's credential and reconcile payments in one place, plus
 /// the provider discriminator this mount serves.
 ///
-/// An earlier change added the [`PaymentMethodsService`] so a
+/// The [`PaymentMethodsService`] is also held here so a
 /// `checkout.session.completed` in `mode: 'setup'` can insert the resulting
 /// `contact_payment_methods` row. The two services are held here rather than
 /// looked up per-request because both were already constructed at startup and

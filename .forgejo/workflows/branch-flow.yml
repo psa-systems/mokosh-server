@@ -1,0 +1,107 @@
+# Dispatch one of the three branch-flow recipes from the Forgejo Actions UI.
+# The recipes in common.just stay the only implementation; this file only
+# supplies a checkout, a git identity and an `fj` login, then runs
+# `just <flow>`. It carries its own `workflow_dispatch` trigger, so it is not
+# callable: a consumer copies the file.
+
+name: Branch flow
+
+on:
+  # SPEC-9.1.4: workflow_dispatch only.
+  workflow_dispatch:
+    inputs:
+      # SPEC-9.15.1: required choice, no default, exactly the three recipes.
+      flow:
+        description: Branch-flow recipe to run
+        type: choice
+        required: true
+        options:
+          - develop-to-main
+          - main-to-develop
+          - main-to-specification
+
+# SPEC-9.15.6: one run per flow at a time, never cancelled part-way through a merge or push.
+concurrency:
+  group: common-branch-flow-${{ github.repository }}-${{ inputs.flow }}
+  cancel-in-progress: false
+
+jobs:
+  branch-flow:
+    name: Run the branch-flow recipe
+    # SPEC-9.4.1, SPEC-9.4.2: MEDIUM, read from the site variable.
+    runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check the ref and the inputs
+        shell: nu {0}
+        # SPEC-9.15.3: caller-controlled values go through env, never into the script text.
+        env:
+          GH_REF: ${{ github.ref }}
+          FLOW: ${{ inputs.flow }}
+          FORGEJO_TOKEN: ${{ secrets.FORGEJO_PAT }}
+        run: |
+          # SPEC-9.15.2: before any credential is used, refuse a ref other than main.
+          let git_ref = ($env.GH_REF? | default "")
+          if $git_ref != "refs/heads/main" {
+              print --stderr $"branch-flow runs only from refs/heads/main, got '($git_ref)'. Dispatch it on main."
+              exit 1
+          }
+
+          # SPEC-9.15.3: the value is data; reject anything outside the three options.
+          let flow = ($env.FLOW? | default "")
+          if $flow not-in ["develop-to-main" "main-to-develop" "main-to-specification"] {
+              print --stderr $"flow must be develop-to-main, main-to-develop or main-to-specification, got '($flow)'."
+              exit 1
+          }
+
+          # SPEC-9.3.4: name the secret before any git or fj command runs.
+          if (($env.FORGEJO_TOKEN? | default "") | is-empty) {
+              print --stderr "secrets.FORGEJO_PAT is unset; branch-flow cannot push or open a pull request."
+              print --stderr "Define it for this repository with write:repository scope."
+              exit 1
+          }
+
+      - name: Clone the repository
+        # SPEC-9.15.4: full history, and the PAT as the checkout token so `git push` uses it.
+        uses: https://code.forgejo.org/actions/checkout@v5
+        with:
+          fetch-depth: 0
+          # The recipes live in common/common.just, which the justfile imports.
+          submodules: true
+          token: ${{ secrets.FORGEJO_PAT }}
+
+      - name: Configure git and fj
+        shell: nu {0}
+        env:
+          FORGEJO_TOKEN: ${{ secrets.FORGEJO_PAT }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          # SPEC-9.15.4: --signoff in the recipes needs a committer identity.
+          let actor = ($env.ACTOR? | default "")
+          if ($actor | is-empty) {
+              print --stderr "github.actor is empty; cannot set a committer identity."
+              exit 1
+          }
+          ^git config user.name $actor
+          ^git config user.email $"($actor)@users.noreply.example.com"
+
+          # SPEC-9.15.4: the PAT goes in on stdin, never on a command line. The user
+          # argument is only a stored label; the recipes' `fj whoami` preflight checks the token.
+          $env.FORGEJO_TOKEN | ^fj --host dev.a8n.run auth add-key branch-flow
+
+      - name: Run the recipe
+        shell: nu {0}
+        env:
+          FLOW: ${{ inputs.flow }}
+        run: |
+          # SPEC-9.15.5: pass the recipe's exit status through; no retry, no continue-on-error.
+          let flow = $env.FLOW
+          try { ^just $flow } catch {
+              let code = $env.LAST_EXIT_CODE
+              print --stderr $"just ($flow) failed with exit code ($code)."
+              print --stderr $"A merge conflict stays in this job's discarded checkout. To resolve one, run in a local clone: just ($flow)"
+              exit $code
+          }

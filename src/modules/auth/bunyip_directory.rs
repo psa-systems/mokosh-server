@@ -286,8 +286,8 @@ impl BunyipUserDirectory {
     /// - `Ok(Some(DirectoryHit { user_id, email_verified }))` on a
     ///   Bunyip match. Both fields matter: an unverified identity
     ///   is registered but the mokosh middleware still refuses to
-    ///   JIT-provision it into someone else's tenant (an earlier change
-    ///   finding 7), so the caller has to distinguish "unknown" from
+    ///   JIT-provision it into someone else's tenant, per a prior
+    ///   security-audit finding, so the caller has to distinguish "unknown" from
     ///   "known but unverified" to answer the owner accurately.
     /// - `Ok(None)` on 404 (unknown to Bunyip or soft-deleted).
     /// - `Err(AppError::Internal)` on transport failure or a non-2xx

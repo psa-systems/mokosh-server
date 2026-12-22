@@ -16,7 +16,7 @@
 #            push would, so an operator can rehearse any publish path.
 #
 # Deriving the mode from the trigger is what removes the twin-publish race
-# (governance an earlier change / claude-run an earlier change). A release commit fires BOTH
+# (flagged once by governance review, then fixed by the claude-run agent). A release commit fires BOTH
 # the main-push and the tag-push events; the main push publishes `:latest`
 # and the tag push publishes `:vX.Y.Z`, so the two resolve to disjoint tags
 # and never race on the same name.

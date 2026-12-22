@@ -1,8 +1,8 @@
 //! move every gateway credential into the secret provider, once.
 //!
 //! Before this, a tenant's payment-provider credential was AES-256-GCM
-//! ciphertext in `payment_gateway_configs.config_encrypted`. An earlier change built
-//! `crate::secrets` so the location is a deployment choice, migration 132 made
+//! ciphertext in `payment_gateway_configs.config_encrypted`. `crate::secrets`
+//! was built so the location is a deployment choice, migration 132 made
 //! the column nullable so a row can say "mine is in the store", and the write
 //! path now puts new credentials there. This is what walks the existing ones
 //! over.
@@ -13,7 +13,7 @@
 //! startup. Writing to the secret provider is a network call when the provider
 //! is Infisical, which no SQL file can make.
 //!
-//! It ran as an hourly [`Job`](crate::scheduler::Job) until an earlier change, because
+//! It ran as an hourly [`Job`](crate::scheduler::Job) for a time, because
 //! [`Scheduler`](crate::scheduler::Scheduler) fires every registered job once
 //! immediately at startup and the interval came free with that. It is a
 //! one-time move either way, so it now goes through
@@ -24,7 +24,7 @@
 //! ## What it does about failure
 //!
 //! Loudly, and by leaving the row exactly as it was. This is the requirement
-//! An earlier change named after the Bunyip secrets migration: fail on a credential it
+//! the Bunyip secrets migration established: fail on a credential it
 //! cannot move rather than writing a blank.
 //!
 //! Three things can go wrong and none of them may half-finish a row. The

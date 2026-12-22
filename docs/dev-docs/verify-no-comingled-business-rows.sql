@@ -6,7 +6,7 @@
 -- report comingled_rows = 0; a non-zero count is a cross-user leak (a
 -- user-created row left in the shared default tenant
 -- 00000000-0000-0000-0000-000000000001, which every normal user is re-homed off
--- of by an earlier change).
+-- of by migration 040's backfill, named above).
 --
 -- Lookup/config, auth and per-tenant sequence tables are intentionally NOT
 -- listed: their rows are seeded into the default tenant on purpose (migration

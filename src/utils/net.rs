@@ -1,12 +1,12 @@
 //! Network address classification and the shared outbound-URL SSRF guard.
 //!
-//! An earlier change lifted [`is_non_public_ip`] out of `AuthService`, where it had been a
+//! [`is_non_public_ip`] was lifted out of `AuthService`, where it had been a
 //! private helper for the login-location check. The website probe
 //! needs the same predicate as its SSRF guard, and two copies of "which
 //! addresses are not on the public internet" would drift the first time one of
 //! them learned about a new reserved range.
 //!
-//! An earlier change promoted the probe's whole resolve-then-screen gate here as
+//! The probe's whole resolve-then-screen gate was later promoted here as
 //! [`guard_outbound_url`], because the probe was not the only place the server
 //! fetches a URL it did not hardcode: the ticket-automation `webhook` action
 //! and the Tactical RMM provider both connect to tenant-supplied URLs. The
@@ -139,7 +139,7 @@ pub struct PrivateTargetAllowlist {
 
 impl PrivateTargetAllowlist {
     /// Parse a comma-separated list. An empty list allows nothing, which is the
-    /// fail-closed default: the guard behaves exactly as an earlier change wrote it.
+    /// fail-closed default: the guard behaves exactly as originally written.
     // SPEC-4.11: address/CIDR entries exempt networks, others exempt a hostname; blank input exempts nothing.
     pub fn parse(raw: &str) -> Self {
         let mut hosts = Vec::new();
@@ -217,7 +217,7 @@ pub fn private_target_allowlist() -> &'static PrivateTargetAllowlist {
 /// resolved address refuses the URL: a name resolving to both a public and a
 /// private address is exactly the shape an SSRF attempt takes.
 ///
-/// The residual is the same one an earlier change stated: a DNS rebinding attack that
+/// The residual is the same one stated from the start: a DNS rebinding attack that
 /// changes the answer between this check and the connect is not covered without
 /// an IP-pinned connector.
 // SPEC-4.9, SPEC-4.10: scheme/host/port screened before DNS; resolved
@@ -296,9 +296,9 @@ pub fn loggable_url_authority(raw: &str) -> String {
 mod tests {
     use super::*;
 
-    /// An earlier change lifted the predicate here precisely so a second copy could not
-    /// drift from the first, and an earlier change lifted the whole resolve-and-screen
-    /// gate for the same reason. A prose note would not have held, so the
+    /// The predicate was lifted here precisely so a second copy could not
+    /// drift from the first, and the whole resolve-and-screen gate was later
+    /// lifted here for the same reason. A prose note would not have held, so the
     /// "exactly one definition" half of that is enforced here: re-adding a
     /// private copy of either to any module fails this test.
     #[test]
