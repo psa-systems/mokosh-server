@@ -10,7 +10,7 @@
 //!   <https://learn.microsoft.com/en-us/graph/api/contact-delta>
 //! * `GET /v1.0/me/contactFolders`, for the folder picker and its counts.
 //!   Microsoft Graph has no `labels`; `contactFolders` is the equivalent
-//!   grouping and an earlier change E's "which groups to import" selection re-uses the
+//!   grouping, and the "which groups to import" selection re-uses the
 //!   same shape with "folder" as the user-facing word. Reference:
 //!   <https://learn.microsoft.com/en-us/graph/api/user-list-contactfolders>
 //!

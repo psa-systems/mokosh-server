@@ -223,8 +223,8 @@ async fn malformed_token_is_rejected(pool: PgPool) {
 }
 
 /// Weak-password rejection must come back with an `error.message`
-/// that literally mentions "password" so the SPA (learned from
-/// An earlier change) can render a policy hint instead of a generic error
+/// that literally mentions "password" so the SPA (using the
+/// `PasswordPolicyError::UserMessage` contract) can render a policy hint instead of a generic error
 /// toast. `PasswordPolicyError::UserMessage` maps to
 /// `AppError::BadRequest(m)`; the response envelope wraps that as
 /// `{"error":{"code":"BAD_REQUEST","message":"Password is too easy to guess. ..."}}`.

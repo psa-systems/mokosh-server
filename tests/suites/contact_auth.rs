@@ -279,7 +279,7 @@ async fn contact_login_with_wrong_password_401s(pool: PgPool) {
 }
 
 /// mokosh-contact-login prompt 004: contact login against a suspended
-/// tenant 401s. Mirrors an earlier change on the retired portal plane.
+/// tenant 401s. Mirrors the equivalent guard on the retired portal plane.
 #[mokosh_test]
 async fn contact_login_against_suspended_tenant_401s(pool: PgPool) {
     let (_contact_id, slug, token) = seed_portal_contact(&pool, "suspend@mcl.example").await;

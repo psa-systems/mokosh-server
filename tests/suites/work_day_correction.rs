@@ -112,7 +112,7 @@ fn id_of(segment: &Value) -> String {
 }
 
 /// The reason the feature exists: a clock-out entered an hour late is
-/// corrected, and the day's own totals follow, because an earlier change derives them
+/// corrected, and the day's own totals follow, because the workday read derives them
 /// from the segments on every read rather than storing them.
 #[mokosh_test]
 async fn a_corrected_segment_changes_the_day_it_belongs_to(pool: PgPool) {

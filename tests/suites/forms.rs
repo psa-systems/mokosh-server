@@ -1,4 +1,4 @@
-//! Integration test: An earlier change form definitions with per-field validation.
+//! Integration test for form definitions with per-field validation.
 //!
 //! Exercises the three acceptance criteria over HTTP: a definition can be
 //! created with an ordered field set carrying type, label, required flag and
@@ -9,7 +9,7 @@
 //! persisted result, and the surfaces the unit tests cannot reach (auth
 //! gating, retirement).
 //!
-//! An earlier change retired the authenticated `POST /forms/{id}/submissions` as
+//! The authenticated `POST /forms/{id}/submissions` has been retired as
 //! unconsumed, so every submission here goes through the magic link,
 //! which is now the only writer of `form_submissions`. That makes these tests
 //! a little longer (a submission needs a company and an issued link) and
@@ -374,8 +374,8 @@ async fn a_valid_submission_is_stored_normalised(pool: PgPool) {
         "valid submission should 2xx, got {status} body={body}"
     );
 
-    // Read back through `GET /forms/{id}/submissions`, the surface an earlier change
-    // kept: what a client answered has to be legible after the fact, not only
+    // Read back through `GET /forms/{id}/submissions`, the surface kept for this
+    // very reason: what a client answered has to be legible after the fact, not only
     // in the ticket description it was rendered into once.
     let listed = list_submissions(&app, &token, &form_id).await;
     assert_eq!(listed.len(), 1);
@@ -519,9 +519,9 @@ async fn a_boolean_conditioned_rule_fires_and_is_bounded_at_authoring_time(pool:
     );
 }
 
-/// An earlier change removed `DELETE /forms/{id}`, so `is_active` is the whole
-/// retirement story and this pins both halves of it: a link already in a
-/// client's inbox stops working, and no new link can be sent.
+/// With `DELETE /forms/{id}` removed, `is_active` is the whole retirement
+/// story and this pins both halves of it: a link already in a client's
+/// inbox stops working, and no new link can be sent.
 #[mokosh_test]
 async fn a_retired_form_refuses_submissions_and_refuses_new_links(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
@@ -922,8 +922,8 @@ async fn a_rule_kind_the_server_cannot_name_is_refused(pool: PgPool) {
     let created = create_form(&app, &token, ok_body).await;
     assert_eq!(created["rules"].as_array().map(|r| r.len()), Some(1));
 
-    // Update refuses what create refuses. An earlier change is the precedent for testing
-    // both: the `contact_info` cap was enforced on create and ignored on
+    // Update refuses what create refuses. The precedent for testing both:
+    // the `contact_info` cap was enforced on create and ignored on
     // update, so the rule held only for whoever authored the form first. The
     // refusal names the rule by its own index, not the first one.
     let form_id = created["id"].as_str().expect("form id").to_string();

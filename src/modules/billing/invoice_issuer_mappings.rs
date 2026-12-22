@@ -1,4 +1,4 @@
-//! An earlier change Phase 2b-rest: Mokosh -> external invoice-issuer mapping
+//! Phase 2b-rest: Mokosh -> external invoice-issuer mapping
 //! service.
 //!
 //! A delegated invoice carries three ids the local path never cared

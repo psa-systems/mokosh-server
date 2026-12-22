@@ -1,4 +1,4 @@
-//! DB-backed SMTP email settings (first slice of an earlier change).
+//! DB-backed SMTP email settings (the first slice of the settings migration effort).
 //!
 //! Moves the SMTP mailer configuration out of `SMTP_*` env vars into a single
 //! DB-backed admin setting, resolved at boot and hot-swapped on change. Scope

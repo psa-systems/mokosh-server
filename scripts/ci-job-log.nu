@@ -24,8 +24,8 @@
 #   nu scripts/ci-job-log.nu --run 47904           # a run id, whatever its status
 #   nu scripts/ci-job-log.nu --list                # recent runs, no log
 #
-# Pipe it: `nu scripts/ci-job-log.nu | rg 'FAIL \['` is how an earlier change classified
-# ten failures in one pass.
+# Pipe it: `nu scripts/ci-job-log.nu | rg 'FAIL \['` is one way to pull a fail list
+# out of a single run's log.
 
 # SPEC-10.195: --run picks a run directly; else newest match of the 50 most
 # recent runs filtered by --workflow/--sha/failure; --list prints no log.

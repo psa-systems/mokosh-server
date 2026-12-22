@@ -134,7 +134,7 @@ async fn one_dispatch_is_one_transaction(pool: PgPool) {
     let event_type = "test.dispatch_budget";
 
     // Three real users so the fan-out has user rows to write; none of them has
-    // a preference row, so every one accepts every channel (an earlier change default).
+    // a preference row, so every one accepts every channel (the opt-in default).
     let mut user_ids: Vec<Uuid> = Vec::new();
     for i in 0..RECIPIENT_USERS {
         let id = Uuid::new_v4();
@@ -272,7 +272,7 @@ async fn one_dispatch_is_one_transaction(pool: PgPool) {
     // user-email lookup, the preference read, the three inserts, the
     // set_config and the COMMIT.
     //
-    // the branding read (an earlier change section 6 slice 5) landed after
+    // the branding read (the branding-rollout slice) landed after
     // wrote this budget and was never added to the count, so a nine-
     // statement dispatch was being measured against an eight-statement
     // enumeration. It is one statement, not one transaction, because it now

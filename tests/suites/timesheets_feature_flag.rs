@@ -302,7 +302,7 @@ async fn a_later_invitation_does_not_re_enable_a_deliberate_off(pool: PgPool) {
 }
 
 /// Break tracking is off until an employer says otherwise, and it is a tenant
-/// setting because the employee taking the break is the MSP's. An earlier change reads it.
+/// setting because the employee taking the break is the MSP's. `read_track_breaks` reads it.
 #[mokosh_test]
 async fn break_tracking_defaults_off_and_is_settable(pool: PgPool) {
     let db = Database::from_pool(pool.clone());

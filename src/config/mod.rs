@@ -73,6 +73,8 @@ use chrono::{DateTime, Utc};
 use crate::utils::deployment::{provider, EnablementSource};
 use crate::utils::error::{AppError, AppResult};
 
+pub mod admin;
+pub mod admin_routes;
 pub mod bunyip;
 pub mod database;
 pub mod env;
@@ -2551,7 +2553,7 @@ mod tests {
         for forbidden in ["value:", "resolved_value:"] {
             assert!(
                 !body.contains(forbidden),
-                "StalenessRow must not carry a `{forbidden}` field: An earlier change \
+                "StalenessRow must not carry a `{forbidden}` field: this \
                  report is provenance only; a value belongs in the caller's \
                  log at the point of read, never here"
             );

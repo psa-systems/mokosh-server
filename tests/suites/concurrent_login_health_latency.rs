@@ -4,10 +4,10 @@
 //! `/api/v1/health` is a trivial, DB-free handler, so a gap in its
 //! completions is a clean signal that the async worker is stalled. This
 //! drives a burst of real `/api/v1/auth/login` requests (each one an Argon2
-//! verify, an earlier change's `verify_password`, plus an Argon2 hash per seeded
+//! verify, through `verify_password`, plus an Argon2 hash per seeded
 //! user) while a `/health` poller runs concurrently, and asserts the longest
 //! gap between consecutive successful `/health` completions stays short.
-//! Before an earlier change those hashes ran inline on the Tokio worker handling the
+//! Before `spawn_blocking` wrapped Argon2, those hashes ran inline on the Tokio worker handling the
 //! request; on `spawn_blocking` they run on the blocking pool instead, so
 //! `/health` is unaffected by how many logins are in flight.
 //!

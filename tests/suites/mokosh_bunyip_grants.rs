@@ -228,7 +228,7 @@ async fn a_duplicate_granted_event_is_idempotent(pool: PgPool) {
 
 /// A `revoked` event for a triple the mirror never saw the `granted`
 /// for still lands the row in the revoked state (the receiver's
-/// no-op-on-unknown contract). The parent an earlier change ticket names this
+/// no-op-on-unknown contract). The parent grant-mirror design names this
 /// as the "race where mokosh missed the granted webhook still lands
 /// in the correct state" case.
 #[mokosh_test]
@@ -447,8 +447,8 @@ async fn find_bunyip_principal_in_tenant_returns_the_row_for_that_tenant(pool: P
     assert!(absent.is_none());
 }
 
-/// option B phase 2 / an earlier change: the vocab mapper carries
-/// the whole an earlier change role set onto Mokosh's [`UserRole`]. Every
+/// option B phase 2 / grant-vocab mapping: the vocab mapper carries
+/// the whole Bunyip grant role set onto Mokosh's [`UserRole`]. Every
 /// mapping is now a bijection - `read_only` promotes to the
 /// first-class [`UserRole::ReadOnly`] variant that landed alongside
 /// migration 297, and `RequireWriteAccess` (and the request-path

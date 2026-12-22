@@ -20,7 +20,7 @@ services:
   postgres:
     container_name: mokosh-postgres
     # https://hub.docker.com/_/postgres
-    image: postgres:18.2-alpine3.23
+    image: postgres:18.7-alpine3.23
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${MOKOSH_PG_DB:-mokosh}
@@ -103,6 +103,7 @@ services:
       SECRET_BACKEND: ${SECRET_BACKEND:-database}
       APP_SECRET_BACKEND: ${APP_SECRET_BACKEND:-database}
       APP_SECRETS_DIR: ${APP_SECRETS_DIR:-}
+      MOKOSH_BUNYIP_SECRETS_ENABLED: ${MOKOSH_BUNYIP_SECRETS_ENABLED:-}
       BUNYIP_SECRETS_URL: ${BUNYIP_SECRETS_URL:-}
       BUNYIP_SECRETS_CLIENT_ID: ${BUNYIP_SECRETS_CLIENT_ID:-}
       BUNYIP_SECRETS_CLIENT_SECRET: ${BUNYIP_SECRETS_CLIENT_SECRET:-}

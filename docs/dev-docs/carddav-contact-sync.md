@@ -1,15 +1,15 @@
 # CardDAV contact sync: design
 
-Status: **design only, nothing built.** Part of an earlier change (the vCard addendum).
-Written 2026-09-21 against `main` after an earlier change
+Status: **design only, nothing built.** Part of the vCard addendum.
+Written 2026-09-21 against `main` after that addendum
 merged. This is a decision record for the build issues that would follow it,
 and it goes stale the day the first of them lands.
 
 ## Summary
 
 CardDAV (RFC 6352) is one client for iCloud, Fastmail, Nextcloud and most
-self-hosted contact servers. Every card it serves is a vCard, so the reader
-from an earlier change (`contact_sync::vcard`) parses it unchanged.
+self-hosted contact servers. Every card it serves is a vCard, so the existing
+reader (`contact_sync::vcard`) parses it unchanged.
 
 - **The canonical model and the provider interface need no change.**
   `SourceContact` and `ContactSyncProvider` take it as they are. There is one
@@ -170,7 +170,7 @@ with the most redirects in it (discovery is built on them).
 - A self-hosted Nextcloud on a private network is refused by default. The
   operator escape hatch is `OUTBOUND_PRIVATE_ALLOWLIST`, as for a private RMM,
   and the refusal message should say so.
-- The residual an earlier change names still applies: DNS rebinding between the screen
+- The residual gap `guard_outbound_url`'s own documentation names still applies: DNS rebinding between the screen
   and the connect is not covered without an IP-pinned connector.
 - A card's `PHOTO` or `URL` is never fetched, as in the file import. The reader
   cannot make requests, and a source-scan test already proves it.
@@ -233,7 +233,7 @@ be the code's.
 
 ## Open questions
 
-- **One CardDAV account per tenant** follows the live index and an earlier change B. An
+- **One CardDAV account per tenant** follows the live index and a prior design decision. An
   MSP wanting iCloud and Nextcloud at once would need that index relaxed for
   `carddav`. That is not a reason to build it now.
 - **Several address books in one account** (Nextcloud) are one pick at

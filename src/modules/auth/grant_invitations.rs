@@ -4,7 +4,7 @@
 //! state: an owner invites a bunyip user to see their account, the
 //! invite sits `pending` for up to 7 days, and only when the
 //! invitee accepts does the row propagate into
-//! `mokosh_bunyip_grants` (an earlier change option B) - which is the
+//! `mokosh_bunyip_grants` (option B) - which is the
 //! authoritative shape the request-time gate reads. Bunyip's
 //! existing `mokosh_account_grants` (SaaS-only, cross-account
 //! visibility on the owner's Bunyip surface) is populated from the
@@ -330,7 +330,7 @@ impl GrantInvitationsService {
     /// AGAIN against the row (belt-and-braces on `find_by_token`
     /// racing another accept), gates on status + expiry + caller,
     /// marks the row accepted, and upserts the `mokosh_bunyip_grants`
-    /// mirror (an earlier change option B's authoritative surface). The
+    /// mirror (option B's authoritative surface). The
     /// mirror upsert reuses the same idempotency guarantees the
     /// webhook receiver uses, so an accept + a stale `granted`
     /// webhook cannot double-write the mirror.

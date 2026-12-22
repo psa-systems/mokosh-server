@@ -1,4 +1,4 @@
-//! Integration tests for an earlier change AC5: recurring billing invoices from
+//! Integration tests for the recurring-invoicing AC5: recurring billing invoices from
 //! contracts' recurring line items, idempotent per billing period.
 //!
 //! Drives `BillingService::generate_due_recurring_invoices` directly
@@ -668,8 +668,9 @@ async fn an_item_that_never_billed_does_not_start(pool: PgPool) {
 /// the run rolls the previous period's unused prepaid hours into
 /// the period it is opening.
 ///
-/// Rollover existed and worked since an earlier change and had no caller, so
-/// `rollover_enabled` on a contract item did nothing at run time. The period
+/// `roll_to_next_period` existed and worked since the prepaid-blocks landing
+/// and had no caller, so `rollover_enabled` on a contract item did nothing at
+/// run time. The period
 /// close is where it belongs, and this run is the only thing that knows when
 /// one happens.
 ///

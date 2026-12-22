@@ -78,7 +78,7 @@ use crate::utils::error::{AppError, AppResult};
 const SHOWCASE_PREFIX: &str = "SHOWCASE-";
 /// Tag applied to every showcase record that carries a `tags` column.
 const SHOWCASE_TAG: &str = "showcase";
-/// Number of client companies to seed. "~20 clients" per an earlier change so the client
+/// Number of client companies to seed. The target is "~20 clients" so the client
 /// list reads as real usage.
 const SHOWCASE_CLIENT_COUNT: usize = 20;
 /// Number of projects to seed. "~5 projects".

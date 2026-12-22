@@ -2,7 +2,7 @@
 //!
 //! The live logo was stored at `tenant-logos/{tenant}.{ext}`: a shared
 //! directory with the tenant in the FILENAME. It was the last kind still shaped
-//! that way, after an earlier change moved KB attachments out of exactly that shape. The
+//! that way, after KB attachments were already moved out of exactly that shape. The
 //! layout is now `{tenant}/logo.{ext}` like every other stored object, which
 //! leaves the files already on a customer's volume in the wrong place. This is
 //! what walks them over.
@@ -19,7 +19,7 @@
 //!
 //! ## Why a one-shot rather than a scheduled job
 //!
-//! This ran as an hourly [`Job`](crate::scheduler::Job) until an earlier change, for the
+//! This ran as an hourly [`Job`](crate::scheduler::Job) until it was switched to a one-shot, for the
 //! reason the KB attachment mover beside it did: the
 //! [`Scheduler`](crate::scheduler::Scheduler) fires every job once immediately
 //! at startup, so an hourly registration bought the one-shot behaviour plus a
@@ -98,7 +98,7 @@ impl TenantLogoMover {
         // every write below re-derives its tenant from the row it just read.
         //
         // The ledger join is a LEFT JOIN and the `f.id IS NULL` arm is not
-        // optional: a logo uploaded before an earlier change gave `files` a writer has no
+        // optional: a logo uploaded before `files` gained a writer for logos has no
         // row at all, and a sweep that only looked at ledger rows would leave
         // exactly the oldest logos behind.
         let pending: Vec<(Uuid, String)> = sqlx::query_as(
@@ -156,7 +156,7 @@ impl TenantLogoMover {
     /// IS the tenant id for a logo (`TenantLogoStore::store` says why: one
     /// object per tenant, upserted, so replacing a logo does not add a second
     /// row to the usage rollup). A tenant with no ledger row updates nothing
-    /// and is left to an earlier change's own writers; this job exists to move files, not
+    /// and is left to the ledger's own writers elsewhere; this job exists to move files, not
     /// to backfill a ledger.
     // SPEC-5.389
     async fn record_moved(&self, tenant_id: Uuid, key: &ObjectKey) -> AppResult<()> {

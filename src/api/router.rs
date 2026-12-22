@@ -108,9 +108,6 @@ pub fn create_api_router(
     // admin enrichment lookup.
     // SPEC-8.3: `None` disables the enrichment lookup; the router still starts.
     ip_enrich: Option<Arc<dunite_ipenrich::IpEnrichService>>,
-    // Master switch for the suspicious-login notify-and-approve gate,
-    // from LOGIN_APPROVAL_ENABLED in main.rs. Off by default (can block logins).
-    login_approval_enabled: bool,
     // Address a client can report an unwanted request-form email to,
     // from ABUSE_CONTACT_EMAIL in main.rs. `None` drops the line from the mail
     // rather than pointing it at the noreply from-address.
@@ -208,7 +205,7 @@ pub fn create_api_router(
             Err(e) => {
                 tracing::warn!(
                     error = %e,
-                    "An earlier change Bunyip directory client disabled: partial configuration. Grant \
+                    "Bunyip directory client disabled: partial configuration. Grant \
                      invitations will be created without the SaaS-mode existence check."
                 );
                 None
@@ -238,7 +235,6 @@ pub fn create_api_router(
         notifications_service.clone(),
     )
     .with_geoip(geoip)
-    .with_login_approval(login_approval_enabled)
     .with_deployment_mode(deployment_mode)
     // Local password auth closes only when a working alternative
     // exists. `bunyip_verifier` is `Some` exactly when OIDC_ISSUER and
@@ -963,6 +959,9 @@ pub fn create_api_router(
         // follow-up (see the module doc).
         // SPEC-12.23, SPEC-8.7
         .merge(crate::providers::status::route::provider_status_admin_routes())
+        // Config staleness + refresh pair. Operator sees the divergent-keys
+        // list and the action that fixes it at one URL prefix.
+        .merge(crate::config::admin_routes::admin_config_routes())
         // The coarse per-request audit middleware was removed.
         // It ran post-response with only the HTTP method + URL, so it
         // could never populate `entity_id` or the old/new value payload, and
@@ -1968,8 +1967,8 @@ mod tests {
             collisions.is_empty(),
             "overlapping route registrations that will panic axum at Router \
              construction:\n  {}\n\nGive each handler its own path (see PMS-\
-             936 vs an earlier change in the tickets/attachments surface for the fix \
-             pattern) rather than overloading one URL.",
+             936 and the earlier split of the tickets/attachments surface for \
+             the fix pattern) rather than overloading one URL.",
             collisions.join("\n  ")
         );
     }

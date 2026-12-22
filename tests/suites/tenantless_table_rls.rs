@@ -12,7 +12,7 @@
 //!      tenant set it sees exactly that tenant's rows, and a write whose parent
 //!      lives in another tenant is rejected by WITH CHECK.
 //!
-//! An earlier change adds the third: `quote_lines` was created by `092_quotes_entity.sql`
+//! Migration 128 adds the third: `quote_lines` was created by `092_quotes_entity.sql`
 //! in that same parent-FK shape, after `041` had hand-listed its five tables,
 //! and carried no policy at all until `128_rls_tenantless_child_tables.sql`. It
 //! is proven fail-closed here by the same three properties. The sweep that stops

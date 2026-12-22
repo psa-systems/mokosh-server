@@ -1,9 +1,9 @@
-//! HTTP surface for the Bills and Expenses subsystem (an earlier change Phases
-//! A and B, delegation in an earlier change).
+//! HTTP surface for the Bills and Expenses subsystem (built across phases A
+//! and B, with delegation added in a later phase).
 //!
 //! Phase A: vendors, expense categories. Phase B: the bill and expense
-//! headers with their lifecycle transitions. An earlier change added the push to
-//! Xero or QuickBooks inside `create_bill`, which changes no route here.
+//! headers with their lifecycle transitions. The push to
+//! Xero or QuickBooks inside `create_bill` was added later, which changes no route here.
 //!
 //! # Who may do what with a claim
 //!

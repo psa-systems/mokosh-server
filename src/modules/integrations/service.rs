@@ -13,8 +13,8 @@
 //! **A provider whose connection lives elsewhere is read-only here.** Google is
 //! still `contact_sync_connections` (see [`super::registry`]), so `connect`,
 //! `disconnect` and a capability change are refused for it and no row is ever
-//! written. That is what keeps one fact in one place while an earlier change is
-//! outstanding. Stripe and PayPal came over under an earlier change and are writable here
+//! written. That is what keeps one fact in one place while Google's own migration into
+//! this subsystem is still pending. Stripe and PayPal have already been migrated and are writable here
 //! now, with one difference covered below.
 //!
 //! **A credential never touches the row.** For a provider whose
@@ -34,7 +34,7 @@
 //! [`connection::set_payment_connection`], which is the single writer shared with
 //! that surface.
 //!
-//! # What is still reachable, after an earlier change
+//! # What is still reachable, after the per-provider routes were removed
 //!
 //! Only [`Self::list`]. The four per-provider routes were removed because the
 //! only credential home this surface can connect is
@@ -159,7 +159,7 @@ impl IntegrationsService {
         let mut states = std::collections::HashMap::new();
         for row in rows {
             // The registry's providers only. `contact_sync_connections` also
-            // holds a `vcard` row per tenant since an earlier change, which is an
+            // holds a `vcard` row per tenant, which is an
             // uploaded file rather than an integration: it has no registry
             // entry, nothing on this page looks it up, and it has no
             // tenant-wide switch to read.
@@ -450,7 +450,7 @@ impl IntegrationsService {
             // Unreachable while Google is the only `ContactSync` entry and its
             // connection home is still elsewhere, so `assert_managed_here`
             // refuses first. Stated rather than silently falling through,
-            // because an earlier change flipping that entry without writing this arm
+            // because a future change that flips that entry without writing this arm
             // would otherwise connect a contact sync with no token.
             return Err(AppError::BadRequest(format!(
                 "{} cannot be connected here yet: its credential is keyed by the connection \
@@ -697,7 +697,7 @@ impl IntegrationsService {
 
 /// The column list every read and every `RETURNING` shares, so a column added
 /// to [`IntegrationRow`] cannot be served by one path and not another (the
-/// `PRODUCT_COLUMNS` arrangement from an earlier change).
+/// `PRODUCT_COLUMNS` arrangement used elsewhere).
 const ROW_COLUMNS: &str = "id, provider, status, config, enabled_capabilities, \
                            poll_interval_minutes, connected_at, disconnected_at, last_error";
 
@@ -709,7 +709,7 @@ const ROW_SELECT: &str = "SELECT id, provider, status, config, enabled_capabilit
 ///
 /// The method form ([`IntegrationsService::read_row`]) opens its own transaction,
 /// which is wrong for a write path: the `before` snapshot and the write have to
-/// see the same state, and an earlier change's payment connect needs both plus the row it
+/// see the same state, and payment connect needs both plus the row it
 /// produced.
 async fn read_row_in_tx(
     conn: &mut sqlx::PgConnection,
@@ -744,8 +744,8 @@ fn compose(
         response.last_error = state.last_error.clone();
         response.connected_at = state.connected_at;
         response.disconnected_at = state.disconnected_at;
-        // and the DELEGATION from there too. An earlier change moved the
-        // status and stopped, so a tenant actively syncing Google Contacts was
+        // and the DELEGATION from there too. Moving the status alone was not
+        // enough: that stopped there, so a tenant actively syncing Google Contacts was
         // listed as connected with nothing delegated to it: these providers
         // have no `integrations` row at all (`ConnectionHome::Elsewhere`, so
         // two tables cannot disagree about one fact), which left
@@ -1026,7 +1026,7 @@ mod tests {
     /// act on, which is worse than the button failing.
     #[test]
     fn a_planned_provider_is_refused_and_a_built_one_is_not() {
-        // An earlier change flipped the last two planned entries, so the refusal
+        // The last two planned entries were later flipped to built, so the refusal
         // is exercised against a descriptor built for it rather than
         // against whichever provider happened to be unfinished. The rule
         // outlives the providers that prompted it, and a test naming Xero
@@ -1137,10 +1137,10 @@ mod tests {
         assert!(error.to_string().contains("more than once"), "{error}");
     }
 
-    /// The guard that keeps one connection in one place while an earlier change is
-    /// outstanding.
+    /// The guard that keeps one connection in one place while Google's own
+    /// migration into this subsystem is still pending.
     ///
-    /// Google, because an earlier change brought the payment providers over. The guard is
+    /// Google, because the payment providers have already been brought over. The guard is
     /// exercised against whichever provider is still outside rather than deleted
     /// with the last one that was: the message is what an operator gets back, and
     /// it is the only thing that tells them where to go instead.
@@ -1224,7 +1224,7 @@ mod tests {
         }
         // And one that takes its credential here, so the absence is asserted
         // rather than assumed from the loop above. No provider in the
-        // registry does since an earlier change, so it is a descriptor built for
+        // registry does anymore, so it is a descriptor built for
         // the case: the rule is about the home, not about who holds it.
         let arrives_here = registry::ProviderDescriptor {
             credential_home: registry::CredentialHome::Integration,
@@ -1256,7 +1256,7 @@ mod tests {
 
         assert_managed_here(xero()).expect("Xero is managed here");
         assert_managed_here(registry::descriptor(IntegrationProvider::Stripe))
-            .expect("An earlier change moved Stripe's connection here");
+            .expect("Stripe's connection has already been moved here");
     }
 
     /// A poll interval on a provider nothing polls is a setting that would be
@@ -1275,7 +1275,7 @@ mod tests {
     /// The floor is the one the column enforces, so a value the service accepts
     /// can never be a constraint violation.
     ///
-    /// An earlier change set every real provider's `polling` to `None`, so this test
+    /// Every real provider's `polling` was later set to `None`, so this test
     /// builds its own polled descriptor to exercise the floor check that
     /// `assert_poll_interval` still owns for whichever provider polls next.
     #[test]

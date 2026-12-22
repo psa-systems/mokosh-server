@@ -1,5 +1,5 @@
-//! An earlier change Phases A + B, plus delegation: the writer for the Bills
-//! and Expenses subsystem.
+//! Built across Phases A and B, plus a later delegation feature: the writer
+//! for the Bills and Expenses subsystem.
 //!
 //! Phase A shipped the leaf lookups (`vendors`, `expense_categories`).
 //! Phase B shipped the bill + expense headers with their own lifecycle:
@@ -8,7 +8,7 @@
 //! atomic with its lines in one transaction. Delegation to Xero /
 //! QuickBooks has since shipped on both sides: bills and
 //! reimbursed expense claims, both on the OAuth + webhook
-//! infrastructure an earlier change shipped.
+//! infrastructure that delegation work shipped.
 //!
 //! Every mutation runs inside `begin_with_tenant` and writes an
 //! `audit_log` row in the same transaction, matching the billing
@@ -499,8 +499,8 @@ impl ExpensesService {
     /// The count uses the same predicate as the page, so `total`
     /// describes the filtered set: a count over every bill beside a
     /// filtered page would page an operator into empty pages and
-    /// misreport how many matched, which is why an earlier change could not do
-    /// this client-side.
+    /// misreport how many matched, which is why this filtering cannot be
+    /// done client-side.
     ///
     /// `q` matches the bill's own number and the vendor's name. The
     /// invoices precedent searches `invoice_number` and `po_number`, the
@@ -686,8 +686,8 @@ impl ExpensesService {
         // when the tenant has delegated Bills and expenses, the
         // provider holds the bill, and it is raised there BEFORE anything
         // local is written, so a provider that refuses leaves no row
-        // behind. Outside the transaction for the reason an earlier change put
-        // the invoice push outside its own: an HTTP round trip inside a
+        // behind. Outside the transaction for the same reason the invoice
+        // push sits outside its own transaction: an HTTP round trip inside a
         // write transaction holds its locks for the length of somebody
         // else's outage.
         //
@@ -1201,7 +1201,7 @@ impl ExpensesService {
         };
 
         // The provider's own payment id goes in the note rather than a
-        // column of its own. An earlier change reconciles against the provider's
+        // column of its own. Reconciliation runs against the provider's
         // running total, so nothing keys on this id; what it is for is a
         // human holding two ledgers, and a migration for a value only a
         // person reads is a column every consumer then has to learn.
@@ -1262,9 +1262,8 @@ impl ExpensesService {
     // Expenses are what an MSP's own people spent. Lifecycle is
     // `draft -> submitted -> approved -> reimbursed`, with `rejected`
     // as a terminal off-ramp from `submitted`. `reimbursed` is terminal
-    // and immutable: a correction is a reversing expense per the
-    // scoping, mirroring the invoice amendment pattern in
-    // An earlier change.
+    // and immutable: a correction is a reversing expense, mirroring the
+    // invoice amendment pattern.
 
     /// Claims for this tenant, or for one submitter within it
     ///.
@@ -1280,7 +1279,7 @@ impl ExpensesService {
     /// `q` matches the claim's notes and its lines' descriptions, because
     /// a claim has no number of its own: what somebody remembers is what
     /// it was for, and that is written on the lines. The submitter scope
-    /// from an earlier change applies first, so a filter can only narrow what that
+    /// applies first, so a filter can only narrow what that
     /// caller could already see.
     // SPEC-14.76: submitter scope, status and q narrowing; the count shares the predicate.
     pub async fn list_expenses(
@@ -1575,8 +1574,8 @@ impl ExpensesService {
     /// claim is an internal document the provider has no business holding,
     /// and a rejected one must never reach the ledger at all.
     ///
-    /// Before the write transaction, for the reason an earlier change put the
-    /// invoice push outside its own: a provider that refuses leaves the
+    /// Before the write transaction, for the same reason the invoice push
+    /// sits outside its own transaction: a provider that refuses leaves the
     /// claim `approved`, which is the state somebody can retry from, and
     /// an HTTP round trip inside a write transaction holds its locks for
     /// the length of somebody else's outage.
@@ -1917,7 +1916,7 @@ pub struct ExpenseWithLines {
 
 /// Why a bill cannot make this move, and what to do instead.
 ///
-/// An earlier change's rule for every refusal on this surface: "cannot be moved"
+/// The rule for every refusal on this surface: "cannot be moved"
 /// leaves the operator holding a document and no next step. The sibling
 /// invoice-amendment path distinguishes its terminal states the same way,
 /// and the `reimbursed` branch in `transition_expense` already did.
@@ -2018,7 +2017,7 @@ const BILL_PAYMENT_METHODS: [&str; 7] = [
 ];
 
 /// The ONE writer of `bills.paid_minor` and of `bills.status` on the paid
-/// edge (the rule an earlier change states for invoices).
+/// edge (the same rule that governs invoices).
 ///
 /// Derives both from the payment rows rather than adjusting a counter: a
 /// running total nudged by each caller drifts the first time one of them
@@ -2117,24 +2116,29 @@ impl ExpenseTotals {
 }
 
 /// 404 for a category id that is not this tenant's, so a foreign id cannot
-/// be linked through a line.
+/// be linked through a line. One count query over the distinct ids, so the
+/// cost is constant regardless of how many categories a document carries.
 async fn assert_categories_in_tenant(
     conn: &mut sqlx::PgConnection,
     tenant_id: TenantId,
     category_ids: impl Iterator<Item = Uuid>,
 ) -> AppResult<()> {
-    let mut seen = std::collections::HashSet::new();
-    for category_id in category_ids.filter(|id| seen.insert(*id)) {
-        let found: Option<Uuid> = sqlx::query_scalar(
-            "SELECT id FROM expense_categories WHERE tenant_id = $1 AND id = $2",
-        )
-        .bind(tenant_id)
-        .bind(category_id)
-        .fetch_optional(&mut *conn)
-        .await?;
-        if found.is_none() {
-            return Err(AppError::NotFound("Expense category".to_string()));
-        }
+    let distinct: Vec<Uuid> = category_ids
+        .collect::<std::collections::HashSet<_>>()
+        .into_iter()
+        .collect();
+    if distinct.is_empty() {
+        return Ok(());
+    }
+    let found: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM expense_categories WHERE tenant_id = $1 AND id = ANY($2)",
+    )
+    .bind(tenant_id)
+    .bind(&distinct)
+    .fetch_one(&mut *conn)
+    .await?;
+    if (found as usize) != distinct.len() {
+        return Err(AppError::NotFound("Expense category".to_string()));
     }
     Ok(())
 }
@@ -2233,8 +2237,8 @@ async fn insert_expense_lines(
 mod tests {
     use super::{bill_transition_refusal, expense_transition_refusal};
 
-    /// Every refusal names a next step, which is what an earlier change asks of this
-    /// surface: a message that only says "cannot" leaves the operator
+    /// Every refusal names a next step, which is what this
+    /// surface requires: a message that only says "cannot" leaves the operator
     /// holding a document and nothing to press.
     ///
     /// Asserted as a property over every pair the two state machines can
@@ -2308,8 +2312,8 @@ mod tests {
         assert!(message.contains("Approve it first"), "{message}");
     }
 
-    /// A reimbursed claim keeps the wording it already had (an earlier change's
-    /// third criterion), and now keeps it from one place.
+    /// A reimbursed claim keeps the wording it already had, and now keeps
+    /// it from one place.
     #[test]
     fn the_reimbursed_message_is_unchanged_and_shared() {
         for to in ["submitted", "approved", "rejected", "reimbursed"] {

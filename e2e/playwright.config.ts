@@ -52,8 +52,8 @@ export default defineConfig({
       name: 'setup',
       testMatch: /global\.setup\.ts$/,
       dependencies: ['preflight'],
-      // Run setup in FIREFOX, not chromium, and an earlier change keeps it there on
-      // purpose rather than while waiting for something. The bearer this project
+      // Run setup in FIREFOX, not chromium, on purpose rather than while
+      // waiting for something. The bearer this project
       // persists is read off the OIDC `/oauth2/token` response and is
       // browser-agnostic, so capturing it in a second engine buys no coverage;
       // what it would buy is the token every `api` spec depends on sitting behind
@@ -73,7 +73,7 @@ export default defineConfig({
     //    form and assert on the DOM / URL transitions, not request-context API
     //    state, and use the SPA host the human-facing app is served on.
     //
-    //    An earlier change corrected what this said about which specs run:
+    //    Note on which specs run:
     //    `form-validation.spec.ts` is NOT `test.fixme`, it is `test.skip` on
     //    chromium alone (that runner has no fonts, which the job's
     //    `fc-list` line now reports) and runs on firefox and webkit; only
@@ -129,6 +129,22 @@ export default defineConfig({
       dependencies: ['setup'],
       use: { ...devices['Desktop Firefox'], baseURL: env.baseURL },
     },
+    // 2c. Browser-level coverage for two mokosh-apps SPA behaviors whose
+    //    semantics only surface in the DOM: the New Contact duplicate
+    //    prompt (mokosh-apps#1464) and the AppShell accessibility hooks
+    //    (skip-to-content, breadcrumb `aria-current`, mobile Navigation
+    //    dialog; mokosh-apps#1465). Firefox-only for the same reason as
+    //    `ui-selectors` above: this spec does its own `loginViaSpa` on top
+    //    of `setup`'s and each one spends from the hub's 5/min per-email
+    //    budget, so adding chromium and webkit would triple that spend for
+    //    no coverage gain. Depends on `setup` for the bearer token the
+    //    seeding requests need.
+    {
+      name: 'ui-flows',
+      testMatch: /ui-flows\.spec\.ts$/,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Firefox'], baseURL: env.baseURL },
+    },
     // 3. Request-context API coverage. The lib/fixtures.ts custom `test`
     //    fixture loads the bearer token written by `setup` and attaches it
     //    via extraHTTPHeaders on every request. Uses the API host, not the
@@ -136,7 +152,7 @@ export default defineConfig({
     {
       name: 'api',
       testMatch:
-        /(oidc|tickets|contacts|time-tracking|projects|billing|contracts|calendar|sla|assets|knowledge-base|notifications|settings|audit|reports|rmm|dispatch)\.spec\.ts$/,
+        /(oidc|tickets|contacts|time-tracking|projects|billing|contracts|calendar|sla|assets|knowledge-base|notifications|settings|audit|reports|rmm|dispatch|api-key-scopes)\.spec\.ts$/,
       dependencies: ['setup'],
       use: { baseURL: env.apiBaseURL },
     },

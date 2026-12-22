@@ -32,7 +32,7 @@ async fn seed_company_named(pool: &PgPool, name: &str) -> Uuid {
 }
 
 /// The client's sign-off comes from a contact on the contact plane
-/// (ported in an earlier change) holding the Billing Contact role, which
+/// (ported in the dual-plane move) holding the Billing Contact role, which
 /// carries `quotes:accept`.
 async fn seed_portal_contact(
     pool: &PgPool,

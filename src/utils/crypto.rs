@@ -23,11 +23,11 @@ pub fn encrypt(plaintext: &str, key: &[u8; 32]) -> AppResult<String> {
     // Generate a random nonce
     let mut nonce_bytes = [0u8; NONCE_LENGTH];
     rand::rng().fill(&mut nonce_bytes);
-    let nonce = Nonce::from_slice(&nonce_bytes);
+    let nonce = Nonce::from(nonce_bytes);
 
     // Encrypt the plaintext
     let ciphertext = cipher
-        .encrypt(nonce, plaintext.as_bytes())
+        .encrypt(&nonce, plaintext.as_bytes())
         .map_err(|e| AppError::Internal(format!("Encryption error: {}", e)))?;
 
     // Combine nonce and ciphertext
@@ -55,11 +55,12 @@ pub fn decrypt(encrypted: &str, key: &[u8; 32]) -> AppResult<String> {
 
     // Split nonce and ciphertext
     let (nonce_bytes, ciphertext) = combined.split_at(NONCE_LENGTH);
-    let nonce = Nonce::from_slice(nonce_bytes);
+    let nonce = Nonce::try_from(nonce_bytes)
+        .map_err(|_| AppError::Internal("Invalid encrypted data".to_string()))?;
 
     // Decrypt
     let plaintext = cipher
-        .decrypt(nonce, ciphertext)
+        .decrypt(&nonce, ciphertext)
         .map_err(|e| AppError::Internal(format!("Decryption error: {}", e)))?;
 
     String::from_utf8(plaintext)
@@ -201,18 +202,12 @@ pub fn generate_numeric_code(length: usize) -> String {
 /// the worker is multiplexing for the full hashing duration.
 #[cfg(feature = "server")]
 pub async fn hash_password(password: &str) -> AppResult<String> {
-    use argon2::{
-        password_hash::{rand_core::OsRng, SaltString},
-        Argon2, PasswordHasher,
-    };
+    use argon2::{Argon2, PasswordHasher};
 
     let password = password.to_owned();
     tokio::task::spawn_blocking(move || {
-        let salt = SaltString::generate(&mut OsRng);
-        let argon2 = Argon2::default();
-
-        let hash = argon2
-            .hash_password(password.as_bytes(), &salt)
+        let hash = Argon2::default()
+            .hash_password(password.as_bytes())
             .map_err(|e| AppError::Internal(format!("Password hashing error: {}", e)))?;
 
         Ok(hash.to_string())
@@ -242,7 +237,7 @@ pub fn verify_password_call_count() -> usize {
 // SPEC-4.1009: Ok(false) only for a wrong password; a bad stored hash is Internal; every call is
 // counted.
 pub async fn verify_password(password: &str, hash: &str) -> AppResult<bool> {
-    use argon2::{Argon2, PasswordHash, PasswordVerifier};
+    use argon2::{password_hash::phc::PasswordHash, Argon2, PasswordVerifier};
 
     VERIFY_PASSWORD_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 
@@ -254,7 +249,7 @@ pub async fn verify_password(password: &str, hash: &str) -> AppResult<bool> {
 
         match Argon2::default().verify_password(password.as_bytes(), &parsed_hash) {
             Ok(()) => Ok(true),
-            Err(argon2::password_hash::Error::Password) => Ok(false),
+            Err(argon2::password_hash::Error::PasswordInvalid) => Ok(false),
             Err(e) => Err(AppError::Internal(format!(
                 "Password verification error: {}",
                 e

@@ -55,8 +55,8 @@
 //! - `tickets:attach_download` (download attachments on tickets scoped
 //!   to the Company)
 //! - `tickets:request_service` (submit a service-request form; the
-//!   `forms:submit` cap that once overlapped it was retired in an earlier change
-//!   with the portal router, since the public magic-link form flow is
+//!   `forms:submit` cap that once overlapped it was retired alongside
+//!   a rework of the portal router, since the public magic-link form flow is
 //!   the customer-facing submit)
 //! - `tickets:mark_all_read` (bulk-clear notification badges on tickets)
 //! - `invoices:view_payments` (see payment history against invoices)
@@ -530,7 +530,7 @@ mod tests {
     /// each role's migrations produced is exactly the constant the code
     /// seed binds for a new tenant. A migration that appends a
     /// capability without adding it to the constant fails here, which is
-    /// the gap an earlier change closed: 179, 180 and 197 had each patched
+    /// the gap this test closes: migrations 179, 180 and 197 had each patched
     /// existing rows while new tenants kept 171's sets.
     #[test]
     fn builtin_roles_match_the_seed_migrations() {

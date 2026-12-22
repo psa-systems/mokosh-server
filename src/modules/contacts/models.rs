@@ -1,5 +1,5 @@
 //! Re-export of the shared contacts DTOs from `mokosh-types`.
-//! See [`mokosh_types`] and an earlier change.
+//! See [`mokosh_types`]; the DTOs moved there from this module.
 
 pub use mokosh_types::contacts::*;
 

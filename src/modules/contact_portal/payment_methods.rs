@@ -6,8 +6,8 @@
 //! itself never touches mokosh - the provider returns a stable
 //! `PaymentMethod` id and mokosh stores that plus a small display digest
 //! (`brand` + `last4` + `exp_month` + `exp_year`) so the list view needs no
-//! per-render API call and the future auto-charge worker (an earlier change A/C
-//! follow-up) can name a specific card without touching the provider on
+//! per-render API call and the future auto-charge worker (a planned
+//! acceptance-criteria follow-up) can name a specific card without touching the provider on
 //! every send.
 //!
 //! Rows live in `contact_payment_methods` (migration 218). The service owns
@@ -310,8 +310,8 @@ impl PaymentMethodsService {
     /// reference: a redelivery `ON CONFLICT DO NOTHING`s and returns without
     /// touching the row.
     ///
-    /// The FIRST card the contact ever saves is set as their default, per
-    /// the operator decision on an earlier change: nobody wants an extra click on a
+    /// The FIRST card the contact ever saves is set as their default, a
+    /// deliberate operator decision: nobody wants an extra click on a
     /// page holding one card. Every subsequent card lands as
     /// `is_default = FALSE`.
     // SPEC-5.497

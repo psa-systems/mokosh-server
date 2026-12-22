@@ -75,8 +75,8 @@ impl ProjectsService {
         // correctly numbered placeholders. The data query has $1 tenant +
         // $2 limit + $3 offset, so filters bind at $4+; the count query has
         // $1 tenant only, so filters bind at $2+. (Sharing one clause made
-        // the count query reference $4/$5 with only 3 binds -> 500. Same
-        // bug class as an earlier change.)
+        // the count query reference $4/$5 with only 3 binds -> 500. The same
+        // bug class has been fixed before in another query here.)
         // SPEC-7.410: both data and count queries scope to tenant_id = $1
         // SPEC-7.443: independently-numbered placeholders per query, so an added filter never reuses an index between the two
         let mut data_conds = vec!["tenant_id = $1".to_string()];
@@ -1147,7 +1147,7 @@ impl ProjectsService {
                 .and_then(|v| v.as_str())
                 .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
         };
-        // SPEC-7.1060, an earlier change: an absent date is the stored one; an explicit
+        // SPEC-7.1060: an absent date is the stored one; an explicit
         // null is no date at all, so it cannot invert the range.
         let effective_start = request
             .start_date

@@ -1,10 +1,10 @@
 //! time logged against a block-hours contract draws on it.
 //!
 //! `time_entries.contract_id` existed since migration 006 and the consumption
-//! machinery read it since an earlier change, and nothing set it, so the whole path was
+//! machinery read it since the prepaid-blocks consumer landed, and nothing set it, so the whole path was
 //! dead: a prepaid block never went down. These tests drive the real write
 //! paths rather than calling `consume_hours` directly, which is precisely how
-//! An earlier change's own tests passed against a write path that could not reach it.
+//! the consumer's own tests passed against a write path that could not reach it.
 
 use crate::common;
 
@@ -67,7 +67,7 @@ async fn seed_block_contract(pool: &PgPool, company: Uuid, included: i32) -> Uui
 }
 
 /// A block-hours contract that stops covering dates after `end_date`,
-/// otherwise identical to [`seed_block_contract`]. An earlier change's failing
+/// otherwise identical to [`seed_block_contract`]. The end-date-coverage test's failing
 /// scenario needs a contract with a real end, since an open-ended one
 /// covers every future date and never exposes the bug.
 async fn seed_block_contract_with_end(
@@ -759,7 +759,7 @@ use mokosh_server::modules::contracts::ContractsService;
 /// A crash (or any transaction that never commits) between the balance draw
 /// and the entry's billing-status stamp must leave NEITHER applied, not the
 /// balance debited with the entry still showing `hours_consumed IS NULL`.
-/// Before an earlier change the draw committed in its own transaction inside
+/// Before `consume_hours_in_tx` landed, the draw committed in its own transaction inside
 /// `ContractsService::consume_hours`, so a crash right after that commit and
 /// before the stamp's own transaction left exactly that split with nothing to
 /// detect or repair it. `consume_hours_in_tx` runs the draw against a
@@ -842,7 +842,7 @@ async fn pool_begin_with_tenant(
 // editing an entry's date re-derives its covering contract.
 // ============================================================================
 
-/// The exact scenario from an earlier change: contract `C` runs 2026-01-01 through
+/// The exact scenario from the date-edit re-derivation fix: contract `C` runs 2026-01-01 through
 /// 2026-06-30. Entry `E`, logged 2026-06-20 for 3h, draws from `C`'s June
 /// window. A manager then corrects `E`'s date to 2026-08-05, five weeks after
 /// `C` expired. Before this fix `update_time_entry` never re-derived

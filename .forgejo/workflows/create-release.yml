@@ -19,7 +19,7 @@
 #   `success` and kept the repo badge green. With a single `if:`-gated caller a
 #   non-release merge skips the only job. That is a badge-cosmetics difference,
 #   not a release-correctness one, and it is the trade every other consumer
-#   already takes; an earlier change's PR body records it.
+#   already takes.
 #
 # `runs-on` is set on the caller job, not left to the reusable workflow: this
 # Forgejo does not carry a caller's `${{ vars.* }}` into the expanded job's
@@ -51,7 +51,7 @@ jobs:
       && startsWith(github.event.pull_request.head.ref, 'release/v')
     # explicit Forgejo URL so Renovate's github-actions
     # manager stops treating `psa-systems/common` as github.com.
-    uses: https://dev.a8n.run/psa-systems/common/.forgejo/workflows/create-release.yml@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
+    uses: https://dev.a8n.run/psa-systems/common/.forgejo/workflows/create-release.yml@ae1c979562ebf3e566f9c09164573a88af2994ed # main
     # Base label: the reusable job runs git and two HTTP calls to the Forgejo
     # releases API. It compiles nothing, so the dev image's C toolchain is not
     # needed. Medium is the size common's own stub specifies for it.

@@ -1,0 +1,15 @@
+This is a reminder from {{ org_name }} that an invoice is past due.
+
+Invoice: {{ invoice_number }}
+Amount due: {{ amount_due }}
+Due: {{ due_date }} ({{ days }} ago)
+
+{% if has_pdf %}The invoice is attached as {{ invoice_number }}.pdf.
+
+{% endif %}{% if portal_link %}Review the invoice and pay online here:
+
+{{ portal_link }}
+
+{% endif %}If you have already paid, please disregard this message.
+
+{{ contact_line }}

@@ -130,7 +130,7 @@ pub struct ProjectResponse {
 /// reads. The rate, the money budget, the actuals, the billing method and
 /// the manager are the MSP's margin and staffing; the customer sees the
 /// project, its dates and the hours it was scoped for. The shape the
-/// retired portal router served (`PortalProject`), which an earlier change's sweep
+/// retired portal router served (`PortalProject`), which a later sweep
 /// replaced with the staff type. Every key is always present (`null`
 /// when unset) so the shape is stable.
 // SPEC-7.1058: the contact projection omits rate, money, actuals, billing and manager

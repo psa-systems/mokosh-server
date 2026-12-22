@@ -287,8 +287,8 @@ mod tests {
 
     /// Acceptance criterion 3: a chunked body with no `Content-Length` is
     /// still bounded by `MAX_SANITIZED_JSON_BYTES` at the `to_bytes` call,
-    /// unchanged by an earlier change. `Body::from_stream` produces exactly that
-    /// shape: no known length, delivered as chunks.
+    /// unchanged since this guard was introduced. `Body::from_stream` produces
+    /// exactly that shape: no known length, delivered as chunks.
     #[tokio::test]
     async fn a_chunked_body_with_no_content_length_is_still_capped() {
         let _guard = parse_counters::lock().await;
