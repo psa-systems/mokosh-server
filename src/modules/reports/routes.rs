@@ -366,7 +366,7 @@ async fn export_report(
         .await,
         // The one registered key a GET export cannot serve: the spec travels
         // in a POST body. Say so rather than 404ing a report that exists.
-        // Unchanged by an earlier change: adding a second format does not give a GET a
+        // Adding a second format did not change this: it does not give a GET a
         // body to carry the spec in.
         ReportKind::Custom => Err(AppError::BadRequest(
             "The custom report cannot be exported through GET /reports/custom/export: its spec travels in a request body. POST /reports/custom with \"format\": \"csv\" instead.".to_string(),
@@ -374,8 +374,8 @@ async fn export_report(
         ReportKind::Billing => {
             // The billing export carries the same revenue / A/R figures as
             // GET /reports/billing, so it enforces the same finance gate
-            // rather than letting any reports-enabled role read it (an earlier change:
-            // closing the export side-door around the financial report gate).
+            // rather than letting any reports-enabled role read it (this closes
+            // the export side-door around the financial report gate).
             // The gate is above the format switch, so PDF cannot become a
             // second side-door around it.
             if !u.role.can_manage_billing() {
@@ -473,7 +473,7 @@ async fn emit<T>(
                     axum::http::header::CONTENT_TYPE,
                     "text/csv; charset=utf-8".to_string(),
                 ),
-                // An earlier change's `DownloadButton` reads the filename the server
+                // The client's `DownloadButton` reads the filename the server
                 // sets in `Content-Disposition` for both formats of this
                 // export, so the CSV branch carries the same header the PDF
                 // branch does.
@@ -568,7 +568,7 @@ fn csv_for_time(r: &TimeReportResponse) -> String {
 }
 
 // SPEC-15.1596
-/// An earlier change. `count` is the grouped-count header every other export uses.
+/// `count` is the grouped-count header every other export uses.
 /// A request type with no tracked time in the period leaves the three
 /// measurement cells empty rather than writing 0: no data is not a zero
 /// measurement, which is the distinction the JSON nulls carry.

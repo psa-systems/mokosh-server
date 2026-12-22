@@ -2,7 +2,7 @@
 
 The portal used to be served from a per-MSP subdomain: every MSP tenant got its own `{slug}.client.<apex>` hostname, mokosh-server resolved the tenant from the incoming Host header, and the SPA's `api_base()` derived the API host by stripping the configured `PORTAL_HOST_SUFFIX`.
 
-That shape retired with an earlier change. The portal now lives at one host per instance (typically `portal.<apex>`), and every visitor addresses their Company from the URL path (`/portal/{portal_id}/*`). The Company-scoped `portal_id` (9-digit numeric, minted by `grant_portal_access`) resolves to the Company row, which carries the `tenant_id`; no host-header parsing is involved.
+That shape retired with this cutover. The portal now lives at one host per instance (typically `portal.<apex>`), and every visitor addresses their Company from the URL path (`/portal/{portal_id}/*`). The Company-scoped `portal_id` (9-digit numeric, minted by `grant_portal_access`) resolves to the Company row, which carries the `tenant_id`; no host-header parsing is involved.
 
 ## Operator checklist
 
@@ -46,6 +46,6 @@ At merge time (this is the hard cut):
 
 ## Related tickets
 
-- **An earlier change**: rename user-facing "Portal ID" -> "Company ID" and collapse the step-1 landing page. Depends on this cutover (branded step-2 on `portal.<apex>` is easier to reason about once the host is single).
-- **An earlier change**: shipped the per-Company opaque identifier + magic-link auth this cutover cashes in.
-- **An earlier change**: shipped the original per-MSP subdomain shape this cutover retires.
+- **Follow-up**: rename user-facing "Portal ID" -> "Company ID" and collapse the step-1 landing page. Depends on this cutover (branded step-2 on `portal.<apex>` is easier to reason about once the host is single).
+- **Prerequisite**: shipped the per-Company opaque identifier + magic-link auth this cutover cashes in.
+- **Predecessor**: shipped the original per-MSP subdomain shape this cutover retires.

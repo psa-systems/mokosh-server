@@ -1,8 +1,8 @@
 //! Members list service: the merge of native `users` rows and cross-account
 //! grantees from `mokosh_bunyip_grants`, batched and paginated server-side.
 //!
-//! A placed grantee shows up twice in the raw data (one `users` row from
-//! An earlier change JIT placement, one grant row) and is collapsed to one
+//! A placed grantee shows up twice in the raw data (one `users` row created
+//! by just-in-time placement, one grant row) and is collapsed to one
 //! `MemberRow::User` with `placed_by_grant_id = Some(_)` so the SPA renders
 //! "Guest" beside the name without a second lookup. A grant with no matching
 //! users row stays an `UnplacedGuest` ("awaiting first sign-in"). Both kinds
@@ -287,7 +287,7 @@ impl MembersService {
 /// suppress the grants arm) onto `qb`. Shared by the count query and the
 /// page query so the two see the exact same filtered, unioned row set.
 ///
-/// `arm_a` is every native `users` row (an earlier change's `system+...@mokosh.local`
+/// `arm_a` is every native `users` row (the `system+...@mokosh.local`
 /// attribution user and soft-deleted rows excluded), `LEFT JOIN`ed to its
 /// active grant (if any) via `bunyip_user_id`; `grant_id IS NOT NULL` on
 /// that join is exactly `placed_by_grant_id = Some(_)`. `arm_b` is every

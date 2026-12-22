@@ -104,8 +104,8 @@ async fn record_payment(
 async fn ledger(app: &common::TestApp, token: &str, invoice_id: &str) -> Value {
     let resp = app
         .client
-        // The route is `/payments`, not `/ledger`: An earlier change named the response
-        // the ledger and hung it off the invoice's payments path.
+        // The route is `/payments`, not `/ledger`: the response was named
+        // the ledger and hung off the invoice's payments path.
         .get(app.url(&format!("/api/v1/invoices/{invoice_id}/payments")))
         .bearer_auth(token)
         .send()

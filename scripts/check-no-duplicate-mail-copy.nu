@@ -3,7 +3,7 @@
 # Keep transactional email body copy in the templates, not in Rust.
 #
 # `notification_templates` owns the copy for every dispatcher-delivered mail
-# (seeded by migrations 021 / 023 / 028 / 096). Before an earlier change, `Mailer` also
+# (seeded by migrations 021 / 023 / 028 / 096). Before a prior refactor, `Mailer` also
 # carried hard-coded `send_password_reset` / `send_welcome` bodies with the same
 # wording, so which document a recipient received depended on whether the
 # dispatcher was wired. Those helpers are gone; this check fails loud if the

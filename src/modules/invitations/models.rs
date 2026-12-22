@@ -27,8 +27,8 @@ pub struct InvitationResponse {
     pub expires_at: DateTime<Utc>,
     pub created_at: DateTime<Utc>,
     /// optional team the invitee joins on accept. `None` means a
-    /// tenant-wide role invite with no team assignment (the shape an earlier change
-    /// originally shipped).
+    /// tenant-wide role invite with no team assignment (the shape this
+    /// feature originally shipped).
     #[serde(default)]
     pub team_id: Option<Uuid>,
     /// whether the invite email dispatch succeeded on the one

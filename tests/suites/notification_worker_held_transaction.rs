@@ -3,7 +3,7 @@
 //!
 //! This is the half that makes the narrowing safe. `notification_worker_transactions`
 //! used to measure every backend on the database, which failed a pull request
-//! about PDF export on a 188ms transaction nobody owned; an earlier change scopes it to
+//! about PDF export on a 188ms transaction nobody owned; the probe narrowing scopes it to
 //! the worker's `application_name`. The obvious risk in narrowing a predicate is
 //! narrowing it to nothing: a filter that matched no rows would pass forever and
 //! look exactly like a fix.

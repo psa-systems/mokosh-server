@@ -10,12 +10,12 @@
 //! - restoring a prior version brings its content back as a NEW version
 //! - pg_trgm search finds an article by a fuzzy term
 //! - duplicate per-tenant slug is rejected (409)
-//! - An earlier change: a version says who wrote it (by name), what kind of change
+//! - version metadata: a version says who wrote it (by name), what kind of change
 //!   it was and why; a metadata-only edit creates no version but stamps the
 //!   editor; restore takes a note, names the version it brought back, and
 //!   needs the manager role; edit, restore and delete are audited and the
 //!   per-record history route reads them
-//! - An earlier change: `GET /kb/articles/{id}/tickets` lists the tickets that
+//! - ticket cross-reference: `GET /kb/articles/{id}/tickets` lists the tickets that
 //!   reference the article by either FK, open first, one row per ticket,
 //!   and answers 404 for another tenant's article
 //! - ratings are per-user, mutually exclusive, and toggleable: one vote
@@ -24,13 +24,13 @@
 //!   endpoint reports each caller's current vote (counts never exceed the
 //!   number of distinct voters)
 //!
-//! The portal-visible feed has no HTTP route since an earlier change retired the
-//! portal tree (the agent tree never carried a `/kb/articles/portal`
+//! The portal-visible feed has no HTTP route since the portal-tree retirement
+//! removed it (the agent tree never carried a `/kb/articles/portal`
 //! route either, and the contact plane has no KB route yet, though
 //! `kb:read` is still in the capability catalog). The end-to-end case
 //! that drove the retired route (401 without a bearer; only the contact's
 //! tenant + company published portal-visible articles with one) is
-//! recorded on an earlier change as coverage the cut removed.
+//! recorded alongside the cut as coverage the cut removed.
 //! `portal_feed_company_scoping` pins the SQL visibility/scoping the
 //! future route delegates to, at the service level via a direct
 //! `KbService` call.
@@ -1422,7 +1422,7 @@ async fn versions_say_who_what_kind_and_why(pool: PgPool) {
 }
 
 /// Restore is an edit in another shape, so it takes the role the edit
-/// takes. Before an earlier change the route carried only the module gate.
+/// takes. Before the manager-role gate the route carried only the module gate.
 #[mokosh_test]
 async fn a_technician_cannot_restore_a_version(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;

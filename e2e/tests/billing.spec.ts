@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test } from '../lib/fixtures';
 import { MAX_PER_PAGE, routes } from '../lib/api';
 import { createCompany, enableModule, today } from '../lib/factories';
@@ -10,7 +11,7 @@ import { runSuffix } from '../lib/run';
 // Coverage is shaped by what can be cleaned up. Tax rates and payments both
 // have DELETE routes, so they get a full create/read/update(+delete)
 // lifecycle. Invoices have NO delete route, so creating one would leave
-// permanent residue - exactly the leak an earlier change set out to avoid - and
+// permanent residue - exactly the leak this suite set out to avoid - and
 // the spec therefore only smoke-reads the invoice list. See the TODO below.
 test.describe('billing CRUD', () => {
   test('tax rate + payment lifecycle; invoices read-only', async ({ request }) => {
@@ -59,8 +60,8 @@ test.describe('billing CRUD', () => {
 
     // Invoices are read-only here. There is no DELETE /invoices route, so the
     // suite must not create one (the record would be permanent residue).
-    // TODO(an earlier change follow-up): once a delete/void-and-purge invoice route
-    // lands, add a full invoice create/read/update lifecycle.
+    // TODO: once a delete/void-and-purge invoice route lands, add a full
+    // invoice create/read/update lifecycle.
     const listInv = await request.get(`${routes.invoices}?company_id=${company.id}&per_page=50`);
     expect(listInv.status(), `list invoices -> ${listInv.status()}`).toBe(200);
 
@@ -75,5 +76,46 @@ test.describe('billing CRUD', () => {
     for (const res of cleanup) {
       expect(res.ok(), `cleanup delete -> ${res.status()}`).toBeTruthy();
     }
+  });
+
+  // The `skip_email` field on PUT /invoices/{id} was retired for
+  // `delivery`. The service answers 422 with a FieldError that names the
+  // field and the replacement, and the text no longer carries a ticket
+  // key. The invoice id is a random UUID so the gate is reached before
+  // any state mutation: the 422 fires on the body check, not on the row
+  // lookup, so no DELETE is needed.
+  test('PUT /invoices with skip_email is rejected without a tracker-key phrase', async ({
+    request,
+  }) => {
+    await enableModule(request, 'billing');
+
+    const res = await request.put(routes.invoice(randomUUID()), {
+      data: { skip_email: true },
+    });
+    expect(res.status(), `skip_email probe -> ${await res.text()}`).toBe(422);
+
+    const body = (await res.json()) as {
+      error?: {
+        message?: string;
+        errors?: Array<{ field?: string; message?: string }>;
+      };
+    };
+    const message = body.error?.message ?? '';
+    const fieldErrors = body.error?.errors ?? [];
+    expect(
+      fieldErrors.map((e) => e.field),
+      `skip_email field-error list: ${JSON.stringify(fieldErrors)}`,
+    ).toContain('skip_email');
+    const fieldMessage = fieldErrors.find((e) => e.field === 'skip_email')?.message ?? '';
+    expect(fieldMessage, 'skip_email field message empty').toMatch(/delivery/i);
+
+    // The replacement guidance must not embed a tracker-key reference
+    // (`<PROJECT>-<N>` like `PMS-1529`) in any surface text.
+    const trackerKey = /\b[A-Z]{2,}-\d+\b/;
+    expect(message, `response message leaks tracker key: ${message}`).not.toMatch(trackerKey);
+    expect(
+      fieldMessage,
+      `field message leaks tracker key: ${fieldMessage}`,
+    ).not.toMatch(trackerKey);
   });
 });

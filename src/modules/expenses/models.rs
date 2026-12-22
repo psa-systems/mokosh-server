@@ -75,7 +75,7 @@ impl BillStatus {
 ///
 /// `status` is modelled as the enum above but stored as text; the sqlx
 /// derive carries the text form and a later phase's service converts.
-/// `external_provider` / `external_bill_id` carry the earlier change-posture
+/// `external_provider` / `external_bill_id` carry the delegated-issuance
 /// pointer for a bill issued by Xero or QuickBooks on behalf of a
 /// tenant that delegated the capability; both NULL on a Mokosh-held
 /// bill.
@@ -165,8 +165,8 @@ pub struct BillPayment {
 }
 
 /// The lifecycle of an expense claim. `reimbursed` is terminal and
-/// immutable; a correction is a reversing expense per the earlier change
-/// scoping (same pattern as invoice amendments in an earlier change).
+/// immutable; a correction is a reversing expense, the same pattern
+/// used for invoice amendments.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExpenseStatus {

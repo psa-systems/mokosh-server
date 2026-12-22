@@ -1,5 +1,5 @@
 //! Re-export of the shared tickets DTOs from `mokosh-types`.
-//! See [`mokosh_types`] and an earlier change.
+//! See [`mokosh_types`] for the DTO definitions themselves.
 
 pub use mokosh_types::tickets::*;
 

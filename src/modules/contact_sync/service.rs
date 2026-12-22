@@ -1422,7 +1422,7 @@ impl ContactSyncService {
     /// provider needs right now. Refused while the integration is turned off: a
     /// read of the tenant's address book is exactly what the switch stops.
     ///
-    /// Boxed since an earlier change, because there are two. The alternative, a second
+    /// Boxed because there are two implementations. The alternative, a second
     /// `icloud_source`, would mean every caller choosing which to call, and the
     /// caller is a route that was handed a provider name.
     // SPEC-15.537
@@ -1467,7 +1467,7 @@ impl ContactSyncService {
     }
 
     /// Run one sync of the tenant's live connection now. The
-    /// scheduled worker and the run rows that make it resumable are an earlier change.
+    /// scheduled worker and the run rows that make it resumable are handled elsewhere.
     pub async fn sync_now(&self, tenant_id: TenantId, provider: &str) -> AppResult<SyncReport> {
         let (connection, source) = self.source(tenant_id, provider).await?;
         ContactSyncEngine::new(self.db.clone())
@@ -1502,9 +1502,9 @@ impl ContactSyncService {
     /// disconnecting. The ids are checked for shape, not against the provider: an
     /// id that names no group selects nobody, which is what it means.
     ///
-    /// The shape is the PROVIDER's, which is what an earlier change had to fix: Google's
-    /// ids are `contactGroups/...` and an iCloud group is a vCard `UID`, so the
-    /// prefix check refused every id the iCloud picker could ever offer.
+    /// The shape is the PROVIDER's, which is what the id check had to be fixed to
+    /// respect: Google's ids are `contactGroups/...` and an iCloud group is a vCard
+    /// `UID`, so the prefix check refused every id the iCloud picker could ever offer.
     // SPEC-15.539
     pub async fn set_selection(
         &self,
@@ -1560,8 +1560,8 @@ impl ContactSyncService {
     /// `contact_sync_connections.sync_interval_minutes` has decided when the
     /// worker queues a scheduled run since migration 220, and until now
     /// nothing could write it: every tenant polled at the column's default
-    /// of 60 minutes whatever their address book looked like. An earlier change asked
-    /// for a configurable frequency and this is it, on the connection rather
+    /// of 60 minutes whatever their address book looked like. This method answers
+    /// the need for a configurable frequency, on the connection rather
     /// than on `integrations.poll_interval_minutes`, because the connection
     /// these providers poll lives here (`ConnectionHome::Elsewhere`) and the
     /// interval belongs with the thing it paces.

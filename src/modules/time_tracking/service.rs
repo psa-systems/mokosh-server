@@ -1,4 +1,4 @@
-//! Time-tracking service. Endpoints land incrementally across an earlier change.
+//! Time-tracking service. Endpoints have landed incrementally over several phases.
 
 use chrono::{Datelike, NaiveDate, Utc};
 use rust_decimal::Decimal;
@@ -563,7 +563,7 @@ impl TimeTrackingService {
         .await?;
         tx.commit().await?;
         // the hours come off the contract because the work was logged,
-        // which is where an earlier change put every other consequence of logging it.
+        // alongside every other consequence of logging it.
         // Approval cannot be the consumption point any more: it is gated behind
         // the timesheets module, so a tenant with timesheets off would
         // never draw a single hour.
@@ -654,7 +654,7 @@ impl TimeTrackingService {
         // only checks existence, not tenant ownership, so a re-association could
         // otherwise point a time entry at another tenant's ticket. RLS hides the
         // row on read-back, but reject up front so the link is never written
-        // (an earlier change review hardening; same fix applied to mileage_entries).
+        // (hardening from a prior security review; the same fix applied to mileage_entries).
         if let Some(ticket_id) = request.ticket_id {
             assert_ticket_in_tenant(&mut *tx, tenant_id, ticket_id).await?;
         }
@@ -1169,16 +1169,16 @@ impl TimeTrackingService {
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         // The `pending` guard makes re-approval idempotent: a second call
         // affects no rows. The RETURNING/row collection that used to feed
-        // consume_hours is gone (consumption moved to creation per
-        // An earlier change), so the query runs as a plain `execute`.
+        // consume_hours is gone (consumption moved to creation), so the
+        // query runs as a plain `execute`.
         sqlx::query(
             r#"
             UPDATE time_entries
             SET approval_status = 'approved',
                 approved_by_id  = $5,
                 approved_at     = NOW(),
-                -- approval no longer touches `billing_status`. An earlier change
-                -- had it flip billable entries to `ready_to_bill` here, which
+                -- approval no longer touches `billing_status`. It used to
+                -- flip billable entries to `ready_to_bill` here, which
                 -- made countersigning a timesheet the only route to an invoice;
                 -- an entry is now armed at creation instead. Approval keeps its
                 -- own lifecycle for the timesheet and is not a billing fact.
@@ -1200,9 +1200,10 @@ impl TimeTrackingService {
         tx.commit().await?;
 
         // approval is NOT the consumption point any more, and must not
-        // draw a second time. An earlier change put it here because approval was then the
-        // moment an entry became real; an earlier change moved that to creation, and
-        // An earlier change gated approval behind the timesheets module, so leaving it
+        // draw a second time. Consumption was originally wired to approval,
+        // because approval was then the moment an entry became real. A later
+        // change moved that draw to creation, and a further change gated
+        // approval behind the timesheets module, so leaving the draw at approval
         // here meant a tenant with timesheets off never drew an hour and a
         // tenant with them on drew every hour twice - once at creation, once at
         // approval - the moment `contract_id` started being set.
@@ -2101,7 +2102,7 @@ where
 /// soft pointers: an id that resolves to nothing is accepted, matching
 /// the historical behaviour the integration tests rely on, but an id
 /// that resolves on `projects` / `tasks` in a different tenant 404s
-/// to close the cross-tenant leak an earlier change names.
+/// to close a cross-tenant leak.
 pub(crate) async fn assert_project_in_tenant<'e, E>(
     exec: E,
     tenant_id: TenantId,
@@ -2184,8 +2185,8 @@ pub(crate) struct ResolvedKind {
 ///
 /// Derived, the rule reads off what the entry is attached to. A ticket, a
 /// project, a task or a contract is client work whatever else is set. Failing
-/// those, the tenant's own internal company is the signal an earlier change
-/// already sends for a General entry, so it means employee time - which is what
+/// those, the tenant's own internal company is the signal already sent
+/// for a General entry, so it means employee time - which is what
 /// lets today's client get the new behaviour without changing a line. No
 /// company at all is employee time, because there is no client to bill.
 /// Anything else, meaning a real customer company with no work item, stays
@@ -2323,8 +2324,8 @@ struct ConsumeCandidateRow {
 ///
 /// A billable entry is ready to bill because the work was logged, not because
 /// somebody countersigned it. This is what `MileageTrackingService::create` has
-/// always done; an earlier change made time the exception by routing `ready_to_bill`
-/// through weekly timesheet approval, which is the gate this issue removes. An
+/// always done; time tracking used to be the exception, routing `ready_to_bill`
+/// through weekly timesheet approval, a gate this change removes. An
 /// entry that is already `billed` keeps that status whatever else changes,
 /// because its invoice line exists and re-arming the row would bill it twice.
 // SPEC-14.18: billed stays billed; otherwise billability decides.
@@ -2928,7 +2929,7 @@ mod tests {
         assert_eq!(
             kind(None, Some(own), Some(own), None).unwrap().kind,
             "employee",
-            "the tenant's own internal company is what an earlier change already sends"
+            "the tenant's own internal company already resolves to employee time"
         );
         assert_eq!(
             kind(None, Some(client), Some(own), None).unwrap().kind,

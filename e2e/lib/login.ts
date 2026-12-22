@@ -137,7 +137,7 @@ export async function loginViaSpa(page: Page): Promise<void> {
 // `fill()`. On the CI runner's headless chromium, `fill()` is a no-op on the
 // bunyip hub login inputs - the value never sticks, so the "re-render race"
 // guards below never had anything to submit and the credential step spun until
-// timeout (the real cause behind an earlier change; proven by the earlier change
+// timeout (the real cause behind the login stall; proven by the diagnostic
 // probe). A DOM `el.value = ...` assignment works and persists, and the native
 // hub form serializes each input's `.value` on submit, so a DOM-set value is
 // POSTed correctly. Retries in case the value lands in a form frame that is
@@ -178,7 +178,7 @@ async function setInputValue(loc: Locator, value: string): Promise<void> {
 // the hub's rendered error-banner text (a rate-limit message or "The email or
 // password you entered is incorrect."), 'no-form' when the credential form never
 // rendered at all, or 'unclear' when neither a banner nor a navigation
-// appeared within the budget (a stalled POST / an earlier change, or a fill lost to a
+// appeared within the budget (a stalled POST, or a fill lost to a
 // re-render). The caller (loginViaSpa) decides whether to back off and retry. Assumes the page is freshly on /login. Submitting once - rather than
 // re-POSTing up to 4x on the same page - is what keeps the login under the hub's
 // 5/min per-email rate limit.
@@ -309,7 +309,7 @@ function loginFailureMessage(
   if (outcome.kind === 'no-form') {
     return (
       `SPA login never reached the bunyip hub credential form ${where}: ` +
-      `${outcome.detail}. See an earlier change.`
+      `${outcome.detail}.`
     );
   }
   return (
@@ -317,8 +317,7 @@ function loginFailureMessage(
     (outcome.kind === 'rejected'
       ? `: "${outcome.banner}"`
       : ' - no error banner and no navigation; the submit may not have POSTed ' +
-        ' or the form was re-rendered out from under the fill.') +
-    ' See an earlier change.'
+        ' or the form was re-rendered out from under the fill.')
   );
 }
 

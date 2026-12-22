@@ -47,8 +47,8 @@ impl QuotesService {
     }
 
     /// Full constructor used by `create_api_router`: adds the notifications
-    /// dispatcher (used both for the client sign-off mail via `quote.sent`
-    /// per an earlier change, and for the staff-side decision notification) and the
+    /// dispatcher (used both for the client sign-off mail via `quote.sent`,
+    /// and for the staff-side decision notification) and the
     /// portal origin those links are built from.
     pub fn with_delivery(
         db: Database,
@@ -894,8 +894,8 @@ impl QuotesService {
         .await?;
 
         // for `email`, resolve the recipient AND require an
-        // address, the shape `resolve_invoice_recipient` has had since
-        // An earlier change. The earlier path left `email`-less contacts
+        // address, the shape `resolve_invoice_recipient` has had for a while
+        // now. The earlier path left `email`-less contacts
         // reaching `sent` with nobody mailed, which is the gap the new
         // sentence shape closes.
         // SPEC-13.1378
@@ -1020,7 +1020,7 @@ impl QuotesService {
                 return Err(mail_err);
             }
             // Record the delivery address and timestamp, the shape invoices
-            // have had since an earlier change.
+            // have had for a while now.
             sqlx::query(
                 "UPDATE quotes SET emailed_at = NOW(), emailed_to = $3 \
                  WHERE tenant_id = $1 AND id = $2",
@@ -2056,7 +2056,7 @@ mod tests {
 
     /// which route accepts each status, exhaustively.
     ///
-    /// An earlier change added a second writer for the internal three that is not a
+    /// This table reflects a second writer for the internal three that is not a
     /// route: a decision on a staff-addressed approval moves `submitted` /
     /// `approved` / `rejected` through `quotes::approval_sync`. This table
     /// stays about what `PUT /quotes/{id}` accepts, which is what
@@ -2110,7 +2110,7 @@ mod tests {
     ///
     /// Two statements of one fact, which is the shape that drifts. The
     /// predicate is what the route enforces; the table is what a reader is
-    /// told, and a reader who is told the wrong thing files an earlier change.
+    /// told, and a reader who is told the wrong thing files a defect report.
     #[test]
     fn the_writer_table_agrees_with_the_route_predicate() {
         for status in ALL_STATUSES {
@@ -2128,7 +2128,7 @@ mod tests {
     /// Every status a precondition in this module requires is one something
     /// can actually write.
     ///
-    /// This is an earlier change's stated goal. `send_quote` and
+    /// This is that ticket's stated goal. `send_quote` and
     /// `quote_delivery_options` refuse anything but `Approved`, and
     /// `convert_quote` anything but `Accepted`. A rule that waits for a
     /// status nothing writes is a feature that cannot be used, and it fails

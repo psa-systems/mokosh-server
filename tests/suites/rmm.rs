@@ -15,7 +15,7 @@
 //!     NOT open a new ticket.
 //!   * `rmm_connections.api_key_encrypted` ciphertext does not
 //!     contain a plaintext canary (zero-key regression guard mirrored
-//!     from an earlier change).
+//!     from the `rmm_connections` encryption hardening).
 
 use crate::common;
 
@@ -60,8 +60,8 @@ async fn sync_writes_mapping_asset_audit_and_status(pool: PgPool) {
     let company_id = common::seed_company(&pool).await;
     let conn_id = seed_connection(&pool, "canary-key-not-in-cipher", Some("hmac-secret")).await;
     // Pre-bind the mapping to the company so the worker promotes it
-    // into an asset (per an earlier change spec: company_id on mapping is the
-    // gate for autonomous asset creation).
+    // into an asset. `company_id` on the mapping is the gate for
+    // autonomous asset creation.
     seed_unlinked_mapping(&pool, conn_id, "device-A", company_id).await;
 
     let worker = RmmSyncWorker::new(Database::from_pool(pool.clone()), TEST_KEY);

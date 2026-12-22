@@ -615,7 +615,7 @@ async fn an_unlinked_contact_is_left_alone_and_not_relinked(pool: PgPool) {
     );
 }
 
-/// An earlier change K, the imported case: the contact goes, nothing of the person is
+/// The `remove-imported-data` route, imported case: the contact goes, nothing of the person is
 /// kept in the removal's own audit row, and no later sync - not even on a
 /// reconnected account - imports them back.
 #[mokosh_test]
@@ -713,7 +713,7 @@ async fn removing_a_created_contact_detaches_its_saved_payment_method(pool: PgPo
     );
 }
 
-/// An earlier change K, the linked case: a contact the CRM already held keeps its record
+/// The `remove-imported-data` route, linked case: a contact the CRM already held keeps its record
 /// and loses only what the import attached.
 #[mokosh_test]
 async fn removing_a_linked_contact_keeps_the_crm_record(pool: PgPool) {

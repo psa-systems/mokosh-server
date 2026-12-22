@@ -1,5 +1,5 @@
 //! contact refresh + logout HTTP wire tests,
-//! on the contact plane since an earlier change (ported in an earlier change).
+//! on the contact plane since the dual-plane move (ported off the retired portal prefix).
 //!
 //! The service-level rotation and revocation logic lives in
 //! `src/modules/contact_portal/service.rs`; this suite pins the HTTP shape
@@ -11,8 +11,8 @@
 //! so a caller cannot tell "unknown token" from "expired" from "replay
 //! detected" without another side channel.
 //!
-//! An earlier change restored the two rules the retired portal held and the
-//! port could not pin: a contact session carries a
+//! The rotation-family restoration brought back the two rules the retired
+//! portal held and the port could not pin: a contact session carries a
 //! `family_id` (the first session of its rotation chain), a replayed
 //! refresh token revokes every live token in that family, and so does
 //! a logout. Both verify the secret first, so a bare session id (which

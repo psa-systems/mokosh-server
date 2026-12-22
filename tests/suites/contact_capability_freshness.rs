@@ -297,7 +297,7 @@ async fn revoking_a_role_lands_on_the_contacts_next_request(pool: PgPool) {
     );
 }
 
-/// The dashboard is the site an earlier change actually fixed.
+/// The dashboard is the site the capability-freshness fix actually repaired.
 ///
 /// `GET /contact/dashboard/summary` gates each tile on the caller's
 /// capabilities. It used to read them from the JWT, so the
@@ -356,8 +356,8 @@ async fn the_dashboard_counts_what_the_role_grants_right_now(pool: PgPool) {
 ///    already enforced globally by
 ///    `deployment_mode_email::only_the_auth_service_and_the_startup_wiring_know_the_deployment_mode`;
 ///    this narrower scan names the capability-path files so a
-///    deployment-mode branch introduced there fails against an earlier change's
-///    own suite rather than only against an earlier change's.
+///    deployment-mode branch introduced there fails against this suite
+///    rather than only against the global deployment-mode scan.
 #[test]
 fn the_capability_read_path_is_deployment_mode_independent() {
     assert_eq!(
@@ -382,7 +382,7 @@ fn the_capability_read_path_is_deployment_mode_independent() {
             !src.contains("DeploymentMode") && !src.contains("MOKOSH_DEPLOYMENT_MODE"),
             "{path} consults the deployment mode. What a contact may do is the same \
              question in every deployment; a branch here means standalone and SaaS can \
-             disagree about it, which is precisely what an earlier change was asked to rule out."
+             disagree about it, which is precisely what the capability read path was asked to rule out."
         );
     }
 }

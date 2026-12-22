@@ -17,8 +17,8 @@ export const API_V1 = '/api/v1';
 // The largest page the API will serve, and the largest one a test may ask for.
 //
 // the suite asked for 200 everywhere it listed a collection to check
-// that the row it had just created was in it. An earlier change made a `per_page` above
-// `PaginationParams::MAX_PER_PAGE` a parse-time rejection rather than a silent
+// that the row it had just created was in it. The server now treats a `per_page` above
+// `PaginationParams::MAX_PER_PAGE` as a parse-time rejection rather than a silent
 // clamp, because a clamp makes truncation look like completion, so every one of
 // those became a 400 and ten specs failed at the same line. The value lives here
 // once, named after the server constant it has to match; a unit test in
@@ -43,6 +43,21 @@ export const routes = {
   tenant: (id: string) => `${API_V1}/tenants/${id}`,
   authMe: `${API_V1}/auth/me`,
   authLogout: `${API_V1}/auth/logout`,
+  // Personal API keys. GET/POST /me/api-keys are scoped on `api_keys:read`
+  // and `api_keys:write`; DELETE on `api_keys:write`.
+  authMeApiKeys: `${API_V1}/auth/me/api-keys`,
+  authMeApiKey: (id: string) => `${API_V1}/auth/me/api-keys/${id}`,
+  // User management (admin-only; scoped on `users:read` / `users:write`).
+  authUsers: `${API_V1}/auth/users`,
+  authUser: (id: string) => `${API_V1}/auth/users/${id}`,
+  // Invoice-issuer connect routes (admin-only; scoped on
+  // `invoices:read` / `invoices:write`).
+  invoiceIssuerConnect: (provider: string) =>
+    `${API_V1}/integrations/invoice-issuer/${provider}`,
+  invoiceIssuerAuthorize: (provider: string) =>
+    `${API_V1}/integrations/invoice-issuer/${provider}/authorize`,
+  invoiceIssuerDisconnect: (provider: string) =>
+    `${API_V1}/integrations/invoice-issuer/${provider}/disconnect`,
   oidcDiscovery: '/.well-known/openid-configuration',
 
   // Per-tenant module enable/disable. Modules are gated and default to

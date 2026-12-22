@@ -1,12 +1,12 @@
-//! Integration regression tests for an earlier change.
+//! Integration regression tests for the company-delete refusal split.
 //!
 //! `DELETE /api/v1/contacts/companies/{id}` must return 400 (not 500) when the
 //! company is still referenced by a child row that cannot be unlinked. Those
 //! references default to NO ACTION, so the DELETE raises Postgres `23503`,
-//! which used to fall through the generic error mapping to a 500. An earlier change maps
-//! `23503` to a BadRequest.
+//! which used to fall through the generic error mapping to a 500. The error
+//! mapper now maps `23503` to a BadRequest.
 //!
-//! An earlier change changed WHICH rows block. A reference on a nullable column is now
+//! Migration 113 changed WHICH rows block. A reference on a nullable column is now
 //! `ON DELETE SET NULL` (migration 113), because a row with no company was
 //! already a valid state the app produces on its own, so blocking on it only
 //! forced hand-clearing. What still blocks is the `NOT NULL` group, where a
@@ -52,7 +52,7 @@ async fn delete_company_raw(app: &common::TestApp, token: &str, company_id: Uuid
 
 /// a blocker that cannot be unlinked maps `23503` to 400, not 500.
 ///
-/// Pinned on `credential_vault` since an earlier change. It is the one nullable column
+/// Pinned on `credential_vault` since migration 113. It is the one nullable column
 /// that deliberately still blocks, so it exercises the `23503` path without
 /// depending on a `NOT NULL` table's own seeding requirements.
 #[mokosh_test]
@@ -96,7 +96,7 @@ async fn delete_company_with_stored_credentials_returns_400_not_500(pool: PgPool
 }
 
 /// a parent company delete promotes its children to top level
-/// instead of blocking. This is the inversion of the original an earlier change test.
+/// instead of blocking. This is the inversion of the original parent-blocks test.
 #[mokosh_test]
 async fn deleting_a_parent_company_promotes_its_children_to_top_level(pool: PgPool) {
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
@@ -277,7 +277,7 @@ async fn a_company_with_assets_still_refuses(pool: PgPool) {
     );
 }
 
-/// An earlier change AC4 and AC6: the tenant's own company is refused for its ROLE, and
+/// Own-company guard, AC4 and AC6: the tenant's own company is refused for its ROLE, and
 /// that refusal is distinguishable from every other one.
 ///
 /// Without the explicit guard this is the quiet case. `tenants.own_company_id`
@@ -402,7 +402,7 @@ async fn retained_and_removable_blockers_give_different_advice(pool: PgPool) {
     assert_ne!(
         retained_body, removable_body,
         "a blocker that must be kept and one that can be cleared must not read \
-         identically, which is the whole point of an earlier change"
+         identically, which is the whole point of the retained-vs-removable split"
     );
     assert!(retained_body.contains("must not be removed"));
     assert!(removable_body.contains("Remove or reassign"));
@@ -435,7 +435,7 @@ async fn create_contact(
     token: &str,
     mut body: serde_json::Value,
 ) -> serde_json::Value {
-    // An earlier change makes email required on create; these tests exercise company
+    // contact create now requires email; these tests exercise company
     // cascades, so mint a unique fixture email when the caller does not name
     // one.
     if body.get("email").is_none() {

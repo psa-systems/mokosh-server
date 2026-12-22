@@ -1,5 +1,5 @@
 //! the contact dashboard HTTP tests,
-//! on the contact plane since an earlier change (ported in an earlier change).
+//! on the contact plane since the dual-plane move (ported off the retired portal prefix).
 //!
 //! `GET /contact/dashboard/summary` answers four counts (open tickets,
 //! unpaid invoices, quotes awaiting decision, active contracts) and a

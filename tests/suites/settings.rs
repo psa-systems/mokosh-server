@@ -1,14 +1,14 @@
 //! Integration tests for the `settings` module + the cross-cutting
-//! module-gating behaviour from an earlier change.
+//! module-gating behaviour from the modules feature.
 //!
 //! Covers:
-//! - An earlier change AC1: tenant_settings round-trip via /api/v1/settings/:category/:key;
+//! - AC1: tenant_settings round-trip via /api/v1/settings/:category/:key;
 //!   per-(category, key) value validation; unknown pairs accepted as-is.
-//! - An earlier change AC2: module-config round-trip on both surfaces and proof that
+//! - AC2: module-config round-trip on both surfaces and proof that
 //!   the tenants-API surface delegates to the same row as the settings-API.
-//! - An earlier change AC3: a disabled module returns 404 from its own routes; flipping
+//! - AC3: a disabled module returns 404 from its own routes; flipping
 //!   it back enables them again.
-//! - An earlier change AC4: missing module-config row returns a soft default.
+//! - AC4: missing module-config row returns a soft default.
 
 use crate::common;
 
@@ -375,7 +375,7 @@ async fn module_config_get_missing_returns_soft_default(pool: PgPool) {
 
 /// Disable the billing module via PUT; a subsequent GET on a billing
 /// route returns 404; flipping it back lets traffic through again.
-/// Pins the `RequireModuleEnabled` extractor and the entire an earlier change
+/// Pins the `RequireModuleEnabled` extractor and the entire module-gating
 /// AC3 wiring (extractor + Extension layer + sweep).
 #[mokosh_test]
 async fn disabled_module_returns_404_on_route_access(pool: PgPool) {

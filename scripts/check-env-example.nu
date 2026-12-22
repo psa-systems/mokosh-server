@@ -9,7 +9,7 @@
 #   COMPOSE  every key in the `server` service's environment map in
 #            compose.dev.yml
 #
-# An earlier change made the registry (src/config/registry.rs) the source of truth for the
+# The registry (src/config/registry.rs) is the source of truth for the
 # first set: a value the application reads is declared there and asked for
 # through `crate::config::get`, so scanning the read SITE no longer sees the
 # name. That is also what closed this script's own hole. It extracted a key only
@@ -27,7 +27,7 @@
 # edits .env, gets no error, and the feature silently stays off. That is how
 # SPA_BASE_URL, ABUSE_CONTACT_EMAIL, PUBLIC_API_BASE_URL and TENANT_LOGO_MAX_BYTES
 # shipped unreachable. A TEMPLATE key nothing consumes is the mirror defect: it
-# reads as configuration and is inert (STRIPE_SECRET_KEY, an earlier change CF-13).
+# reads as configuration and is inert (STRIPE_SECRET_KEY was the historical example).
 #
 # Every deliberate asymmetry is listed in ALLOWLIST below with its reason.
 
@@ -35,7 +35,7 @@
 # literal. A read through one of these is a read, and missing them is how
 # BUNYIP_WEBHOOK_SECRET stayed invisible to a plain `env::var` grep.
 #
-# `resolve_secret` was in this list and is not any more: An earlier change made it take a
+# `resolve_secret` was in this list and is not any more: it now takes a
 # `&ConfigKey`, so its three secrets are declared in the registry and are found
 # there instead.
 const ENV_HELPERS = ["require_env" "required_env"]
@@ -91,7 +91,7 @@ const CODE_NOT_IN_COMPOSE = {
 
 # Keys in TEMPLATE that no Rust file and no compose.dev.yml interpolation reads.
 #
-# An earlier change emptied this: the eight integration credentials (TACTICAL_RMM_*,
+# This is empty today: the eight integration credentials (TACTICAL_RMM_*,
 # TWILIO_*, SLACK_*, TEAMS_WEBHOOK_URL) were deleted from .env.example because
 # nothing reads them, and the dead host-side Infisical key was renamed onto
 # INFISICAL_URL, which the bootstrap CLI has always read. An entry belongs here

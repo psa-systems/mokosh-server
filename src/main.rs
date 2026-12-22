@@ -90,9 +90,6 @@ pub struct AppConfig {
     /// unset: the admin enrichment lookup reports nothing and the server boots
     /// normally.
     pub ip2proxy_db_path: Option<String>,
-    /// Opt-in switch for the suspicious-login notify-and-approve gate
-    /// (`LOGIN_APPROVAL_ENABLED`). Off by default.
-    pub login_approval_enabled: bool,
     /// Instance-wide hard cap on how many tenants a super-admin can
     /// create. Unset leaves creation uncapped, matching production today. Set
     /// and malformed or non-positive is a boot error naming the variable and
@@ -545,13 +542,6 @@ impl AppConfig {
             ip2proxy_db_path: config::get(&keys::IP2PROXY_DB_PATH)
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty()),
-            // Opt-in switch for the suspicious-login
-            // notify-and-approve gate. Default false because it can withhold
-            // a login; enable per deployment for a staged rollout. Read
-            // through `config::flags::LOGIN_APPROVAL_ENABLED` so the parse
-            // rule and the default live with the flag rather than here.
-            // SPEC-2.235
-            login_approval_enabled: config::flags::LOGIN_APPROVAL_ENABLED.read(),
             // Optional cap parsed from MOKOSH_MAX_TENANTS above.
             // Unset or empty -> None (uncapped, as documented). The value is
             // threaded into `TenantService` via its builder so the service
@@ -1492,7 +1482,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         config.bunyip_webhook_secret.into_bytes(),
         geoip,
         ip_enrich,
-        config.login_approval_enabled,
         config.abuse_contact_email,
         config.public_api_base_url,
         config.max_tenants,

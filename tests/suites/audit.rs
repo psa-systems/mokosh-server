@@ -48,7 +48,7 @@ async fn update_writes_audit_entry_with_before_and_after(pool: PgPool) {
     );
 
     // The in-transaction writer records entity_type='companies' with the
-    // company id and before/after snapshots. Since an earlier change removed
+    // company id and before/after snapshots. Since the audit refactor removed
     // the coarse per-request middleware, this is the only audit row for the
     // update.
     let (action, old_values, new_values, user_id): (

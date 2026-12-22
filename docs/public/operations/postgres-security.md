@@ -36,7 +36,7 @@ also did `CREATE EXTENSION` for four extensions (`uuid-ossp`, `pg_trgm`, `citext
 "these extensions are untrusted, so only a superuser can create them." That claim was taken
 from the existing code comment and accepted at face value.
 
-This became issue **An earlier change**: a `scripts/pg-init.sh` mounted into initdb.d, the entrypoint
+This became its own tracked change: a `scripts/pg-init.sh` mounted into initdb.d, the entrypoint
 removed, password-drift handling dropped. It was implemented and merged.
 
 ## Q3. Where is the production `compose.yml` with the extra volume for `pg-init.sh`?
@@ -158,10 +158,10 @@ removed earlier).
 
 Three issues were filed:
 
-- **An earlier change** - the server self-provisions roles at startup from a `MOKOSH_ADMIN_DATABASE_URL`,
+- **Role self-provisioning** - the server self-provisions roles at startup from a `MOKOSH_ADMIN_DATABASE_URL`,
   removing both `pg-init.sh` and `provision-roles`; the migrator self-installs extensions.
-- **An earlier change** - `ensure-env` generates all self-owned secrets.
-- **An earlier change** - add `compose.prod.yml` mirroring dev, differing only in environment-specific
+- **Self-owned secret generation** - `ensure-env` generates all self-owned secrets.
+- **Production compose file** - add `compose.prod.yml` mirroring dev, differing only in environment-specific
   values.
 
 ## Q13. Remove the whole binary unless there is hidden functionality to surface. Production is always Docker - managed Postgres is not supported.
@@ -177,10 +177,10 @@ true superuser available.
 
 Two final issues:
 
-- **An earlier change** - remove the `mokosh-bootstrap` binary (delete the source, the `Cargo.toml`
-  bin target, the Dockerfile copy). Depends on an earlier change.
-- **An earlier change** - migrate the three remaining features out (fold into `mokosh-server`, or drop
-  if obsolete - decided at implementation time). Depends on an earlier change.
+- **Binary removal** - remove the `mokosh-bootstrap` binary (delete the source, the `Cargo.toml`
+  bin target, the Dockerfile copy). Depends on the role self-provisioning change above.
+- **Feature migration** - migrate the three remaining features out (fold into `mokosh-server`, or drop
+  if obsolete - decided at implementation time). Depends on the binary removal above.
 
 ---
 

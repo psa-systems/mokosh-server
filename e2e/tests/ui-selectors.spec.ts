@@ -7,7 +7,7 @@ import { readToken } from '../lib/auth-state';
 import { loginViaSpa } from '../lib/login';
 import { attachPageDiagnostics, trackApiErrors } from '../lib/page-diagnostics';
 
-// Browser-level coverage for the shared reference-list selectors an earlier change
+// Browser-level coverage for the shared reference-list selectors that were
 // found empty on staging: work type (Log time, rate cards), technician
 // (appointment assignment, dispatch board) and project task status. The
 // existing specs for these modules (time-tracking.spec.ts, contracts.spec.ts,

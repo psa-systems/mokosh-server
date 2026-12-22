@@ -12,7 +12,7 @@
 //!   than the caller's own tenant.
 //! - A subsequent revoke through `MokoshBunyipGrantService::upsert`
 //!   plus a cache clear turns the same request into 403 within the
-//!   parent an earlier change stale-window budget.
+//!   parent ticket's stale-window budget.
 //! - A re-grant after revoke reinstates the tombstoned users row on
 //!   the next request without minting a fresh mokosh-side `users.id`
 //!   (any FK dependent on the row survives the revoke/re-grant cycle).
@@ -305,7 +305,7 @@ async fn a_granted_token_places_the_grantee_in_the_granted_tenant(pool: PgPool) 
 }
 
 /// A revoke through the mirror + a cache clear turns the same grant
-/// token into 403 on the very next request. The parent an earlier change
+/// token into 403 on the very next request. The parent grant
 /// ticket promises this happens within the 30-second stale-window
 /// budget; the cache clear here is what makes the test deterministic
 /// on the same clock cycle.

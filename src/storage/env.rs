@@ -107,7 +107,7 @@ pub fn deprecated() -> impl Iterator<Item = (&'static str, &'static str)> {
         .filter_map(|var| var.deprecated.map(|old| (old, var.name)))
 }
 
-/// Which name supplied a value. An earlier change removed the `Deprecated` variant
+/// Which name supplied a value. The `Deprecated` variant was removed
 /// because the alias is no longer a value source; a deprecated name set in
 /// the environment refuses boot in `check_boot_env` and is never resolved.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,8 +116,8 @@ pub enum SuppliedBy {
     Current,
 }
 
-/// Resolve one setting from a lookup. An earlier change removed the alias
-/// fallback: a value only comes back when the current `STORAGE_`-prefixed
+/// Resolve one setting from a lookup. The alias fallback was removed
+/// subsequently: a value only comes back when the current `STORAGE_`-prefixed
 /// name supplies one. A forwarded-but-unset variable arrives as `""`
 ///, so blank is unset here as it is everywhere else and the
 /// value is trimmed before it is judged.

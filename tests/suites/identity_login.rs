@@ -188,11 +188,11 @@ async fn email_only_login_with_wrong_password_returns_401(pool: PgPool) {
     assert_eq!(resp.status(), reqwest::StatusCode::UNAUTHORIZED);
 }
 
-/// item 4 (an earlier change identity extension): a TOTP step, once
+/// Identity-first MFA anti-replay: a TOTP step, once
 /// accepted by the identity-first branch, cannot be replayed against
 /// the same identity within its ~60s window. The second POST with the
 /// same code must 401, matching how the tenant-hint MFA branch has
-/// enforced anti-replay since an earlier change.
+/// enforced anti-replay in prior iterations.
 #[mokosh_test]
 async fn identity_first_mfa_burns_totp_step(pool: PgPool) {
     // Seed a fresh identity with MFA enabled and a known secret so we
@@ -356,7 +356,7 @@ async fn select_tenant_with_bogus_token_returns_401(pool: PgPool) {
 async fn tenant_hint_login_still_works_unchanged(pool: PgPool) {
     // Existing shape: caller supplies tenant_slug -> tenant-hint path
     // runs, identity-first is not entered. Guards the compat contract
-    // of an earlier change (see phase-3 spec: existing tests keep passing).
+    // of the identity-first rollout (see phase-3 spec: existing tests keep passing).
     let (_admin_id, email, password) = common::seed_admin(&pool).await;
     let app = common::boot(pool).await;
 

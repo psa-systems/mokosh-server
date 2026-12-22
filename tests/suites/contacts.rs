@@ -1,8 +1,8 @@
 //! Integration tests for the contacts route group.
 //!
 //! Covers:
-//! - An earlier change F10: company CRUD happy path.
-//! - An earlier change AC5: site CRUD + the F4 regression pin (`update_site` actually
+//! - Company CRUD happy path.
+//! - Site CRUD + the `update_site` regression pin (the handler actually
 //!   persists), contact CRUD, the `create_portal_access` flag-flip, and
 //!   the F9 filter-validation regression pin.
 
@@ -411,7 +411,7 @@ async fn company_rejects_duplicate_name(pool: PgPool) {
 
     // No row was inserted: exactly one company named "Acme" exists. The
     // substring search also matches the auto-seeded "Acme Corporation (Demo)"
-    // company (an earlier change first-visit demo seeding), so filter to the exact name
+    // company (from the first-visit demo seeding), so filter to the exact name
     // to isolate this assertion from demo data rather than asserting against
     // the whole result set.
     let acme_count = search_company_names(&app, &token, "acme")
@@ -2316,7 +2316,7 @@ async fn website_probe_rejects_impossible_input(pool: PgPool) {
 // ============================================================================
 
 /// Fill in an `email` on a create body that omits one so the caller does not
-/// have to name a placeholder in every fixture. An earlier change makes the API path
+/// have to name a placeholder in every fixture. The contact create validator makes the API path
 /// reject a create with no email, and every test in this file below that
 /// exercises a different shape (phones, links, primary flags); none of them
 /// are about the email rule specifically, so an injected default keeps them
@@ -3397,4 +3397,62 @@ async fn contact_create_requires_an_email_address(pool: PgPool) {
         "a real address still creates, got {}",
         ok.status()
     );
+}
+
+/// Full-name search must match across the first/last/email columns rather
+/// than requiring one column to carry the whole query. The live-site repro
+/// is `zz-chrome Jane Doe` returning "No matches" against a Jane Doe row;
+/// pinning the four interchange forms (first-last, last-first, double
+/// space, hyphen) keeps the ticket contact picker, the Contacts list, and
+/// any other `/contacts?q=` caller aligned.
+#[mokosh_test]
+async fn contact_search_matches_full_name_across_first_and_last(pool: PgPool) {
+    let (_admin_id, email, password) = common::seed_admin(&pool).await;
+    let app = common::boot(pool.clone()).await;
+    let token = common::login(&app, &email, &password).await;
+
+    sqlx::query(
+        "INSERT INTO contacts (id, tenant_id, first_name, last_name, email) \
+         VALUES ($1, $2, 'Jane', 'Doe', 'jane.doe@example.com')",
+    )
+    .bind(uuid::Uuid::new_v4())
+    .bind(common::DEFAULT_TENANT_ID)
+    .execute(&pool)
+    .await
+    .expect("seed Jane Doe");
+
+    let search = |q: &'static str| {
+        let app = &app;
+        let token = &token;
+        async move {
+            let resp = app
+                .client
+                .get(app.url(&format!("/api/v1/contacts/contacts?per_page=100&q={q}")))
+                .bearer_auth(token)
+                .send()
+                .await
+                .expect("send list");
+            assert!(resp.status().is_success(), "q={q:?} got {}", resp.status());
+            let body: serde_json::Value = resp.json().await.expect("json");
+            body["data"]
+                .as_array()
+                .expect("data array")
+                .iter()
+                .filter(|c| c["first_name"] == "Jane" && c["last_name"] == "Doe")
+                .count()
+        }
+    };
+
+    for q in [
+        "Jane%20Doe",
+        "Doe%20Jane",
+        "jane%20%20doe",
+        "Jane-Doe",
+        "jane",
+        "doe",
+        "jane.doe@example.com",
+    ] {
+        let hits = search(q).await;
+        assert_eq!(hits, 1, "q={q:?} should find the Jane Doe row");
+    }
 }

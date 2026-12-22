@@ -1,7 +1,7 @@
 //! HTTP route for the outward provider-configuration summary.
 //!
 //! `GET /api/v1/providers` returns the [`super::public_summary::PublicProviderSummary`]
-//! envelope. UNAUTHENTICATED by design: An earlier change's aggregator reaches
+//! envelope. UNAUTHENTICATED by design: Bunyip's aggregator reaches
 //! Mokosh from the outside with no credential exchange, and every field in
 //! the envelope is a `&'static str` naming a provider identity. Everything
 //! that could leak (values, credentials, URLs, per-key provenance, the
@@ -11,7 +11,7 @@
 //!
 //! The route is peer to `/version`, not to `/admin/providers/status`. The
 //! admin route stays behind `RequireAdmin` and continues to serve the full
-//! report shape for standalone operators and (later) an earlier change's
+//! report shape for standalone operators and (later) Bunyip's
 //! machine-credential aggregator.
 
 use axum::response::IntoResponse;
@@ -69,7 +69,7 @@ mod tests {
 
     /// The body is the summary envelope: schema_version, hosting_profile,
     /// and a `providers` object with the five deployment-scoped kinds as
-    /// arrays. The kinds are the CONTRACT for an earlier change's aggregator.
+    /// arrays. The kinds are the CONTRACT for Bunyip's aggregator.
     #[tokio::test]
     async fn body_shape_is_the_public_summary_envelope() {
         let app = provider_public_summary_routes();

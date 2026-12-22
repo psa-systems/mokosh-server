@@ -3,7 +3,7 @@
 //! Scope convention for personal API keys: a route reachable with an API key
 //! must take a [`CallerScopes`] argument and call `require("<resource>:<read|write>")`
 //! before doing work. Session and OIDC callers are not scope-limited, so the
-//! call is a no-op for them. Wired so far: invoices, tickets, users list,
+//! call is a no-op for them. Wired so far: invoices, tickets, users,
 //! personal API keys; every other route is expected to adopt it as it is
 //! touched.
 
@@ -1999,7 +1999,7 @@ async fn place_bunyip_caller(
         tracing::info!(
             sub = %sub,
             email = email.as_deref().unwrap_or("<absent>"),
-            "bunyip-authenticated identity has no local placement and no pending invitation; rejecting per an earlier change"
+            "bunyip-authenticated identity has no local placement and no pending invitation; rejecting because self-signup is not allowed"
         );
         return (None, None);
     }
@@ -2676,7 +2676,7 @@ mod tests {
                 effective_role_from_bunyip(Some("admin"), local),
                 UserRole::Admin,
                 "bunyip admin must not mint a super_admin users row \
-                 (regression from an earlier change)"
+                 (regression check for the migration 133 shared-identity surface closure)"
             );
         }
     }
@@ -2712,7 +2712,7 @@ mod tests {
                     effective,
                     UserRole::SuperAdmin,
                     "bunyip_role={claim:?} local={local:?} must not \
-                     promote to SuperAdmin (regression from an earlier change)"
+                     promote to SuperAdmin (regression check for the migration 133 shared-identity surface closure)"
                 );
             }
         }

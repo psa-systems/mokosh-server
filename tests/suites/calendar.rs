@@ -511,7 +511,7 @@ async fn dispatch_view_aggregates_the_range(pool: PgPool) {
 }
 
 // ============================================================================
-// phase 3 / an earlier change: appointments carry team_id
+// phase 3 / team-scoping: appointments carry team_id
 // ============================================================================
 
 /// an appointment created with `team_id` set persists the
@@ -650,7 +650,7 @@ async fn update_appointment_with_team_id_reassigns(pool: PgPool) {
     assert_eq!(stored, team_b, "team_id reassigned to team B");
 }
 
-/// phase 4 / an earlier change: list appointments filtered by team_id.
+/// phase 4 / team-scoping: list appointments filtered by team_id.
 /// Only rows whose team_id matches are returned; NULL-team rows are
 /// excluded when the filter is set.
 #[mokosh_test]

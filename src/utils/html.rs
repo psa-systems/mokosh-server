@@ -6,7 +6,7 @@
 //! That means a handful of call sites build markup from values that did not
 //! come from this crate, and they all need the same two escapes.
 //!
-//! Relocated here from `modules::forms::request_links` in an earlier change, where they
+//! Relocated here from `modules::forms::request_links`, where they
 //! were private and therefore about to be copied.
 
 /// Minimal escaping for the few characters that would break out of an
@@ -22,13 +22,13 @@ pub fn html_escape(s: &str) -> String {
 }
 
 /// The `<meta viewport>` tag both server-rendered HTML pages (`not_a_frontend`,
-/// the provider-status page) declare, closing an earlier change's F19 for both in one
+/// the provider-status page) declare, fixing finding F19 for both in one
 /// place.
 pub const PAGE_SHELL_VIEWPORT: &str =
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">";
 
 /// The page-shell CSS shared by every server-rendered HTML page: font stack,
-/// margin, padding, base color and `color-scheme` (closing an earlier change's F20).
+/// margin, padding, base color and `color-scheme` (fixing finding F20).
 /// Only `max_width` is a content decision, since the status page's tables are
 /// legitimately wider than the 404 page's two paragraphs. A caller
 /// embeds this inside its own `<style>` tag and may append page-specific rules

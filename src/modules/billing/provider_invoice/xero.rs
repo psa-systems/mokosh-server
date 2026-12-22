@@ -1,4 +1,4 @@
-//! An earlier change Phase 1b: Xero Accounting API client.
+//! Phase 1b: Xero Accounting API client.
 //!
 //! One tenant's connection to a Xero organisation. Carries OAuth 2.0
 //! bearer state (access token + refresh token + absolute expiry) and
@@ -21,7 +21,7 @@
 //! `AppError` on anything else so the caller cannot mistake a permanently
 //! refused invoice for a transient blip.
 //!
-//! Nothing routes to this client yet; an earlier change Phase 2 adds the
+//! Nothing routes to this client yet; Phase 2 adds the
 //! `InvoiceIssuer` trait + dispatch that reads
 //! `IntegrationsService::get(tenant, "xero").enabled_capabilities` and
 //! picks between the local path and this one. The client is library
@@ -43,7 +43,7 @@ use crate::utils::error::{AppError, AppResult};
 /// `XeroClient::with_identity_base` so a test can point at a local stub
 /// without touching Xero's live host.
 ///
-/// These were assembled from parts until an earlier change, so that
+/// These were assembled from parts for a time, so that
 /// `built_providers_have_something_behind_them` would not
 /// read a library-only client as evidence the descriptor should flip to
 /// `Built`. The descriptor has flipped, and that guard now asserts the
@@ -102,7 +102,7 @@ pub struct XeroCreateBillRequest {
 ///
 /// Xero attaches a payment to the document it settles, so the bill's own
 /// `InvoiceID` is the whole link; `bank_account_id` is the account it left,
-/// which is the value an earlier change put on the integration row.
+/// which is the payment account mapped for the tenant's integration.
 #[derive(Debug, Clone)]
 pub struct XeroPayBillRequest {
     pub bill_id: Uuid,
@@ -565,7 +565,7 @@ impl XeroClient {
     /// Record a payment against a bill the provider holds.
     ///
     /// `PUT /Payments`, not a second bill: the bill is already over there
-    /// (an earlier change raised it), and what is being told to Xero is that it
+    /// (`create_bill` raised it), and what is being told to Xero is that it
     /// has been settled. Xero's own `Payments` resource takes payments
     /// against either document type, so an `ACCPAY` bill is paid the same
     /// way a receivable is collected.

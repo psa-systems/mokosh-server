@@ -1,7 +1,7 @@
 //! integration test for the contact-facing ticket-notes surface
 //! (`GET` and `POST /api/v1/tickets/{id}/notes` with a contact bearer,
-//! dual-plane since an earlier change; ported off the retired portal prefix in
-//! An earlier change).
+//! dual-plane since the contact-notes extension; ported off the retired
+//! portal prefix in the dual-plane move).
 //!
 //! Pins three guarantees:
 //!   - the contact feed filters out `internal` / `resolution` /

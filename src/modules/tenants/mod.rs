@@ -22,7 +22,7 @@ pub mod organization;
 // gate to match drops the unused-code compilation in single-tenant
 // builds (previously the modules compiled as dead code under the
 // looser `feature = "server"` gate).
-// tenant logo storage. Ungated since an earlier change: `branding` validates
+// tenant logo storage. Ungated because `branding` validates
 // `logo_mime` and `logo_url` against the same set the upload and the public
 // route use, and `branding` is reachable from the ungated settings validator.
 pub mod logo;

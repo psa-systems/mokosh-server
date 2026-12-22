@@ -16,7 +16,7 @@ import { isOwnedByThisRun, isStale } from './lib/run';
 // (see e2e/lib/auth-state.ts and src/modules/auth/middleware.rs:67).
 //
 // Coverage note: tickets ARE hard-deletable via DELETE /tickets/{id}
-// (src/modules/tickets/routes.rs, added in an earlier change). They carry run-suffixed
+// (src/modules/tickets/routes.rs). They carry run-suffixed
 // titles and are swept before companies, since delete_company refuses while a
 // ticket still references the company. See e2e/README.md.
 
@@ -115,8 +115,9 @@ export default async function globalTeardown(): Promise<void> {
   const now = Date.now();
   const allErrors: string[] = [];
   try {
-    // SPEC-10.210: fixed, ordered sweep of 23 resource kinds (children before
-    // parents, companies last), deleting any record this run owns or is stale.
+    // SPEC-10.210: fixed, ordered sweep of 25 resource kinds (children before
+    // parents, companies last, personal API keys included), deleting any
+    // record this run owns or is stale.
     // Order matters: a parent refuses deletion while a child still references
     // it. Sweep children before parents, and the company (referenced by almost
     // everything) dead last.
@@ -162,6 +163,9 @@ export default async function globalTeardown(): Promise<void> {
       { name: 'taxRates', list: routes.taxRates, del: routes.taxRate },
       { name: 'contacts', list: routes.contacts, del: routes.contact },
       { name: 'companies', list: routes.companies, del: routes.company },
+      // Personal API keys minted by api-key-scopes.spec.ts. Name-tagged, so
+      // run-owned residue from an aborted spec is mopped up here.
+      { name: 'apiKeys', list: routes.authMeApiKeys, del: routes.authMeApiKey },
     ];
     const summary: string[] = [];
     for (const t of targets) {

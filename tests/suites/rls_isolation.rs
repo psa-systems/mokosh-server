@@ -43,8 +43,8 @@ async fn rls_fail_closed_and_with_check(pool: PgPool) {
         .expect("seed company under tenant A");
 
     // How many companies tenant A legitimately owns. Beyond the probe above,
-    // seed migrations may create a per-tenant internal "own company" (an earlier change
-    // migration 062), so capture the owner-visible count here rather than
+    // seed migrations may create a per-tenant internal "own company" (added
+    // by migration 062), so capture the owner-visible count here rather than
     // hard-coding 1 - all of these rows belong to tenant A and must be visible
     // under the matching GUC.
     let tenant_a_companies: i64 =
@@ -94,7 +94,7 @@ async fn rls_fail_closed_and_with_check(pool: PgPool) {
     // 2) With the matching GUC the row becomes visible (the policy is not a
     //    blanket deny). RLS filters purely by tenant_id, not company_type, so
     //    the matching GUC exposes every tenant-A row - including the internal
-    //    own-company (an earlier change migration 062). Count without a company_type
+    //    own-company added by migration 062. Count without a company_type
     //    filter so this read mirrors the owner-visible count captured above; an
     //    asymmetric `<> 'internal'` predicate here would undercount and fail
     //    even though RLS is behaving correctly.

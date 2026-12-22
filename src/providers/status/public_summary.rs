@@ -3,16 +3,16 @@
 //! [`super::route`] serves the full [`super::ProviderStatusReport`] behind
 //! `RequireAdmin`: it carries per-key provenance, live-vs-recorded staleness,
 //! reachability messages, and a generation actor. That is what an operator
-//! looking at the standalone HTML page wants, and what an earlier change will
-//! eventually aggregate under a machine credential.
+//! looking at the standalone HTML page wants, and what Bunyip's aggregator
+//! will eventually consume under a machine credential.
 //!
-//! An earlier change wants a smaller half of the same picture, reachable BY BUNYIP
-//! from the outside with no credential exchange: per Mokosh instance, which
-//! providers are CONFIGURED for the deployment-scoped kinds. That answers
-//! the standup question "which auth path is this instance using?" without
-//! asking an operator to log in and read the admin page.
+//! This module provides a smaller half of the same picture, reachable BY
+//! BUNYIP from the outside with no credential exchange: per Mokosh instance,
+//! which providers are CONFIGURED for the deployment-scoped kinds. That
+//! answers the standup question "which auth path is this instance using?"
+//! without asking an operator to log in and read the admin page.
 //!
-//! An earlier change moved the summary types into the shared
+//! The summary types later moved into the shared
 //! [`dunite_provider_status`] crate; the [`summarize`] reduction stays here
 //! because it is Mokosh-specific (it walks the local [`ProviderStatusReport`]
 //! and picks the deployment-scoped kinds), and the re-exports below keep
@@ -32,7 +32,8 @@
 //!   `storage`, `authentication`, `email`. The tenant tier
 //!   (`secrets_tenant`) is deliberately omitted: every tenant chooses their
 //!   own gateway/RMM providers per row, so a single per-instance identity
-//!   is meaningless. An earlier change gets that shape from its aggregator instead.
+//!   is meaningless. Bunyip's aggregator obtains that shape through its own
+//!   reporting instead.
 //!
 //! Both halves are pinned by tests below.
 

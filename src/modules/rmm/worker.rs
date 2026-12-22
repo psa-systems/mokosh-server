@@ -17,7 +17,7 @@
 //! drive a deterministic tick against a mocked provider without
 //! waiting on the tick interval.
 //!
-//! See an earlier change for the AC list.
+//! The acceptance criteria this worker satisfies are tracked separately.
 
 use std::sync::Arc;
 

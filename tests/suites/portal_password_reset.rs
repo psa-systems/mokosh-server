@@ -1,7 +1,7 @@
 //! the contact-plane password-link redemption
 //! contract, over HTTP.
 //!
-//! An earlier change removed the self-service half. There is no `forgot-password` and
+//! The MSP-owned reset move removed the self-service half. There is no `forgot-password` and
 //! no `reset-password`: the MSP owns the client relationship and therefore
 //! owns the reset, reissuing the link from the contact record
 //! (`POST /contacts/{id}/resend-portal-invite`). What that link lands on is
@@ -38,7 +38,7 @@ async fn seed_portal_contact(pool: &PgPool, email: &str) -> common::PortalContac
     common::seed_portal_contact(pool, company, email, &[]).await
 }
 
-/// Redeem a password link, which since an earlier change is the one the MSP reissued.
+/// Redeem a password link, which is the one the MSP reissued via `resend-portal-invite`.
 async fn redeem(app: &common::TestApp, token: &str, password: &str) -> reqwest::Response {
     app.client
         .post(app.url("/api/v1/contact/auth/set-password"))

@@ -4,7 +4,7 @@
 //! `count_query` plus a `where_clause` whose positional placeholders
 //! collide with the appended `LIMIT`/`OFFSET` binds, so any filtered
 //! list 500s while the no-filter read works (which hid it for five
-//! authors). An earlier change fixed the audit-log site and proved it with
+//! authors). The audit-log fix proved the pattern with
 //! `tests/audit_list.rs`; this suite extends that coverage to the
 //! remaining `count_query` / where-placeholder family members the
 //! original PR never audited:

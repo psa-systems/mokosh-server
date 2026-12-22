@@ -1,6 +1,6 @@
 # Teams: role model
 
-Written 2026-09-11 as an earlier change's settled documentation of the reconciliation between team member roles and the app-level RBAC vocabulary.
+Written 2026-09-11 as the settled documentation of the reconciliation between team member roles and the app-level RBAC vocabulary.
 
 ## Two axes, not one
 
@@ -51,6 +51,6 @@ Read endpoints (`GET /teams`, `GET /teams/{id}`, `GET /teams/{id}/members`) are 
 
 ## Related tickets
 
-- An earlier change shipped the teams module (closed Done 2026-08-19).
-- An earlier change is the ongoing epic that split an earlier change's remaining work into invites and this ticket.
-- An earlier change disabled the SPA invite form's role picker until this reconciliation landed. Its constant `ROLE_ASSIGNMENT_ENABLED` is removed as part of this ticket.
+- The teams module itself shipped as a prior change (closed Done 2026-08-19).
+- An ongoing epic split that prior change's remaining work into invites and this ticket.
+- A separate prior change disabled the SPA invite form's role picker until this reconciliation landed. Its constant `ROLE_ASSIGNMENT_ENABLED` is removed as part of this ticket.

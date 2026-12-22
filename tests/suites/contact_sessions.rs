@@ -250,7 +250,7 @@ async fn rotation_keeps_the_previous_access_token_alive(pool: PgPool) {
     );
 
     // Signing out revokes the whole family, which is the
-    // revocation an earlier change exists to enforce: both tokens go.
+    // revocation the rotation-family logout path exists to enforce: both tokens go.
     let out = app
         .client
         .post(app.url("/api/v1/contact/auth/logout"))

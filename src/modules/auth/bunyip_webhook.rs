@@ -1,6 +1,6 @@
 //! receiver for Bunyip's `account_deleted` webhook.
 //!
-//! Bunyip's an earlier change webhook dispatcher fires
+//! Bunyip's webhook dispatcher fires
 //! `POST {app.webhook_url}` with body
 //! `{"event":"account_deleted","user_id":"<uuid>","timestamp":"<rfc3339>"}`
 //! and header `X-Webhook-Signature: <hex hmac_sha256(body, shared_secret)>`
@@ -25,7 +25,7 @@
 //! resolves to `NotFound` and returns 401.
 //!
 //! Idempotent: a replay of the same payload no-ops (already-tombstoned user
-//! returns 200 without re-executing the tx). An earlier change's 3-attempt retry
+//! returns 200 without re-executing the tx). Bunyip's 3-attempt retry
 //! budget can therefore hammer the endpoint safely.
 //!
 //! Route: `POST /api/v1/bunyip/webhooks/account-deleted`. Wired outside the
@@ -57,7 +57,7 @@ pub struct BunyipWebhookState {
     pub webhook_secret: Vec<u8>,
 }
 
-/// An earlier change's payload shape. Only `event` + `user_id` are load-bearing;
+/// Bunyip's payload shape. Only `event` + `user_id` are load-bearing;
 /// `timestamp` is captured but not authenticated beyond the HMAC over the
 /// wire bytes.
 #[derive(Debug, Deserialize)]
@@ -105,7 +105,7 @@ pub async fn account_deleted(
 
     // 4. Idempotent tombstone. A missing user is 200 (Bunyip may have deleted
     //    a user that never signed into mokosh); an already-tombstoned user is
-    //    200 (an earlier change's retry budget can replay). Only a genuinely-live user
+    //    200 (Bunyip's retry budget can replay). Only a genuinely-live user
     //    triggers the tx.
     soft_delete(&state.pool, payload.user_id).await?;
 
@@ -160,7 +160,7 @@ async fn soft_delete(pool: &PgPool, user_id: Uuid) -> AppResult<()> {
     let Some((tenant_id, deleted_at)) = existing else {
         // User row was never mirrored into mokosh (they signed up on Bunyip
         // but never authenticated to mokosh). Nothing to tombstone; report
-        // success so an earlier change does not retry into an audit-log row.
+        // success so a retry from Bunyip does not write an audit-log row.
         return Ok(());
     };
 

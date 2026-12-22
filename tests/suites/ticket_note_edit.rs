@@ -543,7 +543,7 @@ async fn each_note_says_whether_the_caller_may_edit_it(pool: PgPool) {
     );
 }
 
-/// The audit row an earlier change wrote was invisible from anything a technician could
+/// The audit row that `edit_note` wrote was invisible from anything a technician could
 /// open: the ticket's history read only `tickets` rows. It now carries the
 /// note edit, typed so the client can say "note edited", with the replaced
 /// text beside the new one.

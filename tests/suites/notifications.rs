@@ -12,7 +12,7 @@
 //!     not the plaintext config that was POSTed (zero-key regression
 //!     guard).
 //!   * Every migration-seeded template stores real newlines and only
-//!     flat placeholders (an earlier change regression guard).
+//!     flat placeholders (template-seed regression guard).
 //!   * A rule with no template writes no `notifications` row, and the
 //!     rules endpoint rejects a template-less rule.
 //!   * An authored `body_html` reaches the mailer as the HTML alternative,
@@ -23,7 +23,7 @@
 //!     send, writes nothing, and stays inside the caller's tenant.
 //!   * A row left claimed (`status = 'sending'`) by a tick that died is
 //!     retried once its claim expires, and a live claim is left alone
-//!     . The rest of an earlier change lives in
+//!     . The rest of the notifications coverage lives in
 //!     `tests/notification_dispatch_query_budget.rs` and
 //!     `tests/notification_worker_transactions.rs`, which each need a
 //!     process-global tracing subscriber.
@@ -336,7 +336,7 @@ async fn rule_without_template_dispatches_nothing_and_cannot_be_created(pool: Pg
     let tenant_id = common::DEFAULT_TENANT_ID;
     let event_type = "test.template_less_rule";
 
-    // Legacy shape: a rule row with a NULL template_id (an earlier change-era rules
+    // Legacy shape: a rule row with a NULL template_id (pre-template-era rules
     // predate templates, so this state exists in the wild).
     sqlx::query(
         r#"
@@ -673,10 +673,16 @@ async fn dispatch_carries_rendered_body_html_to_the_mailer(pool: PgPool) {
         .iter()
         .find(|m| m.to == "html@example.test")
         .expect("html recipient was mailed");
-    assert_eq!(
-        html_send.html.as_deref(),
-        Some(queued_html.as_str()),
-        "the rendered HTML must be handed to the mailer as the HTML alternative",
+    // The worker wraps body_html in the branded minijinja layout at send
+    // time. The stored row is unchanged and the rendered body must still
+    // appear inside the wrapper handed to the mailer.
+    let sent_html = html_send
+        .html
+        .as_deref()
+        .expect("html recipient must receive an html alternative");
+    assert!(
+        sent_html.contains(queued_html.as_str()),
+        "the rendered body_html must appear inside the wrapped html alternative\nqueued: {queued_html}\nsent:   {sent_html}",
     );
     assert!(
         html_send.text.contains("Plain body for Test Admin"),
