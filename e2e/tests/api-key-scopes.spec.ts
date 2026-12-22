@@ -35,6 +35,13 @@ import { runSuffix } from '../lib/run';
 // annotation) when the overview reports a live connection, so a staging
 // that has not yet shipped the scope gate cannot be disconnected by this
 // suite.
+//
+// All three tests are quarantined (`test.fixme`) until the mokosh-server
+// release carrying the api-key scope gates (mokosh-server#1545, #1597,
+// #1598) reaches staging. The Playwright-against-staging gate on the
+// develop→main sync runs against whatever staging currently serves, which
+// does not yet carry these routes. Un-fixme once the release carrying
+// them has deployed to staging.
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
@@ -136,7 +143,7 @@ test.describe('API key scope gating', () => {
     }
   });
 
-  test('api_keys scope gates list / mint / revoke', async ({ request }) => {
+  test.fixme('api_keys scope gates list / mint / revoke', async ({ request }) => {
     // Session bearer has no scope limit: list succeeds.
     const sessionList = await request.get(routes.authMeApiKeys);
     expect(
@@ -208,7 +215,7 @@ test.describe('API key scope gating', () => {
     }
   });
 
-  test('users scope gates list and create', async ({ request }) => {
+  test.fixme('users scope gates list and create', async ({ request }) => {
     // Session bearer: list succeeds (admin user hits RequireManager).
     const sessionList = await request.get(routes.authUsers);
     expect(
@@ -274,7 +281,7 @@ test.describe('API key scope gating', () => {
     }
   });
 
-  test('invoice-issuer connect scope gates overview and disconnect', async ({
+  test.fixme('invoice-issuer connect scope gates overview and disconnect', async ({
     request,
   }) => {
     const provider = 'xero';
