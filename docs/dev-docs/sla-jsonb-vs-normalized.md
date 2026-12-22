@@ -1,6 +1,6 @@
 # SLA business-hours / holiday storage: JSONB vs normalized
 
-(raised in an earlier change SLA smoke). Decision record for whether
+(raised by an SLA smoke-test failure). Decision record for whether
 `business_hours.schedule` and `holiday_calendars.holidays` should be normalized
 into child tables or stay JSONB.
 
@@ -40,7 +40,7 @@ Normalization buys SQL-level queryability and constraints the application does n
 
 ## Structure is enforced in Rust, not by the DB
 
-Keeping JSONB gives up DB-level structure constraints, so the write path enforces them instead. `validate_business_schedule` and `validate_holiday_list` (`src/modules/sla/models.rs:134` and `:244`) hang off the upsert requests as `#[validate(custom(...))]`, so a malformed `schedule` or `holidays` payload is rejected with a 422 keyed onto that field rather than stored and then silently skipped at read time by the tolerant `clock.rs` parser. That was the one real gap this decision left open, and an earlier change closed it as a _validation_ change, not a _storage_ one: normalizing was never the cheapest way to get structure enforced.
+Keeping JSONB gives up DB-level structure constraints, so the write path enforces them instead. `validate_business_schedule` and `validate_holiday_list` (`src/modules/sla/models.rs:134` and `:244`) hang off the upsert requests as `#[validate(custom(...))]`, so a malformed `schedule` or `holidays` payload is rejected with a 422 keyed onto that field rather than stored and then silently skipped at read time by the tolerant `clock.rs` parser. That was the one real gap this decision left open, and a follow-up change closed it as a _validation_ change, not a _storage_ one: normalizing was never the cheapest way to get structure enforced.
 
 ## Revisit if
 

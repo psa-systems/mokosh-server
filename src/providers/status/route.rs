@@ -3,12 +3,13 @@
 //! Three endpoints, all admin-gated:
 //!
 //! - `GET /api/v1/admin/providers/status` returns the JSON envelope for
-//!   An earlier change to aggregate.
+//!   Bunyip's suite-wide aggregator to consume.
 //! - `GET /api/v1/admin/providers/status.html` returns the HTML admin page
 //!   for standalone deployments with no Bunyip.
 //! - `POST /api/v1/admin/providers/status/refresh` triggers a configuration
 //!   generation swap through `config::try_refresh` and returns the
-//!   freshly-collected report (an earlier change's "refresh control from the report").
+//!   freshly-collected report, giving the admin surface a refresh control
+//!   driven directly from the report.
 //!
 //! Both reads go through the SAME [`super::collect`] and therefore cannot
 //! report different states of the same process. The `agreement_between_renderings`
@@ -17,9 +18,9 @@
 //!
 //! # Auth
 //!
-//! Since an earlier change, both a Bunyip machine credential (HTTP Basic against
+//! Both a Bunyip machine credential (HTTP Basic against
 //! `BUNYIP_STATUS_CLIENT_ID` / `BUNYIP_STATUS_CLIENT_SECRET`, the shape
-//! Bunyip's suite-wide aggregator an earlier change uses per
+//! Bunyip's suite-wide aggregator uses per
 //! `bunyip/docs/provider-status-contract.md`) AND a staff admin session
 //! (`RequireAdmin`) are accepted. The extractor
 //! [`super::auth::RequireAdminOrBunyipMachine`] tries the Basic path
@@ -88,8 +89,8 @@ async fn status_html(_gate: RequireAdminOrBunyipMachine) -> impl IntoResponse {
 /// `RefreshRequest::operator(...)` with no required keys is a best-effort
 /// swap: it always applies, so the current shape is 200 + Applied. The
 /// Rejected arm is written and returns 409 anyway, because [`try_refresh`]
-/// grows required-key rejections in follow-up work (an earlier change's per-key
-/// refresh from the admin surface) and the shape must survive that.
+/// grows required-key rejections in follow-up work, letting the admin
+/// surface drive a per-key refresh, and the shape must survive that.
 // SPEC-3.77: calls try_refresh with no required keys; on
 // RefreshOutcome::Applied the response is 200 with {status:
 // "applied", generation_number}; on RefreshOutcome::Rejected it is

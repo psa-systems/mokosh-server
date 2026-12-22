@@ -3,7 +3,7 @@
 //! per-(IP, user id) for the authenticated password re-auth
 //! ([`ReauthRateLimiter`]).
 //!
-//! Audit F2 (P0) closeout / an earlier change AC2 (login) and an earlier change (forgot-password).
+//! Audit F2 (P0) closeout: an acceptance criterion added login rate limiting, and a separate, later follow-up added it for forgot-password.
 //! Two keyed buckets are consulted on every attempt: one keyed by source IP
 //! (covers NAT'd offices where several users legitimately act inside the same
 //! minute), one keyed by lowercased email (the account-level cap). Either being
@@ -99,7 +99,7 @@ fn seconds_until(
 /// one invoice) can trigger per window.
 ///
 /// The SPA already disables the Pay Now button while a mint round-trip is in
-/// flight (an earlier change `pay_saving`), so a normal user cannot double-click into
+/// flight (the `pay_saving` state), so a normal user cannot double-click into
 /// two checkout sessions. This limiter is the server side of the same posture,
 /// against a caller who bypasses the button (curl, dev tools, a stolen
 /// bearer): a runaway loop hits 429 before it hits the payment provider

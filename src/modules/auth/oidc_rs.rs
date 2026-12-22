@@ -40,7 +40,7 @@ pub struct AtClaims {
     pub exp: i64,
     pub iat: i64,
     /// Bunyip's system role for the user (`subscriber` | `admin`), emitted by
-    /// An earlier change. Older tokens (and the legacy / standalone paths) do not carry
+    /// a later Bunyip revision. Older tokens (and the legacy / standalone paths) do not carry
     /// it, so it deserializes to `None`; the RS then keeps the local
     /// `users.role` unchanged. When present, the middleware translates it into
     /// mokosh's own role taxonomy (see `effective_role_from_bunyip`).
@@ -129,11 +129,11 @@ pub struct LogoutClaims {
 /// first sight of a new `sub` to resolve `email` for JIT-provisioning a row in
 /// `public.users` (the `at+jwt` itself does NOT carry an email claim).
 ///
-/// (slice C of an earlier change) adds the optional `given_name`,
+/// A later revision adds the optional `given_name`,
 /// `family_name`, and `phone_number` standard OIDC claims. Bunyip emits them
 /// only when the access token's scope set contains `profile` (names) or
 /// `phone`, AND the user has filled them in on bunyip. NULL columns
-/// serialize as absent keys (no empty strings) per an earlier change, so `Option`
+/// serialize as absent keys (no empty strings) by design, so `Option`
 /// shape is correct for every branch the JIT path needs to consider:
 ///   - key absent (None): scope not requested or column empty -> fall back
 ///   - key present + non-empty: real value to seed into mokosh's row
@@ -806,8 +806,8 @@ mod tests {
         assert_eq!(claims.family_name.as_deref(), Some("Lovelace"));
     }
 
-    /// Rolling-deploy safety: a token minted by a bunyip without an earlier change
-    /// still deserializes cleanly, with both profile fields `None`. The
+    /// Rolling-deploy safety: a token minted by a bunyip build that predates
+    /// the profile-claims revision still deserializes cleanly, with both profile fields `None`. The
     /// name-refresh drift check sees `None` hints and takes its no-op path,
     /// so behavior is identical to earlier for every placed user
     /// until bunyip's rev lands.

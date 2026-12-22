@@ -54,7 +54,7 @@ em_dash_exempt := "migrations/162_retire_super_admin_users.sql migrations/183_co
 # passes to `check-secrets`, so CI and a developer's `just check-secrets`
 # agree (PSTD-1.8.5).
 secrets_kingfisher_excludes := "justfile .forgejo/workflows/integration.yml .forgejo/workflows/integration-unsupported.yml .noseyparker-ignore.txt src/main.rs src/infisical/dev.rs src/modules/auth/routes.rs src/modules/forms/routes.rs src/storage/s3.rs src/utils/crypto.rs src/modules/assets/models.rs src/infisical/bootstrap.rs src/providers/status/auth.rs"
-secrets_kingfisher_skip_regex := "postgres://(postgres:postgres|unused:unused|user:(pass|p=ssw=rd)|infisical:\\(\\$infisical_pg_password\\)|[^@:]+:\\(\\$[a-z_]+\\))@|(client|secret|refresh|access)-(abc|qbo)"
+secrets_kingfisher_skip_regex := "postgres://(postgres:postgres|unused:unused|user:(pass|p=ssw=rd)|infisical:infisical|mokosh_app:mokosh_app_dev|infisical:\\(\\$infisical_pg_password\\)|[^@:]+:\\(\\$[a-z_]+\\))@|(client|secret|refresh|access)-(abc|qbo)"
 
 # The local `build`, `build-docker`, `check`, `check-clippy`, `check-docker`,
 # `check-fmt`, `default`, `dev-clean`, `dev-clean-all`, `ensure-env`, `fmt`
@@ -86,12 +86,12 @@ default:
 #   and the crates.io network), and no check.yml step builds an image either;
 #   build-oci-image.yml owns that. Run it by hand before touching
 #   oci-build/Dockerfile.
-# - `test-integration` needs a Postgres container, which is why an earlier change split it
+# - `test-integration` needs a Postgres container, which is why it was split out
 #   into integration.yml. Run it by hand before touching the tests/suites/*.rs suite.
 # SPEC-10.55
 [doc("Run every check.yml gate except its cargo test steps: the repo guards plus compile, clippy and fmt.")]
 [group: 'check']
-check: check-compile check-clippy check-fmt check-migrations check-migration-immutability check-migration-versions-against-base check-guarded-content-migrations check-pool-safety check-validate-parity check-route-consumers check-mail-copy check-rate-limit-helper check-runner-labels check-oci-cache check-oci-publish-tags check-develop-model check-workspace-deps check-unused-deps check-env-example check-build-target-storage check-doc-recipes check-config-doc-paths check-config-docs check-doc-links check-claude-md
+check: check-compile check-clippy check-fmt check-migrations check-migration-immutability check-migration-versions-against-base check-guarded-content-migrations check-pool-safety check-validate-parity check-route-consumers check-mail-copy check-rate-limit-helper check-runner-labels check-oci-cache check-oci-publish-tags check-develop-model check-workspace-deps check-unused-deps check-env-example check-build-target-storage check-doc-recipes check-config-doc-paths check-config-docs check-doc-links check-claude-md check-earlier-change-phrase
 
 # Keep docs/configuration.md's Required / Added in facts and changelog true to
 # the registry and src/config/variables.toml.
@@ -194,8 +194,8 @@ check-migrations: check-migration-versions check-migration-versions-against-base
 # catch a prefix collision that only appears after the merge. The
 # per-branch check-migration-versions scan passes because each branch holds
 # only its own migration; two branches both picking 300_ each pass alone and
-# only collide when the second one lands. An earlier change removed the push-to-main
-# re-check (which rolled the compile+test cost on every merge); this cheap
+# only collide when the second one lands. The push-to-main
+# re-check was removed (it rolled the compile+test cost on every merge); this cheap
 # unions the base ref's migrations with HEAD's and re-asserts prefix
 # uniqueness WITHOUT the compile cost.
 # SPEC-10.67
@@ -220,9 +220,9 @@ check-guarded-content-migrations:
 # Keep request-serving queries off the bare app pool. A `.pool()` call
 # hits the NOBYPASSRLS pool and fail-closes RLS-covered rows to zero, so it is
 # legitimate only on an RLS-exempt table or a pre-auth path, with an adjacent
-# `// SAFETY (an earlier change` note saying which.
+# `// SAFETY:` note saying which.
 # SPEC-10.69
-[doc("Fail if a serving `.pool()` call appears without its `// SAFETY (an earlier change` note.")]
+[doc("Fail if a serving `.pool()` call appears without its `// SAFETY:` note.")]
 [group: 'check']
 check-pool-safety:
     nu scripts/check-pool-safety.nu
@@ -231,7 +231,7 @@ check-pool-safety:
 # NOT part of `just check`: it needs network access and a FORGEJO_TOKEN, and it
 # answers a question about history rather than about the diff. A run that
 # exceeds its bound and still reports success was never bounded, because
-# nothing was executing it - which is the one thing an earlier change's job bounds cannot
+# nothing was executing it - which is the one thing a `timeout-minutes` bound cannot
 # catch.
 # SPEC-10.96
 [doc("Report CI runs that outlived their job's timeout-minutes. Needs FORGEJO_TOKEN.")]
@@ -281,6 +281,14 @@ check-validate-parity:
 [group: 'check']
 check-route-consumers:
     nu scripts/check-route-consumers.nu
+
+# Keep the `951a7436` scrub-placeholder text from coming back once a file
+# has been reworded. Fails if that text (any case) appears outside
+# migrations/** and docs/specification.md.
+[doc("Fail if the 951a7436 scrub-placeholder text reappears outside migrations/** and docs/specification.md.")]
+[group: 'check']
+check-earlier-change-phrase:
+    nu scripts/check-earlier-change-phrase.nu
 
 # Keep transactional email body copy in notification_templates, not in Rust
 #. Fails if a `Mailer` helper re-adds a seeded template's wording.
@@ -391,7 +399,7 @@ fmt:
 test:
     cargo test --workspace --lib --bins
 
-# `--lib --bins`, not the whole workspace. An earlier change made every
+# `--lib --bins`, not the whole workspace. A prior change made every
 # `tests/suites/*.rs` a module of ONE binary, which cut the CI artifact from
 # 3.05 GB to 97.8 MB and removed a kind of isolation nobody had written down:
 # one binary per file was also one PROCESS per file under `cargo test`, and 19
@@ -419,11 +427,11 @@ ensure-test-db-roles: ensure-env
     docker compose --file {{ compose_file }} exec -T postgres sh -c 'psql --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --set=ON_ERROR_STOP=1' < scripts/test-db-roles.sql
 
 # Mirrors .forgejo/workflows/integration.yml one-to-one. Unlike `just pre-commit`
-# this omits `--no-deps`, so the compose `postgres` dependency starts. An earlier change.
+# this omits `--no-deps`, so the compose `postgres` dependency starts.
 #
 # DATABASE_URL is overridden to the superuser connection for the run, because
 # `#[mokosh_test]` creates a database per test. The `server` service's own
-# DATABASE_URL connects as `mokosh_migrator`, which an earlier change provisions with
+# DATABASE_URL connects as `mokosh_migrator`, which migration 207's role setup provisions with
 # `LOGIN BYPASSRLS` and deliberately WITHOUT `CREATEDB`, so the suite fails at
 # setup with `42501 permission denied to create database` once those roles
 # exist. CI does not hit this because integration.yml points DATABASE_URL at
@@ -477,7 +485,7 @@ test-integration-unsupported: ensure-env ensure-test-db-roles
 # email row issues an SMTP NOOP against the relay (`LogMailer` trivially
 # passes), so this is safe to schedule (no test messages sent). Requires
 # `just dev` (or `just dev-infisical` / `just dev-s3` for the profile-gated
-# providers) to be running. An earlier change.
+# providers) to be running.
 #
 # `/app/target/debug/mokosh-server` rather than `mokosh-server`: the dev
 # image's CMD (see Dockerfile) is `cargo run --bin mokosh-server`, so
@@ -508,7 +516,7 @@ verify-demo: ensure-env ensure-test-db-roles
     docker compose --file {{ compose_file }} run --rm -e SQLX_OFFLINE=true server sh -c 'DATABASE_URL="$MOKOSH_ADMIN_DATABASE_URL" cargo test --test seed_demo --test data_transfer -- --test-threads=4'
 
 # Run the Playwright E2E suite against staging (or $E2E_BASE_URL). Trailing args
-# pass through to `playwright test`, e.g. `just test-e2e --headed`. An earlier change.
+# pass through to `playwright test`, e.g. `just test-e2e --headed`.
 # bun, not npm: e2e/ has a bun.lock and no package-lock.json, so `npm ci` fails
 # outright, and e2e.yml installs with bun too. All three browsers, not
 # just chromium: the `setup` project runs on Firefox and there is a `webkit`
@@ -652,7 +660,7 @@ dev-infisical *args: ensure-env
     docker compose --file {{ compose_file }} --profile infisical up {{ args }} infisical infisical-postgres
 
 # SPEC-10.388 SPEC-10.389
-# Start only MinIO (opt-in; not started by `just dev`). An earlier change.
+# Start only MinIO (opt-in; not started by `just dev`).
 # SPEC-10.83
 [doc("Start a MinIO object store and point the blank STORAGE_S3_* keys in .env at it (compose profile: s3)")]
 [group: 'dev']
@@ -675,7 +683,7 @@ dev-s3 *args: ensure-env
     let root_user = (value-of $lines 'MINIO_ROOT_USER')
     let root_password = (value-of $lines 'MINIO_ROOT_PASSWORD')
     if ($root_user | is-empty) or ($root_password | is-empty) {
-        error make { msg: "MINIO_ROOT_USER / MINIO_ROOT_PASSWORD are missing or blank in .env; copy both keys from .env.example and give the password a value (a .env generated before an earlier change has neither)" }
+        error make { msg: "MINIO_ROOT_USER / MINIO_ROOT_PASSWORD are missing or blank in .env; copy both keys from .env.example and give the password a value (a .env generated before these keys existed has neither)" }
     }
     let wanted = {
         STORAGE_S3_ENDPOINT: 'http://minio:9000'

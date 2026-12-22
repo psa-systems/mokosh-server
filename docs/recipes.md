@@ -58,6 +58,7 @@ just check-config-docs      # fail if docs/configuration.md disagrees with the r
 just check-doc-links        # fail if a relative Markdown link does not resolve to an existing path
 just check-claude-md        # fail if CLAUDE.md passes 20,000 bytes, a prose line passes 400 chars, or a docs/ link or anchor breaks
 just check-develop-model    # fail if the CI trigger shape, PR/push split, or image-publisher mode table drifts from SPEC-10.49
+just check-earlier-change-phrase # fail if the 951a7436 scrub-placeholder phrase reappears outside migrations/ and docs/specification.md
 just check-spelling         # cspell dictionary check, same as check.yml's check-spelling job; not in `just check` [from common]
 just check-dprint           # dprint formatting check, same as check.yml's check-dprint job; not in `just check` [from common]
 # check.yml's check-specification job has no local recipe: it reads the pull request's base SHA, title and labels from the `pull_request` event, which only exists in CI
@@ -106,6 +107,6 @@ just psa-sweep-finish BUNDLED SKIPPED="" # run the per-repo gate, push the aggre
 
 `ensure-env` is the one `[private]` recipe: it generates `.env` on first run and is a dependency of the recipes that need it, so it never has to be run by hand.
 
-`just check` plus `just pre-push` together cover every step of `.forgejo/workflows/check.yml` except its doc tests, which are CI-only since an earlier change; neither covers it alone. Recipes marked `[from common]` are imported from the `psa-systems/common` submodule rather than defined here, and are configured through the variables at the top of the justfile; `check-justfile` fails the build if one is redefined locally. [`dev-docs/local-vs-ci-checks.md`](dev-docs/local-vs-ci-checks.md) maps the workflow onto the recipes step by step and states why `check-docker`, `test-integration`, `verify-demo` and `test-e2e` stay outside the umbrella.
+`just check` plus `just pre-push` together cover every step of `.forgejo/workflows/check.yml` except its doc tests, which were moved CI-only; neither covers it alone. Recipes marked `[from common]` are imported from the `psa-systems/common` submodule rather than defined here, and are configured through the variables at the top of the justfile; `check-justfile` fails the build if one is redefined locally. [`dev-docs/local-vs-ci-checks.md`](dev-docs/local-vs-ci-checks.md) maps the workflow onto the recipes step by step and states why `check-docker`, `test-integration`, `verify-demo` and `test-e2e` stay outside the umbrella.
 
 Release mechanics, from the version bump to the published tag, are on [`architecture.md`](architecture.md).

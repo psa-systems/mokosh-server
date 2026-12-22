@@ -304,7 +304,7 @@ pub fn public_routes(db: Database) -> Router {
     Router::new()
         .route("/companies/{company_id}/{asset}", get(serve_company_asset))
         // tenant favicon + background public serving. The
-        // `/tenants/{id}/logo` route already exists via an earlier change; the
+        // `/tenants/{id}/logo` route already exists; the
         // new route registration here routes it as well, but since
         // both handlers read from the same file location + same
         // branding JSONB keys the two entry points converge on

@@ -1,6 +1,6 @@
 //! ticket-note attachment upload / download / delete.
 //!
-//! Storage: An earlier change moved that decision to `crate::storage`, which owns the
+//! Storage: that decision was moved to `crate::storage`, which owns the
 //! root and the layout for every kind of stored object. A blob is addressed by
 //! `(tenant_id, attachment_id)` and this module never builds a path; the
 //! on-disk name is still just the attachment uuid so a hostile
@@ -31,7 +31,7 @@
 //! no `Authorization` header, and the SPA holds a bearer rather than a cookie:
 //! there is no authenticated form of that request to make. So the bytes come
 //! back from `GET /api/v1/public/tickets/attachments/{id}`, with no session, no
-//! cookie and no signature, exactly as an earlier change does for KB article images. The
+//! cookie and no signature, exactly as the KB article image route does. The
 //! attachment's v4 UUID is the credential.
 //!
 //! That read serves ONLY rows with `is_inline` set, and only
@@ -632,7 +632,7 @@ enum Uploader {
     Agent {
         user_id: Uuid,
     },
-    // Contact-plane retirement fallout; retained pending an earlier change restoration decision
+    // Contact-plane retirement fallout; retained pending a restoration decision
     #[allow(dead_code)]
     Portal {
         contact_id: Uuid,
@@ -724,8 +724,8 @@ pub fn agent_attachment_routes(service: AttachmentService) -> Router {
         // makes while embedding a picture in a description or a note, before
         // there is necessarily a note row to hang it from.
         //
-        // Merge note: the original an earlier change URL was
-        // `POST /tickets/{id}/attachments`, but an earlier change shipped a dual-plane
+        // Merge note: the original URL for this inline upload was
+        // `POST /tickets/{id}/attachments`, but a later change shipped a dual-plane
         // general-attachment handler at that exact URL on the mokosh-contact-
         // login track (JSON body, `tickets:attach_file` gated for contacts,
         // `created_by_contact_id` stamping). Both routes are wanted; both

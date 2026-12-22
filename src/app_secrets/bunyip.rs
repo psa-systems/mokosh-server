@@ -3,12 +3,12 @@
 //!
 //! bunyip is the suite's identity provider and already holds the facts every
 //! product shares. One of them is the Google OAuth client a hosted Mokosh uses
-//! to sync a customer's contacts: An earlier change made it an application-tier secret,
+//! to sync a customer's contacts: it was made an application-tier secret,
 //! and until now an operator set it in bunyip for bunyip's own use and then
 //! pasted the same pair into Mokosh's declared provider. Two homes for one
 //! value, and two chances to rotate only one of them.
 //!
-//! An earlier change put that pair behind `GET /v1/host/secrets/{KEY}`, so this
+//! bunyip then put that pair behind `GET /v1/host/secrets/{KEY}`, so this
 //! provider reads it from there and the paste goes away.
 //!
 //! ## One key, two governed secrets
@@ -29,7 +29,7 @@
 //! implements `authorization_code` and `refresh_token` only, so there is no
 //! machine bearer to obtain. `client_credentials` is a registration marker its
 //! machine endpoints check while authenticating the Basic credential directly,
-//! which is how the mailer relay has worked since an earlier change. The credential is
+//! which is how the mailer relay has worked since it was wired up. The credential is
 //! its own registration with its own one-key allow-list, so a leak of it
 //! exposes this pair and nothing else.
 //!

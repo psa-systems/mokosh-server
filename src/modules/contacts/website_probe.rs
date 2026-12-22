@@ -10,7 +10,7 @@
 //! SSRF is the whole risk surface here: an authenticated user names a host and
 //! the server connects to it. The mitigation is
 //! [`crate::utils::net::guard_outbound_url`] applied BEFORE the connect and
-//! again for every redirect hop (an earlier change promoted that gate out of this module
+//! again for every redirect hop (this gate was promoted out of this module
 //! so the RMM provider shares it), plus a port
 //! allowlist of 80/443, a 5-hop cap, a 5s per-scheme timeout, and never reading
 //! a response body. The residual is stated rather than hidden: a DNS rebinding

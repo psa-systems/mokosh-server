@@ -41,8 +41,9 @@
 //! A 401 is reported as its own thing, because it is the one failure an admin can
 //! act on: an app-specific password is revoked from the Apple ID's own settings
 //! page and Apple gives no warning here, so "the password was rejected" and "the
-//! server is unreachable" must not arrive as the same message (an earlier change's
-//! acceptance criterion, and the shape an earlier change settled for a payment gateway).
+//! server is unreachable" must not arrive as the same message. That distinction is this
+//! feature's own acceptance criterion, and it takes the same shape already settled
+//! for a payment gateway integration.
 
 use std::collections::BTreeMap;
 

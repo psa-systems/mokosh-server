@@ -406,7 +406,7 @@ impl TicketService {
         // SPEC-7.59: every ticket mutation opens its transaction with Database::begin_with_tenant(tenant_id), setting the RLS GUC app.current_tenant for its duration.
         // Insert + audit row in one transaction: capture the new row
         // with Postgres to_jsonb and write the audit entry on the same
-        // tx so a rollback drops both. An earlier change.
+        // tx so a rollback drops both.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         sqlx::query(
             r#"
@@ -726,7 +726,7 @@ impl TicketService {
         // Mutation + audit row in one transaction: snapshot the row
         // before and after (Postgres to_jsonb captures exact stored
         // state) and write the audit entry on the same tx so a rollback
-        // drops both. An earlier change.
+        // drops both.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let before: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM tickets t WHERE tenant_id = $1 AND id = $2",
@@ -1000,7 +1000,7 @@ impl TicketService {
     ///
     /// Like `contacts::ContactService::delete_company`: 404 when the ticket is
     /// absent in the tenant, then mutation + audit row in one transaction so a
-    /// rollback drops both. An earlier change added this so the E2E teardown can remove
+    /// rollback drops both. This delete exists so the E2E teardown can remove
     /// test-created tickets and, in turn, their parent company (which
     /// `delete_company` refuses to drop while any ticket references it).
     #[tracing::instrument(skip_all, fields(tenant_id = %tenant_id))]
@@ -1014,7 +1014,7 @@ impl TicketService {
         self.get_ticket(tenant_id, ticket_id).await?;
 
         // Mutation + audit row in one transaction. DELETE: snapshot before,
-        // old = before, after = None. An earlier change audit convention.
+        // old = before, after = None, following the usual audit convention.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
         let before: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT to_jsonb(t) FROM tickets t WHERE tenant_id = $1 AND id = $2",
@@ -1186,7 +1186,7 @@ impl TicketService {
 
         // customer notification on public notes. Internal notes
         // never leave the building no matter what `send_email` says.
-        // The notifications module (an earlier change story) will own templating
+        // The notifications module will eventually own templating
         // and watcher fan-out; until then we send a single plain-text
         // message to the ticket's contact and record success on the
         // note row so the UI can show a "delivered" indicator.
@@ -1272,8 +1272,8 @@ impl TicketService {
     ///
     /// `/tickets/{id}/notes` served GET and POST and nothing else, so a note was
     /// append-only for everyone at every role, its author included. That is the
-    /// correction an earlier change needed: there was no update path being denied to
-    /// admins, there was no update path.
+    /// correction this endpoint needed: it was not that an update path was
+    /// being denied to admins, it was that there was no update path at all.
     ///
     /// Two gates, and they answer differently on purpose. WHO may edit is a
     /// permission, so a caller who is neither the author nor an admin gets 403.
@@ -3349,8 +3349,8 @@ struct TicketFilterSql {
 /// indices in lockstep. `#[allow(unused_assignments)]` because the final
 /// increment after the last placeholder filter (`assigned_to_id`) is not
 /// read today; it is kept so a future placeholder filter added below
-/// stays correctly numbered (the previously-missing increment was the
-/// latent bug an earlier change called out).
+/// stays correctly numbered (the previously-missing increment was a
+/// latent bug caught in review).
 ///
 /// `caller_id` is the authenticated user behind the request, used only by
 /// the `my_teams` scope to resolve the caller's team membership;
@@ -3378,8 +3378,8 @@ fn build_ticket_filter_sql(
         // sets>)` rather than the four-branch inline OR / EXISTS the SPA
         // started with. The inline shape made the planner evaluate the whole
         // OR as a row-by-row `Filter` over every row the tenant bitmap
-        // returned (an earlier change's EXPLAIN recorded 95k rows filtered on a
-        // 100k-ticket tenant), because a correlated hashed SubPlan cannot
+        // returned (an EXPLAIN against a 100k-ticket tenant recorded 95k
+        // rows filtered), because a correlated hashed SubPlan cannot
         // participate in a `BitmapOr` alongside `tickets`' own indexes. The
         // UNION ALL below lets each branch read its own trigram index
         // independently (`idx_tickets_title_trgm` 005, `idx_tickets_number_trgm`
@@ -3543,7 +3543,7 @@ SELECT
     t.source, t.company_id, t.contact_id, t.assigned_to_id,
     t.created_by_id,
     -- the ids behind the editable lookups, each with its name
-    -- below, so the response carries what an earlier change lets a client write.
+    -- below, so the response carries whatever the client is allowed to write.
     t.type_id, t.category_id, t.site_id, t.team_id, t.contract_id, t.sla_id,
     t.asset_id, t.procedure_kb_article_id, t.parent_ticket_id,
     t.sla_due_date, t.is_billable, t.billing_status,

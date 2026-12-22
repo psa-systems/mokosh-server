@@ -1,6 +1,6 @@
 //! move every KB attachment under its tenant, once.
 //!
-//! Before an earlier change a KB attachment was stored at the flat `kb-articles/{id}`,
+//! A KB attachment used to be stored at the flat `kb-articles/{id}`,
 //! with no tenant anywhere in the path. The layout is now
 //! `{tenant}/kb-articles/{id}` like every other stored object, which leaves the
 //! files already on a customer's volume in the wrong place. This is what walks
@@ -8,7 +8,7 @@
 //!
 //! ## Why a one-shot rather than a scheduled job
 //!
-//! This ran as an hourly [`Job`](crate::scheduler::Job) until an earlier change, because
+//! This used to run as an hourly [`Job`](crate::scheduler::Job), because
 //! [`Scheduler`](crate::scheduler::Scheduler) fires every registered job once
 //! immediately at startup, so an hourly registration got the one-shot behaviour
 //! and a free retry. That is a recurring job whose whole purpose is a one-time
@@ -32,12 +32,12 @@
 //!
 //! ## Why the ledger drives it
 //!
-//! An earlier change gave `files` a row per stored object holding the path below the
+//! The `files` table holds a row per stored object with the path below the
 //! storage root, so "what is still at the old location" is a query rather than
 //! a directory walk, and once the move is done it is a query that returns
 //! nothing. A row with no ledger entry is selected too, because the ledger's
-//! completeness is a property of an earlier change's backfill rather than something this
-//! job should assume.
+//! completeness is a property of the separate backfill that populated it,
+//! rather than something this job should assume.
 //!
 //! ## What it does about failure
 //!
@@ -158,8 +158,8 @@ impl KbAttachmentMover {
     ///
     /// Tenant-scoped, unlike the sweep above: the tenant is known by this point
     /// so there is no reason to write through the privileged pool. An
-    /// attachment with no ledger row updates nothing and is left to an earlier change's
-    /// own writers; this job exists to move files, not to backfill a ledger.
+    /// attachment with no ledger row updates nothing and is left to the ordinary
+    /// write path's own writers; this job exists to move files, not to backfill a ledger.
     async fn record_moved(&self, tenant_id: Uuid, id: Uuid, key: &ObjectKey) -> AppResult<()> {
         let path = key.relative_path()?.to_string_lossy().to_string();
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;

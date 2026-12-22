@@ -1,7 +1,7 @@
 //! Time tracking module: time entries, timesheets, active timers,
 //! rounding rules, work types. Schema lives in
 //! `migrations/006_time_tracking.sql` (timesheets are aggregated from
-//! `time_entries`, not a table). Endpoints land incrementally across an earlier change.
+//! `time_entries`, not a table). Endpoints have landed incrementally over several phases.
 //!
 //! Shared module: the DTOs come from the shared `mokosh-types` crate, which
 //! both this module and the client (mokosh-apps) re-export, so there is no

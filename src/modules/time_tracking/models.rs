@@ -1,5 +1,5 @@
 //! Re-export of the shared time-tracking DTOs from `mokosh-types`.
-//! See [`mokosh_types`] and an earlier change.
+//! See [`mokosh_types`]; the DTOs moved there from this module.
 
 pub use mokosh_types::time_tracking::*;
 
@@ -89,8 +89,8 @@ mod segment_edit_policy_tests {
         assert_eq!(SegmentEditPolicy::parse("OWNER_OR_ADMIN"), None);
     }
 
-    /// Unset is the permissive-enough default, not `off`: before an earlier change
-    /// nobody could correct a segment at all, so a tenant that configures
+    /// Unset is the permissive-enough default, not `off`: before this
+    /// policy existed nobody could correct a segment at all, so a tenant that configures
     /// nothing gets the capability rather than a locked door it never chose.
     #[test]
     fn the_default_is_owner_or_admin() {

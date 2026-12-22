@@ -79,7 +79,7 @@ source comments and YouTrack issues cite by number.
 > contract, because one branch serves every unsupported value and
 > `format` is an enumerated query parameter, so a value outside the
 > implemented set is an out-of-range request rather than a
-> server-side gap. An earlier change has since implemented PDF, so the route
+> server-side gap. PDF has since been implemented, so the route
 > serves `csv` and `pdf` and every other value is still a 400 for the
 > reason above. The remaining 501 references below all describe the
 > retired placeholder router and are historical.
@@ -142,8 +142,8 @@ Notable layer details:
   produced from an authenticated claim via `CurrentUser::tenant()`, so
   a handler that forgets to pass the scope no longer compiles. See
   [Cross-cutting issues](#cross-cutting-issues) #8.
-- **Tenant feature flag** (`multi-tenant`, default-on). An earlier change
-  removed the `single-tenant` counterpart (and its shared
+- **Tenant feature flag** (`multi-tenant`, default-on). The `single-tenant`
+  counterpart was removed (and its shared
   `default_tenant_id()` / `Default for TenantContext`): multi-tenant
   is now the only mode and there is no shared-data fallback. The
   `/tenants` CRUD routes are still gated on `multi-tenant`.
@@ -318,8 +318,8 @@ order is what "removing the primary promotes the OLDEST remaining link"
 means. `created_at` alone is not enough: it defaults to `NOW()`, the
 transaction timestamp, so every link written by one call shares a value
 and the tiebreak fell through to a random `uuid_generate_v4()`
-([`109_contact_company_link_order.sql`](../../migrations/109_contact_company_link_order.sql),
-An earlier change). `write_contact_companies` sets `sort_order` from the request
+([`109_contact_company_link_order.sql`](../../migrations/109_contact_company_link_order.sql)).
+`write_contact_companies` sets `sort_order` from the request
 position on INSERT only, so a link that survives a rewrite keeps the
 position it was created with.
 
@@ -362,8 +362,8 @@ action is the backstop for a direct SQL delete or a mirror that outlives
 its link row.
 
 A **company-less contact** - `company_id` NULL with no `contact_companies`
-rows - is a first-class state, valid since an earlier change (which made the column
-nullable for the freeform `company_name` case). It reads back normally
+rows - is a first-class state, valid since the column was made
+nullable for the freeform `company_name` case. It reads back normally
 from `GET /contacts/contacts/{id}` and stays in the contacts list; it just
 appears under no company, so `GET /companies/{id}/contacts`, the
 `company_id` list filter and `contact_count` never surface it. Every read
@@ -435,7 +435,7 @@ polluted on the first visit after a deploy). Disable with
 `MOKOSH_DEMO_SEED=false` (e.g. E2E/staging on the shared default
 tenant).
 
-An earlier change adds `SeedService::load_demo_data` -> `LoadDemoOutcome`, the
+`SeedService::load_demo_data` -> `LoadDemoOutcome` is the
 explicit-request counterpart to the auto-seed: it reuses the same
 emptiness gate and `seed_rows`, but returns its outcome instead of
 swallowing it, and only ever loads into an empty tenant (additive,
@@ -464,22 +464,22 @@ the router mapped each to a placeholder handler that returned
 these, so adding a real module is mostly handler + service work
 against an existing schema.
 
-| Module                                                           | Schema tables (in the 2026-05-06 monolith, since split into [`migrations/`](../../migrations/) by an earlier change)      | Client UI surface affected                                                                                                                                                                                                                |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `assets`                                                         | `asset_types`, `assets`, `asset_relationships`, `configuration_items`, `credential_vault`, `asset_audit_log`              | `/assets`, `/assets/new`, `/assets/:id`                                                                                                                                                                                                   |
-| `audit`                                                          | `audit_log`                                                                                                               | none direct                                                                                                                                                                                                                               |
-| `billing`                                                        | `invoices`, `invoice_sequences`, `invoice_lines`, `payments`, `payment_refunds`, `payment_gateway_configs`, `tax_rates`   | `/invoices`, `/invoices/new`, `/invoices/:id`, `/payments`, `/payment-gateways`; an earlier change Pay Now: `POST /portal/invoices/:id/pay`, `POST /stripe/webhooks/:tenant_id` (unauth, signature-verified)                              |
-| `calendar`                                                       | `appointments`, `user_availability`, `time_off`, `on_call_schedules`                                                      | `/calendar`, `/dispatch`                                                                                                                                                                                                                  |
-| `contracts`                                                      | `contracts`, `contract_items`, `contract_hour_balances`, `rate_cards`, `rate_card_items`                                  | `/contracts`, `/contracts/new`, `/contracts/:id`                                                                                                                                                                                          |
-| `knowledge_base`                                                 | `kb_categories`, `kb_articles`, `kb_article_versions`                                                                     | `/kb`, `/kb/articles`, `/portal/kb`                                                                                                                                                                                                       |
-| `notifications`                                                  | `notification_channels`, `notification_templates`, `user_notification_preferences`, `notifications`, `notification_rules` | notification bell + `/settings/notifications`; an earlier change preview: `POST /api/v1/notifications/preview` renders what `dispatch` would send for an `(event_type, context)` and queues/sends nothing (drives the preview affordance) |
-| `portal`                                                         | (uses `contacts` for portal identity)                                                                                     | all `/portal/*`                                                                                                                                                                                                                           |
-| `projects`                                                       | `projects`, `project_phases`, `task_statuses`, `tasks`, `task_dependencies`                                               | `/projects`, `/projects/new`, `/projects/:id`, `/projects/:id/tasks`                                                                                                                                                                      |
-| `reports`                                                        | (aggregate over many tables)                                                                                              | `/reports`, `/reports/:report_type`                                                                                                                                                                                                       |
-| `rmm`                                                            | `rmm_connections`, `rmm_device_mappings`, `rmm_alert_rules`                                                               | `/settings/integrations`                                                                                                                                                                                                                  |
-| `settings`                                                       | `tenant_settings`, `module_config`                                                                                        | `/settings/*`                                                                                                                                                                                                                             |
-| `sla`                                                            | `sla_policies`, `sla_targets`, `business_hours`, `holiday_calendars`                                                      | indirect (SLA fields on tickets)                                                                                                                                                                                                          |
-| ~~`time_tracking`~~ **(now implemented, see Update 2026-06-03)** | `work_types`, `time_entries`, `time_rounding_rules`, `active_timers`                                                      | `/time`, `/time/new`, `/timesheets`                                                                                                                                                                                                       |
+| Module                                                           | Schema tables (in the 2026-05-06 monolith, since split into [`migrations/`](../../migrations/))                           | Client UI surface affected                                                                                                                                                                                              |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `assets`                                                         | `asset_types`, `assets`, `asset_relationships`, `configuration_items`, `credential_vault`, `asset_audit_log`              | `/assets`, `/assets/new`, `/assets/:id`                                                                                                                                                                                 |
+| `audit`                                                          | `audit_log`                                                                                                               | none direct                                                                                                                                                                                                             |
+| `billing`                                                        | `invoices`, `invoice_sequences`, `invoice_lines`, `payments`, `payment_refunds`, `payment_gateway_configs`, `tax_rates`   | `/invoices`, `/invoices/new`, `/invoices/:id`, `/payments`, `/payment-gateways`; Pay Now: `POST /portal/invoices/:id/pay`, `POST /stripe/webhooks/:tenant_id` (unauth, signature-verified)                              |
+| `calendar`                                                       | `appointments`, `user_availability`, `time_off`, `on_call_schedules`                                                      | `/calendar`, `/dispatch`                                                                                                                                                                                                |
+| `contracts`                                                      | `contracts`, `contract_items`, `contract_hour_balances`, `rate_cards`, `rate_card_items`                                  | `/contracts`, `/contracts/new`, `/contracts/:id`                                                                                                                                                                        |
+| `knowledge_base`                                                 | `kb_categories`, `kb_articles`, `kb_article_versions`                                                                     | `/kb`, `/kb/articles`, `/portal/kb`                                                                                                                                                                                     |
+| `notifications`                                                  | `notification_channels`, `notification_templates`, `user_notification_preferences`, `notifications`, `notification_rules` | notification bell + `/settings/notifications`; preview: `POST /api/v1/notifications/preview` renders what `dispatch` would send for an `(event_type, context)` and queues/sends nothing (drives the preview affordance) |
+| `portal`                                                         | (uses `contacts` for portal identity)                                                                                     | all `/portal/*`                                                                                                                                                                                                         |
+| `projects`                                                       | `projects`, `project_phases`, `task_statuses`, `tasks`, `task_dependencies`                                               | `/projects`, `/projects/new`, `/projects/:id`, `/projects/:id/tasks`                                                                                                                                                    |
+| `reports`                                                        | (aggregate over many tables)                                                                                              | `/reports`, `/reports/:report_type`                                                                                                                                                                                     |
+| `rmm`                                                            | `rmm_connections`, `rmm_device_mappings`, `rmm_alert_rules`                                                               | `/settings/integrations`                                                                                                                                                                                                |
+| `settings`                                                       | `tenant_settings`, `module_config`                                                                                        | `/settings/*`                                                                                                                                                                                                           |
+| `sla`                                                            | `sla_policies`, `sla_targets`, `business_hours`, `holiday_calendars`                                                      | indirect (SLA fields on tickets)                                                                                                                                                                                        |
+| ~~`time_tracking`~~ **(now implemented, see Update 2026-06-03)** | `work_types`, `time_entries`, `time_rounding_rules`, `active_timers`                                                      | `/time`, `/time/new`, `/timesheets`                                                                                                                                                                                     |
 
 47 of the 71 schema tables are reachable only by future placeholder
 implementations.
@@ -681,7 +681,7 @@ Every visitor addresses their Company from the URL path
 (`/portal/{portal_id}/*`); the server resolves
 the Company + owning tenant from the numeric `companies.portal_id`
 rather than from the Host header (the per-MSP subdomain shape
-retired with an earlier change). Portal identity is a `contacts`
+retired with the single-host cutover). Portal identity is a `contacts`
 row + a `typ:"contact"` JWT (distinct from agent `users` +
 `typ:"access"`).
 

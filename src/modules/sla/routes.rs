@@ -58,9 +58,9 @@ pub fn sla_routes(service: SlaService) -> Router {
             "/sla/holiday-calendars/{id}",
             put(update_holiday_calendar).delete(delete_holiday_calendar),
         )
-        // evaluator (manual trigger; an earlier change wires the ticket
-        // service to call SlaService::evaluate_for_ticket on create and
-        // on status change)
+        // evaluator (manual trigger; the ticket service also wires in a
+        // call to SlaService::evaluate_for_ticket on create and on status
+        // change)
         .route("/sla/tickets/{id}/evaluate", post(evaluate_for_ticket))
         .with_state(state)
 }

@@ -12,10 +12,10 @@
 //! ([`validate_branding_patch`], called from `TenantService::update_tenant`),
 //! `PUT /api/v1/settings/{category}/{key}` writes one key at a time
 //! ([`validate_branding_value`], called from
-//! `settings::models::validate_setting_value`), and an earlier change's
+//! `settings::models::validate_setting_value`), and
 //! `PUT /api/v1/tenants/current/organization` submits the organisation record
 //! whole ([`validate_branding_value_as`], called from `super::organization`).
-//! They still write to different stores, which is the seam an earlier change F18 names;
+//! They still write to different stores, which is the seam finding F18 names;
 //! what they no longer do is disagree about what a valid value is.
 //!
 //! Ungated, unlike the rest of the tenant surface: the settings validator is

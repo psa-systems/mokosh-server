@@ -45,8 +45,8 @@ pub struct CompiledQuery {
     /// `i64`) per the column whitelist.
     pub binds: Vec<BindValue>,
     /// Output row shape: ordered SQL output names. Derived from the
-    /// `ticket_column` whitelist keys (never from caller input, see
-    /// An earlier change), so these are the keys `row_to_json` produces.
+    /// `ticket_column` whitelist keys (never from caller input, see the
+    /// whitelist enforcement above), so these are the keys `row_to_json` produces.
     pub columns: Vec<String>,
     /// Display headers, positionally matching `columns`. The executor
     /// re-keys each row from `columns` to these before returning, so
