@@ -2457,6 +2457,12 @@ model and migrations", which carries the authoritative SPEC-9.n requirements for
 - **SPEC-5.573**: A route that must be limited by API-key scope must call `CallerScopes::require(scope)`. A key holding
   `*`, the exact scope, or `<resource>:*` passes; any other key must be refused with `403 Forbidden`, not 401. A
   session or OIDC caller carries no scope limit.
+- **SPEC-5.574**: A `psa_` key reaching a `RequireRole` gate (`RequireSuperAdmin`, `RequireAdmin`, `RequireAdminUser`,
+  `RequireManager`, `RequireFinance`) must also hold the admin scope for the request method, checked after the role
+  check of SPEC-5.153: `admin:read` for `GET`, `HEAD` and `OPTIONS`, `admin:write` for every other method. `*`, the
+  exact scope and `admin:*` pass; any other key, including one holding only a resource scope such as `users:*` or
+  `tickets:read`, must be refused with `403 Forbidden` and message `This API key lacks the '<scope>' scope`, naming
+  the scope the method needed. A session or OIDC caller carries no scope limit.
 
 ### 5.13 Identity-first login path
 
