@@ -898,9 +898,11 @@ async fn list_users(
 async fn create_user(
     State(state): State<AuthRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: super::CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<CreateUserRequest>,
 ) -> AppResult<Json<UserResponse>> {
+    scopes.require("users:write")?;
     // Check admin permission
     if !user.role.is_admin() {
         return Err(AppError::Forbidden(
@@ -933,8 +935,10 @@ async fn create_user(
 async fn get_user(
     State(state): State<AuthRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: super::CallerScopes,
     Path(user_id): Path<Uuid>,
 ) -> AppResult<Json<UserResponse>> {
+    scopes.require("users:read")?;
     if !user.role.is_admin() && user.id != user_id {
         return Err(AppError::Forbidden(
             "You do not have permission to do that".to_string(),
@@ -954,10 +958,12 @@ async fn get_user(
 async fn update_user(
     State(state): State<AuthRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: super::CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Path(user_id): Path<Uuid>,
     Json(request): Json<UpdateUserRequest>,
 ) -> AppResult<Json<UserResponse>> {
+    scopes.require("users:write")?;
     if !user.role.is_admin() {
         return Err(AppError::Forbidden(
             "You do not have permission to do that".to_string(),

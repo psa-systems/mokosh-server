@@ -1,4 +1,4 @@
-//! SLA sweep worker (an earlier change follow-up).
+//! SLA sweep worker (follow-up to the notifications dispatcher work).
 //!
 //! Periodically scans open tickets that have SLA due times set
 //! (`first_response_due` / `resolution_due`) and dispatches an at-risk
@@ -111,8 +111,8 @@ impl SlaSweepWorker {
         // connects as the BYPASSRLS (migration) role; the per-tenant work below
         // (`claim_sla_notification`, `dispatch`) each sets the GUC via
         // `begin_with_tenant`. When the app moves to an unprivileged
-        // NOBYPASSRLS role (parent an earlier change), this scan must move to a
-        // BYPASSRLS-scoped path.
+        // NOBYPASSRLS role (tracked by the parent migration-roles effort),
+        // this scan must move to a BYPASSRLS-scoped path.
         // SPEC-7.133: selects only open tickets (resolved_at/closed_at NULL, status not
         // closed) that have at least one due field set.
         // SPEC-7.1042: inner join on status; NULL is_closed counts as open.

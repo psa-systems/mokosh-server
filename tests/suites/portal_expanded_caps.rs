@@ -297,7 +297,7 @@ async fn seed_invoice_on_company(pool: &PgPool, tenant_id: Uuid, company_id: Uui
     id
 }
 
-/// An ISSUED quote (`sent`): since an earlier change a contact's read is limited to
+/// An ISSUED quote (`sent`): the contact-plane read gate restricts a contact to
 /// the issued statuses, so a draft here would be a 404 before any
 /// capability check and the cap matrix below would not be exercised.
 async fn seed_quote_on_company(
@@ -645,10 +645,10 @@ async fn staff_bypasses_attach_file_cap_200(pool: PgPool) {
 }
 
 // ============================================================================
-// invoices:download_pdf (a served document since an earlier change)
+// invoices:download_pdf (a served document since the PDF handler landed)
 // ============================================================================
 
-/// the route was a 501 stub when an earlier change wrote this row and
+/// The route was a 501 stub when the capability matrix was first written and
 /// serves a real document now, so the assertion moved to the document
 /// itself. A gate this test exists to pin cannot be proved by a status a
 /// gateless handler would also produce.

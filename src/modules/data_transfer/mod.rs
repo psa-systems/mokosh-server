@@ -1,4 +1,4 @@
-//! Tenant data export (first slice of an earlier change).
+//! Tenant data export (the first slice of the data-portability effort).
 //!
 //! Admin-only, UI-downloadable snapshot of a tenant's business data as one
 //! versioned JSON document. The dump is schema-driven, not per-table code: it
@@ -296,8 +296,8 @@ fn build_id_map(entities: &Map<String, Value>) -> HashMap<Uuid, Uuid> {
 /// any UUID-valued field whose value is a known old id with its new id (remaps
 /// the primary key AND any FK reference into the imported set in one pass).
 /// Values not in the map are left unchanged here; dangling-FK / user-reference
-/// resolution needs catalog metadata and is applied during the load
-/// (an earlier change commit 2). Pure - unit-tested without a database.
+/// resolution needs catalog metadata and is applied during the load,
+/// in a later commit of this feature. Pure - unit-tested without a database.
 // SPEC-15.2128
 fn remap_row(mut row: Value, id_map: &HashMap<Uuid, Uuid>, target_tenant: Uuid) -> Value {
     if let Value::Object(obj) = &mut row {

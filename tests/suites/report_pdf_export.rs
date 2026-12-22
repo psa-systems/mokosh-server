@@ -1,6 +1,6 @@
 //! the report export serves PDF as well as CSV.
 //!
-//! An earlier change shipped the CSV half and closed, so the PDF half had no owning issue
+//! The CSV-export ticket shipped the CSV half and closed, so the PDF half had no owning issue
 //! for months and the handler's own doc comment pointed at a closed one. These
 //! tests pin the second format on every report that has a first, and pin the
 //! two things a new output format most easily gets wrong: a permission gate
@@ -16,8 +16,8 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 /// Every registry key `GET /reports/{key}/export` serves. Seven, not the five
-/// An earlier change was written against: `projects` and `clients` joined the registry
-/// afterwards.
+/// the original export ticket was written against: `projects` and `clients`
+/// joined the registry afterwards.
 const EXPORTABLE: &[&str] = &[
     "dashboard",
     "tickets",

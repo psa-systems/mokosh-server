@@ -165,7 +165,7 @@ async fn an_authenticated_bunyip_request_costs_two_statements(pool: PgPool) {
     let (auth, tenants, invitations) = services(&pool);
     let sub = Uuid::new_v4();
 
-    // (an earlier change slice 2): bunyip is no longer an onboarding surface, so
+    // (bunyip-onboarding retirement, slice 2): bunyip is no longer an onboarding surface, so
     // a first-sight identity is placed only when a pending invitation matches
     // its verified address. This test measured the cost of an ALREADY-PLACED
     // caller and never the first placement, so the invitation is setup: it is

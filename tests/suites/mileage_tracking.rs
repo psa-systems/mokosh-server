@@ -1,4 +1,4 @@
-//! Integration tests for an earlier change: mileage entries (Log Time "Mileage" mode).
+//! Integration tests for mileage entries (Log Time "Mileage" mode).
 //!
 //! Covers:
 //! - CRUD over `/api/v1/mileage-entries` (create, get, list, update, delete).

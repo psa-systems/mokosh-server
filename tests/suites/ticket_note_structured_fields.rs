@@ -130,7 +130,7 @@ async fn a_note_with_all_four_structured_fields_round_trips(pool: PgPool) {
 }
 
 /// A plain note that omits every structured field is wire-identical to how
-/// notes looked before an earlier change landed: the four keys are absent from the
+/// notes looked before the structured-fields columns landed: the four keys are absent from the
 /// response rather than present-as-null.
 #[mokosh_test]
 async fn a_note_without_any_structured_fields_omits_them_from_the_response(pool: PgPool) {

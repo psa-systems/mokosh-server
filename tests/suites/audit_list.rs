@@ -1,4 +1,4 @@
-//! Integration regression test for an earlier change.
+//! Integration regression test for the `AuditService::list` placeholder-numbering fix.
 //!
 //! `GET /api/v1/audit-log` must return 200 for any filter combination. A bug
 //! in `AuditService::list` numbered the dynamic filter placeholders so they

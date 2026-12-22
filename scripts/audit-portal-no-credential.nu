@@ -1,7 +1,7 @@
 #!/usr/bin/env nu
 # survey portal contacts that hold no credential.
 #
-# An earlier change was filed when David reproduced a no-password portal sign-in live
+# This audit was filed when David reproduced a no-password portal sign-in live
 # on a call. Every contact-plane auth path now refuses `portal_password_hash
 # IS NULL` (see src/modules/contact_portal/service.rs and the negative tests
 # in tests/contact_auth.rs), but the ticket also demands a survey of existing
@@ -90,7 +90,7 @@ def main [] {
         }
     )
 
-    print "per-tenant summary (safe to paste on an earlier change):"
+    print "per-tenant summary (safe to paste on an issue thread):"
     print ($summary | table --index false)
 
     # A row older than ~7 days is beyond the default setup-token lifetime

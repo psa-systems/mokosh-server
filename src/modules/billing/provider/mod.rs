@@ -253,7 +253,7 @@ impl GatewayCheck {
 ///
 /// Both credential structs are `#[serde(default)]`, so a blob missing every
 /// field deserialises into empty strings and built a provider that reported
-/// itself ready and could not transact - An earlier change's defect with the server
+/// itself ready and could not transact: a defect with the server
 /// half left open. Each `from_config` calls this and refuses rather than
 /// constructing one.
 // SPEC-13.707
@@ -292,9 +292,10 @@ pub fn build(
     match provider {
         "stripe" => Ok(Box::new(stripe::from_config(plaintext, http)?)),
         "paypal" => Ok(Box::new(paypal::from_config(plaintext, http)?)),
-        // Unreachable for a config written after an earlier change, which refuses to
-        // activate an unsupported provider. Reachable for a row stored before
-        // it, so it is a stated error rather than a panic or a silent skip.
+        // Unreachable for a newly written config, because activating an
+        // unsupported provider is refused up front. Reachable for a row
+        // stored before that guard existed, so it is a stated error rather
+        // than a panic or a silent skip.
         other => Err(AppError::Configuration(format!(
             "payment provider {other:?} is configured but not implemented; supported: {}",
             SUPPORTED.join(", ")
@@ -399,7 +400,7 @@ pub enum PaymentEvent {
         brand: String,
         last4: String,
         /// Expiry month (1..12) and four-digit year. The 30-day expiry
-        /// reminder worker (an earlier change follow-up) reads these.
+        /// reminder worker reads these.
         exp_month: u8,
         exp_year: u16,
         /// The full event JSON, persisted alongside the row for audit.
@@ -599,7 +600,7 @@ mod tests {
 
     /// a blank required field is refused, and the message names it.
     ///
-    /// This is an earlier change's failure at the layer below: a blob nothing reads
+    /// This guards against a failure at the layer below: a blob nothing reads
     /// deserialised into empty strings, the row reported itself configured,
     /// and the only symptom was a customer's payment never arriving.
     #[test]
@@ -653,12 +654,12 @@ mod tests {
             secret: true,
         };
         assert_eq!(
-            shown_value(&id, "3WL54026PT222181E").as_deref(),
-            Some("3WL54026PT222181E")
+            shown_value(&id, "PAYPAL-SANDBOX-WEBHOOK-NOT-REAL").as_deref(),
+            Some("PAYPAL-SANDBOX-WEBHOOK-NOT-REAL")
         );
         assert_eq!(
-            shown_value(&secret, "EEynpmak2i66ZGeHZRj").as_deref(),
-            Some("HZRj")
+            shown_value(&secret, "paypal-sandbox-secret-sample").as_deref(),
+            Some("mple")
         );
         // A short secret is nearly all tail, so it is reported as present and
         // shown as nothing.

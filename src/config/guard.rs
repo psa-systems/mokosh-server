@@ -28,7 +28,7 @@ pub struct EntryPoint {
 /// cannot be built out of a value served by the thing it is being built for.
 ///
 /// This is NOT a list of reads waiting to be migrated. There is no such list:
-/// An earlier change landed the seam and every read together, and the guard's own
+/// the seam and every read landed together, and the guard's own
 /// `MIGRATED_READS` is empty with a test saying so.
 // the complete, named allowlist of files permitted to read the
 // environment directly instead of through crate::config::get.
@@ -65,7 +65,7 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
     EntryPoint {
         path: "src/cli/verify.rs",
         reason:
-            "the verify-providers subcommand (an earlier change follow-up) reproduces main's boot \
+            "the verify-providers subcommand (a follow-up to the provider CLI work) reproduces main's boot \
                  wiring for every capability, so it reads DATABASE_URL, MOKOSH_APP_DATABASE_URL \
                  and ENCRYPTION_KEY at construction the same way src/cli/providers.rs does: it \
                  is BUILDING the shared state a provider is chosen from",
@@ -118,7 +118,7 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         path: "src/storage/env.rs",
         reason: "the storage variables themselves: the one place that reads a \
                  STORAGE_ setting, for the same reason the provider of record reads its own \
-                 selection variable. An earlier change removed the deprecated-alias branch; \
+                 selection variable. A follow-up change removed the deprecated-alias branch; \
                  `check_boot_env` here is the boot-time refusal that catches a compose file \
                  still forwarding an old name",
     },
@@ -132,7 +132,7 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         reason: "MOKOSH_DEPLOYMENT_MODE supplies the DEFAULT PROVIDER per capability \
                  , configuration itself included, so it is configuration that locates \
                  configuration and cannot be served by what it locates. Whether provider \
-                 selection should itself come from a provider is an earlier change's question",
+                 selection should itself come from a provider is left as an open question",
     },
     EntryPoint {
         path: "src/config/file.rs",
@@ -156,8 +156,8 @@ mod tests {
 
     /// Reads that were migrated onto the provider and are exempt anyway.
     ///
-    /// EMPTY, and it stays empty. An earlier change deliberately landed the seam and
-    /// every read in one change rather than shipping an allowlist that empties
+    /// EMPTY, and it stays empty. The seam and every read deliberately landed
+    /// in one change rather than shipping an allowlist that empties
     /// later, because an allowlist that empties later is one that does not.
     /// Adding an entry here means writing down why a feature reads
     /// configuration the provider cannot see, which is the conversation this
@@ -227,7 +227,7 @@ mod tests {
             }
             // ENTRY_POINTS is checked BEFORE the `src/config/` blanket skip
             // so a sub-module inside the provider can be a documented entry
-            // point rather than being lost in the prefix (an earlier change sub-provider
+            // point rather than being lost in the prefix (this matters for sub-provider
             // files). The blanket skip below then covers `mod.rs`, `env.rs`
             // and any other read that legitimately lives beside the seam
             // itself.

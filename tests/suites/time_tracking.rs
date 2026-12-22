@@ -227,7 +227,7 @@ async fn service_desk_time_slice_happy_path(pool: PgPool) {
         "submitted week has the stopped entry"
     );
 
-    // An earlier change WITHDRAW: the owner can pull a submitted (not-yet-approved)
+    // WITHDRAW: the owner can pull a submitted (not-yet-approved)
     // timesheet back to draft, then resubmit.
     let withdraw: serde_json::Value = app
         .client
@@ -299,7 +299,7 @@ async fn service_desk_time_slice_happy_path(pool: PgPool) {
     );
 
     // approval is the billing gate. The billable entry must flip
-    // from not_billed to ready_to_bill so an earlier change invoicing can consume it.
+    // from not_billed to ready_to_bill so the invoicing path can consume it.
     let entry_id = entry["id"].as_str().expect("entry id");
     let after: serde_json::Value = app
         .client
@@ -317,7 +317,7 @@ async fn service_desk_time_slice_happy_path(pool: PgPool) {
         "approving a billable entry must flip billing_status to ready_to_bill"
     );
 
-    // An earlier change GUARD: an approved timesheet can no longer be withdrawn.
+    // GUARD: an approved timesheet can no longer be withdrawn.
     let withdraw_approved = app
         .client
         .post(app.url(&format!(
@@ -495,7 +495,7 @@ fn create_req(
 }
 
 /// Build a create request for the default tenant on a given date with an
-/// explicit duration in minutes (an earlier change day-cap tests).
+/// explicit duration in minutes (used by the day-cap tests).
 fn create_minutes(
     user_id: Uuid,
     work_type_id: Uuid,

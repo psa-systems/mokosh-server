@@ -347,7 +347,7 @@ async fn reports_registry_and_aggregates(pool: PgPool) {
 // claimed 501 for three months while the handler returned 400, so pin the
 // status a client branches on rather than leaving it to a comment.
 //
-// An earlier change moved `pdf` out of this list by implementing it; what the test
+// The PDF-export landing moved `pdf` out of this list by implementing it; what the test
 // asserts is unchanged, because adding a format shrinks the rejected set
 // without changing the status of anything still in it. `xlsx` and the empty
 // string stand in for that set now.

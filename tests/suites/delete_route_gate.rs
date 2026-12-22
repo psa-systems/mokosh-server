@@ -6,7 +6,7 @@
 //! fails this test.
 
 /// Handlers reachable by any authenticated role, each with the reason. These
-/// predate an earlier change and were not reviewed by it; an earlier change's follow-up issue
+/// predate the `delete`-route gate and were not reviewed by it; a follow-up issue
 /// tracks auditing the ones that are not an ownership check.
 const EXEMPT: &[(&str, &str)] = &[
     ("cancel", "approvals: requester-owned check in the service"),

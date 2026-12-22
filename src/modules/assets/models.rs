@@ -118,7 +118,7 @@ pub struct AssetResponse {
 /// lifecycle and the transit ticket are the MSP's operating data; what
 /// the customer verifies is the device (tag, name, type, make, model,
 /// serial) and its dates. The shape the retired portal router served
-/// (`PortalAsset`), which an earlier change's sweep replaced with the staff type.
+/// (`PortalAsset`), which a later cleanup sweep replaced with the staff type.
 /// Every key is always present (`null` when unset) so the shape is stable.
 #[derive(Debug, Clone, Serialize)]
 pub struct ContactAssetResponse {

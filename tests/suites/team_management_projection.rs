@@ -1,7 +1,7 @@
 //! the team-management projection guard.
 //!
 //! `PUT /teams/{id}` and the sibling membership writes widen the admin-only
-//! gate an earlier change shipped: an app-role admin (`super_admin | admin`) still
+//! gate the teams module shipped: an app-role admin (`super_admin | admin`) still
 //! passes unconditionally, AND the row's own `manager_id` also passes so the
 //! accountable owner of a team can self-manage without holding an admin
 //! role at the tenant level. Every other user, including a

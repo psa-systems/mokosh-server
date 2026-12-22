@@ -1,6 +1,6 @@
-//! (an earlier change stage A follow-up): platform super-admin
+//! Follow-up to the stage A platform rollout: the platform super-admin
 //! module. Distinct credential store (see `crate::db::platform_admin`)
-//! + login + password-change endpoints under `/api/v1/platform`.
+//! plus login and password-change endpoints under `/api/v1/platform`.
 
 pub mod models;
 #[cfg(feature = "server")]

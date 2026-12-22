@@ -29,8 +29,8 @@ const MIGRATION: &str = include_str!("../../migrations/260_restore_retired_super
 ///
 /// Returns the id, because "the row keeps its id" is half of what makes this a
 /// restore rather than a re-provision: a new row would split the person's ticket
-/// and note attribution across two seats, which is the alternative an earlier change
-/// rejected.
+/// and note attribution across two seats, which is the alternative the restore
+/// migration rejected.
 async fn seed_user(
     pool: &PgPool,
     email: &str,
@@ -91,7 +91,7 @@ async fn a_retired_super_admin_gets_its_seat_back(pool: PgPool) {
          the production host chose and what the person needs to use their own tenant"
     );
     // The credentials stay NULL: bunyip is the only sign-in path for these
-    // people, and a NULL hash is what keeps an earlier change's identity mirror
+    // people, and a NULL hash is what keeps the `users` -> `identities` mirror
     // fail-closed rather than accepting a mirrored write from a sibling tenant.
     let (hash, secret): (Option<String>, Option<String>) =
         sqlx::query_as("SELECT password_hash, mfa_secret FROM users WHERE id = $1")

@@ -49,8 +49,8 @@ async fn seed_person(pool: &PgPool, email: &str) -> (Uuid, Uuid) {
     (user_id, identity_id)
 }
 
-/// The residual case an earlier change left behind: one transaction changing a mirrored
-/// column on each plane, for the same person, at the same time.
+/// The residual case the identity-mirror rework left behind: one transaction changing
+/// a mirrored column on each plane, for the same person, at the same time.
 ///
 /// Both must commit. A `40P01` here is the cycle, whichever transaction loses
 /// it: the loser rolled back cleanly, but its caller saw a 500 on an ordinary

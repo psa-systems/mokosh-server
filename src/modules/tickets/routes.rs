@@ -21,7 +21,8 @@ use super::{
 use crate::db::Database;
 use crate::modules::approvals::{ApprovalResponse, ApprovalsService};
 use crate::modules::auth::{
-    CallerContext, RequireAdmin, RequireAuth, RequireCallerContext, RequireManager, TenantScoped,
+    CallerContext, CallerScopes, RequireAdmin, RequireAuth, RequireCallerContext, RequireManager,
+    TenantScoped,
 };
 use crate::modules::contact_portal::capabilities as caps;
 use crate::utils::error::{AppError, AppResult};
@@ -247,9 +248,11 @@ async fn create_ticket(
 async fn get_ticket(
     State(state): State<TicketRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
+    scopes: CallerScopes,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
     Path(ticket_id): Path<Uuid>,
 ) -> AppResult<Json<TicketResponse>> {
+    scopes.require("tickets:read")?;
     // mokosh-contact-login prompt 008: contact-plane callers must hold
     // tickets:read AND own the ticket's Company; a foreign ticket
     // surfaces as 404 (not 403) so a probe cannot confirm existence.
@@ -275,9 +278,11 @@ async fn get_ticket(
 async fn get_ticket_sla(
     State(state): State<TicketRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
+    scopes: CallerScopes,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
     Path(ticket_id): Path<Uuid>,
 ) -> AppResult<Json<TicketSlaResponse>> {
+    scopes.require("tickets:read")?;
     // SPEC-7.1101: staff read any ticket's SLA; a contact only its own company's, else 404.
     let tenant = caller.tenant();
     let company_scope = match &caller {
@@ -298,10 +303,12 @@ async fn get_ticket_sla(
 async fn update_ticket(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Path(ticket_id): Path<Uuid>,
     Json(request): Json<UpdateTicketRequest>,
 ) -> AppResult<Json<TicketResponse>> {
+    scopes.require("tickets:write")?;
     request.validate()?;
     state
         .ticket_service
@@ -325,11 +332,13 @@ async fn update_ticket(
 async fn patch_ticket(
     State(state): State<TicketRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
+    scopes: CallerScopes,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
     ctx: crate::modules::audit::AuditCtx,
     Path(ticket_id): Path<Uuid>,
     Json(request): Json<UpdateTicketRequest>,
 ) -> AppResult<Json<TicketResponse>> {
+    scopes.require("tickets:write")?;
     request.validate()?;
     let tenant = caller.tenant();
     match &caller {
@@ -375,6 +384,7 @@ async fn patch_ticket(
             let stripped = UpdateTicketRequest {
                 title: request.title,
                 description: request.description,
+                company_id: None,
                 status_id: None,
                 priority_id: None,
                 type_id: None,
@@ -431,10 +441,12 @@ struct RequestApprovalBody {
 async fn request_approval_on_ticket(
     State(state): State<TicketRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
+    scopes: CallerScopes,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
     Path(ticket_id): Path<Uuid>,
     Json(body): Json<RequestApprovalBody>,
 ) -> AppResult<Json<ApprovalResponse>> {
+    scopes.require("tickets:write")?;
     // SPEC-7.1102: note of 1-2000 chars; contacts need TICKETS_REQUEST_APPROVAL and company scope.
     body.validate()?;
     let approvals = state
@@ -472,9 +484,11 @@ async fn delete_ticket(
     State(state): State<TicketRouterState>,
     _manager: RequireManager,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Path(ticket_id): Path<Uuid>,
 ) -> AppResult<()> {
+    scopes.require("tickets:write")?;
     state
         .ticket_service
         .delete_ticket(user.tenant(), ticket_id, &ctx)
@@ -489,9 +503,11 @@ struct AssignRequest {
 async fn assign_ticket(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Path(ticket_id): Path<Uuid>,
     Json(request): Json<AssignRequest>,
 ) -> AppResult<Json<TicketResponse>> {
+    scopes.require("tickets:write")?;
     state
         .ticket_service
         .assign_ticket(user.tenant(), ticket_id, request.assigned_to_id, user.id)
@@ -537,10 +553,12 @@ fn note_response(
 async fn get_ticket_notes(
     State(state): State<TicketRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
+    scopes: CallerScopes,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
     Path(ticket_id): Path<Uuid>,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<TicketNoteResponse>>> {
+    scopes.require("tickets:read")?;
     pagination.reject_unsupported_sort()?;
     // SPEC-7.1100: staff see all note types, contacts public only; can_edit is false for a contact.
     // staff branch keeps the full note stream (public,
@@ -592,9 +610,11 @@ async fn get_ticket_notes(
 async fn list_contact_notes(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Path(contact_id): Path<Uuid>,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<TicketNoteResponse>>> {
+    scopes.require("tickets:read")?;
     pagination.reject_unsupported_sort()?;
     let policy = state.ticket_service.note_edit_policy(user.tenant()).await?;
     let (notes, total) = state
@@ -615,11 +635,13 @@ async fn list_contact_notes(
 async fn add_note(
     State(state): State<TicketRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
+    scopes: CallerScopes,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
     ctx: crate::modules::audit::AuditCtx,
     Path(ticket_id): Path<Uuid>,
     Json(request): Json<CreateNoteRequest>,
 ) -> AppResult<Json<TicketNoteResponse>> {
+    scopes.require("tickets:write")?;
     request.validate()?;
 
     let (note, name_fallback, viewer) = match &caller {
@@ -662,16 +684,18 @@ async fn add_note(
     Ok(Json(note_response(note, Some(name_fallback), viewer)))
 }
 
-/// An earlier change. Content only; see `UpdateNoteRequest` for why `note_type` and
+/// Updates the note's content only; see `UpdateNoteRequest` for why `note_type` and
 /// `send_email` are not editable, and `TicketService::update_note` for who may
 /// edit and which rows refuse regardless.
 async fn update_note(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Path((ticket_id, note_id)): Path<(Uuid, Uuid)>,
     Json(request): Json<UpdateNoteRequest>,
 ) -> AppResult<Json<TicketNoteResponse>> {
+    scopes.require("tickets:write")?;
     request.validate()?;
 
     let note = state
@@ -703,10 +727,12 @@ struct ReopenBody {
 async fn reopen_ticket(
     State(state): State<TicketRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
+    scopes: CallerScopes,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
     Path(ticket_id): Path<Uuid>,
     body: Option<Json<ReopenBody>>,
 ) -> AppResult<Json<TicketResponse>> {
+    scopes.require("tickets:write")?;
     let tenant = caller.tenant();
     let reason = body.and_then(|Json(b)| b.reason);
     let resp = match &caller {
@@ -773,10 +799,12 @@ struct PortalAttachBody {
 async fn portal_attach_file(
     State(state): State<TicketRouterState>,
     RequireCallerContext(caller): RequireCallerContext,
+    scopes: CallerScopes,
     axum::extract::Extension(db): axum::extract::Extension<Database>,
     Path(ticket_id): Path<Uuid>,
     Json(body): Json<PortalAttachBody>,
 ) -> AppResult<Json<super::AttachmentResponse>> {
+    scopes.require("tickets:write")?;
     let attachment_service = state
         .attachment_service
         .as_ref()
@@ -836,8 +864,10 @@ async fn portal_attach_file(
 async fn get_statuses(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<TicketStatus>>> {
+    scopes.require("tickets:read")?;
     pagination.reject_unsupported_sort()?;
     let (statuses, total) = state
         .ticket_service
@@ -853,8 +883,10 @@ async fn get_statuses(
 async fn get_priorities(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<TicketPriority>>> {
+    scopes.require("tickets:read")?;
     pagination.reject_unsupported_sort()?;
     let (priorities, total) = state
         .ticket_service
@@ -870,8 +902,10 @@ async fn get_priorities(
 async fn get_queues(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<TicketQueue>>> {
+    scopes.require("tickets:read")?;
     pagination.reject_unsupported_sort()?;
     let (queues, total) = state
         .ticket_service
@@ -887,8 +921,10 @@ async fn get_queues(
 async fn get_types(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<TicketType>>> {
+    scopes.require("tickets:read")?;
     pagination.reject_unsupported_sort()?;
     let (types, total) = state
         .ticket_service
@@ -911,9 +947,11 @@ async fn create_status(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
     _a: RequireAdmin,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<UpsertTicketStatusRequest>,
 ) -> AppResult<Json<TicketStatus>> {
+    scopes.require("tickets:write")?;
     request.validate()?;
     Ok(Json(
         state
@@ -927,9 +965,11 @@ async fn update_status(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
     _a: RequireAdmin,
+    scopes: CallerScopes,
     Path(id): Path<Uuid>,
     Json(request): Json<UpsertTicketStatusRequest>,
 ) -> AppResult<Json<TicketStatus>> {
+    scopes.require("tickets:write")?;
     request.validate()?;
     Ok(Json(
         state
@@ -943,8 +983,10 @@ async fn delete_status(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
     _a: RequireAdmin,
+    scopes: CallerScopes,
     Path(id): Path<Uuid>,
 ) -> AppResult<()> {
+    scopes.require("tickets:write")?;
     state.ticket_service.delete_status(user.tenant(), id).await
 }
 
@@ -952,9 +994,11 @@ async fn create_priority(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
     _a: RequireAdmin,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<UpsertTicketPriorityRequest>,
 ) -> AppResult<Json<TicketPriority>> {
+    scopes.require("tickets:write")?;
     request.validate()?;
     Ok(Json(
         state
@@ -968,9 +1012,11 @@ async fn update_priority(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
     _a: RequireAdmin,
+    scopes: CallerScopes,
     Path(id): Path<Uuid>,
     Json(request): Json<UpsertTicketPriorityRequest>,
 ) -> AppResult<Json<TicketPriority>> {
+    scopes.require("tickets:write")?;
     request.validate()?;
     Ok(Json(
         state
@@ -984,8 +1030,10 @@ async fn delete_priority(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
     _a: RequireAdmin,
+    scopes: CallerScopes,
     Path(id): Path<Uuid>,
 ) -> AppResult<()> {
+    scopes.require("tickets:write")?;
     state
         .ticket_service
         .delete_priority(user.tenant(), id)
@@ -996,9 +1044,11 @@ async fn create_queue(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
     _a: RequireAdmin,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<UpsertTicketQueueRequest>,
 ) -> AppResult<Json<TicketQueue>> {
+    scopes.require("tickets:write")?;
     request.validate()?;
     Ok(Json(
         state
@@ -1012,9 +1062,11 @@ async fn update_queue(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
     _a: RequireAdmin,
+    scopes: CallerScopes,
     Path(id): Path<Uuid>,
     Json(request): Json<UpsertTicketQueueRequest>,
 ) -> AppResult<Json<TicketQueue>> {
+    scopes.require("tickets:write")?;
     request.validate()?;
     Ok(Json(
         state
@@ -1028,8 +1080,10 @@ async fn delete_queue(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
     _a: RequireAdmin,
+    scopes: CallerScopes,
     Path(id): Path<Uuid>,
 ) -> AppResult<()> {
+    scopes.require("tickets:write")?;
     state.ticket_service.delete_queue(user.tenant(), id).await
 }
 
@@ -1037,9 +1091,11 @@ async fn create_type(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
     _a: RequireAdmin,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<UpsertTicketTypeRequest>,
 ) -> AppResult<Json<TicketType>> {
+    scopes.require("tickets:write")?;
     request.validate()?;
     Ok(Json(
         state
@@ -1053,9 +1109,11 @@ async fn update_type(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
     _a: RequireAdmin,
+    scopes: CallerScopes,
     Path(id): Path<Uuid>,
     Json(request): Json<UpsertTicketTypeRequest>,
 ) -> AppResult<Json<TicketType>> {
+    scopes.require("tickets:write")?;
     request.validate()?;
     Ok(Json(
         state
@@ -1069,16 +1127,20 @@ async fn delete_type(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
     _a: RequireAdmin,
+    scopes: CallerScopes,
     Path(id): Path<Uuid>,
 ) -> AppResult<()> {
+    scopes.require("tickets:write")?;
     state.ticket_service.delete_type(user.tenant(), id).await
 }
 
 async fn get_categories(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Query(pagination): Query<PaginationParams>,
 ) -> AppResult<Json<PaginatedResponse<TicketCategoryResponse>>> {
+    scopes.require("tickets:read")?;
     pagination.reject_unsupported_sort()?;
     let (categories, total) = state
         .ticket_service
@@ -1095,9 +1157,11 @@ async fn create_category(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
     _a: RequireAdmin,
+    scopes: CallerScopes,
     ctx: crate::modules::audit::AuditCtx,
     Json(request): Json<UpsertTicketCategoryRequest>,
 ) -> AppResult<Json<TicketCategoryResponse>> {
+    scopes.require("tickets:write")?;
     request.validate()?;
     Ok(Json(
         state
@@ -1111,9 +1175,11 @@ async fn update_category(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
     _a: RequireAdmin,
+    scopes: CallerScopes,
     Path(id): Path<Uuid>,
     Json(request): Json<UpsertTicketCategoryRequest>,
 ) -> AppResult<Json<TicketCategoryResponse>> {
+    scopes.require("tickets:write")?;
     request.validate()?;
     Ok(Json(
         state
@@ -1127,8 +1193,10 @@ async fn delete_category(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
     _a: RequireAdmin,
+    scopes: CallerScopes,
     Path(id): Path<Uuid>,
 ) -> AppResult<()> {
+    scopes.require("tickets:write")?;
     state
         .ticket_service
         .delete_category(user.tenant(), id)
@@ -1142,19 +1210,29 @@ async fn delete_category(
 async fn list_ticket_saved_views(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
-) -> AppResult<Json<Vec<mokosh_types::tickets::TicketSavedView>>> {
-    let views = state
+    scopes: CallerScopes,
+    Query(pagination): Query<PaginationParams>,
+) -> AppResult<Json<PaginatedResponse<mokosh_types::tickets::TicketSavedView>>> {
+    scopes.require("tickets:read")?;
+    pagination.reject_unsupported_sort()?;
+    let (views, total) = state
         .ticket_service
-        .list_ticket_saved_views(user.tenant(), user.id)
+        .list_ticket_saved_views(user.tenant(), user.id, &pagination)
         .await?;
-    Ok(Json(views))
+    Ok(Json(PaginatedResponse::from_params(
+        views,
+        &pagination,
+        total,
+    )))
 }
 
 async fn create_ticket_saved_view(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Json(request): Json<mokosh_types::tickets::CreateTicketSavedViewRequest>,
 ) -> AppResult<Json<mokosh_types::tickets::TicketSavedView>> {
+    scopes.require("tickets:write")?;
     request.validate()?;
     let view = state
         .ticket_service
@@ -1166,9 +1244,11 @@ async fn create_ticket_saved_view(
 async fn update_ticket_saved_view(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Path(id): Path<Uuid>,
     Json(request): Json<mokosh_types::tickets::UpdateTicketSavedViewRequest>,
 ) -> AppResult<Json<mokosh_types::tickets::TicketSavedView>> {
+    scopes.require("tickets:write")?;
     request.validate()?;
     let view = state
         .ticket_service
@@ -1180,8 +1260,10 @@ async fn update_ticket_saved_view(
 async fn delete_ticket_saved_view(
     State(state): State<TicketRouterState>,
     RequireAuth(user): RequireAuth,
+    scopes: CallerScopes,
     Path(id): Path<Uuid>,
 ) -> AppResult<()> {
+    scopes.require("tickets:write")?;
     state
         .ticket_service
         .delete_ticket_saved_view(user.tenant(), user.id, id)

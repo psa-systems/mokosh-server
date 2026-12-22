@@ -1,6 +1,6 @@
 //! billable client work reaches an invoice because it was logged.
 //!
-//! An earlier change made weekly timesheet approval the billing gate, and it was the only
+//! The timesheet-approval regime made weekly timesheet approval the billing gate, and it was the only
 //! thing in the codebase that ever armed a time entry. David's objection is
 //! that approval was being applied where it has no meaning: the rate and the
 //! estimate were agreed before the work started, so the client has already
@@ -90,7 +90,7 @@ fn id_of(entry: &Value) -> Uuid {
     Uuid::parse_str(entry["id"].as_str().expect("entry id")).expect("entry uuid")
 }
 
-/// A billable entry is invoiceable the moment it exists. Before an earlier change this
+/// A billable entry is invoiceable the moment it exists. Before the gate was removed this
 /// row sat at the `not_billed` default until somebody countersigned the week.
 #[mokosh_test]
 async fn a_billable_entry_is_armed_at_creation(pool: PgPool) {
@@ -327,7 +327,7 @@ async fn approval_still_runs_and_no_longer_touches_billing(pool: PgPool) {
         .await
         .expect("entry json");
     assert_eq!(approved["approval_status"], "approved", "{approved}");
-    // The gate an earlier change built: this used to become `ready_to_bill` here, which
+    // The gate the old flow built: this used to become `ready_to_bill` here, which
     // would have made a non-billable entry invoiceable had `is_billable` been
     // true, and made approval the only route to an invoice regardless.
     assert_eq!(

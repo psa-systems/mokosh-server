@@ -1,6 +1,6 @@
 //! the document names the person it was sent to.
 //!
-//! An earlier change routed an invoice to a billing contact and an earlier change gave the
+//! A prior change routed an invoice to a billing contact and a subsequent one gave the
 //! document a "Bill to" block, but the two did not meet: `update_invoice`
 //! resolved the recipient from the company's default pointer and never wrote it
 //! down, so an invoice created without a contact was emailed to a person and
@@ -141,7 +141,7 @@ async fn pdf(app: &common::TestApp, token: &str, path: &str) -> (StatusCode, Vec
 
 /// The defect itself: an invoice the caller named no contact for is emailed to
 /// the company's default billing contact, so the document has to name that
-/// person. Since an earlier change the create path resolves that same pointer, so the
+/// person. Since the create-path fix the create path resolves that same pointer, so the
 /// draft already carries the recipient and the send keeps it rather than
 /// filling it in; either way the document names whoever was emailed.
 #[mokosh_test]
@@ -208,8 +208,8 @@ async fn reassigning_the_billing_role_does_not_change_an_issued_invoice(pool: Pg
     let (_, after) = pdf(&app, &token, &format!("/api/v1/invoices/{invoice_id}/pdf")).await;
     assert_eq!(after, stored, "the stored document is served unchanged");
 
-    // Then force a live render, which is what a document issued before an earlier change
-    // gets, and prove the source of the name is the invoice and not the pointer.
+    // Then force a live render, which is what a document issued before the `contact_id` column
+    // was wired gets, and prove the source of the name is the invoice and not the pointer.
     std::fs::remove_file(document_path(&invoice_id)).expect("drop the stored document");
     let (status, rendered) = pdf(&app, &token, &format!("/api/v1/invoices/{invoice_id}/pdf")).await;
     assert_eq!(status, StatusCode::OK);

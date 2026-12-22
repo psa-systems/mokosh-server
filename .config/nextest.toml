@@ -53,13 +53,15 @@ default-filter = 'not (test(/^suites::s3_storage::/) or test(/^suites::google_cl
 #
 # 8 is chosen against the Postgres service's default `max_connections` of
 # 100, the same budget the old `--test-threads=4` (per binary) comment
-# guarded. Each in-flight `#[sqlx::test]` case holds a per-test database pool
-# (sqlx default max 10) plus the shared sqlx-test maintenance pool, and this
-# is now the ONLY concurrency knob (global, not per-binary), so it is set
-# well under the limit rather than at it. 8 * 10 = 80 leaves headroom under
-# the 100-connection ceiling; 12 did hit `PoolTimedOut` in PR 1276's run 11765
-# (shard 1 tests 624-629, shard 2 tests 494-496 all timed out at 60s pool
-# acquire). Lower further if `PoolTimedOut` returns.
+# guarded. PSPEC-2.3.2 arithmetic: each in-flight `#[sqlx::test]` case holds
+# a per-test database pool (sqlx default max 10) plus one admin connection
+# that `crates/mokosh-test/src/lib.rs` opens to `CREATE DATABASE` and drops
+# before the pool connects, so 8 * (10 + 1) = 88, leaving 12 for the job's
+# own short-lived psql sessions (the service-health-check reads, and the
+# durability-reload step's `ALTER SYSTEM` + `pg_settings` reads). 12 threads
+# did hit `PoolTimedOut` in PR 1276's run 11765 (shard 1 tests 624-629,
+# shard 2 tests 494-496 all timed out at 60s pool acquire). Lower further if
+# `PoolTimedOut` returns.
 test-threads = 8
 fail-fast = false
 # SPEC-10.157
@@ -77,14 +79,14 @@ terminate-after = 3
 
 # the case whose verdict is a WALL CLOCK, retried.
 #
-# It was two until an earlier change. The notification worker's open-transaction test is
+# It was two until one of them was fixed. The notification worker's open-transaction test is
 # no longer one of them: it measured every backend on its database, and scoping
 # the probe to the worker's `application_name` removed the noise instead of
 # tolerating it, so its retry and its widened threshold both came off. A retry
 # that is still needed after the measurement is fixed is a different question
 # from one that stands in for fixing it.
 #
-# Between an earlier change the integration job failed 10 of 64
+# Before these two tests were fixed, the integration job failed 10 of 64
 # pull-request runs, and all 10 were these two tests: 9 the /health p99 and 1
 # the open-transaction age. Not one was a real assertion failure, and not one
 # was on a change that could have affected the thing measured. That is the
@@ -108,7 +110,7 @@ terminate-after = 3
 # measurement window, and nextest reports that as FLAKY rather than silently,
 # so a test that starts needing its retries is visible in the job output.
 #
-# An earlier change's thread reservation stays on the p99 case. It was the right idea
+# The existing thread reservation stays on the p99 case. It was the right idea
 # and it is not sufficient: it governs nextest's own concurrency and says
 # nothing about the other workflows on the runner.
 # SPEC-10.159: the one test in [profile.ci] with a retry.

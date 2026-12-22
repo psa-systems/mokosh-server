@@ -1,6 +1,6 @@
 # Mokosh Server - production OCI image
 # SPEC-10.114
-FROM ghcr.io/niceguyit/rust-builder-musl:v1.1.0-rust1.98.1-alpine AS builder
+FROM dev.a8n.run/pandoras-box/rust-builder-musl:v1.4.0-rust1.100.1-alpine AS builder
 
 WORKDIR /build
 
@@ -72,7 +72,7 @@ ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}
 # Real sources, least-frequently-changed first. All four are required at
 # compile time: sqlx::migrate! reads migrations/, cargo needs the workspace
 # members to resolve the workspace, and build.rs bakes the version metadata
-# env vars into the binaries. (an earlier change's vendored fonts are inside src/, which
+# env vars into the binaries. (the vendored fonts are inside src/, which
 # is why they live there rather than in a top-level assets/.)
 # SPEC-10.117
 COPY migrations ./migrations
@@ -90,7 +90,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 # Alpine 3.23's community repo, so the runtime stage pins 3.23 and no later
 # `USER` line resets to a baked uid.
 # SPEC-10.118
-FROM alpine:3.23
+FROM alpine:3.25
 
 WORKDIR /app
 

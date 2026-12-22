@@ -1,6 +1,5 @@
-//! (an earlier change stage A follow-up): platform super-admin
-//! login + change-password + isolation from the tenant identity
-//! plane.
+//! Stage A follow-up for the platform super-admin split: login,
+//! change-password, and isolation from the tenant identity plane.
 //!
 //! Covers:
 //! - Backfill: after seed_admin, a platform_admins row exists for
@@ -10,8 +9,9 @@
 //!   users, not identities).
 //! - Cross-plane isolation: writing identities.password_hash (via
 //!   change_password) does NOT touch platform_admins.
-//! - An earlier change: a stale identities.password_hash never authenticates
-//!   the platform plane and never reverts a rotated platform hash.
+//! - Rotation isolation: a stale `identities.password_hash` never
+//!   authenticates the platform plane and never reverts a rotated
+//!   `platform_admins.password_hash`.
 
 use crate::common;
 

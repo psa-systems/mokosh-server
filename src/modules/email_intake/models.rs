@@ -113,7 +113,7 @@ pub struct EmailIntakeResponse {
     pub deduplicated: bool,
     /// True when a `references` header matched a prior ticket's
     /// Message-Id and the intake was routed to that ticket as a
-    /// reply. An earlier change adds the reply as a public comment on
+    /// reply. The reply is added as a public comment on
     /// the matched ticket; see `comment_added` for whether the
     /// comment actually landed.
     pub threaded: bool,

@@ -11,7 +11,7 @@
 //! would put credentials in a system they do not already have open. The
 //! reveal audit trail is the control that made storing them acceptable.
 //! Migration 250's `COMMENT ON TABLE credential_vault` records the same
-//! stance on the table, and the reconciliation is written up on an earlier change.
+//! stance on the table, and the reconciliation has already been written up.
 
 use rust_decimal::Decimal;
 use uuid::Uuid;
@@ -1133,7 +1133,7 @@ impl AssetsService {
         // fetch the full response set in one batched read instead
         // of calling `get_asset` once per created row. The join shape
         // mirrors `get_asset`'s and the predicate is `a.id = ANY($2)`,
-        // following the pattern an earlier change already established.
+        // following a pattern already established elsewhere.
         // Postgres gives no row-order guarantee for `= ANY`, so the rows
         // are keyed into a `HashMap` and emitted in `created_ids` order.
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
@@ -2360,8 +2360,8 @@ impl AssetsService {
 
     // audit log read --------------------------------------------------
     //
-    // Previously hard-capped at `LIMIT 500` in a single SELECT. An earlier change
-    // replaced the hard cap with the standard pagination clamp
+    // Previously hard-capped at `LIMIT 500` in a single SELECT. That was later
+    // replaced with the standard pagination clamp
     // (`PaginationParams::MAX_PER_PAGE = 100`), so a single response is
     // bounded *more strictly* than before. A caller can still enumerate
     // the full history page by page; that is the explicit point of an
@@ -2939,7 +2939,7 @@ async fn facet_uuid_counts(
 }
 
 /// Default `AST-NNN` prefix. Hard-coded for now; a tenant-level override
-/// (per an earlier change's "configurable prefix" note) can land as a follow-up
+/// (per the "configurable prefix" note above) can land as a follow-up
 /// once a tenant setting is wired - the single call site here contains it.
 /// the closed set of relationship types `create_asset_relationship`
 /// accepts. The models.rs doc comment on `CreateAssetRelationshipRequest`

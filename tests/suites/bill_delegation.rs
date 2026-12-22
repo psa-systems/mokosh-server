@@ -48,7 +48,7 @@ use uuid::Uuid;
 const XERO_CONTACT: &str = "3f6c6a2e-9d41-4a39-9f6a-6d1a1c2b3d4e";
 const QBO_VENDOR: &str = "56";
 const QBO_ACCOUNT: &str = "7";
-/// the account a payment leaves, which an earlier change put on the
+/// the account a payment leaves, now stored on the
 /// integration row. Its own copy rather than a shared one: a suite that
 /// reaches into another suite's constants couples two files that are
 /// otherwise independent.
@@ -214,7 +214,7 @@ async fn service_with_dispatch(
     (expenses, db, secrets)
 }
 
-/// The deployment's applications, as a fixture supplies them (an earlier change:
+/// The deployment's applications, as a fixture supplies them (per `IssuerApps`:
 /// the client id and secret are the HOST's, so they come from here rather
 /// than from a tenant's blob).
 fn fixture_apps() -> mokosh_server::modules::billing::invoice_issuer_app::IssuerApps {
@@ -737,7 +737,7 @@ async fn a_categoryless_line_is_refused_for_quickbooks(pool: PgPool) {
 
 // ── Paying a delegated bill ───────────────────────────────────
 
-/// The account a reimbursement or a payment leaves, as an earlier change stores it
+/// The account a reimbursement or a payment leaves, as `external_payment_account_id` stores it
 /// on the integration row.
 async fn set_payment_account(pool: &PgPool, provider: &str, account: &str) {
     sqlx::query(
@@ -986,7 +986,7 @@ async fn paying_a_local_bill_calls_nothing(pool: PgPool) {
 /// An inbound payment is never pushed back out, even on a service that
 /// HAS a dispatcher.
 ///
-/// The loop an earlier change and this ticket could have made between them. It is
+/// The loop the inbound-payment receiver and this ticket could have made between them. It is
 /// prevented by which method each caller holds: the receiver calls the
 /// inner writer, the route calls `pay_bill`. This asserts the inner one
 /// stays silent rather than trusting the wiring to stay as it is.

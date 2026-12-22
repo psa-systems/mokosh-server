@@ -27,10 +27,10 @@ import { env } from '../lib/env';
 // `/oauth2/authorize` still 302s to `/login` with no `state`, so the test
 // fails at the `state` assertion ("state mismatch", received null). That
 // bounce is bunyip's COOKIE_DOMAIN / `bunyip_op_session` scoping issue tracked
-// in an earlier change, not a mokosh-server regression - every other api test and
-// staging health pass. Quarantine (same convention as auth.spec.ts / an earlier change)
+// upstream, not a mokosh-server regression - every other api test and
+// staging health pass. Quarantine (same convention as auth.spec.ts)
 // so this external blocker stops gating unrelated PRs; un-fixme when
-// ships.
+// the upstream fix ships.
 test.describe('OIDC token flow', () => {
   test.fixme('authorize -> token -> userinfo -> refresh', async ({ request }) => {
     const oidc = await discoverOidc(request, env.opBaseURL);
@@ -95,12 +95,12 @@ test.describe('OIDC token flow', () => {
     //   - `/login`   => bunyip rejected the bunyip_op_session cookie (session
     //                   missing / expired / revoked).
     //   - `/consent` => session is valid, but a requested scope is not in
-    //                   granted_scopes for this (user, client). Since an earlier change
-    //                   scopes only reach granted_scopes via /oauth2/consent, a
+    //                   granted_scopes for this (user, client). Scopes only
+    //                   reach granted_scopes via /oauth2/consent, so a
     //                   non-interactive client that never visited the consent
     //                   screen (e.g. offline_access not pre-granted) lands here.
     // Surface path + param KEYS only; values are redacted because the nested
-    // return_to echoes state/nonce. See an earlier change.
+    // return_to echoes state/nonce.
     if (!redirected.searchParams.get('code')) {
       const paramKeys = [...redirected.searchParams.keys()].join(',') || '(none)';
       throw new Error(

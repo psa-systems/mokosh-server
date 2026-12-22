@@ -18,7 +18,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 /// Insert a redeemable `password_reset_tokens` row for `user_id` with a
-/// known secret, both hashes an earlier change needs.
+/// known secret, carrying both the Argon2 `token_hash` and the SHA-256 `lookup_hash`.
 async fn seed_candidate(pool: &PgPool, tenant_id: Uuid, user_id: Uuid, secret: &str) {
     let token_hash = hash_password(secret).await.expect("hash secret");
     let lookup_hash = sha256_hex(secret);

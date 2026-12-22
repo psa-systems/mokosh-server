@@ -38,6 +38,12 @@ on:
     - cron: "0 6 * * 1"
   workflow_dispatch:
 
+# See check.yml for the shared-key rationale, and for why
+# `CARGO_PROFILE_DEV_DEBUG` is not set; the four workflows that share a Rust
+# build cache must set the same values.
+env:
+  CARGO_INCREMENTAL: "0"
+
 jobs:
   integration-unsupported:
     name: unsupported integration tests
@@ -60,16 +66,18 @@ jobs:
     # SPEC-10.23
     services:
       postgres:
-        image: postgres:18.2-alpine3.23
+        image: postgres:18.7-alpine3.23
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_USER: postgres
           POSTGRES_DB: postgres
+        # PSPEC-2.2.1
         options: >-
           --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
+          --health-interval ${{ env.CI_POSTGRES_HEALTH_INTERVAL || '5s' }}
+          --health-timeout ${{ env.CI_POSTGRES_HEALTH_TIMEOUT || '5s' }}
+          --health-retries ${{ env.CI_POSTGRES_HEALTH_RETRIES || '24' }}
+          --health-start-period ${{ env.CI_POSTGRES_HEALTH_START_PERIOD || '30s' }}
 
     env:
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/postgres
@@ -147,7 +155,7 @@ jobs:
 
       # SPEC-10.338
       - name: Start MinIO for the S3 storage suite
-        # An earlier change. `tests/suites/s3_storage.rs` round-trips the S3 backend against a
+        # `tests/suites/s3_storage.rs` round-trips the S3 backend against a
         # real object store and skips (loudly) when STORAGE_S3_ENDPOINT is unset, so
         # this step is what makes it run here. A `services:` entry cannot do
         # it: the MinIO image carries no command, `server /data` has to be
@@ -237,8 +245,8 @@ jobs:
         # database never needs to survive into. Measured locally against
         # postgres:18.2-alpine3.23 on 2026-09-17: the 229-migration run drops
         # from 1.12-1.32s to 0.60-0.71s and `CREATE DATABASE ... TEMPLATE`
-        # from 104-146ms to 35-39ms. An earlier change moved the migration run to once
-        # per job, so what is paid about 1,300 times per run is now the clone.
+        # from 104-146ms to 35-39ms. The migration run moved to once per job,
+        # so what is paid about 1,300 times per run is now the clone.
         # Kept out of
         # scripts/test-db-roles.sql, which also runs against the dev cluster,
         # whose data a developer keeps. All three settings are reloadable, so
@@ -285,7 +293,7 @@ jobs:
         #
         # A failure in this job does NOT mean the tree is broken: it means
         # something nothing currently uses has stopped working, or that the
-        # MinIO pin above went stale the way it did in an earlier change. Read the
+        # MinIO pin above went stale against the upstream registry. Read the
         # failure before treating it as a code regression.
         run: |
           started=$(date +%s)

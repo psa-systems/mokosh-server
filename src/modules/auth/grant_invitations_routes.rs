@@ -18,9 +18,9 @@
 //! when it is present or falling back to the token's stored
 //! invitee id.
 //!
-//! The by-token get/accept/decline routes have a SPA caller
-//! (an earlier change accept-grant page). The owner outbox, grantee inbox,
-//! and id-scoped cancel/accept/decline routes do not yet.
+//! The by-token get/accept/decline routes have a SPA caller: the
+//! accept-grant page. The owner outbox, grantee inbox, and
+//! id-scoped cancel/accept/decline routes do not yet.
 
 use crate::utils::json::Json;
 use axum::{
@@ -367,8 +367,8 @@ async fn create_invitation(
     // reject an unknown grant role at create time with a
     // precise 422, rather than storing it and failing opaquely later
     // when `map_grant_role` returns None at accept / consume. The
-    // vocabulary mirrors an earlier change's an earlier change set + `read_only` from
-    // migration 297.
+    // vocabulary mirrors the role set that migration 297 added,
+    // plus `read_only`.
     const GRANT_ROLES: &[&str] = &["admin", "manager", "technician", "finance", "read_only"];
     let role_trimmed = body.role.trim();
     if !GRANT_ROLES.contains(&role_trimmed) {
@@ -379,7 +379,7 @@ async fn create_invitation(
             ),
         ));
     }
-    // An earlier change SaaS-mode gate: in the bunyip-federated deployment
+    // This is a SaaS-mode gate: in the bunyip-federated deployment
     // (`bunyip_directory` is `Some`) the grantee eventually signs in
     // through Bunyip and the accept flow binds their Bunyip sub, so
     // an invitation to an email that does not resolve on Bunyip is
@@ -394,7 +394,7 @@ async fn create_invitation(
     // the email path.
     //
     // a hit whose `email_verified` is false is
-    // ALSO refused, because an earlier change option B's grantee JIT gate
+    // ALSO refused, because the grantee JIT gate (option B) already
     // refuses to place an unverified identity into someone else's
     // tenant (deliberate: the placeholder path exists only for
     // first-sight owners bunyip is in the middle of verifying, and

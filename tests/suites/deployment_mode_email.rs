@@ -23,7 +23,7 @@
 //!   in either mode. Its gate is covered by the unit tests on
 //!   `AuthService::sends_local_account_email` and `DeploymentMode`.
 //! - The login-approval code is deliberately NOT gated; see the comment at
-//!   `issue_login_approval` and an earlier change. `tests/login_approval.rs` continues to
+//!   `issue_login_approval` for the rationale. `tests/login_approval.rs` continues to
 //!   pin that it sends.
 
 use crate::common;
@@ -144,7 +144,7 @@ async fn password_reset_queues_in_self_hosted_and_is_suppressed_in_saas(pool: Pg
         "a self-hosted deployment owns the credential, so it must still send the reset link"
     );
 
-    // An earlier change changed this from a silent `Ok(())` to an explicit refusal: a
+    // The saas-mode `request_password_reset` changed from a silent `Ok(())` to an explicit refusal: a
     // reset request that reports success and does nothing is the dead end that
     // issue exists to remove.
     let refused = service(&pool, DeploymentMode::Saas)
@@ -164,7 +164,7 @@ async fn password_reset_queues_in_self_hosted_and_is_suppressed_in_saas(pool: Pg
 
 /// The refusal must not become an enumeration oracle.
 ///
-/// An earlier change replaced a silent `Ok(())` with a 403, which is only safe because
+/// The saas-mode reset path replaced a silent `Ok(())` with a 403, which is only safe because
 /// the 403 is a statement about the DEPLOYMENT, not about the address: a known
 /// and an unknown address must get byte-identical answers. An implementation
 /// that refused only for real accounts, and kept the old silent success for

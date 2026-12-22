@@ -1,17 +1,17 @@
 //! Integration tests for the legacy HS256 auth module.
 //!
 //! Covers:
-//! - An earlier change F10 acceptance: login + /me happy path.
-//! - An earlier change AC1: paginated, filterable `list_users` (with the F9 oversize-q
+//! - F10 acceptance: login + /me happy path.
+//! - Paginated, filterable `list_users` (with the F9 oversize-q
 //!   regression pin) + admin gate.
-//! - An earlier change AC2: layered `(ip, email)` rate limit, 429 + `Retry-After`.
-//! - An earlier change AC3: MFA TOTP challenge + recovery-code single-use.
-//! - An earlier change AC6: cross-tenant `GET /users/{id}` returns 404 (pins the
+//! - Layered `(ip, email)` rate limit, 429 + `Retry-After`.
+//! - MFA TOTP challenge + recovery-code single-use.
+//! - Cross-tenant `GET /users/{id}` returns 404 (pins the
 //!   surgical `tenant_id` WHERE-clause fixes in service.rs).
 //! - Negative pin: wrong password returns 401.
-//! - An earlier change: concurrent failed second-factor codes each increment the
+//! - Concurrent failed second-factor codes each increment the
 //!   persistent attempt counter, and one TOTP step is spendable exactly once.
-//! - An earlier change: a failed recovery code advances the same lockout counter a
+//! - A failed recovery code advances the same lockout counter a
 //!   failed TOTP code does, and an accepted one clears it.
 
 use crate::common;
@@ -170,7 +170,7 @@ async fn tombstoned_user_gets_410_account_deleted_on_me(pool: PgPool) {
     assert_eq!(me.status(), reqwest::StatusCode::OK);
 
     // Simulate the Bunyip account_deleted webhook: soft-delete the row.
-    // This is the same terminal state an earlier change leaves the row in.
+    // This is the same terminal state the tombstone path leaves the row in.
     sqlx::query("UPDATE users SET deleted_at = NOW() WHERE id = $1")
         .bind(admin_id)
         .execute(&pool)
@@ -495,8 +495,7 @@ async fn list_users_filter_validation_rejects_oversize_q(pool: PgPool) {
     );
 }
 
-/// A logged-in non-admin (`technician`) cannot list users. An earlier change AC1
-/// admin/manager gate pin.
+/// A logged-in non-admin (`technician`) cannot list users. Admin/manager gate pin.
 #[mokosh_test]
 async fn list_users_requires_admin(pool: PgPool) {
     let (_uid, email, password) = common::seed_user(
@@ -870,7 +869,7 @@ async fn legacy_plaintext_mfa_secret_logs_in_and_upgrades(pool: PgPool) {
     );
 
     // The upgraded row is what the next login verifies against, on the same
-    // authenticator. A different step than above, so an earlier change anti-replay does
+    // authenticator. A different step than above, so the anti-replay guard does
     // not reject it for reasons unrelated to this test.
     let next_step_code = mokosh_server::utils::totp::code_at(
         &secret,
@@ -1021,7 +1020,7 @@ async fn neither_mirror_direction_can_rewrite_an_mfa_secret(pool: PgPool) {
     );
 }
 
-/// a user who enrolled AFTER an earlier change can still complete an
+/// a user who enrolled after the sealed-secret fix can still complete an
 /// identity-first login (no tenant hint in the body), over HTTP.
 ///
 /// This is the path that was a hard 500: `authenticate_identity_first` handed
@@ -1087,7 +1086,7 @@ async fn enrolling_in_one_tenant_arms_the_same_secret_in_the_other(pool: PgPool)
     let (_uid, email, password) = common::seed_admin(&pool).await;
 
     // A second seat for the same human: their own tenant, their own users row,
-    // their own password hash (an earlier change keeps passwords per tenant).
+    // their own password hash (passwords are kept per tenant).
     let tenant_b_id = Uuid::new_v4();
     sqlx::query(
         "INSERT INTO tenants (id, name, slug, status, kind) \
@@ -2149,7 +2148,7 @@ async fn login_with_tenant_hint_resolves_to_correct_tenant(pool: PgPool) {
     );
 }
 
-/// (SUPERSEDED by an earlier change): a credential
+/// (SUPERSEDED): a credential
 /// presented with NO tenant identifier used to 401. Under phase 3, the
 /// server enters the identity-first branch: it resolves the identity
 /// by email + password, enumerates active memberships, and auto-scopes
@@ -2423,7 +2422,7 @@ async fn forgot_password_with_tenant_hint_targets_correct_user(pool: PgPool) {
 /// same `user_id` carrying sessions under more than one tenant. The
 /// `user_sessions.tenant_id` / `user_id` FKs are independent (no composite
 /// constraint), so a session can legally reference a tenant other than the
-/// user's home tenant - which is exactly the leak an earlier change closes.
+/// user's home tenant - which is exactly the leak this guard closes.
 fn build_pagination() -> PaginationParams {
     PaginationParams {
         page: 1,
@@ -2536,7 +2535,7 @@ async fn logout_all_is_tenant_scoped(pool: PgPool) {
 /// HTTP route handler (`*/routes.rs`) may reference them, where an
 /// authenticated caller could probe other tenants.
 ///
-/// An earlier change added `find_bunyip_principal`, which merges the `users` read and the
+/// `find_bunyip_principal` was added later, which merges the `users` read and the
 /// invite probe into one statement on the same privileged pool, so it inherits
 /// the same restriction.
 #[test]
@@ -2585,7 +2584,7 @@ fn routes_do_not_reach_global_login_helpers() {
 // role ceiling holds on the UPDATE path, not just create
 // ============================================================================
 
-/// the admin `PUT /users/{id}` path must enforce the same an earlier change
+/// the admin `PUT /users/{id}` path must enforce the same
 /// role ceiling as `POST /users`. Without it a tenant `admin` (rank 2) could
 /// elevate any user - including themselves via `PUT /users/{self}`, which is
 /// NOT the role-sanitizing `/me` handler - to `super_admin` (rank 3), a
@@ -3134,7 +3133,7 @@ async fn change_password_logs_out_everywhere(pool: PgPool) {
     let _new_token = common::login(&app, &email, new_password).await;
 }
 
-/// (an earlier change stage 2c): start_mfa_enrollment + enable_mfa
+/// start_mfa_enrollment + enable_mfa
 /// write to `identities.mfa_secret` + `identities.mfa_enabled`; the
 /// back-mirror propagates both to `users`. Recovery-code
 /// hashes stay users-only (added by migration 029, never mirrored).
@@ -3177,11 +3176,11 @@ async fn mfa_enable_writes_to_identity_plane(pool: PgPool) {
     assert!(id_enabled, "identity.mfa_enabled TRUE");
     // this assertion used to read `id_secret == secret_b32`, i.e.
     // that the identity plane holds the RAW base32 secret. That was written
-    // before an earlier change encrypted the column and the two met, and it is now the
+    // before the column was encrypted and the two met, and it is now the
     // wrong property: it would only hold on a plane that stores a TOTP secret
-    // in the clear. The property it encodes instead is the one an earlier change
-    // actually argued for - the identity plane carries the secret enrolment
-    // issued - stated in the representation an earlier change settled on: AES-256-GCM
+    // in the clear. The property it encodes instead is the one the current design
+    // argues for - the identity plane carries the secret enrolment
+    // issued - stated in the agreed representation: AES-256-GCM
     // under `ENCRYPTION_KEY`, the same on both planes.
     assert_ne!(
         id_secret.as_deref(),
@@ -3291,7 +3290,7 @@ async fn mfa_disable_clears_identity_plane(pool: PgPool) {
     assert!(u_secret.is_none(), "users.mfa_secret NULL");
 }
 
-/// (an earlier change stage 2a): change_password writes the new
+/// change_password writes the new
 /// hash to `identities.password_hash`; the back-mirror
 /// propagates it to users.password_hash so the legacy read path in
 /// UserRow still sees the new value.
@@ -3490,7 +3489,7 @@ async fn change_password_isolates_per_tenant_on_shared_email(pool: PgPool) {
 // Post-conditions:
 //   - account 1 still authenticates via `/api/v1/platform/login` with
 //     "PLATFORM-A" (platform_admins is isolated from users<->identities
-//     by table shape; this survived an earlier change already, verified here
+//     by table shape; this survived a prior refactor already, verified here
 //     as a regression guard against re-introducing a mirror).
 //   - account 2 still authenticates via `/api/v1/auth/login` with
 //     "TENANT-B" + tenant_slug="tenant-b" (the identity plane's
@@ -3515,7 +3514,7 @@ async fn client_admin_setup_isolates_credentials_when_email_collides(pool: PgPoo
         .expect("hash tenant-b pw");
 
     // Account 1: mokosh platform super-admin row + matching users row in
-    // DEFAULT_TENANT. Post an earlier change backfill this is exactly what a
+    // DEFAULT_TENANT. After the backfill this is exactly what a
     // real operator has after upgrading.
     let platform_admin_id = uuid::Uuid::new_v4();
     sqlx::query(
@@ -3706,7 +3705,7 @@ async fn client_admin_setup_isolates_credentials_when_email_collides(pool: PgPoo
 /// the access path consulted that table: the middleware decoded the JWT,
 /// checked the user and tenant were active, and let it through. So a bearer
 /// minted just before sign-out kept authenticating every `/api/v1/*` request
-/// for the rest of its hour - the residual half of the defect an earlier change was
+/// for the rest of its hour - the residual half of the defect this test was
 /// filed to close, and the half that lets a signed-out bearer read tenant data.
 #[mokosh_test]
 async fn logout_invalidates_the_access_token_not_just_the_refresh_session(pool: PgPool) {
@@ -3753,7 +3752,7 @@ async fn logout_invalidates_the_access_token_not_just_the_refresh_session(pool: 
 /// and it invalidates only THAT session.
 ///
 /// This is why the fix keys on the token's `sid` rather than stamping the user
-/// row the way an earlier change does for a password change: a stamp cannot tell two
+/// row the way the password-change path does: a stamp cannot tell two
 /// sessions apart, so signing out of one device would sign the user out
 /// everywhere. Signing out on a laptop must not sign the same person out on
 /// their phone.
@@ -3809,7 +3808,7 @@ async fn logout_leaves_the_users_other_sessions_alone(pool: PgPool) {
 /// This is the compromise-recovery half of the finding: `logout` ends the one
 /// session the caller is holding, and until this route existed nothing reached
 /// `AuthService::logout_all` at all, so "sign me out everywhere" was not a
-/// request a client could make. The rejection rides the same an earlier change `sid`
+/// request a client could make. The rejection rides the same `sid`
 /// check the single-session test above pins, which is why no per-user stamp was
 /// added: deleting every row for the user fails that check for every token they
 /// hold.

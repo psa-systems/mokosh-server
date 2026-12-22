@@ -390,8 +390,8 @@ async fn a_delivery_on_the_wrong_providers_route_is_refused(pool: sqlx::PgPool) 
 /// activating PayPal leaves Stripe active, and the invoice offers
 /// both.
 ///
-/// This test asserted the opposite until an earlier change. One active gateway per
-/// tenant was the placeholder an earlier change left while only one provider was
+/// This test asserted the opposite until the multi-provider rework. One active gateway per
+/// tenant was the placeholder the single-provider era left while only one provider was
 /// serveable and nobody could name which one a payment should use; the pay
 /// request names it now, so two actives is a tenant offering a choice.
 #[mokosh_test]

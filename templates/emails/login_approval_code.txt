@@ -1,0 +1,12 @@
+We are holding a sign-in to your account until you confirm it was you.
+
+Country: {{ country }}
+IP address: {{ ip }}
+When: {{ when }}
+Device: {{ user_agent }}
+
+Enter this code to approve the sign-in:
+
+{{ code }}
+
+The code expires in 15 minutes. If you did not just try to sign in, do not share this code, and change your password.

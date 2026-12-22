@@ -23,7 +23,7 @@ use crate::utils::error::{AppError, AppResult};
 /// Validate that `contact_id` is a contact of `company_id` in this tenant.
 ///
 /// Membership accepts either carrier, because both are live: the legacy
-/// `contacts.company_id` scalar (which an earlier change keeps as the mirror of the
+/// `contacts.company_id` scalar (which is kept as the mirror of the
 /// primary link) and a `contact_companies` row for a contact who works at
 /// several companies.
 // SPEC-15.114: recipient must be a contact of this company

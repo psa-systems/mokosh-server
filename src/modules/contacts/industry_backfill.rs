@@ -2,7 +2,7 @@
 //! `companies.industry` values to the canonical set seeded by the
 //! `company_industries` lookup defaults.
 //!
-//! An earlier change standardized NEW entries via the Industry combobox, but rows
+//! The Industry combobox standardizes NEW entries, but rows
 //! created earlier keep whatever was typed ("IT", "I.T.", "Information
 //! Technology", ...). This rewrites the values whose normalized form matches a
 //! known variant to the canonical spelling, leaves everything else untouched,

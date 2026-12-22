@@ -206,7 +206,7 @@ async fn each_template_renders_its_own_invoice_and_no_setting_means_classic(pool
     );
 }
 
-/// An earlier change's guarantee, per template: previewing a draft shows the bytes the
+/// The draft-preview guarantee, per template: previewing a draft shows the bytes the
 /// send will keep. The send must therefore use the tenant's stored choice and
 /// nothing else.
 #[mokosh_test]
@@ -242,7 +242,7 @@ async fn a_draft_preview_matches_the_document_stored_at_send_for_every_template(
     }
 }
 
-/// An earlier change's rule, extended to the template: changing anything about the
+/// The issued-document rule, extended to the template: changing anything about the
 /// tenant's presentation after a send leaves the document the customer holds
 /// exactly as it was.
 #[mokosh_test]
@@ -431,7 +431,7 @@ async fn a_credit_note_is_issued_in_the_template_that_was_current(pool: PgPool) 
     );
 }
 
-/// The report export is not a document a client receives, and an earlier change never
+/// The report export is not a document a client receives, and the template feature never
 /// gave it branding. It stays Classic whatever the tenant picked.
 #[mokosh_test]
 async fn the_report_export_is_unaffected_by_the_template(pool: PgPool) {

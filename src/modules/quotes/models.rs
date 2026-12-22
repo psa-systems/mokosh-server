@@ -31,7 +31,7 @@ use validator::Validate;
 /// Two things write the internal three. A staff user sets them through
 /// `PUT /quotes/{id}`, which is what [`Self::is_staff_settable`] permits and
 /// what "Submit for Approval" and "Mark approved" call; and a decision on a
-/// staff-addressed approval moves them too (an earlier change,
+/// staff-addressed approval moves them too (via
 /// [`super::approval_sync`]). The manual `approved` is refused while a
 /// decision is outstanding, so there is one authority at a time.
 ///
@@ -42,10 +42,10 @@ use validator::Validate;
 /// This paragraph has been wrong in both directions. It used to claim the
 /// internal three were "driven by the existing polymorphic approvals
 /// surface" while nothing in `src/modules/approvals/` wrote them, and
-/// somebody reading that and finding no writer filed an earlier change saying
-/// `approved` was unreachable. An earlier change corrected it to say the approvals
+/// somebody reading that and finding no writer filed a defect report saying
+/// `approved` was unreachable. A later correction fixed the doc to say the approvals
 /// surface was deliberately not the writer and that wiring it would be a
-/// product decision; an earlier change is that decision, taken. The other three
+/// product decision; this module's write of the internal three is that decision, taken. The other three
 /// approval targets are still gated by nothing, which remains that
 /// surface's stated position (see the header of
 /// `src/modules/approvals/routes.rs`).

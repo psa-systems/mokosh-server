@@ -1,6 +1,6 @@
 //! connecting a Xero organisation or a QuickBooks company.
 //!
-//! The round trip the rest of an earlier change was waiting on. What is asserted
+//! The round trip the rest of the delegated-issuing work was waiting on. What is asserted
 //! here is mostly what a connection flow must REFUSE: a replayed state, an
 //! expired one, a secret that does not verify, and a Xero grant covering
 //! more than one organisation. The happy path is one case because it is the

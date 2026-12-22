@@ -494,6 +494,10 @@ pub struct UpdateTicketRequest {
     #[validate(length(min = 1, max = 500))]
     pub title: Option<String>,
     pub description: Option<String>,
+    /// Owning company. Plain `Option<Uuid>` because `tickets.company_id` is
+    /// `NOT NULL`: a value sets a new owner, absent leaves it unchanged, and
+    /// there is no SQL NULL to clear to.
+    pub company_id: Option<Uuid>,
     pub status_id: Option<Uuid>,
     pub priority_id: Option<Uuid>,
     #[serde(default, deserialize_with = "crate::deserialize_double_option")]
@@ -558,7 +562,7 @@ pub struct TicketResponse {
     pub company_name: String,
     pub contact_id: Option<Uuid>,
     pub contact_name: Option<String>,
-    /// The four fields an earlier change made writable on `UpdateTicketRequest`
+    /// The four fields made writable on `UpdateTicketRequest`
     /// and the response never carried, so a client could set them and never
     /// read them back. Id plus display name, the `contact_*` shape.
     pub site_id: Option<Uuid>,

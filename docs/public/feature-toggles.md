@@ -1,6 +1,6 @@
 # Feature toggles
 
-An earlier change, ported from an earlier change. Every major feature ships behind an on/off switch: off in production,
+This mechanism was ported from a similar one already built for bunyip. Every major feature ships behind an on/off switch: off in production,
 on in staging, flipped from an admin surface with no deploy. The point is that unfinished work merges
 dark instead of living on a branch.
 
@@ -39,8 +39,8 @@ on every deployment that had it on. If a key must change, write a migration that
 | `GET /api/v1/public/config`                  | `{"features": {key: bool}}`. No session.                                                                 |
 
 `/settings/*` and `DeploymentOperator` rather than bunyip's `/admin/*` and super-admin, because that is
-where mokosh's other deployment-wide settings already live (an earlier change's email relay, an earlier change's product
-name) and a feature toggle is the same kind of thing. The read is operator-only as well as the write: a
+where mokosh's other deployment-wide settings already live (the email relay setting and the product
+name setting) and a feature toggle is the same kind of thing. The read is operator-only as well as the write: a
 readable list of unfinished features on a deployment where only the operator can flip them is a map of
 what to try next.
 
@@ -65,8 +65,8 @@ deployment's CONFIGURATION: it comes from the configuration provider, can be set
 exists, and changing it is a deploy. `LOGIN_APPROVAL_ENABLED` is that shape, and nobody should be able to
 flip it from a web page while a suspicious login is in flight.
 
-A feature toggle is for work in progress. An earlier change deliberately leaves the two existing flags where they
-are; an earlier change made the same call about `tier_config.orgs_enabled`, because a port that also rewires
+A feature toggle is for work in progress. This mechanism deliberately leaves the two existing flags where they
+are; bunyip's own port made the same call about `tier_config.orgs_enabled`, because a port that also rewires
 live behaviour cannot be reverted by reverting it.
 
 Per-tenant entitlement is a third thing again: that is `ModuleGate`, and it answers "has this customer

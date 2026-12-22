@@ -362,7 +362,7 @@ async fn the_credit_note_pdf_is_finance_gated(pool: PgPool) {
 
 /// the preview IS the document. A draft renders live and stores
 /// nothing; the send renders once more and stores that. Because `pdf::render`
-/// is a pure function of the document (an earlier change made it byte-deterministic)
+/// is a pure function of the document (the determinism work made it byte-deterministic)
 /// and the branding is the same at both moments, the bytes an operator
 /// previewed are the bytes the client receives. Nothing here regenerates on
 /// edit or freezes on finalize as a mechanism: a live render plus a store at

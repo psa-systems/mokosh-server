@@ -131,5 +131,5 @@ already on it, which is why container builds are fine and host builds are the
 ones crowding `/home`.
 
 Closing that needs one directory per user on the drive, on each shared host, and
-therefore root. It is an earlier change, and it is deliberately not in this repository's
+therefore root. That is tracked separately, and deliberately not in this repository's
 scope: the fix belongs to the host profile, not to a checkout.

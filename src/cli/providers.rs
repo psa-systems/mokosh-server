@@ -1,5 +1,5 @@
 //! `provider-status`, `provider-migrate` and `provider-purge`,
-//! the three operator subcommands the Bunyip incident named, and an earlier change's
+//! the three operator subcommands the Bunyip incident named, and the follow-up's
 //! `provider-set` beside them.
 //!
 //! Bunyip had three failures that combined to keep a partial migration
@@ -1764,7 +1764,7 @@ mod tests {
     ///
     /// The empty case is the one worth pinning: every provider treats a
     /// present-but-empty value as absent, so writing one would report success
-    /// and leave the feature off, which is the exact silence an earlier change exists to
+    /// and leave the feature off, which is the exact silence this refusal exists to
     /// remove.
     #[test]
     fn a_missing_or_empty_variable_is_refused_by_name() {

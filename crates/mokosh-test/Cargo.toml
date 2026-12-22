@@ -18,9 +18,9 @@ mokosh-test-macros = { path = "../mokosh-test-macros" }
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "migrate"] }
 # The attribute builds the same current-thread runtime `#[sqlx::test]` does,
 # and bounds the pool close with `tokio::time::timeout`.
-tokio = { version = "1", features = ["rt", "time"] }
+tokio = { version = "1.55.0", features = ["rt", "time"] }
 uuid = { workspace = true }
 # Names the template after the migrations it holds.
 sha2 = "0.10"
 # Rewrites `DATABASE_URL`'s path to reach the maintenance database.
-url = "2"
+url = "2.5.9"

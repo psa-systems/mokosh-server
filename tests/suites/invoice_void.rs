@@ -1,11 +1,11 @@
 //! voiding an invoice, as its own act.
 //!
 //! Voiding used to happen BY crediting: an invoice credited for its full total
-//! was moved to `void` (narrowed by an earlier change). That read a credited
+//! was moved to `void` (narrowed by the credit-note split). That read a credited
 //! invoice as a cancelled one, which it is not, and it left `void` with no
-//! writer of its own once the arm came out - the state an earlier change had found it
+//! writer of its own once the arm came out - the state the void surface had found it
 //! in. Three comments already named a `void_invoice` that did not exist, and
-//! An earlier change had closed the one path a client used (`PUT /invoices/{id}` with
+//! the status-update path had closed the one path a client used (`PUT /invoices/{id}` with
 //! `{"status":"void"}`), so voiding a draft answered 422 pointing at a method
 //! nobody had written.
 //!

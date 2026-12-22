@@ -337,7 +337,7 @@ pub struct ContactRequestLoginLinkRequest {
 }
 
 /// mokosh-contact-login prompt 010: response body of the redeem
-/// endpoint. Post an earlier change the shape is a single `Option`: `auto`
+/// endpoint. After a later revision, the shape is a single `Option`: `auto`
 /// is populated on the single-match happy path (session already
 /// minted, or MFA/set-password gated), and `None` when the token
 /// is invalid / expired / would have resolved to more than one
