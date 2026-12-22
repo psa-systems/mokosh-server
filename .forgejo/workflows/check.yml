@@ -505,7 +505,15 @@ jobs:
           # stays reachable through `.git/objects/`, where `--exclude` does
           # not go. The alternative names those eight throwaway values and
           # nothing else.
-          kingfisher_skip_regex: "postgres://(postgres:postgres|unused:unused|user:(pass|p=ssw=rd)|infisical:\\(\\$infisical_pg_password\\)|[^@:]+:\\(\\$[a-z_]+\\))@|(client|secret|refresh|access)-(abc|qbo)"
+          #
+          # `infisical:infisical@` covers the dev-default Infisical
+          # Postgres URL that lived at `dev-docs/quickstart.md` before that
+          # file moved to its current `docs/quickstart.md` path, so
+          # `--exclude` cannot reach the old blob either. `mokosh_app:
+          # mokosh_app_dev@` covers the same dev-default shape for an old
+          # `.env.example` blob that is no longer reachable by path either
+          # (kingfisher reports it under its `.git/objects/` location).
+          kingfisher_skip_regex: "postgres://(postgres:postgres|unused:unused|user:(pass|p=ssw=rd)|infisical:infisical|mokosh_app:mokosh_app_dev|infisical:\\(\\$infisical_pg_password\\)|[^@:]+:\\(\\$[a-z_]+\\))@|(client|secret|refresh|access)-(abc|qbo)"
           noseyparker_ignore_file: .noseyparker-ignore.txt
 
   # SPEC-10.49.6: every pull_request, blocking. A known advisory against

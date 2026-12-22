@@ -54,7 +54,7 @@ em_dash_exempt := "migrations/162_retire_super_admin_users.sql migrations/183_co
 # passes to `check-secrets`, so CI and a developer's `just check-secrets`
 # agree (PSTD-1.8.5).
 secrets_kingfisher_excludes := "justfile .forgejo/workflows/integration.yml .forgejo/workflows/integration-unsupported.yml .noseyparker-ignore.txt src/main.rs src/infisical/dev.rs src/modules/auth/routes.rs src/modules/forms/routes.rs src/storage/s3.rs src/utils/crypto.rs src/modules/assets/models.rs src/infisical/bootstrap.rs src/providers/status/auth.rs"
-secrets_kingfisher_skip_regex := "postgres://(postgres:postgres|unused:unused|user:(pass|p=ssw=rd)|infisical:\\(\\$infisical_pg_password\\)|[^@:]+:\\(\\$[a-z_]+\\))@|(client|secret|refresh|access)-(abc|qbo)"
+secrets_kingfisher_skip_regex := "postgres://(postgres:postgres|unused:unused|user:(pass|p=ssw=rd)|infisical:infisical|mokosh_app:mokosh_app_dev|infisical:\\(\\$infisical_pg_password\\)|[^@:]+:\\(\\$[a-z_]+\\))@|(client|secret|refresh|access)-(abc|qbo)"
 
 # The local `build`, `build-docker`, `check`, `check-clippy`, `check-docker`,
 # `check-fmt`, `default`, `dev-clean`, `dev-clean-all`, `ensure-env`, `fmt`
