@@ -87,7 +87,7 @@ sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio",
 
 # Async runtime
 # SPEC-2.7
-tokio = { version = "1.54.2", features = ["full"] }
+tokio = { version = "1.55.0", features = ["full"] }
 # `try_join_all` runs a per-row set of gateway calls concurrently
 # instead of one row at a time, without spawning (the futures borrow `&self`).
 futures = "0.3.34"
@@ -234,19 +234,19 @@ mokosh-types = { path = "crates/mokosh-types" }
 # (not branch) so a dunite bump is an explicit reviewable diff, mirroring
 # bunyip's dunite pins. Pinned to dunite main.
 # SPEC-2.13
-dunite-stripe-core = { git = "https://dev.a8n.run/psa-systems/dunite", rev = "d34541771b740050e4a4d1854e9345fa3117a4dd" }
+dunite-stripe-core = { git = "https://dev.a8n.run/psa-systems/dunite", rev = "9a4ab0fed86bd3dc2ef535889a97d745e52fff7c" }
 
 # Shared ASN / VPN enrichment crate, consumed here as mokosh's second-product
 # use of the same offline IP2Proxy signal so there is no second implementation
 # to drift. Leaf crate (owns its error, depends only on ip2location), so it is
 # pinned to the dunite rev that introduced it independently of dunite-stripe-core
 # above.
-dunite-ipenrich = { git = "https://dev.a8n.run/psa-systems/dunite", rev = "d34541771b740050e4a4d1854e9345fa3117a4dd" }
+dunite-ipenrich = { git = "https://dev.a8n.run/psa-systems/dunite", rev = "9a4ab0fed86bd3dc2ef535889a97d745e52fff7c" }
 # Shared provider-status contract (report, summary, envelope). Extracted from
 # mokosh's local types so bunyip's aggregator binds to one definition instead
 # of a copy per producer. Leaf crate, pinned to the dunite rev that introduced
 # it independently of the dunite-* deps above.
-dunite-provider-status = { git = "https://dev.a8n.run/psa-systems/dunite", rev = "d34541771b740050e4a4d1854e9345fa3117a4dd" }
+dunite-provider-status = { git = "https://dev.a8n.run/psa-systems/dunite", rev = "9a4ab0fed86bd3dc2ef535889a97d745e52fff7c" }
 # Default features off (they carry HTML rendering and hyphenation
 # dictionaries nothing here uses). Image codecs are added, and exactly
 # the four `utils::inline_image` already accepts for an uploaded logo: a
@@ -276,7 +276,7 @@ allsorts = { package = "allsorts-azul", version = "0.17.4", default-features = f
 [dev-dependencies]
 # `test-util` exposes `tokio::time::{pause, advance, resume}` for
 # deterministic virtual-clock tests (used by tests/scheduler.rs).
-tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "test-util"] }
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "test-util"] }
 tempfile = "3.27.0"
 # Integration-test HTTP client. Tests pull the bearer token out of the
 # login JSON body and attach it via `.bearer_auth(&token)` on each call,
