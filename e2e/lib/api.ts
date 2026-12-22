@@ -43,6 +43,21 @@ export const routes = {
   tenant: (id: string) => `${API_V1}/tenants/${id}`,
   authMe: `${API_V1}/auth/me`,
   authLogout: `${API_V1}/auth/logout`,
+  // Personal API keys. GET/POST /me/api-keys are scoped on `api_keys:read`
+  // and `api_keys:write`; DELETE on `api_keys:write`.
+  authMeApiKeys: `${API_V1}/auth/me/api-keys`,
+  authMeApiKey: (id: string) => `${API_V1}/auth/me/api-keys/${id}`,
+  // User management (admin-only; scoped on `users:read` / `users:write`).
+  authUsers: `${API_V1}/auth/users`,
+  authUser: (id: string) => `${API_V1}/auth/users/${id}`,
+  // Invoice-issuer connect routes (admin-only; scoped on
+  // `invoices:read` / `invoices:write`).
+  invoiceIssuerConnect: (provider: string) =>
+    `${API_V1}/integrations/invoice-issuer/${provider}`,
+  invoiceIssuerAuthorize: (provider: string) =>
+    `${API_V1}/integrations/invoice-issuer/${provider}/authorize`,
+  invoiceIssuerDisconnect: (provider: string) =>
+    `${API_V1}/integrations/invoice-issuer/${provider}/disconnect`,
   oidcDiscovery: '/.well-known/openid-configuration',
 
   // Per-tenant module enable/disable. Modules are gated and default to
