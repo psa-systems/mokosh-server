@@ -15,7 +15,7 @@ jobs:
   renovate:
     name: Renovate (caller)
     # SPEC-10.49
-    uses: https://dev.a8n.run/psa-systems/common/.forgejo/workflows/renovate-reusable.yml@e91b5f90f378aa15f3ad5aef85f85028be769098 # main
+    uses: https://dev.a8n.run/psa-systems/common/.forgejo/workflows/renovate-reusable.yml@ae1c979562ebf3e566f9c09164573a88af2994ed # main
     # Base label: the same one the reusable workflow's own job uses; it compiles nothing.
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
     with:
