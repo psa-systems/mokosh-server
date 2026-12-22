@@ -41,10 +41,19 @@ def line-is-branch-entry [body: string, branch: string]: nothing -> bool {
 # Check the Check workflow.
 def run-check-yml [body: string]: nothing -> list<string> {
     mut failures = []
+    let t = (extract-trigger-branches $body)
 
+    # push: main only; a PR into develop compiles nothing, so nothing in this
+    # file may fire on a push to develop.
+    if "main" not-in $t.push_branches {
+        $failures = ($failures | append "check.yml: push.branches must include main \(SPEC-10.49.3\)")
+    }
+    if "develop" in $t.push_branches {
+        $failures = ($failures | append "check.yml: push.branches must NOT include develop; no workflow triggers on a push to develop \(SPEC-10.49.3\)")
+    }
     for branch in [develop main] {
-        if not (line-is-branch-entry $body $branch) {
-            $failures = ($failures | append $"check.yml: `($branch)` missing from a trigger branches list \(SPEC-10.49.3 / SPEC-10.49.4\)")
+        if $branch not-in $t.pr_branches {
+            $failures = ($failures | append $"check.yml: pull_request.branches must include `($branch)` \(SPEC-10.49.4\)")
         }
     }
     if not (line-starts-with-head $body "push") {
@@ -54,17 +63,20 @@ def run-check-yml [body: string]: nothing -> list<string> {
         $failures = ($failures | append "check.yml: `on.pull_request` is missing \(SPEC-10.49.4\)")
     }
 
-    if not ($body | str contains "github.event_name == 'pull_request'") {
-        $failures = ($failures | append "check.yml: no `github.event_name == 'pull_request'` guard found \(SPEC-10.49.1\)")
-    }
-    if not (line-starts-with-head $body "check") {
-        $failures = ($failures | append "check.yml: PR-minimal job `check:` is missing \(SPEC-10.49.1\)")
+    # SPEC-10.49.1 (retired): a PR into develop compiles nothing, so no
+    # lint-only `check:` job may exist at all.
+    if (line-starts-with-head $body "check") {
+        $failures = ($failures | append "check.yml: a lint-only `check:` job must not exist; a pull request into develop compiles nothing \(SPEC-10.49.1\)")
     }
     if not (line-starts-with-head $body "check-full") {
         $failures = ($failures | append "check.yml: PR-into-main job `check-full:` is missing \(SPEC-10.49.2\)")
     }
     if not (line-starts-with-head $body "dependency-scan") {
         $failures = ($failures | append "check.yml: PR-only job `dependency-scan:` is missing \(SPEC-10.49.6\)")
+    }
+
+    if not ($body | str contains "github.event_name == 'pull_request'") {
+        $failures = ($failures | append "check.yml: no `github.event_name == 'pull_request'` guard found \(SPEC-10.49.2 / SPEC-10.49.6\)")
     }
 
     # final shape: check-full runs on a pull_request that targets main;
@@ -76,7 +88,7 @@ def run-check-yml [body: string]: nothing -> list<string> {
         $failures = ($failures | append "check.yml: `check-full` must gate on `github.base_ref == 'main'` so a PR into develop skips it \(SPEC-10.49.2\)")
     }
     if ($body | str contains "github.event_name == 'push' && github.ref == 'refs/heads/develop'") {
-        $failures = ($failures | append "check.yml: stale `github.event_name == 'push' && github.ref == 'refs/heads/develop'` guard present; the heavy jobs are now PR-gated \(SPEC-10.49.2 / SPEC-10.49.6\)")
+        $failures = ($failures | append "check.yml: stale `github.event_name == 'push' && github.ref == 'refs/heads/develop'` guard present; no job in this file runs on a push to develop \(SPEC-10.49.2 / SPEC-10.49.6\)")
     }
 
     if not ($body | str contains "cancel-in-progress: ${{ github.event_name == 'pull_request' }}") {
@@ -164,15 +176,15 @@ def extract-trigger-branches [body: string]: nothing -> record {
     { push_branches: $push_branches, pr_branches: $pr_branches }
 }
 
-# develop-only push, develop + main pr (e2e.yml under an earlier change).
-def run-develop-push-both-pr-yml [name: string, body: string, spec_id: string]: nothing -> list<string> {
+# main-only push, develop + main pr (e2e.yml).
+def run-main-push-both-pr-yml [name: string, body: string, spec_id: string]: nothing -> list<string> {
     mut failures = []
     let t = (extract-trigger-branches $body)
-    if "develop" not-in $t.push_branches {
-        $failures = ($failures | append $"($name): push.branches must include develop \(($spec_id)\)")
+    if "main" not-in $t.push_branches {
+        $failures = ($failures | append $"($name): push.branches must include main \(($spec_id)\)")
     }
-    if "main" in $t.push_branches {
-        $failures = ($failures | append $"($name): push.branches must NOT include main under the trimmed model \(($spec_id), an earlier change\)")
+    if "develop" in $t.push_branches {
+        $failures = ($failures | append $"($name): push.branches must NOT include develop; no workflow triggers on a push to develop \(($spec_id)\)")
     }
     for branch in [develop main] {
         if $branch not-in $t.pr_branches {
@@ -205,21 +217,7 @@ def run-integration-yml [name: string, body: string]: nothing -> list<string> {
     $failures
 }
 
-# develop + main push (lightweight workflows: cache-warm.yml, publish-docs.yml).
-def run-both-push-yml [name: string, body: string, spec_id: string]: nothing -> list<string> {
-    mut failures = []
-    for branch in [develop main] {
-        if not (line-is-branch-entry $body $branch) {
-            $failures = ($failures | append $"($name): push.branches must include `($branch)` \(($spec_id)\)")
-        }
-    }
-    if not (line-starts-with-head $body "push") {
-        $failures = ($failures | append $"($name): `on.push` is missing \(($spec_id)\)")
-    }
-    $failures
-}
-
-# main-only push (post-merge-guards.yml under an earlier change).
+# main-only push (cache-warm.yml, publish-docs.yml, post-merge-guards.yml).
 def run-main-only-push-yml [name: string, body: string, spec_id: string]: nothing -> list<string> {
     mut failures = []
     let t = (extract-trigger-branches $body)
@@ -270,11 +268,11 @@ def run []: nothing -> int {
         } else if $t.kind == "integration" {
             run-integration-yml $t.name $body
         } else if $t.kind == "cache-warm" {
-            run-both-push-yml $t.name $body "SPEC-10.49.9"
+            run-main-only-push-yml $t.name $body "SPEC-10.49.9"
         } else if $t.kind == "e2e" {
-            run-develop-push-both-pr-yml $t.name $body "SPEC-10.49.10"
+            run-main-push-both-pr-yml $t.name $body "SPEC-10.49.10"
         } else if $t.kind == "publish-docs" {
-            run-both-push-yml $t.name $body "SPEC-10.49.11"
+            run-main-only-push-yml $t.name $body "SPEC-10.49.11"
         } else if $t.kind == "post-merge" {
             run-main-only-push-yml $t.name $body "SPEC-10.49.12"
         } else {

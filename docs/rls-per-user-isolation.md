@@ -122,16 +122,16 @@ The `024`/`038` loops select `WHERE column_name = 'tenant_id'`, so these tables 
 `migrations/128_rls_tenantless_child_tables.sql` covers the two added afterwards. `tenants` is
 the only table here with no policy.
 
-| table | pk | user cols | how it is isolated |
-| --- | --- | --- | --- |
-| `tenants` | id | (personal_owner_id) | root table, by design; no policy |
-| `user_oauth_identities` | id | user_id | gained a denormalized `tenant_id` plus a tenant-scoped unique key, replacing the global `(provider, subject)` that collided across tenants; standard direct policy |
-| `kb_article_versions` | id | edited_by_id | fail-closed parent-join policy (`EXISTS` over `kb_articles.tenant_id`) |
-| `invoice_lines` | id | - | fail-closed parent-join policy (parent `invoices`) |
-| `rate_card_items` | id | - | fail-closed parent-join policy (parent `rate_cards`) |
-| `sla_targets` | id | - | fail-closed parent-join policy (parent `sla_policies`) |
-| `quote_lines` | id | - | fail-closed parent-join policy (parent `quotes`), migration `128` |
-| `credit_note_lines` | id | - | fail-closed parent-join policy (parent `credit_notes`), migration `128` |
+| table                   | pk | user cols           | how it is isolated                                                                                                                                                 |
+| ----------------------- | -- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tenants`               | id | (personal_owner_id) | root table, by design; no policy                                                                                                                                   |
+| `user_oauth_identities` | id | user_id             | gained a denormalized `tenant_id` plus a tenant-scoped unique key, replacing the global `(provider, subject)` that collided across tenants; standard direct policy |
+| `kb_article_versions`   | id | edited_by_id        | fail-closed parent-join policy (`EXISTS` over `kb_articles.tenant_id`)                                                                                             |
+| `invoice_lines`         | id | -                   | fail-closed parent-join policy (parent `invoices`)                                                                                                                 |
+| `rate_card_items`       | id | -                   | fail-closed parent-join policy (parent `rate_cards`)                                                                                                               |
+| `sla_targets`           | id | -                   | fail-closed parent-join policy (parent `sla_policies`)                                                                                                             |
+| `quote_lines`           | id | -                   | fail-closed parent-join policy (parent `quotes`), migration `128`                                                                                                  |
+| `credit_note_lines`     | id | -                   | fail-closed parent-join policy (parent `credit_notes`), migration `128`                                                                                            |
 
 The parent-join form was chosen over a denormalized column: no backfill, and no `NOT NULL`
 column to keep populated on every INSERT, so no drift risk. `tests/suites/tenantless_table_rls.rs`
@@ -244,27 +244,27 @@ These tables are **editable-lookup** and are seeded per tenant by
 migration-`023` default-tenant rows and re-scoping them to the new tenant. Inter-lookup
 foreign keys are re-linked to the new tenant's freshly copied rows by name.
 
-| Table | Seeded | FK re-link on copy |
-| --- | --- | --- |
-| `business_hours` | yes | - |
-| `ticket_statuses` | yes | - |
-| `ticket_priorities` | yes | - |
-| `ticket_types` | yes | - |
-| `ticket_categories` | yes | self `parent_id` (parents then children) |
-| `ticket_queues` | yes | team / sla links left NULL (tenant-specific) |
-| `work_types` | yes | - |
-| `task_statuses` | yes | - |
-| `asset_types` | yes (top-level) | - |
-| `time_rounding_rules` | yes | - |
-| `tax_rates` | yes | - |
-| `kb_categories` | yes | self `parent_id` (parents then children) |
-| `rate_cards` | yes | - |
-| `rate_card_items` | yes | `rate_card_id`, `work_type_id` by name |
-| `sla_policies` | yes | `business_hours_id` by name |
-| `sla_targets` | yes | `sla_policy_id`, `priority_id` by name |
-| `module_config` | yes | - |
-| `notification_templates` (worker + auth subset) | yes | - |
-| `notification_rules` (worker + auth subset) | yes | `template_id` by (event, channel) |
+| Table                                           | Seeded          | FK re-link on copy                           |
+| ----------------------------------------------- | --------------- | -------------------------------------------- |
+| `business_hours`                                | yes             | -                                            |
+| `ticket_statuses`                               | yes             | -                                            |
+| `ticket_priorities`                             | yes             | -                                            |
+| `ticket_types`                                  | yes             | -                                            |
+| `ticket_categories`                             | yes             | self `parent_id` (parents then children)     |
+| `ticket_queues`                                 | yes             | team / sla links left NULL (tenant-specific) |
+| `work_types`                                    | yes             | -                                            |
+| `task_statuses`                                 | yes             | -                                            |
+| `asset_types`                                   | yes (top-level) | -                                            |
+| `time_rounding_rules`                           | yes             | -                                            |
+| `tax_rates`                                     | yes             | -                                            |
+| `kb_categories`                                 | yes             | self `parent_id` (parents then children)     |
+| `rate_cards`                                    | yes             | -                                            |
+| `rate_card_items`                               | yes             | `rate_card_id`, `work_type_id` by name       |
+| `sla_policies`                                  | yes             | `business_hours_id` by name                  |
+| `sla_targets`                                   | yes             | `sla_policy_id`, `priority_id` by name       |
+| `module_config`                                 | yes             | -                                            |
+| `notification_templates` (worker + auth subset) | yes             | -                                            |
+| `notification_rules` (worker + auth subset)     | yes             | `template_id` by (event, channel)            |
 
 The notification subset is the three worker events (`appointment.reminder`, `sla.at_risk`,
 `sla.breached`) plus the two transactional auth events (`auth.password_reset`, `auth.welcome`).

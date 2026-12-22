@@ -179,12 +179,12 @@ just dev --detach
 
 ## 8. Where things live
 
-| Service | Reached at | Notes |
-| --- | --- | --- |
-| Mokosh API | `http://localhost:8080` | Loopback only; the host port is `MOKOSH_HOST_PORT`. |
-| Mailpit | `http://localhost:8025` | Catches all outbound dev email. Loopback only; the host port is `MOKOSH_MAILPIT_WEB_HOST_PORT`. |
-| Postgres | `127.0.0.1:5433` (`postgres:5432` in-network) | Database `mokosh`, user `postgres`. The password is generated per clone: read `MOKOSH_PG_PASSWORD` (or the whole `DATABASE_URL`) from `.env`. Loopback only; the host port is `MOKOSH_PG_HOST_PORT`, which the three host-side URLs interpolate rather than repeat. |
-| Infisical | `http://localhost:28002` | Only when started with `just dev-infisical`. Admin credentials are the ones you put in `.env.infisical`. Loopback only; the host port is `MOKOSH_INFISICAL_HOST_PORT`. |
+| Service    | Reached at                                    | Notes                                                                                                                                                                                                                                                               |
+| ---------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mokosh API | `http://localhost:8080`                       | Loopback only; the host port is `MOKOSH_HOST_PORT`.                                                                                                                                                                                                                 |
+| Mailpit    | `http://localhost:8025`                       | Catches all outbound dev email. Loopback only; the host port is `MOKOSH_MAILPIT_WEB_HOST_PORT`.                                                                                                                                                                     |
+| Postgres   | `127.0.0.1:5433` (`postgres:5432` in-network) | Database `mokosh`, user `postgres`. The password is generated per clone: read `MOKOSH_PG_PASSWORD` (or the whole `DATABASE_URL`) from `.env`. Loopback only; the host port is `MOKOSH_PG_HOST_PORT`, which the three host-side URLs interpolate rather than repeat. |
+| Infisical  | `http://localhost:28002`                      | Only when started with `just dev-infisical`. Admin credentials are the ones you put in `.env.infisical`. Loopback only; the host port is `MOKOSH_INFISICAL_HOST_PORT`.                                                                                              |
 
 Every service publishes on `127.0.0.1` alone, so host-side tooling reaches it and the LAN cannot.
 
@@ -224,6 +224,7 @@ The server is up but cannot reach Postgres. Usually the `postgres` container is 
 
 **`infisical Error: dependency failed to start`**
 Boot migration crashed on `Invalid key length`. `INFISICAL_ENCRYPTION_KEY` must be 32 hex chars (16 bytes); `ensure-env` generates it at that length, so this only happens if `.env` was hand-edited. Wipe the generated state so the next boot mints a correct key and Infisical initialises against it. `just dev-clean` also drops the build-cache volume, so the next `just dev` recompiles from cold:
+
 ```nu
 just dev-clean
 just dev --detach
@@ -239,6 +240,7 @@ The containers, volumes and network are already per developer, and so is the com
 First build hits every crate in the workspace cold. Watch `docker compose --file compose.dev.yml logs --follow server`. Subsequent boots reuse the `dev-mokosh-server-target-${USER}` volume and are about 30 seconds.
 
 **Reset everything**
+
 ```nu
 just dev-clean        # stop + drop this repo's volumes + target/ + .env
 # Then re-run from step 4. If you had bootstrapped Infisical, redo step 7 too:

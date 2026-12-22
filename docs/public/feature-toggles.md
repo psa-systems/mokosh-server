@@ -32,11 +32,11 @@ on every deployment that had it on. If a key must change, write a migration that
 
 ## The surfaces
 
-| | |
-|---|---|
-| `GET /api/v1/settings/feature-toggles` | Every registered feature with its stored state. Operator only. |
+|                                              |                                                                                                          |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/settings/feature-toggles`       | Every registered feature with its stored state. Operator only.                                           |
 | `PUT /api/v1/settings/feature-toggles/{key}` | Flip one. 404 on a key no variant matches, audited in the same transaction as the upsert. Operator only. |
-| `GET /api/v1/public/config` | `{"features": {key: bool}}`. No session. |
+| `GET /api/v1/public/config`                  | `{"features": {key: bool}}`. No session.                                                                 |
 
 `/settings/*` and `DeploymentOperator` rather than bunyip's `/admin/*` and super-admin, because that is
 where mokosh's other deployment-wide settings already live (an earlier change's email relay, an earlier change's product

@@ -42,13 +42,13 @@ Every stored object is addressed by an `ObjectKey`: a tenant plus the object's i
 
 Under the storage root (`STORAGE_ROOT` for `local`, the bucket for `s3`, same string either way):
 
-| Path | What it is |
-|---|---|
-| `{tenant}/{id}` | ticket attachment |
-| `{tenant}/logo.{ext}` | the tenant's live logo, overwritten on replace |
-| `{tenant}/kb-articles/{id}` | image embedded in a KB article |
-| `{tenant}/documents/{id}` | issued invoice or credit-note PDF |
-| `{tenant}/branding/{digest}` | a logo frozen onto a sent invoice, content-addressed |
+| Path                            | What it is                                                   |
+| ------------------------------- | ------------------------------------------------------------ |
+| `{tenant}/{id}`                 | ticket attachment                                            |
+| `{tenant}/logo.{ext}`           | the tenant's live logo, overwritten on replace               |
+| `{tenant}/kb-articles/{id}`     | image embedded in a KB article                               |
+| `{tenant}/documents/{id}`       | issued invoice or credit-note PDF                            |
+| `{tenant}/branding/{digest}`    | a logo frozen onto a sent invoice, content-addressed         |
 | `{tenant}/contact-imports/{id}` | an uploaded `.vcf`, held until the import that reads it ends |
 
 Two of these arrived at that shape late, and both moved the same way. A KB attachment was a flat `kb-articles/{id}` with no tenant anywhere in it; the live logo was `tenant-logos/{tenant}.{ext}`, a shared directory with the tenant in the filename. Each old path stays addressable as its own `ObjectKind::Legacy*` variant rather than as a fallback inside the provider - a fallback applies to every read and is reachable from any tenant's key, which is the hole being closed - the read falls back to it so nothing disappears mid-deploy, and a one-shot (`KbAttachmentMover`, `TenantLogoMover`, spawned once per process start by `scheduler::one_shot::spawn_once`) walks the files over. They were `Scheduler` jobs at an hour until an earlier change, which is a recurring job doing a one-time correction; a migration is not available for either, because what moves is bytes in `crate::storage` and a migration runs inside Postgres. Each mover moves the file first and updates the `files` ledger row second, because a row naming a path before the bytes are there is the one ordering that can lie, and it leaves an object whose bytes are at neither path completely alone.
@@ -77,9 +77,9 @@ A migration already on `main` is immutable: SQLx re-verifies applied-migration c
 
 Two Dockerfiles, two purposes.
 
-| File | Purpose |
-| --- | --- |
-| `Dockerfile` | Dev image. Debug build, source mounted from the host via volumes, `cargo run` as the entrypoint. Used by `compose.dev.yml`. |
+| File                   | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Dockerfile`           | Dev image. Debug build, source mounted from the host via volumes, `cargo run` as the entrypoint. Used by `compose.dev.yml`.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `oci-build/Dockerfile` | Production image. Multi-stage Alpine build (musl + lld), release binaries, healthcheck on `/api/v1/health`. the runtime stage starts as root; the shared `oci-build/gosu-entrypoint.sh` remaps `appuser` to `PUID`/`PGID` (or the owner of the first `DATA_DIRS` entry, else 1001), chowns the data directories and drops privileges with `gosu`. A compose `user:` pin disables the remap and refuses to start unless every data dir is already writable by that uid. Built and published by the Forgejo workflow in `.forgejo/workflows/build-oci-image.yml`. |
 
 ## Repository layout

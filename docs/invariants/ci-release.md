@@ -50,7 +50,7 @@ Two migrations cannot share a version: `_sqlx_migrations` is keyed on it, so a d
 
 ## Integration required
 
-`main`'s branch protection requires `Check / * (pull_request)`, `E2E / * (pull_request)` and `Integration / * (pull_request)`. The third was added under an earlier change; before that a pull request whose Postgres-backed suite was red was still mergeable, and 10 of 39 consecutive merges had landed that way.
+`main`'s branch protection requires `Check / * (pull_request)`. `integration.yml` and `e2e.yml` carry `name: Check` too (PSTD-1.3.13), so their jobs post under that same pattern; branch protection used to list `Integration / * (pull_request)` and `E2E / * (pull_request)` as separate required checks before the rename. The Postgres-backed suite's required check was added under an earlier change; before that a pull request whose Postgres-backed suite was red was still mergeable, and 10 of 39 consecutive merges had landed that way.
 
 Requiring it was not a setting change on its own, and that is the part worth keeping: a required check that fails for reasons unrelated to the change under review blocks every merge in the repository, which is the lesson. So the job's own failure rate was measured first (10 of 64 pull-request runs between an earlier change) and every one of those failures read, with `just ci-log`. All 10 were two tests whose verdict is a wall clock, neither of them a real assertion failure. Both were fixed where the measurement was wrong (`concurrent_login_health_latency` compares against this machine's own idle baseline instead of a fixed 30ms; `notification_worker_transactions` discriminates at half the relay latency it is measured against); the p99 test still carries `retries = 2` in `.config/nextest.toml`, sound only because a real regression there is deterministic across attempts; the notification-worker test's retry and widened threshold were removed by an earlier change, which scoped the probe to the worker's own `application_name` and eliminated the cross-backend noise outright rather than tolerating it.
 
@@ -71,4 +71,3 @@ Client repository name: the SPA repository is `mokosh-apps`, and the name it rep
 ## Docker naming
 
 Docker resource naming: every service/volume/network is prefixed with the app name; dev resources get an extra `dev-` prefix. Sub-service data stores sort adjacent to their parent (`dev-backup-infisical-postgres`, not `dev-backup-postgres-infisical`).
-

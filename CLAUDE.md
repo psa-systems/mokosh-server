@@ -11,11 +11,13 @@ Mokosh Server: PSA (Professional Services Automation) REST API for MSPs. Rust + 
 
 ### Branch model
 
-Changes merge into `develop` by PR; PRs run fmt + clippy; a PR into
-`main` runs the full suite. Push to `main` only publishes
-`mokosh-server:latest`; `workflow_dispatch` dry-runs it. See
-SPEC-10.49. Post-bump: `just install-hooks` and set
-`INTERNAL_NAMES_PROJECT_KEYS` in the dev shell (PSTD-1.2.8).
+Changes merge into `develop` by PR; a PR into `develop` compiles
+nothing. A PR into `main` runs the full suite, so that promotion is
+what gates the heavy work. No workflow triggers on a push to
+`develop`. Push to `main` only publishes `mokosh-server:latest`;
+`workflow_dispatch` dry-runs it. See SPEC-10.49. Post-bump: `just
+install-hooks` and set `INTERNAL_NAMES_PROJECT_KEYS` in the dev shell
+(PSTD-1.2.8).
 
 ## Common commands
 

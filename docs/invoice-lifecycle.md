@@ -107,12 +107,12 @@ The ordering is the whole design, and it is Stripe's ([Stripe: edit finalized in
 
 The refusals each point at a different instrument, because "cannot be amended" leaves the operator guessing:
 
-| State of the invoice | Answer |
-| --- | --- |
-| `draft` or `pending` | Edit it; nobody has it yet. |
-| Any payment recorded | Credit note. A payment against a voided document is a payment against nothing. |
-| Any credit note already raised | The correction is already under way; credit the rest or invoice the difference. |
-| `void` | It has already been replaced. Amend the invoice that replaced it. |
+| State of the invoice           | Answer                                                                           |
+| ------------------------------ | -------------------------------------------------------------------------------- |
+| `draft` or `pending`           | Edit it; nobody has it yet.                                                      |
+| Any payment recorded           | Credit note. A payment against a voided document is a payment against nothing.   |
+| Any credit note already raised | The correction is already under way; credit the rest or invoice the difference.  |
+| `void`                         | It has already been replaced. Amend the invoice that replaced it.                |
 | A draft amendment already open | Finish or delete that one first, so "what replaces this invoice" has one answer. |
 
 Those preconditions are checked twice: when the amendment is created, and again in the transaction that sends it, because a payment or a credit note can land against the original while the draft sits. Stripe refuses to finalise a revision in exactly those cases, and for the same reason.
@@ -133,7 +133,7 @@ Where the contact comes from differs by document, and the difference is the poin
 
 - **Invoice**: `invoices.billing_contact_id`, the invoice's own column. `update_invoice` writes it on the first transition to `sent`, recording whichever contact `resolve_invoice_recipient` picked, so the invoice names the person it was actually emailed to even when that person came from the company's `default_billing_contact_id`. Reassigning the billing role afterwards changes nothing on that invoice.
 - **Credit note**: the `billing_contact_id` of the invoice it corrects, so the two documents in one correction name the same person.
-- **Statement**: the company's *current* `default_billing_contact_id`. A statement spans many invoices that may each name a different person, and the statement is a read model that stores nothing, so it renders from today exactly as its issuer and its branding do. Reassigning the role does change the next statement.
+- **Statement**: the company's _current_ `default_billing_contact_id`. A statement spans many invoices that may each name a different person, and the statement is a read model that stores nothing, so it renders from today exactly as its issuer and its branding do. Reassigning the role does change the next statement.
 
 Documents issued before this landed are not re-rendered. An invoice's PDF is stored inside the transaction that first sends it and a credit note's inside the transaction that creates it, and `GET /invoices/{id}/pdf` and `GET /credit-notes/{id}/pdf` serve those bytes whenever there are any. Only invoices sent and credit notes created after this change carry the contact; an older document keeps the bytes its customer already holds. A live render (a draft preview, or anything issued before stored bytes existed) does pick the contact up.
 
