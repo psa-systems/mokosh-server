@@ -1052,7 +1052,7 @@ checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 [[package]]
 name = "dunite-ipenrich"
 version = "0.1.0"
-source = "git+https://dev.a8n.run/psa-systems/dunite?rev=d34541771b740050e4a4d1854e9345fa3117a4dd#d34541771b740050e4a4d1854e9345fa3117a4dd"
+source = "git+https://dev.a8n.run/psa-systems/dunite?rev=9a4ab0fed86bd3dc2ef535889a97d745e52fff7c#9a4ab0fed86bd3dc2ef535889a97d745e52fff7c"
 dependencies = [
  "ip2location",
 ]
@@ -1060,7 +1060,7 @@ dependencies = [
 [[package]]
 name = "dunite-provider-status"
 version = "0.1.0"
-source = "git+https://dev.a8n.run/psa-systems/dunite?rev=d34541771b740050e4a4d1854e9345fa3117a4dd#d34541771b740050e4a4d1854e9345fa3117a4dd"
+source = "git+https://dev.a8n.run/psa-systems/dunite?rev=9a4ab0fed86bd3dc2ef535889a97d745e52fff7c#9a4ab0fed86bd3dc2ef535889a97d745e52fff7c"
 dependencies = [
  "chrono",
  "serde",
@@ -1070,7 +1070,7 @@ dependencies = [
 [[package]]
 name = "dunite-stripe-core"
 version = "0.1.0"
-source = "git+https://dev.a8n.run/psa-systems/dunite?rev=d34541771b740050e4a4d1854e9345fa3117a4dd#d34541771b740050e4a4d1854e9345fa3117a4dd"
+source = "git+https://dev.a8n.run/psa-systems/dunite?rev=9a4ab0fed86bd3dc2ef535889a97d745e52fff7c#9a4ab0fed86bd3dc2ef535889a97d745e52fff7c"
 dependencies = [
  "hex",
  "hmac 0.12.1",
@@ -4558,19 +4558,18 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tokio"
-version = "1.54.2"
+version = "1.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f7702d3d4e86c25d85d951165f46c3ca888d603a63ed730268bec62f60d67312"
+checksum = "ecb21a858e7bdbe77dd1bc4a733743458aa1264d26f127ee7de297c57de2af1e"
 dependencies = [
  "bytes",
  "libc",
  "mio",
- "parking_lot",
  "pin-project-lite",
  "signal-hook-registry",
  "socket2",
  "tokio-macros",
- "windows-sys 0.61.2",
+ "windows-link 0.101.0",
 ]
 
 [[package]]
@@ -5232,6 +5231,12 @@ name = "windows-link"
 version = "0.100.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b39de7c7fe78858b0144c50c3fc000bab3be17d5e9b85b1053871693c7f7415"
+
+[[package]]
+name = "windows-link"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
 
 [[package]]
 name = "windows-result"
