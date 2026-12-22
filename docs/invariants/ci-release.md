@@ -8,6 +8,8 @@ Each section below is a convention moved verbatim from the repo `CLAUDE.md`, whi
 
 Branches: `fix/...`, `feat/...`, `chore/...`. Forgejo PRs via `fj pr create` (host `dev.a8n.run`). `gh` is not installed.
 
+`.forgejo/workflows/branch-flow.yml` runs `just develop-to-main`, `just main-to-develop` or `just main-to-specification` from the Actions tab. Dispatch it on `main`; it needs the `FORGEJO_PAT` secret and leaves a merge conflict in its discarded checkout, so resolve one by running the recipe in a local clone.
+
 ## Runner labels
 
 CI runner labels: a job that compiles on the runner requests `RUNS_ON_OPENSUSE_HEAVY` (only that image ships `cc` / `gcc` / `ld` plus glibc and OpenSSL headers); everything else stays on `RUNS_ON_OPENSUSE_MEDIUM`. Base plus a compile fails at `linker cc not found` on a cold cache; the fix is the label, never a run-time `zypper install gcc`. `scripts/check-runner-labels.nu` (in `just check` and `check.yml`) enforces this and requires every `runs-on:` to carry a comment justifying its label.

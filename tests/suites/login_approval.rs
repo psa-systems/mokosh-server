@@ -222,14 +222,20 @@ async fn gate_disabled_never_flags_a_new_device(pool: PgPool) {
 }
 
 /// Regression test for the per-check flag read: flipping
-/// `LOGIN_APPROVAL_ENABLED` between two calls on ONE `AuthService`
+/// `LOGIN_APPROVAL_ENABLED` between calls on ONE `AuthService`
 /// instance changes the gate's behaviour without reconstructing the
 /// service. Proves the cached-bool field is gone.
+///
+/// The first login runs with the gate ON deliberately. `record_login_success`
+/// is the only caller of `record_known_device` and it runs only when the gate
+/// ran (`src/modules/auth/service.rs`), so a login taken with the gate off
+/// records nothing, and `assess_login` cannot call any later device new while
+/// `has_known_device` is false.
 #[mokosh_test]
 async fn flag_flip_takes_effect_on_the_next_login(pool: PgPool) {
     let (_id, email, password) = common::seed_admin(&pool).await;
     let mailer = Arc::new(CapturingMailer::default());
-    enable_login_approval(false);
+    enable_login_approval(true);
     let svc = AuthService::with_mailer(
         Database::from_pool(pool.clone()),
         "test-jwt-secret-please-change".to_string(),
@@ -237,8 +243,29 @@ async fn flag_flip_takes_effect_on_the_next_login(pool: PgPool) {
         "http://localhost:4301".to_string(),
     );
 
-    // Gate off: a brand-new device is not flagged.
+    // Gate on, first-ever device: baseline, not flagged, and recorded.
     let first = svc
+        .login(
+            &login_request(&email, &password, "device-first", None),
+            Some(IP.into()),
+            Some(UA.into()),
+        )
+        .await
+        .expect("first login with the gate enabled");
+    assert!(
+        !first.approval_required,
+        "the first-ever device is baseline, not flagged"
+    );
+    assert!(
+        !first.access_token.is_empty(),
+        "the baseline login issues tokens"
+    );
+
+    // Flip the flag off; do NOT rebuild the service.
+    enable_login_approval(false);
+
+    // Same service instance: a new device is not flagged while the gate is off.
+    let unflagged = svc
         .login(
             &login_request(&email, &password, "device-off", None),
             Some(IP.into()),
@@ -247,15 +274,19 @@ async fn flag_flip_takes_effect_on_the_next_login(pool: PgPool) {
         .await
         .expect("login with the gate disabled");
     assert!(
-        !first.approval_required,
-        "gate disabled; a new device is not flagged"
+        !unflagged.approval_required,
+        "gate flipped off; a new device is not flagged"
+    );
+    assert!(
+        !unflagged.access_token.is_empty(),
+        "tokens issue as normal while the gate is off"
     );
 
-    // Flip the flag; do NOT rebuild the service.
+    // Flip it back on, still the same service instance.
     enable_login_approval(true);
 
-    // Same service instance, different flag reading: a different
-    // new device is flagged.
+    // A different new device is flagged again, which is only possible if the
+    // flag is read per check rather than cached at construction.
     let flagged = svc
         .login(
             &login_request(&email, &password, "device-on", None),
@@ -267,5 +298,9 @@ async fn flag_flip_takes_effect_on_the_next_login(pool: PgPool) {
     assert!(
         flagged.approval_required,
         "gate flipped on; the next new-device login is flagged without rebuilding the service"
+    );
+    assert!(
+        flagged.access_token.is_empty(),
+        "a flagged login withholds tokens until the code is verified"
     );
 }
