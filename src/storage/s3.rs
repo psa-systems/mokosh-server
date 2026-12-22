@@ -20,7 +20,7 @@
 //! tenant scoping this crate pins for the local layout is the same string on
 //! the wire here, and the same two-tenants-cannot-collide assertions hold.
 //!
-//! Credentials are operator env, per the rule an earlier change settled: a credential
+//! Credentials are operator env, per the settled rule: a credential
 //! that belongs to the deployment lives beside `INFISICAL_CLIENT_SECRET` and
 //! `SMTP_PASSWORD`, and only a credential that belongs to a tenant goes in the
 //! `SecretProvider`. Storage is per deployment. A per-tenant bucket later is a

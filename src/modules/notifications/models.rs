@@ -109,8 +109,8 @@ pub struct NotificationInboxItemResponse {
     pub read_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     /// The row the notification is about (`ticket`, `invoice`, ...) and
-    /// its id, when the dispatch context named one (migration 150,
-    /// written since an earlier change), so an inbox can deep-link.
+    /// its id, when the dispatch context named one (migration 150 added
+    /// these columns later), so an inbox can deep-link.
     pub entity_type: Option<String>,
     pub entity_id: Option<Uuid>,
 }

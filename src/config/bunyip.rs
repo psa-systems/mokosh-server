@@ -1,9 +1,9 @@
-//! The Bunyip configuration provider (corrected by an earlier change): read
+//! The Bunyip configuration provider (since corrected): read
 //! the suite facts bunyip holds from its host-config route.
 //!
 //! ## What was wrong with it
 //!
-//! An earlier change shipped this provider against two endpoints bunyip does not serve.
+//! This provider originally shipped against two endpoints bunyip does not serve.
 //! It exchanged the machine credential at `POST /v1/oauth2/token` for a bearer
 //! and then read `GET /v1/config/{KEY}`: bunyip's token endpoint is root-level
 //! and implements `authorization_code` and `refresh_token` only, so it mints
@@ -12,7 +12,7 @@
 //! noticed because no boot path can select it (`CONFIG_BACKEND` takes
 //! `environment` alone, and `CONFIG_PROVIDERS` is read by the provider CLI).
 //!
-//! An earlier change shipped the route it needed, so this now reads
+//! bunyip then shipped the route this provider needed, so this now reads
 //! `GET /v1/host/config/{KEY}` with the machine credential as HTTP Basic,
 //! which is how every machine endpoint over there authenticates.
 //!
@@ -114,8 +114,8 @@ impl BunyipConfig {
 // SPEC-6.24: the {NAME}_FILE form wins over the plain variable.
 /// A credential half, read file-first: `{NAME}_FILE` is the compose-secret
 /// form, because a plain value in a compose `environment:` block is visible to
-/// `docker inspect` and to every child process (an earlier change reads the host-secret
-/// credential the same way).
+/// `docker inspect` and to every child process (the host-secret credential's
+/// reader uses the same form).
 fn required(name: &'static str) -> AppResult<String> {
     let from_file = std::env::var(format!("{name}_FILE"))
         .ok()

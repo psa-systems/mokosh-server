@@ -151,7 +151,7 @@ and the connection's `last_error`, because those carry the provider's own words 
 
 ## Registering the host's Google client (operator)
 
-Done once per deployment, by whoever runs it. A tenant never does this, which is the whole of an earlier change.
+Done once per deployment, by whoever runs it. A tenant never does this, which is the whole point of the host owning the Google client.
 
 1. In the Google Cloud console, create a project or pick one.
 2. APIs and Services, Library: enable the **Google People API**. Without it every import fails with `SERVICE_DISABLED`.

@@ -76,7 +76,7 @@ async fn seed_ticket(pool: &PgPool, company_id: Uuid, admin_id: Uuid, title: &st
 #[mokosh_test]
 async fn note_dto_carries_contact_attribution(pool: PgPool) {
     let (admin_id, admin_email, admin_pw) = common::seed_admin(&pool).await;
-    let company = seed_company(&pool, "An earlier change Co").await;
+    let company = seed_company(&pool, "Test Co").await;
     let contact = common::seed_portal_contact(
         &pool,
         company,

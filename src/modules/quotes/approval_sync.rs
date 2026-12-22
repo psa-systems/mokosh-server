@@ -5,7 +5,7 @@
 //! only `ticket_approvals`. For quotes that left two independent records of
 //! one idea, which could disagree in both directions - an `approved` approval
 //! row on a quote still sitting at `submitted`, or an `approved` quote with no
-//! approval row at all. An earlier change is where that came to light, as a defect
+//! approval row at all. This came to light as a defect
 //! report saying `approved` was unreachable.
 //!
 //! This module is the one place that writes `quotes.status` on behalf of an
@@ -80,7 +80,7 @@ pub(crate) fn outcome(current: QuoteStatus, pending: i64, rejected: i64) -> Opti
 /// Locks the quote row first: two approvers deciding the last two rows at
 /// once would otherwise both read `submitted` and both compute an outcome,
 /// and the pair "reject, approve" would land in whichever order the writes
-/// happened to commit. An earlier change closed the same race on the approval row.
+/// happened to commit. The same race on the approval row was already closed the same way.
 pub(crate) async fn apply_decision(
     conn: &mut PgConnection,
     tenant_id: Uuid,

@@ -3,7 +3,7 @@
 //! Public routes (login, refresh, logout, set-password, the magic-link
 //! pair, host hint) sit outside the auth check; the middleware still runs
 //! (it decodes the token when present) but downstream extractors don't.
-//! `/auth/me` is behind `RequireContactAuth`. An earlier change took the
+//! `/auth/me` is behind `RequireContactAuth`. A later revision took the
 //! self-service `forgot-password` / `reset-password` pair out of this list:
 //! a portal password reset goes through the MSP.
 
@@ -43,7 +43,7 @@ pub struct ContactRouterState {
     pub payment_methods: Arc<super::payment_methods::PaymentMethodsService>,
     /// the budget for redeeming a `portal_setup_tokens` row, keyed
     /// on the contact id in the token. It covered `set-password` AND
-    /// `reset-password` until an earlier change left one redemption endpoint; the
+    /// `reset-password` until a later revision left one redemption endpoint; the
     /// per-(IP, slug+email) budget that fronted `forgot-password` went with
     /// that endpoint.
     pub set_password_limiter: Arc<crate::modules::auth::rate_limit::AuthRateLimiter>,
@@ -130,9 +130,9 @@ pub fn contact_routes(
         .route("/auth/login-link/redeem", post(redeem_login_link))
         // `/auth/login-link/select` retired. The
         // multi-candidate picker + its "one selection token → any of
-        // N contacts" primitive was the "aggregate by email" hazard
-        // An earlier change removed the picker for. A caller who hits this
-        // URL now 404s.
+        // N contacts" primitive was the "aggregate by email" hazard;
+        // a later revision removed the picker for that reason. A caller
+        // who hits this URL now 404s.
         .route("/auth/me", get(me).put(update_me))
         // change the password while signed in, behind the
         // session AND the current password; revokes every other
@@ -157,7 +157,7 @@ pub fn contact_routes(
         // the resolved effective set so the SPA renders the
         // "Inherits from MSP default" hints on each field. PATCH
         // JSONB-merges the request into the row (subset the caller
-        // owns, explicit null clears; same an earlier change pattern the tenant
+        // owns, explicit null clears; the same merge pattern the tenant
         // side uses).
         .route(
             "/companies/self/branding",

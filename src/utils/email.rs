@@ -196,8 +196,9 @@ pub trait Mailer: Send + Sync {
             .await
     }
 
-    /// A reminder that an invoice is past due. Composed by
-    /// [`compose_invoice_reminder`] and routed through
+    /// A reminder that an invoice is past due. Composed by [`render_message`]
+    /// against the `invoice_reminder.txt`/`.html` templates, wrapped by
+    /// [`wrap_text`]/[`wrap_html`], and routed through
     /// [`Mailer::send_with_attachments`] like the invoice itself, so every
     /// mailer inherits it and a test mailer records it the same way.
     async fn send_invoice_reminder(

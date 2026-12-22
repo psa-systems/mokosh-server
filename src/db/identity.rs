@@ -8,7 +8,7 @@
 //!
 //! Both tables are cross-tenant lookup tables, so every read here runs on
 //! the BYPASSRLS migrator pool with no `app.current_tenant` GUC. That is a
-//! requirement, not a convenience: An earlier change audited every call site below,
+//! requirement, not a convenience: a prior audit covered every call site below,
 //! confirmed all of them pass `db().migrator_pool()`, and on that basis
 //! migration 195 gave `tenant_memberships` the fail-closed
 //! `tenant_isolation` policy as a backstop. A caller that hands one of
@@ -43,7 +43,7 @@ pub struct IdentityRow {
     pub status: String,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
-    /// item 4 (an earlier change identity extension): the highest TOTP
+    /// item 4 (the identity-plane MFA extension): the highest TOTP
     /// step this identity has burned via the identity-first login path.
     /// Non-null with default 0 so a fresh identity accepts any positive
     /// step. Written by `IdentityRepo::record_identity_mfa_success` as a
@@ -377,7 +377,7 @@ impl IdentityRepo {
     }
 
     // SPEC-2.171
-    /// item 4 (an earlier change identity extension): burn the
+    /// item 4 (the identity-plane MFA extension): burn the
     /// just-accepted TOTP step on the identity plane. Compare-and-set:
     /// only advances the watermark when the new step is strictly
     /// greater than the last one. Returns `true` on advance, `false`

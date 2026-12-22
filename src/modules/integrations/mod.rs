@@ -26,7 +26,7 @@
 //! at all, so the two tables cannot disagree in the meantime. A separate
 //! change flips the remaining entry and backfills its rows.
 //!
-//! Stripe and PayPal came over in an earlier change: `integrations.status` is the home
+//! Stripe and PayPal have already been migrated: `integrations.status` is the home
 //! of whether a payment provider is connected, [`connection`] is the one writer
 //! and the one definition of what a serving read selects, and
 //! `payment_gateway_configs.is_active` is a mirror written there and read by

@@ -36,7 +36,7 @@
 //!
 //! Every background worker now implements [`Job`] and is registered here:
 //! `DispatcherWorker` and `RmmSyncWorker` were migrated off their raw
-//! `tokio::spawn(run_forever(..))` sites in an earlier change, joining the contract /
+//! `tokio::spawn(run_forever(..))` sites, joining the contract /
 //! recurring-invoicing / SLA / calendar-reminder jobs already on the
 //! Scheduler. Workers expose a `run_tick`-style method for deterministic
 //! tests; the `Job::run` impl is a thin wrapper the Scheduler ticks.
@@ -100,8 +100,8 @@ struct Entry {
 /// full minute before anything started, for six contacts, because the request
 /// only inserted a row and the worker slept.
 ///
-/// What it deliberately does NOT do is run the work in the request. An earlier change
-/// made the request insert a row precisely so a closed tab cannot stop an
+/// What it deliberately does NOT do is run the work in the request. The request
+/// inserts a row precisely so a closed tab cannot stop an
 /// import, and that stays true: the worker still owns execution, it just does
 /// not sleep first.
 ///
@@ -321,7 +321,7 @@ mod wake_tests {
         )
     }
 
-    /// The property an earlier change is about: a job on a long interval runs when it is
+    /// The property this test is about: a job on a long interval runs when it is
     /// woken, rather than when its interval next comes round.
     ///
     /// The interval is an hour, so the wake is the only thing that can produce

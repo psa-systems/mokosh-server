@@ -30,7 +30,7 @@ is Mokosh's application-tier `AppSecretProvider`, with a `GovernedSecret` regist
 and, now, the host's Google OAuth client id and secret. A pair like that one joins as TWO entries rather
 than one holding two values: both halves then resolve from the same provider, and the five-way classification reports
 each separately, which is what makes a half-configured host a boot error naming the key that is missing. Its selection
-variable is `APP_SECRET_BACKEND`, and NOT the tenant tier's `SECRET_BACKEND`: an earlier change split them, because this tier
+variable is `APP_SECRET_BACKEND`, and NOT the tenant tier's `SECRET_BACKEND`: the two were split deliberately, because this tier
 accepts all five providers while the tenant tier accepts only `database` and `infisical`. A tenant secret is a
 per-tenant write, which a read-only file or environment provider cannot hold, so sharing one variable made two of this
 tier's providers unselectable on any deployment that boots.

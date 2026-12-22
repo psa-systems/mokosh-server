@@ -6,8 +6,7 @@
 //! name in `tenants.name`, the rest in `tenants.branding`.
 //!
 //! This lives here, shared, rather than beside any one email. It started as
-//! private helpers in `modules::forms::request_links` (an earlier change,
-//! An earlier change), which is why every other client-facing message mokosh sends was
+//! private helpers in `modules::forms::request_links`, which is why every other client-facing message mokosh sends was
 //! anonymous: the quote, the invoice and the ticket-note emails could not
 //! reach the wording, so they said nothing. One loader and one set of
 //! sentences is the difference between "used across the system" and "used

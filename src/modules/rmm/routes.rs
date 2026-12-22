@@ -32,7 +32,7 @@ pub fn rmm_routes(service: RmmService) -> Router {
         service: Arc::new(service),
     };
     Router::new()
-        // connections (+ an earlier change second provider variant)
+        // connections (plus a later route added for the second provider variant)
         .route(
             "/rmm/connections",
             get(list_connections).post(create_connection),
