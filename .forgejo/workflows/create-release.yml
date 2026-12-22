@@ -51,7 +51,7 @@ jobs:
       && startsWith(github.event.pull_request.head.ref, 'release/v')
     # explicit Forgejo URL so Renovate's github-actions
     # manager stops treating `psa-systems/common` as github.com.
-    uses: https://dev.a8n.run/psa-systems/common/.forgejo/workflows/create-release.yml@ae1c979562ebf3e566f9c09164573a88af2994ed # main
+    uses: https://dev.a8n.run/psa-systems/common/.forgejo/workflows/create-release.yml@6023c5f081dc8661545720cf382128199f24a962 # main
     # Base label: the reusable job runs git and two HTTP calls to the Forgejo
     # releases API. It compiles nothing, so the dev image's C toolchain is not
     # needed. Medium is the size common's own stub specifies for it.
