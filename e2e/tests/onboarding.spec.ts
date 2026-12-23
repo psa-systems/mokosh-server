@@ -52,7 +52,12 @@ test.describe('onboarding (admin half)', () => {
     const invitee = `${local}+${tag}@${domain}`;
 
     const created = await request.post(routes.invitations, {
-      data: { email: invitee, role: 'admin' },
+      // The invite is created only to drive the create / list / revoke
+      // path; it is never redeemed, so the role on it does not shape what
+      // the test proves. 'technician' is the lowest-privilege role in
+      // `roles.rs` and keeps the stranded-row blast radius minimal if the
+      // finally-revoke below ever fails to remove it.
+      data: { email: invitee, role: 'technician' },
     });
     expect(created.status(), `create invitation failed: ${await created.text()}`).toBe(200);
 
@@ -63,41 +68,68 @@ test.describe('onboarding (admin half)', () => {
       mail_sent?: boolean;
     };
     expect(invitation.id).toBeTruthy();
-    expect(invitation.email).toBe(invitee);
-    expect(invitation.status).toBe('pending');
 
-    // `mail_sent` is on the create response only, because creating is the one
-    // interaction that tries to send. Read it precisely: `true` means the
-    // dispatch committed its queued rows, which the DispatcherWorker delivers
-    // afterwards, so this proves the invite reached the notification path and
-    // not that a relay accepted the message. Proving delivery to a real inbox
-    // is PMS-727's job and needs a human reading mail.
-    //
-    // It is still the right assertion here. The invite row commits even when
-    // dispatch fails, so a `false` is a working API over a silent onboarding
-    // failure: the invitee is never told. The field is absent entirely when a
-    // deployment has no mailer configured, which is why this asserts the value
-    // rather than merely that it is not false.
-    expect(
-      invitation.mail_sent,
-      'the invite committed but its notification dispatch did not; check the mailer and the invitations.created template',
-    ).toBe(true);
+    // From here on, every exit path (pass, failed assertion, thrown
+    // network error) must revoke the invite. Without the try/finally,
+    // an assertion between create and the explicit revoke below would
+    // strand a real pending invite on the tenant after the mailer has
+    // already dispatched real mail. The spec header's "leaves nothing"
+    // claim depends on this.
+    try {
+      expect(invitation.email).toBe(invitee);
+      expect(invitation.status).toBe('pending');
 
-    const listed = await request.get(`${routes.invitations}?per_page=${MAX_PER_PAGE}`);
-    expect(listed.status()).toBe(200);
-    const pending = (await listed.json()) as { data: Array<{ id: string; status: string }> };
-    const found = pending.data.find((i) => i.id === invitation.id);
-    expect(found, 'the new invitation is missing from the pending list').toBeTruthy();
-    expect(found?.status).toBe('pending');
+      // `mail_sent` is on the create response only, because creating is the one
+      // interaction that tries to send. Read it precisely: `true` means the
+      // dispatch committed its queued rows, which the DispatcherWorker delivers
+      // afterwards, so this proves the invite reached the notification path and
+      // not that a relay accepted the message. Proving delivery to a real inbox
+      // is PMS-727's job and needs a human reading mail.
+      //
+      // It is still the right assertion here. The invite row commits even when
+      // dispatch fails, so a `false` is a working API over a silent onboarding
+      // failure: the invitee is never told. The field is absent entirely when a
+      // deployment has no mailer configured, which is why this asserts the value
+      // rather than merely that it is not false.
+      expect(
+        invitation.mail_sent,
+        'the invite committed but its notification dispatch did not; check the mailer and the invitations.created template',
+      ).toBe(true);
 
-    const revoked = await request.delete(routes.invitation(invitation.id));
-    expect(revoked.status(), `revoke failed: ${await revoked.text()}`).toBe(200);
+      const listed = await request.get(`${routes.invitations}?per_page=${MAX_PER_PAGE}`);
+      expect(listed.status()).toBe(200);
+      const pending = (await listed.json()) as { data: Array<{ id: string; status: string }> };
+      const found = pending.data.find((i) => i.id === invitation.id);
+      expect(found, 'the new invitation is missing from the pending list').toBeTruthy();
+      expect(found?.status).toBe('pending');
 
-    // The list is pending-only, so a revoked invite drops out of it. This is
-    // the no-residue check, not a second read for its own sake.
-    const after = await request.get(`${routes.invitations}?per_page=${MAX_PER_PAGE}`);
-    expect(after.status()).toBe(200);
-    const remaining = (await after.json()) as { data: Array<{ id: string }> };
-    expect(remaining.data.map((i) => i.id)).not.toContain(invitation.id);
+      const revoked = await request.delete(routes.invitation(invitation.id));
+      expect(revoked.status(), `revoke failed: ${await revoked.text()}`).toBe(200);
+
+      // The list is pending-only, so a revoked invite drops out of it. This is
+      // the no-residue check, not a second read for its own sake.
+      const after = await request.get(`${routes.invitations}?per_page=${MAX_PER_PAGE}`);
+      expect(after.status()).toBe(200);
+      const remaining = (await after.json()) as { data: Array<{ id: string }> };
+      expect(remaining.data.map((i) => i.id)).not.toContain(invitation.id);
+    } finally {
+      // Belt and suspenders: if the explicit revoke above ran, this
+      // returns 404 and is a no-op. If the path got there via a thrown
+      // assertion, this is what removes the row. Any other non-2xx is
+      // logged but swallowed so the primary failure above surfaces to
+      // the reporter unmasked.
+      try {
+        const cleanup = await request.delete(routes.invitation(invitation.id));
+        if (!cleanup.ok() && cleanup.status() !== 404) {
+          // eslint-disable-next-line no-console
+          console.warn(
+            `onboarding cleanup revoke returned ${cleanup.status()}: ${await cleanup.text()}`,
+          );
+        }
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.warn(`onboarding cleanup revoke threw: ${err instanceof Error ? err.message : err}`);
+      }
+    }
   });
 });
