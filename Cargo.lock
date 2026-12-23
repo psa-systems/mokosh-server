@@ -2529,7 +2529,7 @@ dependencies = [
 
 [[package]]
 name = "mokosh-server"
-version = "0.18.1"
+version = "0.19.0"
 dependencies = [
  "aes-gcm",
  "allsorts-azul",
@@ -2537,7 +2537,7 @@ dependencies = [
  "argon2",
  "async-trait",
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "build-metadata",
  "calcard",
  "chrono",
