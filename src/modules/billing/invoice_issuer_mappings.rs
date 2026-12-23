@@ -25,6 +25,35 @@ use crate::modules::auth::TenantId;
 use crate::modules::billing::invoice_issuer::InvoiceProviderKind;
 use crate::utils::error::{AppError, AppResult};
 
+/// Turn a foreign-key violation on a mapping's own target column into a
+/// `NotFound` naming what was missing.
+///
+/// Every upsert here writes a row whose target id came from the request path,
+/// so a `23503` means the caller named a company, product, vendor, expense
+/// category or user that is not there. That is a fact about the request, and
+/// `docs/invariants/error-visibility.md` is explicit that a client-stated
+/// conflict is not a server fault: without this the shared
+/// `From<sqlx::Error> for AppError` falls through to a 500 and an `error` log
+/// line, which is the server reporting its own correct refusal as a fault.
+/// The shared conversion already does this for `23505`; it cannot do it for
+/// `23503`, because only the call site knows which of a request's references
+/// the constraint was about.
+///
+/// 404 rather than 409 because the id is in the path and names a resource that
+/// does not exist, which is how an unknown asset is already answered on
+/// `POST /assets/{id}/credentials`. `ExpensesService::delete_vendor` is the
+/// 409 case for comparison: there the row the caller named DOES exist and the
+/// reference is what refuses.
+///
+/// Any other database error is passed through untouched, so a genuine fault
+/// still logs and still answers 500.
+fn missing_target(e: sqlx::Error, entity: &'static str) -> AppError {
+    if e.as_database_error().and_then(|d| d.code()).as_deref() == Some("23503") {
+        return AppError::NotFound(entity.to_string());
+    }
+    e.into()
+}
+
 /// One row of `invoice_issuer_company_mappings`: a Mokosh company
 /// maps to the external customer the provider knows it as.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, FromRow)]
@@ -253,7 +282,8 @@ impl InvoiceIssuerMappingService {
         .bind(vendor_id)
         .bind(external_vendor_id.trim())
         .fetch_one(&mut *tx)
-        .await?;
+        .await
+        .map_err(|e| missing_target(e, "Vendor"))?;
         tx.commit().await?;
         Ok(row)
     }
@@ -341,7 +371,8 @@ impl InvoiceIssuerMappingService {
         .bind(category_id)
         .bind(external_account_id.trim())
         .fetch_one(&mut *tx)
-        .await?;
+        .await
+        .map_err(|e| missing_target(e, "Expense category"))?;
         tx.commit().await?;
         Ok(row)
     }
@@ -451,7 +482,8 @@ impl InvoiceIssuerMappingService {
         .bind(user_id)
         .bind(external_contact_id.trim())
         .fetch_one(&mut *tx)
-        .await?;
+        .await
+        .map_err(|e| missing_target(e, "User"))?;
         tx.commit().await?;
         Ok(row)
     }
@@ -488,7 +520,8 @@ impl InvoiceIssuerMappingService {
         .bind(company_id)
         .bind(external_customer_id.trim())
         .fetch_one(&mut *tx)
-        .await?;
+        .await
+        .map_err(|e| missing_target(e, "Company"))?;
         tx.commit().await?;
         Ok(row)
     }
@@ -563,7 +596,8 @@ impl InvoiceIssuerMappingService {
         .bind(product_id)
         .bind(external_item_id.trim())
         .fetch_one(&mut *tx)
-        .await?;
+        .await
+        .map_err(|e| missing_target(e, "Product"))?;
         tx.commit().await?;
         Ok(row)
     }
