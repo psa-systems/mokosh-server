@@ -41,6 +41,15 @@ export const routes = {
   vcardPreview: (id: string) => `${API_V1}/integrations/contact-sync/vcard/uploads/${id}/preview`,
   tenants: `${API_V1}/tenants`,
   tenant: (id: string) => `${API_V1}/tenants/${id}`,
+  // Payment gateways. The list never returns a stored credential (only
+  // `configured: true`); `{provider}/check` calls the provider and writes
+  // nothing, which is why it is a POST.
+  paymentGateways: `${API_V1}/payment-gateways`,
+  paymentGatewayCheck: (provider: string) => `${API_V1}/payment-gateways/${provider}/check`,
+  // Tenant-user invitations, the admin half of onboarding. Every route is
+  // admin-only (SPEC-5.539); DELETE revokes, so a spec leaves no invite behind.
+  invitations: `${API_V1}/invitations`,
+  invitation: (id: string) => `${API_V1}/invitations/${id}`,
   authMe: `${API_V1}/auth/me`,
   authLogout: `${API_V1}/auth/logout`,
   // Personal API keys. GET/POST /me/api-keys are scoped on `api_keys:read`

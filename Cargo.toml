@@ -164,7 +164,7 @@ urlencoding = "2.1.3"
 
 # Encryption + HMAC (RMM alert ingest signs bodies with HMAC-SHA256).
 aes-gcm = "0.11.1"
-base64 = "0.22"
+base64 = "0.23.1"
 rand = "0.9"
 hmac = "0.12"
 # SHA-1 is required only by the RFC 6238 TOTP primitive (utils::totp),
