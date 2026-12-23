@@ -41,6 +41,9 @@ export const routes = {
   vcardPreview: (id: string) => `${API_V1}/integrations/contact-sync/vcard/uploads/${id}/preview`,
   tenants: `${API_V1}/tenants`,
   tenant: (id: string) => `${API_V1}/tenants/${id}`,
+  // Installed integrations, including which payment providers a tenant has
+  // connected. A plain array, not a paginated envelope.
+  integrations: `${API_V1}/integrations`,
   // Payment gateways. The list never returns a stored credential (only
   // `configured: true`); `{provider}/check` calls the provider and writes
   // nothing, which is why it is a POST.
