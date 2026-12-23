@@ -77,10 +77,14 @@ test.describe('payment gateway credentials', () => {
         // reads as a pass in any filter below and is not one.
         expect(checks.length, `${gateway.provider} reported no checks`).toBeGreaterThan(0);
 
-        const failures = checks.filter((c) => c.outcome === 'failed');
+        // Allowlist the known-good outcomes rather than denylisting one
+        // bad one: a casing drift or a new state (e.g. `error`) must
+        // fail loudly, not silently pass.
+        const KNOWN_GOOD: ReadonlySet<string> = new Set(['passed', 'not_checkable']);
+        const unexpected = checks.filter((c) => !KNOWN_GOOD.has(c.outcome));
         expect(
-          failures.map((c) => `${gateway.provider}: ${c.name}: ${c.detail}`),
-          `${gateway.provider} has a failing credential check; the detail is the provider's own wording`,
+          unexpected.map((c) => `${gateway.provider}: ${c.name} (${c.outcome}): ${c.detail}`),
+          `${gateway.provider} has a check with a failing or unknown outcome; the detail is the provider's own wording`,
         ).toEqual([]);
 
         for (const c of checks.filter((c) => c.outcome === 'not_checkable')) {
