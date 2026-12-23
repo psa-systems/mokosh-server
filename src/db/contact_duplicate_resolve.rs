@@ -101,8 +101,8 @@ pub async fn resolve_contact_duplicates(pool: &PgPool) -> AppResult<(u64, u64)> 
         let losers: Vec<Uuid> = losers_slice.to_vec();
 
         for (table, col) in &fks {
-            let qtable = quote_identifier(table);
-            let qcol = quote_identifier(col);
+            let quoted_table = quote_identifier(table);
+            let quoted_col = quote_identifier(col);
             let savepoint = format!("sp_contact_merge_{merged_groups}");
 
             sqlx::query(&format!("SAVEPOINT {savepoint}"))
@@ -110,7 +110,9 @@ pub async fn resolve_contact_duplicates(pool: &PgPool) -> AppResult<(u64, u64)> 
                 .await
                 .map_err(|e| AppError::Database(format!("savepoint {savepoint}: {e}")))?;
 
-            let update = format!(r#"UPDATE {qtable} SET {qcol} = $1 WHERE {qcol} = ANY($2)"#);
+            let update = format!(
+                r#"UPDATE {quoted_table} SET {quoted_col} = $1 WHERE {quoted_col} = ANY($2)"#
+            );
             match sqlx::query(&update)
                 .bind(keeper)
                 .bind(&losers)
@@ -131,7 +133,8 @@ pub async fn resolve_contact_duplicates(pool: &PgPool) -> AppResult<(u64, u64)> 
                         .await
                         .map_err(|e| AppError::Database(format!("rollback {savepoint}: {e}")))?;
 
-                    let delete = format!(r#"DELETE FROM {qtable} WHERE {qcol} = ANY($1)"#);
+                    let delete =
+                        format!(r#"DELETE FROM {quoted_table} WHERE {quoted_col} = ANY($1)"#);
                     sqlx::query(&delete)
                         .bind(&losers)
                         .execute(&mut *tx)
