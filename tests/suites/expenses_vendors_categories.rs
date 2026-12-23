@@ -184,6 +184,8 @@ async fn a_bill_line_naming_another_tenants_category_is_refused(pool: PgPool) {
 
     let line = |category_id: Option<uuid::Uuid>, description: &str| BillLineInput {
         category_id,
+        asset_id: None,
+        ticket_id: None,
         description: description.to_string(),
         quantity_hundredths: 100,
         unit_price_minor: 1_000,

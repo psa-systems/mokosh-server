@@ -22,6 +22,7 @@ pub mod batched_line_inserts;
 pub mod bill_and_claim_filters;
 pub mod bill_delegation;
 pub mod bill_expense_line_validation;
+pub mod bill_line_cost_origin;
 pub mod bill_payments;
 pub mod billing;
 pub mod billing_contact_portal_access;
