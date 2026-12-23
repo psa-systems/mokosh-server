@@ -629,9 +629,9 @@ impl ExpensesService {
         .await?
         .ok_or_else(|| AppError::NotFound("Bill".to_string()))?;
         let lines: Vec<BillLine> = sqlx::query_as(
-            r#"SELECT id, tenant_id, bill_id, category_id, description,
-                      quantity_hundredths, unit_price_minor, tax_minor, total_minor,
-                      position, created_at
+            r#"SELECT id, tenant_id, bill_id, category_id, asset_id, ticket_id,
+                      description, quantity_hundredths, unit_price_minor, tax_minor,
+                      total_minor, position, created_at
                FROM bill_lines
                WHERE tenant_id = $1 AND bill_id = $2
                ORDER BY position, created_at"#,
@@ -1792,11 +1792,44 @@ pub struct CreateBillRequest {
     pub lines: Vec<BillLineInput>,
 }
 
+/// Turn a foreign-key violation on a bill line's own references into a
+/// `NotFound` naming which one was missing.
+///
+/// `bill_lines.asset_id` and `ticket_id` both come from the request, so a
+/// `23503` here means the caller named an asset or a ticket that is not
+/// there: a fact about the request, which `docs/invariants/error-visibility.md`
+/// says is not a server fault. Without this the shared
+/// `From<sqlx::Error> for AppError` answers 500 with "Database operation
+/// failed", which tells an admin nothing about which id to fix.
+///
+/// The constraint name is what distinguishes the two, since both columns are
+/// optional and either can be the one at fault. A violation on neither known
+/// constraint is passed through untouched rather than guessed at.
+fn missing_bill_line_target(e: sqlx::Error) -> AppError {
+    let db_error = e.as_database_error();
+    let is_fk = db_error.and_then(|d| d.code()).as_deref() == Some("23503");
+    if is_fk {
+        match db_error.and_then(|d| d.constraint()) {
+            Some("bill_lines_asset_id_fkey") => return AppError::NotFound("Asset".to_string()),
+            Some("bill_lines_ticket_id_fkey") => return AppError::NotFound("Ticket".to_string()),
+            _ => {}
+        }
+    }
+    e.into()
+}
+
 // SPEC-14.62: description 1..=500, quantity at least 1, amounts at least 0.
 #[derive(Debug, Clone, Deserialize, Serialize, Validate)]
 pub struct BillLineInput {
     #[serde(default)]
     pub category_id: Option<Uuid>,
+    /// What this line paid for, both optional and both verified by their
+    /// foreign key rather than a pre-check: an id that is not there answers
+    /// 404 naming which one (see `missing_bill_line_target`).
+    #[serde(default)]
+    pub asset_id: Option<Uuid>,
+    #[serde(default)]
+    pub ticket_id: Option<Uuid>,
     #[validate(length(min = 1, max = 500))]
     pub description: String,
     /// Quantity in hundredths, matching the schema and the invoice-line
@@ -2165,16 +2198,18 @@ async fn insert_bill_lines(
         let total_with_tax = line_total.saturating_add(line.tax_minor);
         let row: BillLine = sqlx::query_as(
             r#"INSERT INTO bill_lines
-                 (tenant_id, bill_id, category_id, description,
+                 (tenant_id, bill_id, category_id, asset_id, ticket_id, description,
                   quantity_hundredths, unit_price_minor, tax_minor, total_minor, position)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-               RETURNING id, tenant_id, bill_id, category_id, description,
-                         quantity_hundredths, unit_price_minor, tax_minor, total_minor,
-                         position, created_at"#,
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+               RETURNING id, tenant_id, bill_id, category_id, asset_id, ticket_id,
+                         description, quantity_hundredths, unit_price_minor, tax_minor,
+                         total_minor, position, created_at"#,
         )
         .bind(tenant_id)
         .bind(bill_id)
         .bind(line.category_id)
+        .bind(line.asset_id)
+        .bind(line.ticket_id)
         .bind(line.description.trim())
         .bind(line.quantity_hundredths)
         .bind(line.unit_price_minor)
@@ -2186,7 +2221,8 @@ async fn insert_bill_lines(
             line.position
         })
         .fetch_one(&mut *conn)
-        .await?;
+        .await
+        .map_err(missing_bill_line_target)?;
         rows.push(row);
     }
     Ok(rows)
