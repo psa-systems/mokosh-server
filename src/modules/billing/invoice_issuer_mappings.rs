@@ -29,10 +29,10 @@ use crate::utils::error::{AppError, AppResult};
 /// `NotFound` naming what was missing.
 ///
 /// Every upsert here writes a row whose target id came from the request path,
-/// so a `23503` means the caller named a company, product, vendor, expense
-/// category or user that is not there. That is a fact about the request, and
-/// `docs/invariants/error-visibility.md` is explicit that a client-stated
-/// conflict is not a server fault: without this the shared
+/// so a `23503` on the target FK means the caller named a company, product,
+/// vendor, expense category or user that is not there. That is a fact about
+/// the request, and `docs/invariants/error-visibility.md` is explicit that a
+/// client-stated conflict is not a server fault: without this the shared
 /// `From<sqlx::Error> for AppError` falls through to a 500 and an `error` log
 /// line, which is the server reporting its own correct refusal as a fault.
 /// The shared conversion already does this for `23505`; it cannot do it for
@@ -45,11 +45,19 @@ use crate::utils::error::{AppError, AppResult};
 /// 409 case for comparison: there the row the caller named DOES exist and the
 /// reference is what refuses.
 ///
-/// Any other database error is passed through untouched, so a genuine fault
-/// still logs and still answers 500.
-fn missing_target(e: sqlx::Error, entity: &'static str) -> AppError {
-    if e.as_database_error().and_then(|d| d.code()).as_deref() == Some("23503") {
-        return AppError::NotFound(entity.to_string());
+/// Scoped to a specific constraint name rather than any `23503`: each mapping
+/// row also carries FKs on `tenant_id` and (via `integrations`) `provider`,
+/// and a violation on one of those is a seed or migration fault, not a
+/// client-named-missing-resource case. Matching only on SQLSTATE would answer
+/// "Vendor not found" for a tenant_id miss, misleading the admin and the
+/// dashboard. A non-target `23503` and every other database error fall
+/// through to the shared `From<sqlx::Error> for AppError` path, which still
+/// logs at `error` and still answers 500.
+fn missing_target(e: sqlx::Error, target_fk: &'static str, entity: &'static str) -> AppError {
+    if let Some(d) = e.as_database_error() {
+        if d.code().as_deref() == Some("23503") && d.constraint() == Some(target_fk) {
+            return AppError::NotFound(entity.to_string());
+        }
     }
     e.into()
 }
@@ -283,7 +291,9 @@ impl InvoiceIssuerMappingService {
         .bind(external_vendor_id.trim())
         .fetch_one(&mut *tx)
         .await
-        .map_err(|e| missing_target(e, "Vendor"))?;
+        .map_err(|e| {
+            missing_target(e, "invoice_issuer_vendor_mappings_vendor_id_fkey", "Vendor")
+        })?;
         tx.commit().await?;
         Ok(row)
     }
@@ -372,7 +382,13 @@ impl InvoiceIssuerMappingService {
         .bind(external_account_id.trim())
         .fetch_one(&mut *tx)
         .await
-        .map_err(|e| missing_target(e, "Expense category"))?;
+        .map_err(|e| {
+            missing_target(
+                e,
+                "invoice_issuer_expense_account_mappings_category_id_fkey",
+                "Expense category",
+            )
+        })?;
         tx.commit().await?;
         Ok(row)
     }
@@ -483,7 +499,7 @@ impl InvoiceIssuerMappingService {
         .bind(external_contact_id.trim())
         .fetch_one(&mut *tx)
         .await
-        .map_err(|e| missing_target(e, "User"))?;
+        .map_err(|e| missing_target(e, "invoice_issuer_user_mappings_user_id_fkey", "User"))?;
         tx.commit().await?;
         Ok(row)
     }
@@ -521,7 +537,13 @@ impl InvoiceIssuerMappingService {
         .bind(external_customer_id.trim())
         .fetch_one(&mut *tx)
         .await
-        .map_err(|e| missing_target(e, "Company"))?;
+        .map_err(|e| {
+            missing_target(
+                e,
+                "invoice_issuer_company_mappings_company_id_fkey",
+                "Company",
+            )
+        })?;
         tx.commit().await?;
         Ok(row)
     }
@@ -597,8 +619,124 @@ impl InvoiceIssuerMappingService {
         .bind(external_item_id.trim())
         .fetch_one(&mut *tx)
         .await
-        .map_err(|e| missing_target(e, "Product"))?;
+        .map_err(|e| {
+            missing_target(
+                e,
+                "invoice_issuer_product_mappings_product_id_fkey",
+                "Product",
+            )
+        })?;
         tx.commit().await?;
         Ok(row)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Minimum stub of `sqlx::error::DatabaseError` to wrap into a
+    /// `sqlx::Error::Database` without a live Postgres. Only the two fields
+    /// `missing_target` inspects need plausible values; the rest satisfy the
+    /// trait signature.
+    #[derive(Debug)]
+    struct FakeDbErr {
+        code: Option<String>,
+        constraint: Option<String>,
+    }
+
+    impl std::fmt::Display for FakeDbErr {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "fake db error")
+        }
+    }
+
+    impl std::error::Error for FakeDbErr {}
+
+    impl sqlx::error::DatabaseError for FakeDbErr {
+        fn message(&self) -> &str {
+            "fake db error"
+        }
+        fn code(&self) -> Option<std::borrow::Cow<'_, str>> {
+            self.code.as_deref().map(std::borrow::Cow::Borrowed)
+        }
+        fn constraint(&self) -> Option<&str> {
+            self.constraint.as_deref()
+        }
+        fn kind(&self) -> sqlx::error::ErrorKind {
+            sqlx::error::ErrorKind::ForeignKeyViolation
+        }
+        fn as_error(&self) -> &(dyn std::error::Error + Send + Sync + 'static) {
+            self
+        }
+        fn as_error_mut(&mut self) -> &mut (dyn std::error::Error + Send + Sync + 'static) {
+            self
+        }
+        fn into_error(self: Box<Self>) -> Box<dyn std::error::Error + Send + Sync + 'static> {
+            self
+        }
+    }
+
+    fn fk_err(code: &str, constraint: &str) -> sqlx::Error {
+        sqlx::Error::Database(Box::new(FakeDbErr {
+            code: Some(code.to_string()),
+            constraint: Some(constraint.to_string()),
+        }))
+    }
+
+    #[test]
+    fn target_fk_miss_is_notfound() {
+        let err = fk_err("23503", "invoice_issuer_vendor_mappings_vendor_id_fkey");
+        match missing_target(
+            err,
+            "invoice_issuer_vendor_mappings_vendor_id_fkey",
+            "Vendor",
+        ) {
+            AppError::NotFound(entity) => assert_eq!(entity, "Vendor"),
+            other => panic!("expected NotFound(Vendor), got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn tenant_id_fk_miss_falls_through_to_database_error() {
+        // A seed or migration bug can land a mapping row whose tenant_id
+        // points nowhere; the request named a real vendor and is not at
+        // fault. The shared `From<sqlx::Error>` path answers 500 and logs
+        // at error, which is what the dashboard should see.
+        let err = fk_err("23503", "invoice_issuer_vendor_mappings_tenant_id_fkey");
+        match missing_target(
+            err,
+            "invoice_issuer_vendor_mappings_vendor_id_fkey",
+            "Vendor",
+        ) {
+            AppError::Database(_) => {}
+            other => panic!("expected Database(_), got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn non_23503_passes_through() {
+        // A 23505 is the shared conversion's own 409 case, and a 42P01
+        // (relation does not exist) is a genuine fault. Either must bypass
+        // the NotFound shortcut regardless of the constraint name.
+        let dup = fk_err("23505", "invoice_issuer_vendor_mappings_vendor_id_fkey");
+        assert!(matches!(
+            missing_target(
+                dup,
+                "invoice_issuer_vendor_mappings_vendor_id_fkey",
+                "Vendor"
+            ),
+            AppError::Conflict(_)
+        ));
+
+        let bad = fk_err("42P01", "invoice_issuer_vendor_mappings_vendor_id_fkey");
+        assert!(matches!(
+            missing_target(
+                bad,
+                "invoice_issuer_vendor_mappings_vendor_id_fkey",
+                "Vendor"
+            ),
+            AppError::Database(_)
+        ));
     }
 }
