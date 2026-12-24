@@ -41,7 +41,7 @@ jobs:
         env:
           GH_REF: ${{ github.ref }}
           FLOW: ${{ inputs.flow }}
-          FORGEJO_TOKEN: ${{ secrets.FORGEJO_PAT }}
+          FORGEJO_TOKEN: ${{ secrets.BRANCH_FLOW_TOKEN }}
         run: |
           # SPEC-9.15.2: before any credential is used, refuse a ref other than main.
           let git_ref = ($env.GH_REF? | default "")
@@ -59,8 +59,8 @@ jobs:
 
           # SPEC-9.3.4: name the secret before any git or fj command runs.
           if (($env.FORGEJO_TOKEN? | default "") | is-empty) {
-              print --stderr "secrets.FORGEJO_PAT is unset; branch-flow cannot push or open a pull request."
-              print --stderr "Define it for this repository with write:repository scope."
+              print --stderr "secrets.BRANCH_FLOW_TOKEN is unset; branch-flow cannot push or open a pull request."
+              print --stderr "Define it for this repository with write:repository and read:issue scopes."
               exit 1
           }
 
@@ -71,12 +71,12 @@ jobs:
           fetch-depth: 0
           # The recipes live in common/common.just, which the justfile imports.
           submodules: true
-          token: ${{ secrets.FORGEJO_PAT }}
+          token: ${{ secrets.BRANCH_FLOW_TOKEN }}
 
       - name: Configure git and fj
         shell: nu {0}
         env:
-          FORGEJO_TOKEN: ${{ secrets.FORGEJO_PAT }}
+          FORGEJO_TOKEN: ${{ secrets.BRANCH_FLOW_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: |
           # SPEC-9.15.4: --signoff in the recipes needs a committer identity.
