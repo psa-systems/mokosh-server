@@ -15,5 +15,5 @@
 # newly-promoted clippy/rustfmt lints alongside it.
 # SPEC-10.149, SPEC-10.150
 [toolchain]
-channel = "1.100.1"
+channel = "1.101.0"
 components = ["clippy", "rustfmt"]
