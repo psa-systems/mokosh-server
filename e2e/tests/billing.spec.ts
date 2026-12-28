@@ -110,7 +110,7 @@ test.describe('billing CRUD', () => {
     expect(fieldMessage, 'skip_email field message empty').toMatch(/delivery/i);
 
     // The replacement guidance must not embed a tracker-key reference
-    // (`<PROJECT>-<N>` like `PMS-1529`) in any surface text.
+    // (`<PROJECT>-<N>` like `ACME-1529`) in any surface text.
     const trackerKey = /\b[A-Z]{2,}-\d+\b/;
     expect(message, `response message leaks tracker key: ${message}`).not.toMatch(trackerKey);
     expect(

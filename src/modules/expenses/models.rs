@@ -110,6 +110,11 @@ pub struct BillLine {
     pub tenant_id: Uuid,
     pub bill_id: Uuid,
     pub category_id: Option<Uuid>,
+    /// The asset this line paid for, where the MSP knows it. `None` is
+    /// ordinary; see migration 304 for why neither reference is required.
+    pub asset_id: Option<Uuid>,
+    /// The ticket that incurred this line, where the spend came from one.
+    pub ticket_id: Option<Uuid>,
     pub description: String,
     pub quantity_hundredths: i64,
     pub unit_price_minor: i64,

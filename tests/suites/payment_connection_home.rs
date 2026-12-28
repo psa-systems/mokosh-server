@@ -110,6 +110,22 @@ async fn listed_is_active(app: &common::TestApp, token: &str, provider: &str) ->
         .unwrap_or(false)
 }
 
+/// `integrations.status` itself, read straight out of the table.
+///
+/// `integration_status` above derives a label from the GATEWAY list, which is
+/// what the settings page shows; it cannot see the row migration 256 made
+/// authoritative. A delete removes the gateway row, so the derived label falls
+/// back to `not_connected` whatever the `integrations` row says, which is
+/// exactly how a stranded `connected` row stayed invisible.
+async fn integrations_row_status(pool: &PgPool, provider: &str) -> Option<String> {
+    sqlx::query_scalar("SELECT status FROM integrations WHERE tenant_id = $1 AND provider = $2")
+        .bind(common::DEFAULT_TENANT_ID)
+        .bind(provider)
+        .fetch_optional(pool)
+        .await
+        .expect("read the integrations row")
+}
+
 /// The retired mirror, read straight out of the table. Nothing in the build reads
 /// it; this asserts the rollback promise migration 256 makes.
 async fn mirror(pool: &PgPool, provider: &str) -> Option<bool> {
@@ -184,6 +200,126 @@ async fn saving_an_active_gateway_connects_it_on_the_integrations_page(pool: PgP
     );
     assert!(!listed_is_active(&app, &token, "stripe").await);
     assert_eq!(mirror(&pool, "stripe").await, Some(false));
+}
+
+/// Deleting the gateway takes the connection with it.
+///
+/// The delete path wrote the row away and its credential, and left
+/// `integrations.status` reading `connected`. After migration 256 that status
+/// is what decides whether a customer sees a Pay Now button, so a tenant in
+/// that state offered a button whose click reaches `build_provider`, needs the
+/// row this delete removed, and answers "No stripe gateway is configured for
+/// this tenant". Observed on a deployment with both providers connected and no
+/// gateway row behind either, which is what prompted this test.
+///
+/// `disconnected` rather than `not_connected`: somebody deliberately removed
+/// it, which is the same distinction `saving_an_active_gateway...` draws for
+/// switching one off.
+#[mokosh_test]
+async fn deleting_the_gateway_clears_the_connection(pool: PgPool) {
+    let (_admin_id, email, password) = common::seed_admin(&pool).await;
+    let app = common::boot(pool.clone()).await;
+    let token = common::login(&app, &email, &password).await;
+
+    let response = put_gateway(&app, &token, "stripe", true, Some(stripe_config())).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        integration_status(&app, &token, "stripe").await,
+        "connected",
+        "precondition: the gateway is connected before it is deleted"
+    );
+
+    let deleted = app
+        .client
+        .delete(app.url("/api/v1/payment-gateways/stripe"))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .expect("delete gateway");
+    assert_eq!(
+        deleted.status(),
+        StatusCode::OK,
+        "delete gateway: {}",
+        deleted.text().await.unwrap_or_default()
+    );
+
+    // Both halves. The row being gone was already true before this fix; the
+    // status following it is the part that was not.
+    let gateways: Value = app
+        .client
+        .get(app.url("/api/v1/payment-gateways"))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .expect("list gateways")
+        .json()
+        .await
+        .expect("gateway list JSON");
+    let remaining = gateways["data"]
+        .as_array()
+        .expect("the list is paginated")
+        .iter()
+        .filter(|g| g["provider"] == "stripe")
+        .count();
+    assert_eq!(remaining, 0, "the gateway row is gone");
+
+    // The fact itself, which is the half this fix is about. The settings-page
+    // label is derived from the gateway list and so reports `not_connected`
+    // once the row is gone, whatever `integrations` holds; that is precisely
+    // why a stranded `connected` row went unnoticed on a deployment until an
+    // audit read the table directly.
+    assert_eq!(
+        integrations_row_status(&pool, "stripe").await.as_deref(),
+        Some("disconnected"),
+        "a deleted gateway must not leave the provider reading as connected"
+    );
+    assert_eq!(
+        integration_status(&app, &token, "stripe").await,
+        "not_connected",
+        "and the settings page shows no gateway at all, which is what a delete means there"
+    );
+    // No mirror assertion: the retired column lives ON the row this test just
+    // deleted, so there is nothing left to mirror. `mirror` answering None is
+    // the gateway being gone, not the flag being wrong.
+    assert_eq!(
+        mirror(&pool, "stripe").await,
+        None,
+        "the row is gone with it"
+    );
+}
+
+/// A provider with no `integrations` entry still deletes. The one writer skips
+/// it rather than failing, the same way saving one does, so the delete path
+/// needs no special case and must not grow one.
+#[mokosh_test]
+async fn deleting_a_gateway_with_no_registry_entry_still_works(pool: PgPool) {
+    let (_admin_id, email, password) = common::seed_admin(&pool).await;
+    let app = common::boot(pool.clone()).await;
+    let token = common::login(&app, &email, &password).await;
+
+    let saved = put_gateway(
+        &app,
+        &token,
+        "authorize_net",
+        false,
+        Some(json!({ "api_login_id": "unused", "transaction_key": "unused" })),
+    )
+    .await;
+    assert_eq!(saved.status(), StatusCode::OK);
+
+    let deleted = app
+        .client
+        .delete(app.url("/api/v1/payment-gateways/authorize_net"))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .expect("delete gateway");
+    assert_eq!(
+        deleted.status(),
+        StatusCode::OK,
+        "delete authorize_net: {}",
+        deleted.text().await.unwrap_or_default()
+    );
 }
 
 // `connecting_on_the_integrations_page_is_what_the_payment_path_serves`

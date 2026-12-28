@@ -8,7 +8,7 @@ Each section below is a convention moved verbatim from the repo `CLAUDE.md`, whi
 
 Branches: `fix/...`, `feat/...`, `chore/...`. Forgejo PRs via `fj pr create` (host `dev.a8n.run`). `gh` is not installed.
 
-`.forgejo/workflows/branch-flow.yml` runs `just develop-to-main`, `just main-to-develop` or `just main-to-specification` from the Actions tab. Dispatch it on `main`; it needs the `FORGEJO_PAT` secret and leaves a merge conflict in its discarded checkout, so resolve one by running the recipe in a local clone.
+`.forgejo/workflows/branch-flow.yml` runs `just develop-to-main`, `just main-to-develop` or `just main-to-specification` from the Actions tab. Dispatch it on `main`; it needs the `BRANCH_FLOW_TOKEN` secret and leaves a merge conflict in its discarded checkout, so resolve one by running the recipe in a local clone.
 
 ## Runner labels
 
