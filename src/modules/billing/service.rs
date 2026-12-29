@@ -3295,6 +3295,32 @@ impl BillingService {
             ))
             .await?;
 
+        // The provider stops being connected with the row that justified it.
+        // Migration 256 moved that fact into `integrations.status`, and after
+        // it the reads deciding whether a customer sees a Pay Now button, which
+        // provider mints a checkout session, and which tenant a webhook
+        // delivery resolves against all filter on `status = 'connected'`. A
+        // delete that left the status alone therefore kept offering Pay Now for
+        // a gateway that is gone: the click reaches `build_provider`, which
+        // needs this row, and the customer meets "No <provider> gateway is
+        // configured for this tenant" on a button the product chose to show.
+        // Observed on a deployment, with both providers reading connected and
+        // no gateway row behind either.
+        //
+        // Inside the same transaction as the DELETE, through the one writer
+        // `upsert_payment_gateway` already uses, so the status and the retired
+        // `is_active` mirror cannot disagree with the row. The writer no-ops
+        // for a provider with no `integrations` entry (`authorize_net`), so
+        // this path needs no special case for it.
+        crate::modules::integrations::connection::set_payment_connection(
+            &mut tx,
+            tenant_id,
+            provider.as_str(),
+            false,
+            ctx.user_id,
+        )
+        .await?;
+
         if let Some((id, before)) = row {
             audit_write(
                 &mut *tx,

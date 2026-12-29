@@ -44,6 +44,8 @@ fn bill_body(vendor_id: Uuid) -> CreateBillRequest {
         lines: vec![
             BillLineInput {
                 category_id: None,
+                asset_id: None,
+                ticket_id: None,
                 description: "Rack space".to_string(),
                 quantity_hundredths: 100,
                 unit_price_minor: 50_00,
@@ -52,6 +54,8 @@ fn bill_body(vendor_id: Uuid) -> CreateBillRequest {
             },
             BillLineInput {
                 category_id: None,
+                asset_id: None,
+                ticket_id: None,
                 description: "Cross connects".to_string(),
                 quantity_hundredths: 200,
                 unit_price_minor: 10_00,

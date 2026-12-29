@@ -31,6 +31,11 @@ import { MAX_PER_PAGE, routes } from '../lib/api';
 //
 // It configures nothing. Writing a gateway would mean writing credentials into
 // a tenant, and the question here is what is already deployed.
+// The providers this spec reconciles. `authorize_net` is in the gateway
+// table's CHECK and in no registry entry, so it never has an integrations row
+// and cannot be part of this comparison.
+const PAYMENT_PROVIDERS = ['stripe', 'paypal'];
+
 type Gateway = {
   provider: string;
   is_active: boolean;
@@ -44,6 +49,46 @@ type GatewayCheck = {
 };
 
 test.describe('payment gateway credentials', () => {
+  // Not `@external`: this calls nothing outside Mokosh, so it runs on
+  // production too, which is where the inconsistency matters most.
+  test('no provider reads as connected without a gateway behind it', async ({ request }) => {
+    // `integrations.status` is the authoritative fact since the connection
+    // home moved there: it decides whether a contact sees a Pay Now button,
+    // which provider mints a checkout session, and which tenant a webhook
+    // delivery resolves against. The gateway row is what a checkout then
+    // needs. A provider connected with no gateway row therefore offers a
+    // button whose click answers "No <provider> gateway is configured for
+    // this tenant", and nothing in the settings page shows it: that page
+    // derives its label from the gateway list, so a provider with no row
+    // reads as "not connected" there however the integrations row stands.
+    //
+    // A deployment was found in exactly that state, with both providers
+    // connected and no gateway row behind either, by reading the database by
+    // hand. This is the assertion that would have said so on a promotion.
+    const installed = await request.get(routes.integrations);
+    expect(installed.status(), `list integrations failed: ${await installed.text()}`).toBe(200);
+    const providers = (await installed.json()) as Array<{ provider: string; status: string }>;
+
+    const connected = providers
+      .filter((p) => PAYMENT_PROVIDERS.includes(p.provider))
+      .filter((p) => p.status === 'connected')
+      .map((p) => p.provider);
+    test.skip(
+      connected.length === 0,
+      'no payment provider reads as connected on this environment; nothing to reconcile',
+    );
+
+    const listed = await request.get(`${routes.paymentGateways}?per_page=${MAX_PER_PAGE}`);
+    expect(listed.status(), `list gateways failed: ${await listed.text()}`).toBe(200);
+    const { data } = (await listed.json()) as { data: Gateway[] };
+    const withRow = data.map((g) => g.provider);
+
+    expect(
+      connected.filter((p) => !withRow.includes(p)),
+      'these providers read as connected but have no gateway row, so Pay Now is offered for a gateway that is gone',
+    ).toEqual([]);
+  });
+
   test(
     'every configured gateway passes its own check',
     { tag: '@external' },

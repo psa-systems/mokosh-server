@@ -3,6 +3,9 @@
 #[cfg(feature = "server")]
 mod checksum_repair;
 
+#[cfg(feature = "server")]
+pub mod contact_duplicate_resolve;
+
 // SPEC-2.3
 #[cfg(feature = "server")]
 mod pool;
