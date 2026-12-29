@@ -55,7 +55,9 @@ async fn get_staleness(_user: RequireAdminUser) -> impl IntoResponse {
 
 /// POST handler. Resolves the requested key names against the registry,
 /// refuses Bootstrap-tier keys up front, and triggers a refresh under the
-/// operator's identity.
+/// operator's identity. Returns the same envelope shape as
+/// `/admin/providers/status/refresh`: a fresh staleness report with the
+/// outcome nested under `refresh_outcome`.
 async fn post_refresh(
     RequireAdminUser(user): RequireAdminUser,
     Json(body): Json<RefreshBody>,
@@ -72,18 +74,19 @@ async fn post_refresh(
         }
     };
     let outcome = surface.refresh(user.email.clone(), resolved);
-    match outcome {
+    let report = surface.staleness();
+    let mut envelope = staleness_json(&report);
+    let (status, outcome_json) = match outcome {
         RefreshOutcome::Applied { generation, .. } => (
             StatusCode::OK,
-            Json(json!({
+            json!({
                 "status": "applied",
                 "generation_number": generation.number(),
-            })),
-        )
-            .into_response(),
+            }),
+        ),
         RefreshOutcome::Rejected { reason, previous } => (
             StatusCode::CONFLICT,
-            Json(json!({
+            json!({
                 "status": "rejected",
                 "previous_generation_number": previous.number(),
                 "reason": {
@@ -99,10 +102,11 @@ async fn post_refresh(
                         .collect::<Vec<_>>(),
                     "providers_consulted": reason.providers_consulted,
                 },
-            })),
-        )
-            .into_response(),
-    }
+            }),
+        ),
+    };
+    envelope["refresh_outcome"] = outcome_json;
+    (status, Json(envelope)).into_response()
 }
 
 /// Serialize a [`StalenessReport`] to its operator-facing JSON. Kept near
@@ -300,8 +304,10 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
         let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
         let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
-        assert_eq!(value["status"], "applied");
+        assert_eq!(value["refresh_outcome"]["status"], "applied");
+        assert!(value["refresh_outcome"]["generation_number"].is_number());
         assert!(value["generation_number"].is_number());
+        assert!(value["rows"].is_array());
     }
 
     #[tokio::test]
