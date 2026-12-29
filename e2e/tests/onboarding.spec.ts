@@ -71,7 +71,7 @@ test.describe('onboarding (admin half)', () => {
     // dispatch committed its queued rows, which the DispatcherWorker delivers
     // afterwards, so this proves the invite reached the notification path and
     // not that a relay accepted the message. Proving delivery to a real inbox
-    // is PMS-727's job and needs a human reading mail.
+    // is a manual job and needs a human reading mail.
     //
     // It is still the right assertion here. The invite row commits even when
     // dispatch fails, so a `false` is a working API over a silent onboarding
