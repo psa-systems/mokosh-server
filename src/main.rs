@@ -735,6 +735,26 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // operators who manage migrations out of band.
     // SPEC-2.34
     if config.run_migrations {
+        // Pre-migrator self-heal for exact-match contact duplicates that
+        // would block migration 303's UNIQUE index creation. Idempotent;
+        // steady-state boots do nothing. See
+        // `src/db/contact_duplicate_resolve.rs` for the merge policy and
+        // the deletion marker that governs when this and its module may
+        // be removed.
+        //
+        // SAFETY: the migrator pool is used because the scan is schema-wide
+        // (every tenant's rows at once) and runs ahead of the request-serving
+        // pools being wired in; per-tenant RLS does not apply to a pre-migrator
+        // reconciliation step.
+        if let Err(e) = mokosh_server::db::contact_duplicate_resolve::resolve_contact_duplicates(
+            db.migrator_pool(),
+        )
+        .await
+        {
+            tracing::error!("Pre-migrator contact duplicate resolve failed: {e}");
+            return Err(e.into());
+        }
+
         // SPEC-6.48
         if let Err(e) = db.run_migrations().await {
             tracing::error!("Failed to run database migrations: {e}");

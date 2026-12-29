@@ -82,6 +82,8 @@ async fn bill(svc: &ExpensesService, vendor_id: Uuid, number: &str) -> Uuid {
             notes: None,
             lines: vec![BillLineInput {
                 category_id: None,
+                asset_id: None,
+                ticket_id: None,
                 description: "Rack space".to_string(),
                 quantity_hundredths: 100,
                 unit_price_minor: 50_00,
