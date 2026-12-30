@@ -91,7 +91,7 @@ default:
 # SPEC-10.55
 [doc("Run every check.yml gate except its cargo test steps: the repo guards plus compile, clippy and fmt.")]
 [group: 'check']
-check: check-compile check-clippy check-fmt check-migrations check-migration-immutability check-migration-versions-against-base check-guarded-content-migrations check-pool-safety check-validate-parity check-route-consumers check-mail-copy check-rate-limit-helper check-runner-labels check-oci-cache check-oci-publish-tags check-develop-model check-workspace-deps check-unused-deps check-env-example check-build-target-storage check-doc-recipes check-config-doc-paths check-config-docs check-doc-links check-claude-md check-earlier-change-phrase
+check: check-compile check-clippy check-fmt check-migrations check-migration-immutability check-migration-versions-against-base check-guarded-content-migrations check-pool-safety check-validate-parity check-route-consumers check-mail-copy check-rate-limit-helper check-runner-labels check-oci-cache check-oci-publish-tags check-develop-model check-workspace-deps check-unused-deps check-env-example check-build-target-storage check-doc-recipes check-config-doc-paths check-config-docs check-doc-links check-dev-docs-index check-claude-md check-earlier-change-phrase
 
 # Keep docs/configuration.md's Required / Added in facts and changelog true to
 # the registry and src/config/variables.toml.
@@ -133,6 +133,14 @@ config-release-notes version *args:
 [group: 'check']
 check-doc-links:
     nu scripts/check-doc-links.nu
+
+# The docs/dev-docs/README.md Contents table is the maintained index for the
+# directory. Earlier passes fixed six missing rows before this guard existed;
+# it prevents a third recurrence.
+[doc("Fail if a docs/dev-docs/*.md file has no row in docs/dev-docs/README.md.")]
+[group: 'check']
+check-dev-docs-index:
+    nu scripts/check-dev-docs-index.nu
 
 # Keep CLAUDE.md an index over docs/: at most 20,000 bytes, no prose
 # line over 400 characters, and every docs/ link and anchor it names resolves.

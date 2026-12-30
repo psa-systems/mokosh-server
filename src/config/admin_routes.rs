@@ -22,7 +22,9 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::config::admin::AdminConfigSurface;
-use crate::config::{RefreshOutcome, StalenessReport, StalenessRow, StalenessState};
+use crate::config::{
+    EnumerationStatus, RefreshActor, RefreshOutcome, StalenessReport, StalenessRow, StalenessState,
+};
 use crate::modules::auth::RequireAdminUser;
 
 /// Mount the two routes under the shared `/admin/config` prefix. Nested by
@@ -53,7 +55,9 @@ async fn get_staleness(_user: RequireAdminUser) -> impl IntoResponse {
 
 /// POST handler. Resolves the requested key names against the registry,
 /// refuses Bootstrap-tier keys up front, and triggers a refresh under the
-/// operator's identity.
+/// operator's identity. Returns the same envelope shape as
+/// `/admin/providers/status/refresh`: a fresh staleness report with the
+/// outcome nested under `refresh_outcome`.
 async fn post_refresh(
     RequireAdminUser(user): RequireAdminUser,
     Json(body): Json<RefreshBody>,
@@ -70,18 +74,19 @@ async fn post_refresh(
         }
     };
     let outcome = surface.refresh(user.email.clone(), resolved);
-    match outcome {
+    let report = surface.staleness();
+    let mut envelope = staleness_json(&report);
+    let (status, outcome_json) = match outcome {
         RefreshOutcome::Applied { generation, .. } => (
             StatusCode::OK,
-            Json(json!({
+            json!({
                 "status": "applied",
                 "generation_number": generation.number(),
-            })),
-        )
-            .into_response(),
+            }),
+        ),
         RefreshOutcome::Rejected { reason, previous } => (
             StatusCode::CONFLICT,
-            Json(json!({
+            json!({
                 "status": "rejected",
                 "previous_generation_number": previous.number(),
                 "reason": {
@@ -97,10 +102,11 @@ async fn post_refresh(
                         .collect::<Vec<_>>(),
                     "providers_consulted": reason.providers_consulted,
                 },
-            })),
-        )
-            .into_response(),
-    }
+            }),
+        ),
+    };
+    envelope["refresh_outcome"] = outcome_json;
+    (status, Json(envelope)).into_response()
 }
 
 /// Serialize a [`StalenessReport`] to its operator-facing JSON. Kept near
@@ -111,7 +117,7 @@ fn staleness_json(report: &StalenessReport) -> serde_json::Value {
     json!({
         "generation_number": report.generation_number,
         "resolved_at": report.resolved_at.to_rfc3339(),
-        "actor": format!("{:?}", report.actor),
+        "actor": actor_json(&report.actor),
         "checked_at": report.checked_at.to_rfc3339(),
         "rows": report.rows.iter().map(staleness_row_json).collect::<Vec<_>>(),
         "divergent_keys": report
@@ -119,8 +125,33 @@ fn staleness_json(report: &StalenessReport) -> serde_json::Value {
             .iter()
             .map(|row| row.key)
             .collect::<Vec<_>>(),
-        "enumeration": format!("{:?}", report.enumeration),
+        "enumeration": enumeration_json(&report.enumeration),
     })
+}
+
+/// Render [`RefreshActor`] as plain, structured JSON rather than its
+/// `Debug` dump. `Debug` on the enum prints Rust tuple-variant syntax
+/// (`Operator("alice@example.com")`) which is a log-line shape, not a wire
+/// contract.
+fn actor_json(actor: &RefreshActor) -> serde_json::Value {
+    match actor {
+        RefreshActor::System => json!({ "kind": "system" }),
+        RefreshActor::Operator(login) => json!({ "kind": "operator", "login": login }),
+    }
+}
+
+/// Render [`EnumerationStatus`] as plain, structured JSON. Its `Debug` impl
+/// is a hand-rolled redaction-safe log line (the type's own doc comment
+/// says so); it is not a client contract shape. The report lists NAMES only
+/// by construction, so emitting them here is safe.
+fn enumeration_json(enumeration: &EnumerationStatus) -> serde_json::Value {
+    match enumeration {
+        EnumerationStatus::Supported(keys) => json!({
+            "status": "supported",
+            "keys": keys,
+        }),
+        EnumerationStatus::Unsupported => json!({ "status": "unsupported" }),
+    }
 }
 
 fn staleness_row_json(row: &StalenessRow) -> serde_json::Value {
@@ -252,7 +283,8 @@ mod tests {
         assert!(value["generation_number"].is_number());
         assert!(value["rows"].is_array());
         assert!(value["divergent_keys"].is_array());
-        assert!(value["enumeration"].is_string());
+        assert!(value["enumeration"]["status"].is_string());
+        assert!(value["actor"]["kind"].is_string());
     }
 
     #[tokio::test]
@@ -273,8 +305,10 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
         let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
         let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
-        assert_eq!(value["status"], "applied");
+        assert_eq!(value["refresh_outcome"]["status"], "applied");
+        assert!(value["refresh_outcome"]["generation_number"].is_number());
         assert!(value["generation_number"].is_number());
+        assert!(value["rows"].is_array());
     }
 
     #[tokio::test]
@@ -314,5 +348,52 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+
+    /// The staleness JSON's `actor` and `enumeration` fields were
+    /// rendered through `format!("{:?}", ...)`, which prints Rust tuple-
+    /// variant syntax (`Operator("alice@example.com")`) for `RefreshActor`
+    /// and hits the hand-rolled redaction-safe `Debug` impl for
+    /// `EnumerationStatus`. Neither is a client-contract shape; both now go
+    /// through dedicated JSON renderers.
+    #[test]
+    fn staleness_json_actor_renders_as_structured_json() {
+        let system = actor_json(&RefreshActor::System);
+        assert_eq!(system, json!({ "kind": "system" }));
+
+        let operator = actor_json(&RefreshActor::Operator("alice@example.com".to_string()));
+        assert_eq!(
+            operator,
+            json!({ "kind": "operator", "login": "alice@example.com" })
+        );
+        let rendered = operator.to_string();
+        assert!(
+            !rendered.contains("Operator("),
+            "actor JSON must not leak Rust tuple-variant syntax: {rendered}"
+        );
+        assert!(
+            !rendered.contains("\\\""),
+            "actor JSON must not double-escape the login: {rendered}"
+        );
+    }
+
+    #[test]
+    fn staleness_json_enumeration_renders_as_structured_json() {
+        let supported = enumeration_json(&EnumerationStatus::Supported(vec![
+            "KEY_ONE".to_string(),
+            "KEY_TWO".to_string(),
+        ]));
+        assert_eq!(
+            supported,
+            json!({ "status": "supported", "keys": ["KEY_ONE", "KEY_TWO"] })
+        );
+        let rendered = supported.to_string();
+        assert!(
+            !rendered.contains("EnumerationStatus::"),
+            "enumeration JSON must not leak the Debug variant path: {rendered}"
+        );
+
+        let unsupported = enumeration_json(&EnumerationStatus::Unsupported);
+        assert_eq!(unsupported, json!({ "status": "unsupported" }));
     }
 }

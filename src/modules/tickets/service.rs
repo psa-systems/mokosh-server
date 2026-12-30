@@ -3252,7 +3252,7 @@ impl TicketService {
             }
             other => AppError::from(other),
         })?
-        .ok_or_else(|| AppError::not_found("Saved view not found."))?;
+        .ok_or_else(|| AppError::not_found("Saved view"))?;
 
         tx.commit().await?;
         Ok(row.into())
@@ -3278,7 +3278,7 @@ impl TicketService {
         .rows_affected();
 
         if affected == 0 {
-            return Err(AppError::not_found("Saved view not found."));
+            return Err(AppError::not_found("Saved view"));
         }
         tx.commit().await?;
         Ok(())

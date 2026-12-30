@@ -398,6 +398,16 @@ jobs:
         run: |
           nu scripts/check-doc-links.nu
 
+      - name: dev-docs README index
+        # docs/dev-docs/README.md is the directory's maintained Contents index,
+        # and its own text tells readers to start there. An earlier fix added four
+        # missing rows; a later one found the same defect for two more, because
+        # the convention was prose-only. This fails when a docs/dev-docs/*.md
+        # file has no `](<basename>)` row in the index.
+        shell: nu {0}
+        run: |
+          nu scripts/check-dev-docs-index.nu
+
       - name: CLAUDE.md index budget
         # CLAUDE.md had grown to 138 KB of convention essays loaded
         # into every agent session. The essays now live under docs/invariants/

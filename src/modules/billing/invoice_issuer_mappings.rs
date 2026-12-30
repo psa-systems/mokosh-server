@@ -226,6 +226,14 @@ impl InvoiceIssuerMappingService {
     // SPEC-13.1076
     /// Set (or replace) the vendor mapping for a `(tenant, provider,
     /// vendor)` triple.
+    ///
+    /// The upsert is an `INSERT ... SELECT FROM vendors WHERE id = $3
+    /// AND tenant_id = $1`: a vendor outside the caller's tenant yields
+    /// zero source rows, so the insert does nothing and the caller sees
+    /// the same `NotFound("Vendor")` as a vendor that does not exist
+    /// anywhere. Without the tenant-scoped SELECT, a bare FK check runs
+    /// with RLS bypassed and a sibling-tenant's UUID would insert fine,
+    /// turning the surface into a cross-tenant existence oracle.
     pub async fn upsert_vendor_mapping(
         &self,
         tenant_id: TenantId,
@@ -239,10 +247,12 @@ impl InvoiceIssuerMappingService {
             ));
         }
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        let row: VendorMapping = sqlx::query_as(
+        let row: Option<VendorMapping> = sqlx::query_as(
             r#"INSERT INTO invoice_issuer_vendor_mappings
                  (tenant_id, provider, vendor_id, external_vendor_id)
-               VALUES ($1, $2, $3, $4)
+               SELECT $1, $2, $3, $4
+                 FROM vendors
+                 WHERE vendors.id = $3 AND vendors.tenant_id = $1
                ON CONFLICT (tenant_id, provider, vendor_id) DO UPDATE
                  SET external_vendor_id = EXCLUDED.external_vendor_id,
                      updated_at = NOW()
@@ -252,10 +262,10 @@ impl InvoiceIssuerMappingService {
         .bind(provider.as_str())
         .bind(vendor_id)
         .bind(external_vendor_id.trim())
-        .fetch_one(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await?;
         tx.commit().await?;
-        Ok(row)
+        row.ok_or_else(|| AppError::NotFound("Vendor".to_string()))
     }
 
     // SPEC-13.1073
@@ -314,6 +324,11 @@ impl InvoiceIssuerMappingService {
     // SPEC-13.1076
     /// Set (or replace) the account mapping for a `(tenant, provider,
     /// category)` triple.
+    ///
+    /// Tenant-scoped the same way [`Self::upsert_vendor_mapping`] is:
+    /// an expense category id outside the caller's tenant yields zero
+    /// source rows and answers `NotFound("Expense category")` instead of
+    /// signalling that the id exists somewhere.
     pub async fn upsert_expense_account_mapping(
         &self,
         tenant_id: TenantId,
@@ -327,10 +342,13 @@ impl InvoiceIssuerMappingService {
             ));
         }
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        let row: ExpenseAccountMapping = sqlx::query_as(
+        let row: Option<ExpenseAccountMapping> = sqlx::query_as(
             r#"INSERT INTO invoice_issuer_expense_account_mappings
                  (tenant_id, provider, category_id, external_account_id)
-               VALUES ($1, $2, $3, $4)
+               SELECT $1, $2, $3, $4
+                 FROM expense_categories
+                 WHERE expense_categories.id = $3
+                   AND expense_categories.tenant_id = $1
                ON CONFLICT (tenant_id, provider, category_id) DO UPDATE
                  SET external_account_id = EXCLUDED.external_account_id,
                      updated_at = NOW()
@@ -340,10 +358,10 @@ impl InvoiceIssuerMappingService {
         .bind(provider.as_str())
         .bind(category_id)
         .bind(external_account_id.trim())
-        .fetch_one(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await?;
         tx.commit().await?;
-        Ok(row)
+        row.ok_or_else(|| AppError::NotFound("Expense category".to_string()))
     }
 
     // SPEC-13.1074
@@ -424,6 +442,11 @@ impl InvoiceIssuerMappingService {
     // SPEC-13.1076
     /// Set (or replace) the people mapping for a `(tenant, provider,
     /// user)` triple.
+    ///
+    /// Tenant-scoped the same way [`Self::upsert_vendor_mapping`] is.
+    /// The `users` table already carries `tenant_id NOT NULL REFERENCES
+    /// tenants(id)` (see `migrations/003_auth.sql`), so the SELECT
+    /// filter is straight.
     pub async fn upsert_user_mapping(
         &self,
         tenant_id: TenantId,
@@ -437,10 +460,12 @@ impl InvoiceIssuerMappingService {
             ));
         }
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        let row: UserMapping = sqlx::query_as(
+        let row: Option<UserMapping> = sqlx::query_as(
             r#"INSERT INTO invoice_issuer_user_mappings
                  (tenant_id, provider, user_id, external_contact_id)
-               VALUES ($1, $2, $3, $4)
+               SELECT $1, $2, $3, $4
+                 FROM users
+                 WHERE users.id = $3 AND users.tenant_id = $1
                ON CONFLICT (tenant_id, provider, user_id) DO UPDATE
                  SET external_contact_id = EXCLUDED.external_contact_id,
                      updated_at = NOW()
@@ -450,10 +475,10 @@ impl InvoiceIssuerMappingService {
         .bind(provider.as_str())
         .bind(user_id)
         .bind(external_contact_id.trim())
-        .fetch_one(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await?;
         tx.commit().await?;
-        Ok(row)
+        row.ok_or_else(|| AppError::NotFound("User".to_string()))
     }
 
     // SPEC-13.1076
@@ -461,6 +486,8 @@ impl InvoiceIssuerMappingService {
     /// company)` triple. Phase 2c's admin SPA calls this through a
     /// dedicated handler; the service method ships now so Phase 2c
     /// does not have to touch two files at once.
+    ///
+    /// Tenant-scoped the same way [`Self::upsert_vendor_mapping`] is.
     pub async fn upsert_customer_mapping(
         &self,
         tenant_id: TenantId,
@@ -474,10 +501,12 @@ impl InvoiceIssuerMappingService {
             ));
         }
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        let row: CompanyMapping = sqlx::query_as(
+        let row: Option<CompanyMapping> = sqlx::query_as(
             r#"INSERT INTO invoice_issuer_company_mappings
                  (tenant_id, provider, company_id, external_customer_id)
-               VALUES ($1, $2, $3, $4)
+               SELECT $1, $2, $3, $4
+                 FROM companies
+                 WHERE companies.id = $3 AND companies.tenant_id = $1
                ON CONFLICT (tenant_id, provider, company_id) DO UPDATE
                  SET external_customer_id = EXCLUDED.external_customer_id,
                      updated_at = NOW()
@@ -487,10 +516,10 @@ impl InvoiceIssuerMappingService {
         .bind(provider.as_str())
         .bind(company_id)
         .bind(external_customer_id.trim())
-        .fetch_one(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await?;
         tx.commit().await?;
-        Ok(row)
+        row.ok_or_else(|| AppError::NotFound("Company".to_string()))
     }
 
     // SPEC-13.1075
@@ -536,6 +565,8 @@ impl InvoiceIssuerMappingService {
     // SPEC-13.1076
     /// Set (or replace) the product mapping for one `(tenant, provider,
     /// product)` triple. Same shape as [`Self::upsert_customer_mapping`].
+    ///
+    /// Tenant-scoped the same way [`Self::upsert_vendor_mapping`] is.
     pub async fn upsert_product_mapping(
         &self,
         tenant_id: TenantId,
@@ -549,10 +580,12 @@ impl InvoiceIssuerMappingService {
             ));
         }
         let mut tx = self.db.begin_with_tenant(tenant_id).await?;
-        let row: ProductMapping = sqlx::query_as(
+        let row: Option<ProductMapping> = sqlx::query_as(
             r#"INSERT INTO invoice_issuer_product_mappings
                  (tenant_id, provider, product_id, external_item_id)
-               VALUES ($1, $2, $3, $4)
+               SELECT $1, $2, $3, $4
+                 FROM products
+                 WHERE products.id = $3 AND products.tenant_id = $1
                ON CONFLICT (tenant_id, provider, product_id) DO UPDATE
                  SET external_item_id = EXCLUDED.external_item_id,
                      updated_at = NOW()
@@ -562,9 +595,9 @@ impl InvoiceIssuerMappingService {
         .bind(provider.as_str())
         .bind(product_id)
         .bind(external_item_id.trim())
-        .fetch_one(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await?;
         tx.commit().await?;
-        Ok(row)
+        row.ok_or_else(|| AppError::NotFound("Product".to_string()))
     }
 }

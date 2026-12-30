@@ -14,7 +14,7 @@ Configuration changes in the last 5 releases, newest first, rendered by `just co
 
 <a id="release-v0-19-0"></a>
 
-### Unreleased (v0.19.0)
+### v0.19.0
 
 #### Added
 
@@ -80,33 +80,6 @@ Configuration changes in the last 5 releases, newest first, rendered by `just co
 - **Breaking: feature off:** [`GOOGLE_CONTACTS_CLIENT_ID`](#var-google-contacts-client-id) (Required: no) - Feature: Google Contacts import. Now an application-tier secret served by `APP_SECRET_BACKEND`'s provider, no longer a plain variable. Move both halves there (an `app_secrets` row, Infisical `/app`, a `{NAME}_FILE` compose secret or an `APP_SECRETS_DIR` file); setting only one half refuses boot.
 - **Breaking: feature off:** [`GOOGLE_CONTACTS_CLIENT_SECRET`](#var-google-contacts-client-secret) (Required: no) - Feature: Google Contacts import. Now an application-tier secret served by `APP_SECRET_BACKEND`'s provider, no longer a plain variable. Move both halves there (an `app_secrets` row, Infisical `/app`, a `{NAME}_FILE` compose secret or an `APP_SECRETS_DIR` file); setting only one half refuses boot.
 - **Breaking: feature off:** [`SECRET_BACKEND`](#var-secret-backend) (Required: no) - Feature: application-tier secrets (`SMTP_PASSWORD` for outbound mail, the Google Contacts client pair). Now selects tenant-tier secrets only. If you set it expecting application secrets (`SMTP_PASSWORD`, the Google client pair) to move too, also set `APP_SECRET_BACKEND` to the same provider before restarting.
-
-<a id="release-v0-15-0"></a>
-
-### v0.15.0
-
-#### Added
-
-- [`OIDC_BACKCHANNEL_CLIENT_ID`](#var-oidc-backchannel-client-id) (Required: no) - Optional. Set it to the OIDC client id Bunyip addresses back-channel logout tokens to; unset refuses every logout token.
-- [`STORAGE_PROVIDER`](#var-storage-provider) (Required: no) - Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit.
-- [`STORAGE_ROOT`](#var-storage-root) (Required: no) - Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit.
-- [`STORAGE_S3_ACCESS_KEY_ID`](#var-storage-s3-access-key-id) (Required: no) - Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit.
-- [`STORAGE_S3_BUCKET`](#var-storage-s3-bucket) (Required: no) - Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit.
-- [`STORAGE_S3_ENDPOINT`](#var-storage-s3-endpoint) (Required: no) - Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit.
-- [`STORAGE_S3_PATH_STYLE`](#var-storage-s3-path-style) (Required: no) - Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit.
-- [`STORAGE_S3_REGION`](#var-storage-s3-region) (Required: no) - Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit.
-- [`STORAGE_S3_SECRET_ACCESS_KEY`](#var-storage-s3-secret-access-key) (Required: no) - Optional. The new name for a storage setting; the old name refuses boot, so rename at your next compose edit.
-
-#### Deprecated
-
-- [`ATTACHMENT_DIR`](#var-attachment-dir) (Required: no) - Renamed to `STORAGE_ROOT`. The old name no longer works: the server refuses to boot when it is set; rename it in your compose file.
-- [`S3_ACCESS_KEY_ID`](#var-s3-access-key-id) (Required: no) - Renamed to `STORAGE_S3_ACCESS_KEY_ID`. The old name no longer works: the server refuses to boot when it is set; rename it in your compose file.
-- [`S3_BUCKET`](#var-s3-bucket) (Required: no) - Renamed to `STORAGE_S3_BUCKET`. The old name no longer works: the server refuses to boot when it is set; rename it in your compose file.
-- [`S3_ENDPOINT`](#var-s3-endpoint) (Required: no) - Renamed to `STORAGE_S3_ENDPOINT`. The old name no longer works: the server refuses to boot when it is set; rename it in your compose file.
-- [`S3_PATH_STYLE`](#var-s3-path-style) (Required: no) - Renamed to `STORAGE_S3_PATH_STYLE`. The old name no longer works: the server refuses to boot when it is set; rename it in your compose file.
-- [`S3_REGION`](#var-s3-region) (Required: no) - Renamed to `STORAGE_S3_REGION`. The old name no longer works: the server refuses to boot when it is set; rename it in your compose file.
-- [`S3_SECRET_ACCESS_KEY`](#var-s3-secret-access-key) (Required: no) - Renamed to `STORAGE_S3_SECRET_ACCESS_KEY`. The old name no longer works: the server refuses to boot when it is set; rename it in your compose file.
-- [`STORAGE_BACKEND`](#var-storage-backend) (Required: no) - Renamed to `STORAGE_PROVIDER`. The old name no longer works: the server refuses to boot when it is set; rename it in your compose file.
 
 <!-- END GENERATED: recently-added -->
 
