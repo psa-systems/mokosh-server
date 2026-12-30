@@ -1259,9 +1259,16 @@ mod tests {
     /// The `not_found` template is `"{0} not found"`, so an
     /// argument that already ends in those words renders doubled
     /// ("object not found not found"). Case-insensitive because the
-    /// template lowercases nothing and a caller might title-case it.
+    /// template lowercases nothing and a caller might title-case it;
+    /// trailing punctuation (periods, exclamation marks) is stripped
+    /// before the suffix check so a literal like `"Saved view not found."`
+    /// is caught too (PMS-1817).
     fn ends_with_not_found(noun: &str) -> bool {
-        noun.trim_end().to_ascii_lowercase().ends_with("not found")
+        noun.trim_end()
+            .trim_end_matches(|c: char| c == '.' || c == '!' || c == '?')
+            .trim_end()
+            .to_ascii_lowercase()
+            .ends_with("not found")
     }
 
     /// Recursively collect every `.rs` file under `dir`.
@@ -1416,6 +1423,41 @@ mod tests {
              must not pass an argument that ends with those words too:\n{}",
             offenders.join("\n")
         );
+    }
+
+    /// PMS-1817: `ends_with_not_found` has to catch a literal that ends in
+    /// `not found` followed by trailing punctuation, which `trim_end()` alone
+    /// does not strip. The two saved-view call sites passed `"Saved view not
+    /// found."` (trailing period) and rendered the doubled message in prod
+    /// because the un-punctuated suffix check saw `"found."`, not `"found"`.
+    //
+    // The inputs are stored in variables rather than passed as string literals
+    // so the `not_found_arguments_do_not_already_say_not_found` scanner (which
+    // greps this file for the exact pattern `not_found("...")`) does not
+    // mistake them for real call sites and flag their contents on itself.
+    #[test]
+    fn ends_with_not_found_ignores_trailing_punctuation() {
+        let positive: &[&str] = &[
+            "Saved view not found",
+            "Saved view not found.",
+            "Saved view not found!",
+            "Saved view not found?",
+            "Saved view NOT FOUND.",
+            "Saved view not found . ",
+        ];
+        for literal in positive {
+            assert!(
+                ends_with_not_found(literal),
+                "expected to catch {literal:?}"
+            );
+        }
+        let negative: &[&str] = &["Saved view", "not found yet"];
+        for literal in negative {
+            assert!(
+                !ends_with_not_found(literal),
+                "expected to allow {literal:?}"
+            );
+        }
     }
 
     /// Find every call to a `::<method>(` (the `::` excludes the method's
