@@ -132,7 +132,7 @@ fn staleness_json(report: &StalenessReport) -> serde_json::Value {
 /// Render [`RefreshActor`] as plain, structured JSON rather than its
 /// `Debug` dump. `Debug` on the enum prints Rust tuple-variant syntax
 /// (`Operator("alice@example.com")`) which is a log-line shape, not a wire
-/// contract (PMS-1816).
+/// contract.
 fn actor_json(actor: &RefreshActor) -> serde_json::Value {
     match actor {
         RefreshActor::System => json!({ "kind": "system" }),
@@ -143,7 +143,7 @@ fn actor_json(actor: &RefreshActor) -> serde_json::Value {
 /// Render [`EnumerationStatus`] as plain, structured JSON. Its `Debug` impl
 /// is a hand-rolled redaction-safe log line (the type's own doc comment
 /// says so); it is not a client contract shape. The report lists NAMES only
-/// by construction, so emitting them here is safe (PMS-1816).
+/// by construction, so emitting them here is safe.
 fn enumeration_json(enumeration: &EnumerationStatus) -> serde_json::Value {
     match enumeration {
         EnumerationStatus::Supported(keys) => json!({
@@ -350,7 +350,7 @@ mod tests {
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }
 
-    /// PMS-1816: the staleness JSON's `actor` and `enumeration` fields were
+    /// The staleness JSON's `actor` and `enumeration` fields were
     /// rendered through `format!("{:?}", ...)`, which prints Rust tuple-
     /// variant syntax (`Operator("alice@example.com")`) for `RefreshActor`
     /// and hits the hand-rolled redaction-safe `Debug` impl for
