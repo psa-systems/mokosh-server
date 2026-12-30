@@ -1265,7 +1265,7 @@ mod tests {
     /// is caught too (PMS-1817).
     fn ends_with_not_found(noun: &str) -> bool {
         noun.trim_end()
-            .trim_end_matches(|c: char| c == '.' || c == '!' || c == '?')
+            .trim_end_matches(['.', '!', '?'])
             .trim_end()
             .to_ascii_lowercase()
             .ends_with("not found")

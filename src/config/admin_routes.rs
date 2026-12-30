@@ -283,7 +283,8 @@ mod tests {
         assert!(value["generation_number"].is_number());
         assert!(value["rows"].is_array());
         assert!(value["divergent_keys"].is_array());
-        assert!(value["enumeration"].is_string());
+        assert!(value["enumeration"]["status"].is_string());
+        assert!(value["actor"]["kind"].is_string());
     }
 
     #[tokio::test]

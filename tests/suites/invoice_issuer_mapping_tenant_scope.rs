@@ -126,8 +126,16 @@ async fn a_sibling_tenant_target_is_not_found_on_every_upsert(pool: PgPool) {
     // because every id is counted separately.
     for (table, column, id) in [
         ("invoice_issuer_vendor_mappings", "vendor_id", vendor_b_id),
-        ("invoice_issuer_company_mappings", "company_id", company_b_id),
-        ("invoice_issuer_product_mappings", "product_id", product_b_id),
+        (
+            "invoice_issuer_company_mappings",
+            "company_id",
+            company_b_id,
+        ),
+        (
+            "invoice_issuer_product_mappings",
+            "product_id",
+            product_b_id,
+        ),
         ("invoice_issuer_user_mappings", "user_id", user_b_id),
         (
             "invoice_issuer_expense_account_mappings",
