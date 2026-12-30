@@ -1262,10 +1262,10 @@ mod tests {
     /// template lowercases nothing and a caller might title-case it;
     /// trailing punctuation (periods, exclamation marks) is stripped
     /// before the suffix check so a literal like `"Saved view not found."`
-    /// is caught too (PMS-1817).
+    /// is caught too.
     fn ends_with_not_found(noun: &str) -> bool {
         noun.trim_end()
-            .trim_end_matches(|c: char| c == '.' || c == '!' || c == '?')
+            .trim_end_matches(['.', '!', '?'])
             .trim_end()
             .to_ascii_lowercase()
             .ends_with("not found")
@@ -1425,7 +1425,7 @@ mod tests {
         );
     }
 
-    /// PMS-1817: `ends_with_not_found` has to catch a literal that ends in
+    /// `ends_with_not_found` has to catch a literal that ends in
     /// `not found` followed by trailing punctuation, which `trim_end()` alone
     /// does not strip. The two saved-view call sites passed `"Saved view not
     /// found."` (trailing period) and rendered the doubled message in prod

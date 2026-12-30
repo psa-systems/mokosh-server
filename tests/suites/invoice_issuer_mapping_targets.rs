@@ -10,7 +10,7 @@
 //! already applies the rule to `23505`.
 //!
 //! This suite is the regression guard for all five at once. A 500 here means
-//! the `missing_target` mapping was removed from one of them, which is the
+//! one of them stopped selecting its target before inserting, which is the
 //! failure mode worth catching: four routes staying right while the fifth
 //! drifts reads as "mostly fixed" in a way nothing else would report.
 //!

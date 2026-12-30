@@ -400,8 +400,8 @@ jobs:
 
       - name: dev-docs README index
         # docs/dev-docs/README.md is the directory's maintained Contents index,
-        # and its own text tells readers to start there. PMS-883 fixed four
-        # missing rows; PMS-1849 found the same defect for two more, because
+        # and its own text tells readers to start there. An earlier fix added four
+        # missing rows; a later one found the same defect for two more, because
         # the convention was prose-only. This fails when a docs/dev-docs/*.md
         # file has no `](<basename>)` row in the index.
         shell: nu {0}
