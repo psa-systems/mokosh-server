@@ -97,7 +97,7 @@ services:
   infisical:
     profiles: ["infisical"]
     container_name: dev-mokosh-infisical-${USER:?USER missing - run via just dev}
-    image: infisical/infisical:v0.167.29
+    image: infisical/infisical:v0.167.31
     environment:
       ENCRYPTION_KEY: ${INFISICAL_ENCRYPTION_KEY:?INFISICAL_ENCRYPTION_KEY missing - run `just dev` (which generates .env from .env.example)}
       AUTH_SECRET: ${INFISICAL_AUTH_SECRET:?INFISICAL_AUTH_SECRET missing - run `just dev` (which generates .env from .env.example)}
