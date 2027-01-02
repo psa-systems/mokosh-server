@@ -9,17 +9,24 @@ on:
   schedule:
     - cron: "0 2 * * 6"
   workflow_dispatch:
+    inputs:
+      debug:
+        description: Raise LOG_LEVEL to debug for this run.
+        type: boolean
+        required: false
+        default: false
 
 # SPEC-10.50 SPEC-10.51 SPEC-10.340: renovate.json is read by this reusable workflow; JSON has no comments
 jobs:
   renovate:
     name: Renovate (caller)
     # SPEC-10.49
-    uses: https://dev.a8n.run/psa-systems/common/.forgejo/workflows/renovate-reusable.yml@d060b8ec1ec98e8009d03355b29c16314fcc6c8d # main
+    uses: https://dev.a8n.run/psa-systems/common/.forgejo/workflows/renovate-reusable.yml@468c05733c4b6032df3441cfcc27268f61198001 # main
     # Base label: the same one the reusable workflow's own job uses; it compiles nothing.
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
     with:
       target_repository: ${{ github.repository }}
+      debug: ${{ github.event_name == 'workflow_dispatch' && inputs.debug || false }}
     secrets:
       RENOVATE_CI_TOKEN: ${{ secrets.RENOVATE_CI_TOKEN }}
       PUBLIC_GITHUB_REPO_TOKEN: ${{ secrets.PUBLIC_GITHUB_REPO_TOKEN }}
